@@ -180,7 +180,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $mods = $this->pure
             ? ['pos' => 0, 'neg' => 0]
             : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
-        $distanceMalus = $this->reach->malus($this->distance);
+        $distanceMalus = $this->reach->malus($this->distance, $actor);
         $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus;
 
         $detail = new RollDetail(

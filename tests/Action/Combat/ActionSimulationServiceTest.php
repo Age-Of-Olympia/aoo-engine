@@ -176,10 +176,20 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertSame(7, RollDefense::rangedValue(8, 4));
     }
 
-    public function testDistanceMalusAndThresholdFormulas(): void
+    public function testDistanceMalusDependsOnEquippedWeaponType(): void
     {
-        $this->assertSame(0, RollReach::Ranged->malus(2));
-        $this->assertSame(3, RollReach::Ranged->malus(4));
+        $armed = static function (string $subtype): PlayerMock {
+            $actor = new PlayerMock();
+            $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['subtype' => $subtype]]];
+
+            return $actor;
+        };
+
+        $this->assertSame(0, RollReach::Ranged->malus(2, $armed('tir')));
+        $this->assertSame(2, RollReach::Ranged->malus(3, $armed('tir')));
+        $this->assertSame(3, RollReach::Ranged->malus(4, $armed('tir')));
+        $this->assertSame(2, RollReach::Ranged->malus(3, $armed('jet')));
+        $this->assertSame(4, RollReach::Ranged->malus(4, $armed('jet')));
         $this->assertSame(10, RollReach::Ranged->threshold(4, new PlayerMock()));
     }
 
