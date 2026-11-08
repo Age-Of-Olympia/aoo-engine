@@ -379,5 +379,5 @@ if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '')
 }
 elseif ($stepNotices !== []) {
     // The step printed something (an alert): view.js then skips its refresh, so reload here.
-    echo '<script>aooAlert(' . json_encode(implode("\n", $stepNotices)) . ').then(function(){document.location.reload();});</script>';
+    echo '<script>aooAlert(' . json_encode(implode("\n", $stepNotices)) . ', {html: true}).then(function(){document.location.reload();});</script>';
 }
