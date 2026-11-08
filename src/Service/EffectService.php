@@ -150,9 +150,7 @@ class EffectService
             'acteur' => $actorName,
             'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? ''),
             'intensite' => ($stackable ? '+' : 'x') . $value,
-            'duree' => PlayerEffectService::isInfinite($duration)
-                ? 'sans limite de durée'
-                : ($duration === 0 ? 'jusqu\'au prochain tour' : 'pour ' . $duration . ' tour' . ($duration > 1 ? 's' : '')),
+            'duree' => self::durationText($duration),
             'consequences' => $what === '' ? '' : ', ' . $what,
         ];
 
@@ -180,6 +178,14 @@ class EffectService
         return $this->getLabel($name)
             . ($value !== null ? ' (' . $value . ')' : '')
             . ($details !== [] ? ' : ' . implode(' · ', $details) : '');
+    }
+
+    /** "pour 3 tours", "jusqu'au prochain tour", "sans limite de durée": a duration in turns, as the player reads it */
+    public static function durationText(int $duration): string
+    {
+        return PlayerEffectService::isInfinite($duration)
+            ? 'sans limite de durée'
+            : ($duration === 0 ? 'jusqu\'au prochain tour' : 'pour ' . $duration . ' tour' . ($duration > 1 ? 's' : ''));
     }
 
     /** "Lave : vous avez perdu 30 PV et 2 Mvt." — what landing on $where took, '' when nothing. */
