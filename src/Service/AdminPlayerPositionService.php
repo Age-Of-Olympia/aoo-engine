@@ -38,7 +38,7 @@ class AdminPlayerPositionService
             throw new \RuntimeException('Coordonnées invalides.');
         }
         BoardChanges::entity($playerId);
-        (new CharacterMoveService())->move($playerId, (int) $coordsId);
+        (new CharacterMoveService())->move($playerId, $coordsId);
         BoardChanges::cell($wanted);
 
         return true;
