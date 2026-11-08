@@ -3,7 +3,7 @@
 namespace App\Service;
 
 use App\Service\Map\BoardChanges;
-use App\Service\Map\EntityCellService;
+use App\Service\Map\CharacterMoveService;
 use Classes\Db;
 use Classes\View;
 
@@ -38,8 +38,7 @@ class AdminPlayerPositionService
             throw new \RuntimeException('Coordonnées invalides.');
         }
         BoardChanges::entity($playerId);
-        $db->exe('UPDATE players SET coords_id = ? WHERE id = ?', array($coordsId, $playerId));
-        (new EntityCellService())->syncCells($playerId);
+        (new CharacterMoveService())->move($playerId, (int) $coordsId);
         BoardChanges::cell($wanted);
 
         return true;
