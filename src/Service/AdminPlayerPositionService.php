@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Service\Map\BiomeEvents;
 use App\Service\Map\BoardChanges;
 use App\Service\Map\CharacterMoveService;
 use Classes\Db;
@@ -16,9 +17,10 @@ class AdminPlayerPositionService
      *
      * @param object $current {x, y, z, plan} as the sheet shows it
      * @param object $wanted  {x, y, z, plan} as the form posted it
+     * @param BiomeEvents $biomeEvents the admin's answer: play the biome exit and entry, or keep silent
      * @return bool whether the character moved
      */
-    public function moveIfAllowed(int $playerId, object $current, object $wanted, bool $allowed): bool
+    public function moveIfAllowed(int $playerId, object $current, object $wanted, bool $allowed, BiomeEvents $biomeEvents = BiomeEvents::None): bool
     {
         $changed = $wanted->x !== (int) $current->x
             || $wanted->y !== (int) $current->y
@@ -38,7 +40,7 @@ class AdminPlayerPositionService
             throw new \RuntimeException('Coordonnées invalides.');
         }
         BoardChanges::entity($playerId);
-        (new CharacterMoveService())->move($playerId, $coordsId);
+        (new CharacterMoveService())->move($playerId, $coordsId, $biomeEvents);
         BoardChanges::cell($wanted);
 
         return true;
