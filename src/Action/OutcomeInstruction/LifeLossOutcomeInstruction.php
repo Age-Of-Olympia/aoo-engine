@@ -10,6 +10,7 @@ use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Enum\FieldType;
 use App\Enum\PassiveRule;
+use App\Enum\RollReach;
 use App\Service\Action\ActionTypeRegistry;
 use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
@@ -149,9 +150,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $cellsLost = null;
         $cellsGained = null;
         if (($params['distance'] ?? false) || ($params['saut'] ?? false)) {
-            $cellCount = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords()) - 1;
+            $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
+            $cellCount = $distance - 1;
             if ($params['distance'] ?? false) {
-                $cellsLost = $cellCount;
+                $cellsLost = RollReach::rangedDamageMalus($distance, $actor);
                 $total -= $cellsLost;
             }
             if ($params['saut'] ?? false) {
