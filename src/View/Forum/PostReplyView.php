@@ -107,7 +107,7 @@ class PostReplyView
         }
 
 
-        echo '<h1>' . $topJson->title . '</h1>';
+        echo '<h1>' . htmlspecialchars($topJson->title) . '</h1>';
 
 
         echo '<h2>Répondre</h2>';

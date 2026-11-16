@@ -98,7 +98,7 @@ class ResetPasswordView
         // end
         echo '
     Un mail a été envoyé à l\'adresse:<br />
-    ' . $_POST['mail'] . '<br />
+    ' . htmlspecialchars($_POST['mail']) . '<br />
     <sup>Pensez à vérifier dans vos spams</sup>
     ';
 

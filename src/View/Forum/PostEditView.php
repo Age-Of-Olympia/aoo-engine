@@ -82,7 +82,7 @@ class PostEditView
             MenuView::renderMenu();
         }
 
-        echo '<h1>' . $topJson->title . '</h1>';
+        echo '<h1>' . htmlspecialchars($topJson->title) . '</h1>';
 
 
 
@@ -107,7 +107,7 @@ class PostEditView
 
         echo Str::minify(ob_get_clean());
 
-        echo '>' . $postJson->text . '</textarea>';
+        echo '>' . htmlspecialchars($postJson->text) . '</textarea>';
 
         ob_start();
 
