@@ -159,7 +159,7 @@ class WearService
         }
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
-            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ",
+            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ", it.fragile,
                     i.custom_name, " . ItemInstanceService::DISPLAY_NAME . " AS catalog_name, it.wear_rate
              FROM item_instances i
              JOIN players e ON e.id = i.entity_id
@@ -201,20 +201,26 @@ class WearService
             [(int) $row['entity_id'], $after - (int) $row['durability_max']]
         );
 
-        return self::wearLine($row, $before - $after, isBroken: $after === 0);
+        $isDestroyed = $after === 0
+            && !empty($row['fragile'])
+            && (new ItemInstanceService())->destroy((int) $row['id']);
+
+        return self::wearLine($row, $before - $after, isBroken: $after === 0, isDestroyed: $isDestroyed);
     }
 
     /** @param array<string, mixed> $row */
-    private static function wearLine(array $row, int $loss, bool $isBroken): RuleMessage
+    private static function wearLine(array $row, int $loss, bool $isBroken, bool $isDestroyed = false): RuleMessage
     {
         $label = ItemInstanceService::plainLabel($row['custom_name'], (string) $row['catalog_name']);
 
-        return $isBroken
-            ? new RuleMessage('{objet} s\'est {etat} !', [
+        if ($isBroken) {
+            return new RuleMessage($isDestroyed ? '{objet} a été {etat} !' : '{objet} s\'est {etat} !', [
                 'objet' => new MessagePart($label, icon: 'ra-broken-shield'),
-                'etat' => new MessagePart('brisé', style: TextStyle::Bold),
-            ])
-            : new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
+                'etat' => new MessagePart($isDestroyed ? 'détruit' : 'brisé', style: TextStyle::Bold),
+            ]);
+        }
+
+        return new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
     }
 
     /**
@@ -332,7 +338,7 @@ class WearService
         $conn = $this->entityManager->getConnection();
 
         $armed = $conn->fetchAllAssociative(
-            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ",
+            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ", it.fragile,
                     i.custom_name, " . ItemInstanceService::DISPLAY_NAME . " AS catalog_name, it.wear_rate
              FROM item_instances i
              JOIN players e ON e.id = i.entity_id
@@ -359,7 +365,16 @@ class WearService
                 [(int) $row['id']]
             );
 
-            $recap[] = self::wearLine($row, $before - $after, isBroken: $after === 0 && $before > 0);
+            $isDestroyed = $after === 0
+                && $before > 0
+                && !empty($row['fragile'])
+                && (new ItemInstanceService())->destroy((int) $row['id']);
+            $recap[] = self::wearLine(
+                $row,
+                $before - $after,
+                isBroken: $after === 0 && $before > 0,
+                isDestroyed: $isDestroyed,
+            );
         }
 
         return $recap;
