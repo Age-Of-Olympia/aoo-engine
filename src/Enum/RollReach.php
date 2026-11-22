@@ -14,13 +14,14 @@ enum RollReach
     case Melee;
     case Ranged;
     case Technique;
+    case Spell;
 
     public function malus(int $distance, ActorInterface $actor): int
     {
         return match ($this) {
             self::Melee => $distance > 2 ? $distance * ($distance - 1) : 0,
             self::Ranged => self::rangedMalus($distance, $actor),
-            self::None, self::Technique => 0,
+            self::None, self::Technique, self::Spell => 0,
         };
     }
 
@@ -57,12 +58,23 @@ enum RollReach
         return is_string($subtype) && $subtype !== '' ? $subtype : null;
     }
 
-    public function threshold(int $distance, ActorInterface $actor): int
+    public function threshold(int $distance, ActorInterface $actor, int $level = 0): int
     {
         return match ($this) {
             self::Ranged => (int) ceil($distance * 2.5),
             self::Technique => 4 * ($distance - 1) - $actor->traitBonus('seuil'),
+            self::Spell => 3 * max(0, $level) + self::triangular(max(0, $distance - 1)),
             self::None, self::Melee => 0,
         };
+    }
+
+    public function thresholdAtContact(): bool
+    {
+        return $this === self::Spell;
+    }
+
+    public static function triangular(int $n): int
+    {
+        return intdiv($n * ($n + 1), 2);
     }
 }

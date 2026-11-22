@@ -3,6 +3,7 @@ namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
+use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
@@ -98,13 +99,67 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
 
         $this->distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
 
-        $result = $this->computeAttack($actor, $target, $conditionObject);
+        $actionLevel = (int) ($condition->getAction()?->getLevel() ?? 0);
+        $result = $this->computeAttack($actor, $target, $conditionObject, $actionLevel);
 
         if (!$result->isSuccess()) {
             $condition->getAction()->addAutomaticOutcomeInstruction(new MalusOutcomeInstruction());
         }
 
+        if (in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
+            $result = $this->appendJumpDistanceResult($result, $actor, $target, $condition);
+        }
+
         return $result;
+    }
+
+    private function appendJumpDistanceResult(
+        ConditionResult $result,
+        ActorInterface $actor,
+        ?ActorInterface $target,
+        ActionCondition $condition,
+    ): ConditionResult {
+        if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated() || !$this->hasJumpInfluence($condition)) {
+            return $result;
+        }
+
+        $rollTrait = intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2);
+        $roll = (new CombatResolver($this->dice))->roll($rollTrait);
+        $total = array_sum($roll);
+        $threshold = RollReach::triangular($this->distance + 1);
+        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . '.';
+
+        if ($total < $threshold) {
+            $damage = $threshold - $total;
+            $actor->putBonus(['pv' => -$damage]);
+            $message .= ' ' . $actor->data->name . ' perd ' . $damage . ' PV en retombant.';
+        } else {
+            $message .= ' Le saut est maîtrisé.';
+        }
+
+        $successMessages = $result->getConditionSuccessMessages() ?? [];
+        $failureMessages = $result->getConditionFailureMessages() ?? [];
+        if ($result->isSuccess()) {
+            $successMessages[] = $message;
+        } else {
+            $failureMessages[] = $message;
+        }
+
+        return new ConditionResult($result->isSuccess(), $successMessages, $failureMessages, $result->isBlocking());
+    }
+
+    private function hasJumpInfluence(ActionCondition $condition): bool
+    {
+        foreach ($condition->getAction()?->getOutcomes() ?? [] as $outcome) {
+            foreach ($outcome->getInstructions() as $instruction) {
+                if ($instruction instanceof LifeLossOutcomeInstruction
+                    && ($instruction->getParameters()['saut'] ?? false)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function applyActorPassives(ActorInterface $actor, ConditionObject $conditionObject): void
@@ -139,7 +194,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
     }
 
-    private function computeAttack(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): ConditionResult
+    private function computeAttack(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject, int $actionLevel): ConditionResult
     {
         $dice = $this->dice ?? new Dice(3);
 
@@ -150,8 +205,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             $conditionDetailsSuccess[1] = $targetDetail;
         }
 
-        $threshold = $this->reach->threshold($this->distance, $actor);
-        $reachesTarget = $this->distance <= 1 || $actorTotal >= $threshold;
+        $threshold = $this->reach->threshold($this->distance, $actor, $actionLevel);
+        $reachesTarget = ($this->distance <= 1 && !$this->reach->thresholdAtContact()) || $actorTotal >= $threshold;
 
         $rollResult = (new CombatResolver())->resolve($actorTotal, $targetTotal, $reachesTarget);
         $success = !AUTO_FAIL && $rollResult->hit;

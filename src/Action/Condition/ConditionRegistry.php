@@ -53,9 +53,9 @@ class ConditionRegistry
             'MeleePureCompute' => new ComputeCondition(pure: true),
             'DistanceCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged),
             'DistancePureCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged, pure: true),
-            'SpellCompute' => new ComputeCondition(reach: RollReach::Technique, throwName: 'Le sort'),
+            'SpellCompute' => new ComputeCondition(reach: RollReach::Spell, throwName: 'Le sort'),
             'BuffCompute' => new BuffComputeCondition(),
-            'SpellPureCompute' => new ComputeCondition(reach: RollReach::Technique, pure: true, throwName: 'Le sort'),
+            'SpellPureCompute' => new ComputeCondition(reach: RollReach::Spell, pure: true, throwName: 'Le sort'),
             'TechniqueCompute' => new ComputeCondition(reach: RollReach::Technique, throwName: 'La technique'),
             'TechniquePureCompute' => new ComputeCondition(reach: RollReach::Technique, pure: true, throwName: 'La technique'),
 
