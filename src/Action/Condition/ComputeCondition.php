@@ -132,9 +132,9 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         if ($total < $threshold) {
             $damage = $threshold - $total;
             $actor->putBonus(['pv' => -$damage]);
-            $message .= ' ' . $actor->data->name . ' perd ' . $damage . ' PV en retombant.';
+            $message .= ' ' . $actor->data->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.';
         } else {
-            $message .= ' Le saut est maîtrisé.';
+            $message .= ' ' . $actor->data->name . ' se réceptionne parfaitement !';
         }
 
         $successMessages = $result->getConditionSuccessMessages() ?? [];
