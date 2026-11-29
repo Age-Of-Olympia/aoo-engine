@@ -35,6 +35,16 @@ class DistanceComputeCondition extends ComputeCondition implements DeclaresSimul
         return (int) ceil($malusPerCell * $distanceBeyondTwo);
     }
 
+    public static function distanceMalusForActor(int $distance, ActorInterface $actor): int
+    {
+        $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
+        if ($weaponType === 'tir' && $actor->have_effect('position_allongee')) {
+            return 0;
+        }
+
+        return self::distanceMalusFor($distance, $weaponType);
+    }
+
     public static function distanceThresholdFor(int $distance): int
     {
         return (int) ceil($distance * 2.5);
@@ -91,8 +101,6 @@ class DistanceComputeCondition extends ComputeCondition implements DeclaresSimul
 
     
     protected function getDistanceMalus(ActorInterface $actor): int {
-        $weaponType = $actor->emplacements->main1->data->subtype ?? null;
-
-        return self::distanceMalusFor($this->distance, $weaponType);
+        return self::distanceMalusForActor($this->distance, $actor);
     }
 }

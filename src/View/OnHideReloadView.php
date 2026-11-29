@@ -51,7 +51,7 @@ class OnHideReloadView
             });
         </script>
         <script src="js/blocked-tiles.js?v=20260727"></script>
-        <script src="js/view.js?v=20261129"></script>
+        <script src="js/view.js?v=20261129-2"></script>
 <?php
     }
 }

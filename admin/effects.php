@@ -104,13 +104,16 @@ function effect_modifiers(Effect $effect): string
  */
 function effect_render_list(array $effects): string
 {
-    $carriersByEffect = (new EffectService())->countCarriersByEffectName();
+    $effectService = new EffectService();
+    $carriersByEffect = $effectService->countCarriersByEffectName();
 
     $rows = [];
     foreach ($effects as $effect) {
         $carriers = $carriersByEffect[$effect->getName()] ?? 0;
         $rows[] = '<tr>'
-            . '<td><span class="ra ' . e($effect->getIcon()) . '" title="' . e($effect->getIcon()) . '"></span></td>'
+            . '<td><span class="ra ' . e($effect->getIcon()) . '"'
+            . $effectService->getIconStyle($effect->getName())
+            . ' title="' . e($effect->getIcon()) . '"></span></td>'
             . '<td><code>' . e($effect->getName()) . '</code></td>'
             . '<td>' . e($effect->getLabel()) . '</td>'
             . '<td>' . effect_flag_badges($effect) . '</td>'

@@ -295,7 +295,8 @@ class TurnProcessingService
                 // Le pv historique avait une espace après le + ('+ 0').
                 $plus = $k === 'pv' ? '+ 0' : '+0';
 
-                return [$k, CARACS[$k], $plus . ' (<span class="ra ' . $blocker->getIcon() . '"></span> ' . $blocker->getLabel() . ')'];
+                return [$k, CARACS[$k], $plus . ' (<span class="ra ' . $blocker->getIcon() . '"'
+                    . $player->effectService->getIconStyle($blocker->getName()) . '></span> ' . $blocker->getLabel() . ')'];
             }
         }
 
@@ -306,7 +307,8 @@ class TurnProcessingService
                 $player->end_effect($regen->getName());
                 $val += $player->caracs->rm;
 
-                return [$k, CARACS[$k], '+' . $val . ' (<span class="ra ' . $regen->getIcon() . '"></span> ' . $regen->getLabel() . ')'];
+                return [$k, CARACS[$k], '+' . $val . ' (<span class="ra ' . $regen->getIcon() . '"'
+                    . $player->effectService->getIconStyle($regen->getName()) . '></span> ' . $regen->getLabel() . ')'];
             }
         }
 

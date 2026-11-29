@@ -248,6 +248,7 @@ if ($action === null) {
             . ' le bouton ne s\'affiche que si la condition passe</span></label>';
         if (in_array($condition->getConditionType(), [
             'DistanceCompute', 'DistancePureCompute',
+            'MeleeCompute', 'MeleePureCompute',
             'TechniqueCompute', 'TechniquePureCompute',
             'SpellCompute', 'SpellPureCompute',
         ], true)) {
