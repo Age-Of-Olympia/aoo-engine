@@ -9,7 +9,7 @@ use App\Action\Schema\ParameterSchema;
 use App\Service\BuildingService;
 
 /**
- * La ligne de tir doit être dégagée — garde UNIQUE, pour les six types de
+ * La ligne de tir est évaluée — garde UNIQUE, pour les six types de
  * conditions de calcul qui la déclarent en précondition (DistanceCompute,
  * DistancePureCompute, TechniqueCompute, TechniquePureCompute, SpellCompute,
  * SpellPureCompute).
@@ -34,7 +34,9 @@ use App\Service\BuildingService;
  * Elle délègue à `BuildingService::lineOfFireReport`, la même source que
  * l'aide à l'écran et que le tir à distance : une géométrie, un catalogue
  * d'obstacles (`races.blocks_projectiles` — une table ou un tonneau laisse
- * passer), un message qui nomme l'obstacle et le situe.
+ * passer), un message qui nomme l'obstacle et le situe. Passe-muraille
+ * transforme le blocage en malus de cinq par obstacle ; chaque personnage
+ * traversé ajoute deux au malus.
  *
  * # An obstacle REFUSES the shot, it does not receive it
  *
@@ -71,10 +73,16 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
          * a far cell traced a line through the object's own body. */
         $to = \Classes\View::get_nearest_cell_of($from, $target->getId(), $target->getCoords());
 
-        $report = (new BuildingService())->lineOfFireReport($from, $to, $target->getId());
+        $passWall = $condition->canPassWalls();
+        $report = (new BuildingService())->lineOfFireReport($from, $to, $target->getId(), $passWall);
+        $conditionObject->setObstacleMalus($report['characterMalus'] + $report['obstacleMalus']);
 
         if ($report['blocker'] === null) {
-            return new ConditionResult(true, array(), array());
+            $messages = ($report['characters'] !== [] || $report['obstacles'] !== [])
+                ? [$this->traceScript($from, $to, $report)]
+                : [];
+
+            return new ConditionResult(true, $messages, array());
         }
 
         [$blockerX, $blockerY] = $report['blocker'];
@@ -95,7 +103,7 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
      * déjà l'ancienne alerte — sans le `exit()` qui tuait la requête avant
      * que l'action ne rende son résultat.
      *
-     * @param array{tiles: list<array{int,int}>, blocker: ?array{int,int}, blockerName: ?string, blockers: list<array{int,int}>} $report
+     * @param array{tiles: list<array{int,int}>, blocker: ?array{int,int}, blockerName: ?string, blockers: list<array{int,int}>, path: list<array{int,int}>, characters: list<array{int,int}>, obstacles: list<array{int,int}>, characterMalus: int, obstacleMalus: int, passWall: bool} $report
      */
     private function traceScript(object $from, object $to, array $report): string
     {
@@ -104,10 +112,13 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
             'to' => [(int) $to->x, (int) $to->y],
             'blocker' => $report['blocker'],
             'blockers' => $report['blockers'],
+            'characters' => $report['characters'],
+            'obstacles' => $report['obstacles'],
+            'passWall' => $report['passWall'],
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
         return '<script>(function(t){'
-            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers);}'
+            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers,t.characters,t.obstacles,t.passWall);}'
             . '})(' . $payload . ');</script>';
     }
 }

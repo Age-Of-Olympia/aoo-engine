@@ -18,6 +18,7 @@ class ConditionObject
     protected ?bool $actorDisadvantage = null;
     protected ?bool $targetDisadvantage = null;
     protected ?int $lifeloss = null;
+    protected int $obstacleMalus = 0;
     /** Case de construction validée par BuildSiteCondition (x/y/z/plan). */
     protected ?object $buildCoords = null;
     /** Chest owner choice validated by ChestSiteCondition ('self'|'faction'). */
@@ -248,6 +249,17 @@ class ConditionObject
     public function setLifeloss(int $lifeloss): self
     {
         $this->lifeloss = $lifeloss;
+        return $this;
+    }
+
+    public function getObstacleMalus(): int
+    {
+        return $this->obstacleMalus;
+    }
+
+    public function setObstacleMalus(int $obstacleMalus): self
+    {
+        $this->obstacleMalus = max(0, $obstacleMalus);
         return $this;
     }
 

@@ -246,6 +246,16 @@ if ($action === null) {
             . '<span><input type="checkbox" name="cond_ctx[' . (int) $condition->getId() . ']" value="1" '
             . ($condition->isDisplayContext() ? 'checked' : '') . '>'
             . ' le bouton ne s\'affiche que si la condition passe</span></label>';
+        if (in_array($condition->getConditionType(), [
+            'DistanceCompute', 'DistancePureCompute',
+            'TechniqueCompute', 'TechniquePureCompute',
+            'SpellCompute', 'SpellPureCompute',
+        ], true)) {
+            echo '<label class="wb-field"><span>Passe-muraille</span>'
+                . '<span><input type="checkbox" name="cond_pass_wall[' . (int) $condition->getId() . ']" value="1" '
+                . ($condition->canPassWalls() ? 'checked' : '') . '>'
+                . ' l\'action peut passer à travers les obstacles</span></label>';
+        }
         echo '</div></div>';
     }
     echo '</div>';

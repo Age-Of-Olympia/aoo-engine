@@ -26,9 +26,12 @@ class ComputePureCondition extends AbstractComputeCondition implements HasParame
         $tooltipOtherTxt = !empty($actorRollBonus) ? 'Bonus de compétence : ' . $actorRollBonus . ' ' : '';
         $actorTotal = array_sum($actorRoll->roll) + $bonus;
         $distanceMalus = $this->getDistanceMalus($actor);
+        $obstacleMalus = $conditionObject->getObstacleMalus();
         $distanceMalusTxt = ($distanceMalus) ? ' - '. $distanceMalus .' (Distance)' : '';
-        $actorTotal = $actorTotal - $distanceMalus;
-        $actorTxt = 'Jet '. $actor->data->name .' = ' . '<span style="text-decoration: underline;" flow="up" tooltip="' . $distanceMalusTxt . (($distanceMalusTxt) ? ', ' . $tooltipOtherTxt : $tooltipOtherTxt) . RollDetailView::advantageTooltip($actorRoll) . '">' . $actorTotal . '</span> (Jet pur)';
+        $obstacleMalusTxt = ($obstacleMalus) ? ' - '. $obstacleMalus .' (Obstacle)' : '';
+        $actorTotal = $actorTotal - $distanceMalus - $obstacleMalus;
+        $hasPenalty = $distanceMalusTxt !== '' || $obstacleMalusTxt !== '';
+        $actorTxt = 'Jet '. $actor->data->name .' = ' . '<span style="text-decoration: underline;" flow="up" tooltip="' . $distanceMalusTxt . $obstacleMalusTxt . ($hasPenalty ? ', ' . $tooltipOtherTxt : $tooltipOtherTxt) . RollDetailView::advantageTooltip($actorRoll) . '">' . $actorTotal . '</span> (Jet pur)';
 
         $conditionObject->setActorRoll($actorTotal);
         $conditionObject->setIsMagical($actor->hasMagicalItemEquipped());
