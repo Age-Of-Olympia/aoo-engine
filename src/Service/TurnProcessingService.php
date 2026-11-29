@@ -144,6 +144,7 @@ class TurnProcessingService
     private function process(Player $player, int $time): object
     {
         $db = new Db();
+        /** @var list<array{0: ?string, 1: string, 2: string}> $rows */
         $rows = [];
 
         $player->get_caracs();
@@ -320,7 +321,12 @@ class TurnProcessingService
         return [$k, CARACS[$k], '+' . $val];
     }
 
-    /** Apply carried turn-loss effects; true means their PV loss killed the character. */
+    /**
+     * Apply carried turn-loss effects; true means their PV loss killed the character.
+     *
+     * @param list<array{0: mixed, 1: mixed, 2: string}> $rows
+     * @param-out list<array{0: mixed, 1: mixed, 2: string}> $rows
+     */
     private function applyTurnLosses(Player $player, array &$rows): bool
     {
         foreach ($player->getEffects() as $carriedEffect) {
@@ -339,6 +345,14 @@ class TurnProcessingService
             $rows[] = [$carac, $effect->getLabel(), '-' . $amount];
 
             if ($carac === 'pv' && $player->getRemaining('pv') < 1) {
+                Log::put(
+                    $player,
+                    $player,
+                    $player->data->name . ' perd ' . $amount . ' PV de ' . $effect->getLabel() . '.',
+                    type: 'turn',
+                    hiddenText: '',
+                    logTime: time()
+                );
                 PlayerService::processSelfDeath($player, 'aux éléments');
 
                 return true;

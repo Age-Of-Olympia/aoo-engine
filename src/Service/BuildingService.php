@@ -83,16 +83,20 @@ class BuildingService
      * du tir (DistanceCompute) et à l'affichage de la trajectoire sur le
      * damier (observe).
      *
-     * @return array{tiles: list<array{int,int}>, blocker: ?array{int,int}, blockerName: ?string, blockers: list<array{int,int}>}
+     * @return array{tiles: list<array{int,int}>, blocker: ?array{int,int}, blockerName: ?string, blockers: list<array{int,int}>, path: list<array{int,int}>, characters: list<array{int,int}>, obstacles: list<array{int,int}>, characterMalus: int, obstacleMalus: int, passWall: bool}
      */
-    public function lineOfFireReport(object $from, object $to, ?int $targetEntityId = null): array
+    public function lineOfFireReport(object $from, object $to, ?int $targetEntityId = null, bool $passWall = false): array
     {
         $tiles = \App\Action\Combat\LineOfFire::tilesBetween(
             (int) $from->x, (int) $from->y, (int) $to->x, (int) $to->y
         );
 
         if ($tiles === [] || ($from->plan ?? '') !== ($to->plan ?? '') || (int) ($from->z ?? 0) !== (int) ($to->z ?? 0)) {
-            return ['tiles' => $tiles, 'blocker' => null, 'blockerName' => null, 'blockers' => []];
+            return [
+                'tiles' => $tiles, 'blocker' => null, 'blockerName' => null, 'blockers' => [],
+                'path' => [], 'characters' => [], 'obstacles' => [],
+                'characterMalus' => 0, 'obstacleMalus' => 0, 'passWall' => $passWall,
+            ];
         }
 
         $conn = $this->entityManager->getConnection();
@@ -111,7 +115,8 @@ class BuildingService
             ->projectileBlockingTypeNames();
 
         // The same opening governs step and shot. Doors are race types only,
-        // so the discriminator guards against homonymous items.
+        // so the discriminator guards against homonymous items. Characters
+        // are gathered separately: they can be crossed and add roll malus.
         $doors = $this->raceService->getDoorRaceNames();
 
         $cellSays = static fn(bool $verdict): array => array_keys(array_filter(
@@ -128,7 +133,7 @@ class BuildingService
          * satellite row is the state; the last stone removes it and the
          * finished walls start screening. */
         $rows = $conn->fetchAllAssociative(
-            'SELECT c.x, c.y, p.name
+            'SELECT c.x, c.y, p.id, p.name
              FROM players p
              JOIN entity_cells ec ON ec.player_id = p.id
              JOIN coords c ON c.id = ec.coords_id
@@ -137,6 +142,7 @@ class BuildingService
                AND cs.player_id IS NULL
                AND ec.role NOT IN (' . self::placeholders($cellSays(false)) . ')
                AND NOT (p.is_open = 1 AND p.player_type <> ? AND p.race IN (' . self::placeholders($doors) . '))
+               AND p.player_type NOT IN (\'real\', \'tutorial\', \'npc\') AND p.player_type IS NOT NULL
                AND (
                     ec.role IN (' . self::placeholders($cellSays(true)) . ')
                  OR (p.player_type <> ? AND p.race IN (' . self::placeholders($blockingBy['race']) . '))
@@ -164,42 +170,86 @@ class BuildingService
             $key = $row['x'] . ',' . $row['y'];
 
             if (!isset($ownCells[$key])) {
-                $blockersByTile[$key] = (string) $row['name'];
+                $blockersByTile[$key][(int) $row['id']] = (string) $row['name'];
             }
         }
 
+        $charactersByTile = [];
+        $characters = $conn->fetchAllAssociative(
+            'SELECT c.x, c.y, p.id, p.name
+               FROM players p
+               JOIN coords c ON c.id = p.coords_id
+              WHERE ' . $tileFilter . " AND (p.player_type IN ('real', 'tutorial', 'npc') OR p.player_type IS NULL)",
+            $tileParams
+        );
+        foreach ($characters as $character) {
+            if ($targetEntityId !== null && (int) $character['id'] === $targetEntityId) {
+                continue;
+            }
+            $key = $character['x'] . ',' . $character['y'];
+            $charactersByTile[$key][(int) $character['id']] = (string) $character['name'];
+        }
+
         /* A shot passes if some traversal is CLEAR — the shooter threads
-         * through. Asking it per CELL ("is this one on both traversals?")
+         * through — unless this action is configured to pass walls. Asking it per CELL ("is this one on both traversals?")
          * does not compose: each cell of a three-wide base is individually
          * avoidable, no traversal avoids them all, and the shot went through
          * the wall. On exact 1:2 slopes the intersection was even empty, so
          * nothing could block at all. */
-        $hits = [];
-
+        $evaluations = [];
         foreach (\App\Action\Combat\LineOfFire::paths(
             (int) $from->x, (int) $from->y, (int) $to->x, (int) $to->y
         ) as $path) {
+            $pathCharacters = [];
+            $pathObstacles = [];
             $hit = null;
 
             foreach ($path as $tile) {
-                if (isset($blockersByTile[$tile[0] . ',' . $tile[1]])) {
+                $key = $tile[0] . ',' . $tile[1];
+                foreach ($charactersByTile[$key] ?? [] as $id => $name) {
+                    $pathCharacters[$id] ??= ['name' => $name, 'tile' => $tile];
+                }
+                foreach ($blockersByTile[$key] ?? [] as $id => $name) {
+                    $pathObstacles[$id] ??= ['name' => $name, 'tile' => $tile];
+                }
+                if ($hit === null && isset($blockersByTile[$key])) {
                     $hit = $tile;
-                    break;
                 }
             }
 
-            /* One clear traversal is enough. */
-            if ($hit === null) {
-                return ['tiles' => $tiles, 'blocker' => null, 'blockerName' => null, 'blockers' => []];
-            }
-
-            $hits[] = $hit;
+            $evaluations[] = [
+                'path' => $path,
+                'hit' => $hit,
+                'characters' => array_values($pathCharacters),
+                'obstacles' => array_values($pathObstacles),
+                'penalty' => count($pathCharacters) * 2 + ($passWall ? count($pathObstacles) * 5 : 0),
+            ];
         }
-        /* Both traversals are barred. Name the one the shooter sees step in
-         * FIRST, and "first" is measured along the shot line, not in corridor
-         * order — the board draws by projecting onto that line, and departing
-         * from it ran the green trace past the first impact. */
-        $first = self::nearestAlongTheShot($hits, $from, $to);
+
+        $clearPaths = array_values(array_filter(
+            $evaluations,
+            static fn (array $evaluation): bool => $passWall || $evaluation['hit'] === null
+        ));
+        $candidates = $clearPaths !== [] ? $clearPaths : $evaluations;
+        usort($candidates, static fn (array $left, array $right): int => $left['penalty'] <=> $right['penalty']);
+        $chosen = $candidates[0];
+        $blocked = !$passWall && $clearPaths === [];
+
+        $first = null;
+        $blockerName = null;
+        if ($blocked) {
+            $hits = array_values(array_filter(array_map(
+                static fn (array $evaluation): ?array => $evaluation['hit'],
+                $evaluations
+            )));
+            if ($hits !== []) {
+                $first = self::nearestAlongTheShot($hits, $from, $to);
+                foreach ($blockersByTile[$first[0] . ',' . $first[1]] ?? [] as $name) {
+                    $blockerName = $name;
+                    break;
+                }
+            }
+        }
 
         /* The dots are one per OBSTACLE, and the two traversals each stop at
          * their own first one: a corridor holding three walls in a row named
@@ -210,17 +260,32 @@ class BuildingService
          * nearest hit: that is where the trace turns red. */
         $blockers = [];
 
-        foreach ($tiles as $tile) {
-            if (isset($blockersByTile[$tile[0] . ',' . $tile[1]])) {
-                $blockers[] = $tile;
+        if ($blocked) {
+            foreach ($tiles as $tile) {
+                if (isset($blockersByTile[$tile[0] . ',' . $tile[1]])) {
+                    $blockers[] = $tile;
+                }
             }
         }
+
+        $coordinates = static fn (array $entries): array => array_map(
+            static fn (array $entry): array => $entry['tile'],
+            $entries
+        );
+        $crossedCharacters = $coordinates($chosen['characters']);
+        $crossedObstacles = $coordinates($chosen['obstacles']);
 
         return [
             'tiles' => $tiles,
             'blocker' => $first,
-            'blockerName' => $blockersByTile[$first[0] . ',' . $first[1]],
+            'blockerName' => $blockerName,
             'blockers' => $blockers,
+            'path' => $chosen['path'],
+            'characters' => $crossedCharacters,
+            'obstacles' => $crossedObstacles,
+            'characterMalus' => count($crossedCharacters) * 2,
+            'obstacleMalus' => $passWall ? count($crossedObstacles) * 5 : 0,
+            'passWall' => $passWall,
         ];
     }
 

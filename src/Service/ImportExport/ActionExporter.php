@@ -120,6 +120,7 @@ final class ActionExporter implements ObjectExporterInterface
                 'type' => $condition->getConditionType(),
                 'executionOrder' => $condition->getExecutionOrder(),
                 'blocking' => $condition->isBlocking(),
+                'passWall' => $condition->canPassWalls(),
                 'parameters' => $condition->getParameters(),
             ];
         }

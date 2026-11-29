@@ -242,18 +242,20 @@ $(document).ready(function(){
         openObservation(coords, {force: true, entity: entity});
     });
 
-    function requestLineOfFire($case){
+    function requestLineOfFire($case, passWall){
+        passWall = !!passWall;
         var coords = $case.attr('data-coords');
         if(!coords){
             return;
         }
-        if(lofShownFor === coords){
+        var traceKey = coords + (passWall ? '|pass-wall' : '|blocked-by-wall');
+        if(lofShownFor === traceKey){
             window.clearLineOfFire();
             return;
         }
         var parts = coords.split(',');
         var asked = lofGeneration;
-        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1]}, function(data){
+        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1], passWall: passWall ? 1 : 0}, function(data){
             /* Le damier a changé pendant le vol de la requête (déplacement,
                rafraîchissement) : ce tracé ne parle plus de ce qu'on voit. */
             if(asked !== lofGeneration){
@@ -264,12 +266,12 @@ $(document).ready(function(){
                 window.clearLineOfFire();
                 return;
             }
-            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers);
-            lofShownFor = coords;
+            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers, data.characters, data.obstacles, data.passWall);
+            lofShownFor = traceKey;
         });
     }
 
-    window.showLineOfFire = function(from, to, blocker, blockers){
+    window.showLineOfFire = function(from, to, blocker, blockers, characters, obstacles, passWall){
 
         /* On efface les marques précédentes SANS invalider la génération :
            celle-ci ne change qu'avec le damier ou sur effacement voulu.
@@ -330,53 +332,87 @@ $(document).ready(function(){
             svg[0].appendChild(head);
         }
 
-        /* Un point sur CHAQUE case bloquante du trajet, pas seulement
-           la première : on voit tout ce qui gêne le tir. */
-        function blockerDot(center){
+        function projectOnLine(center){
+            var dx = b.x - a.x;
+            var dy = b.y - a.y;
+            var t = ((center.x - a.x) * dx + (center.y - a.y) * dy) / (dx * dx + dy * dy);
+            t = Math.max(0, Math.min(1, t));
+            return {x: a.x + t * dx, y: a.y + t * dy};
+        }
+
+        function point(center, color, label){
             var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             dot.setAttribute('class', 'lof-mark');
             dot.setAttribute('cx', center.x);
             dot.setAttribute('cy', center.y);
             dot.setAttribute('r', '6');
-            dot.setAttribute('fill', 'rgba(205, 40, 40, 0.9)');
+            dot.setAttribute('fill', color);
             dot.setAttribute('pointer-events', 'none');
             svg[0].appendChild(dot);
+
+            if(label){
+                var text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('class', 'lof-mark');
+                text.setAttribute('x', center.x);
+                text.setAttribute('y', center.y - 9);
+                text.setAttribute('text-anchor', 'middle');
+                text.setAttribute('fill', color);
+                text.setAttribute('stroke', 'rgba(255,255,255,0.9)');
+                text.setAttribute('stroke-width', '2');
+                text.setAttribute('paint-order', 'stroke');
+                text.setAttribute('font-size', '12');
+                text.setAttribute('font-weight', 'bold');
+                text.setAttribute('pointer-events', 'none');
+                text.textContent = label;
+                svg[0].appendChild(text);
+            }
         }
 
         var blockerCenter = blocker ? tileCenter(blocker) : null;
-
+        var green = 'rgba(60, 170, 60, 0.85)';
+        var orange = 'rgba(235, 145, 20, 0.95)';
+        var red = 'rgba(205, 40, 40, 0.9)';
+        var events = [];
+        (characters || []).forEach(function(tile){
+            var center = tileCenter(tile);
+            if(center){ events.push({point: projectOnLine(center), color: orange, label: '-2'}); }
+        });
+        (obstacles || []).forEach(function(tile){
+            var center = tileCenter(tile);
+            if(center && passWall){ events.push({point: projectOnLine(center), color: red, label: '-5'}); }
+        });
         if(blockerCenter){
-            /* La trajectoire reste UNE droite (c'est elle que Bresenham
-               rasterise) : l'obstacle, qui peut être une case adjacente
-               à la droite, est projeté dessus pour placer le point
-               d'impact — pas de coude. */
-            var dx = b.x - a.x;
-            var dy = b.y - a.y;
-            function projectOnLine(center){
-                var t = ((center.x - a.x) * dx + (center.y - a.y) * dy) / (dx * dx + dy * dy);
-                t = Math.max(0, Math.min(1, t));
-                return {x: a.x + t * dx, y: a.y + t * dy};
-            }
-            var hit = projectOnLine(blockerCenter);
-
-            segment(a, hit, 'rgba(60, 170, 60, 0.85)');
-            segment(hit, b, 'rgba(205, 40, 40, 0.85)');
-            arrowHead(a, b, 'rgba(205, 40, 40, 0.9)');
-
-            /* Un point par case bloquante, projeté sur la droite du tir
-               plutôt qu'au centre de sa case. La liste est non vide dès
-               qu'il y a un obstacle : elle contient au moins celui qu'on
-               nomme. */
-            blockers.forEach(function(tile){
-                var center = tileCenter(tile);
-                if(center){
-                    blockerDot(projectOnLine(center));
-                }
+            events.push({point: projectOnLine(blockerCenter), color: red, label: ''});
+            var hitDistance = Math.hypot(blockerCenter.x - a.x, blockerCenter.y - a.y);
+            events = events.filter(function(event){
+                return Math.hypot(event.point.x - a.x, event.point.y - a.y) <= hitDistance;
             });
         }
-        else{
-            segment(a, b, 'rgba(60, 170, 60, 0.85)');
-            arrowHead(a, b, 'rgba(60, 170, 60, 0.9)');
+        events.sort(function(left, right){
+            var leftDistance = Math.hypot(left.point.x - a.x, left.point.y - a.y);
+            var rightDistance = Math.hypot(right.point.x - a.x, right.point.y - a.y);
+            return leftDistance - rightDistance;
+        });
+
+        var cursor = a;
+        var currentColor = green;
+        events.forEach(function(event){
+            segment(cursor, event.point, currentColor);
+            currentColor = event.color;
+            point(event.point, event.color, event.label);
+            cursor = event.point;
+        });
+        segment(cursor, b, currentColor);
+        arrowHead(a, b, currentColor);
+
+        /* When the line is blocked, keep the existing marker on every
+           obstacle in the corridor. On a pass-wall shot, mark each obstacle
+           on the selected traversal and show its penalty above it. */
+        if(blockerCenter){
+            (blockers || []).forEach(function(tile){
+                var center = tileCenter(tile);
+                if(center){ point(projectOnLine(center), red, ''); }
+            });
         }
     };
 
@@ -405,7 +441,9 @@ $(document).ready(function(){
         if(!coords){
             return;
         }
-        openObservation(coords, {done: function(){ requestLineOfFire($case); }});
+        var $action = $(e.target).closest('.action');
+        var passWall = $action.length > 0 && String($action.attr('data-pass-wall')) === '1';
+        openObservation(coords, {done: function(){ requestLineOfFire($case, passWall); }});
     });
 
     var lofPressTimer = null;

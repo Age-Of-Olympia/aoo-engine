@@ -19,10 +19,13 @@ $player->getCoords();
 
 $x = (int) ($_GET['x'] ?? 0);
 $y = (int) ($_GET['y'] ?? 0);
+$passWall = ($_GET['passWall'] ?? '0') === '1';
 
 $fireReport = (new BuildingService())->lineOfFireReport(
     $player->coords,
-    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan]
+    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan],
+    null,
+    $passWall
 );
 
 echo json_encode([
@@ -32,4 +35,7 @@ echo json_encode([
     'blocker' => $fireReport['blocker'],
     'blockerName' => $fireReport['blockerName'],
     'blockers' => $fireReport['blockers'],
+    'characters' => $fireReport['characters'],
+    'obstacles' => $fireReport['obstacles'],
+    'passWall' => $fireReport['passWall'],
 ]);

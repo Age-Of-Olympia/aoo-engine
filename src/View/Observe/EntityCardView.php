@@ -474,6 +474,13 @@ final class EntityCardView
 
         $name = $nameOverride ?? $action->getName();
         $label = $nameOverride !== null ? ucfirst($nameOverride) : $action->getDisplayName();
+        $passWall = false;
+        foreach ($action->getConditions() as $condition) {
+            if ($condition->canPassWalls()) {
+                $passWall = true;
+                break;
+            }
+        }
 
         /* A gesture carrying a text (InscriptionText): the button asks for
          * it, pre-filled with what is written now (js/observe.js). */
@@ -494,6 +501,7 @@ final class EntityCardView
                 data-coords-plan="' . $target->getCoords(refresh:false)->plan . '"
                 data-target-id="' . $target->getId() . '"
                 data-action="' . $name . '"' . $askText . '
+                data-pass-wall="' . (int) $passWall . '"
                 >
                 ' . $icon . '
                 <span class="action-name">' . $label . '</span>

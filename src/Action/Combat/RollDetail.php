@@ -17,6 +17,7 @@ final class RollDetail
         public readonly int $positiveEffect = 0,
         public readonly int $negativeEffect = 0,
         public readonly int $distanceMalus = 0,
+        public readonly int $obstacleMalus = 0,
         public readonly int $malus = 0,
         public readonly int $esquive = 0,
         public readonly int $total = 0,
