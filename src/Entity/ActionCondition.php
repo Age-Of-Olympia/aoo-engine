@@ -40,6 +40,9 @@ class ActionCondition
     #[ORM\Column(type: "boolean", name: "display_context", options: ["default" => false])]
     private bool $displayContext = false;
 
+    #[ORM\Column(type: "boolean", name: "pass_wall", options: ["default" => false])]
+    private bool $passWall = false;
+
     // -------------------------
     // Getters & Setters
     // -------------------------
@@ -118,6 +121,17 @@ class ActionCondition
     public function setDisplayContext(bool $displayContext): self
     {
         $this->displayContext = $displayContext;
+        return $this;
+    }
+
+    public function canPassWalls(): bool
+    {
+        return $this->passWall;
+    }
+
+    public function setPassWall(bool $passWall): self
+    {
+        $this->passWall = $passWall;
         return $this;
     }
 }

@@ -236,7 +236,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             ? ['pos' => 0, 'neg' => 0]
             : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
         $distanceMalus = $this->reach->malus($this->distance, $actor);
-        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus;
+        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $obstacleMalus;
 
         $detail = new RollDetail(
             name: $actor->data->name,
@@ -245,6 +246,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             positiveEffect: $mods['pos'],
             negativeEffect: $mods['neg'],
             distanceMalus: $distanceMalus,
+            obstacleMalus: $obstacleMalus,
             total: $total,
             advantage: $actorRoll,
             isActor: true,

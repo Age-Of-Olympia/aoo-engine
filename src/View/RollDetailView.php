@@ -20,7 +20,8 @@ final class RollDetailView
     {
         $other = $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect) . $this->bonusTooltip($detail->bonus);
         $distance = $detail->distanceMalus ? ' - ' . $detail->distanceMalus . ' (Distance)' : '';
-        $tooltip = $distance . ($distance ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
+        $obstacle = $detail->obstacleMalus ? ' - ' . $detail->obstacleMalus . ' (Obstacle)' : '';
+        $tooltip = $distance . $obstacle . (($distance || $obstacle) ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
 
         return 'Jet ' . $detail->name . ' = '
             . '<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltip . '">' . $detail->total . '</span>';

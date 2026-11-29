@@ -167,6 +167,7 @@ final class ActionImporter extends AbstractObjectImporter
                 'type' => (string) ($condition['type'] ?? ''),
                 'executionOrder' => (int) ($condition['executionOrder'] ?? 0),
                 'blocking' => (bool) ($condition['blocking'] ?? false),
+                'passWall' => (bool) ($condition['passWall'] ?? false),
                 'parameters' => $this->coerceParams($this->paramsOf($condition)),
             ];
         }
@@ -261,6 +262,7 @@ final class ActionImporter extends AbstractObjectImporter
             $condition->setConditionType($row['type']);
             $condition->setExecutionOrder($row['executionOrder']);
             $condition->setBlocking($row['blocking']);
+            $condition->setPassWall($row['passWall']);
             $condition->setParameters($row['parameters']);
             $condition->setAction($action);
             $action->addCondition($condition);
