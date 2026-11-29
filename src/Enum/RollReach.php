@@ -33,6 +33,10 @@ enum RollReach
         }
 
         $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
+        if ($weaponType === 'tir' && $actor->have_effect('position_allongee')) {
+            return 0;
+        }
+
         $malusPerCell = match ($weaponType) {
             'tir' => 1.5,
             'jet' => 2.0,

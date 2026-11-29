@@ -12,6 +12,7 @@ final class MessagePart implements \Stringable
         public readonly string $tooltip = '',
         public readonly string $icon = '',
         public readonly TextStyle $style = TextStyle::Plain,
+        public readonly string $iconStyle = '',
     ) {
     }
 

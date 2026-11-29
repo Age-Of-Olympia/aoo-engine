@@ -51,7 +51,7 @@ final class RuleMessageView
             $html = '<span' . $attributes . '>' . $html . '</span>';
         }
 
-        return $html . ($part->icon === '' ? '' : ' <span class="ra ' . $this->esc($part->icon) . '"></span>');
+        return $html . ($part->icon === '' ? '' : ' <span class="ra ' . $this->esc($part->icon) . '"' . $part->iconStyle . '></span>');
     }
 
     /** Outside an attribute, quotes stay as they are. */

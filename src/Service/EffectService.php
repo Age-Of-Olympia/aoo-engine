@@ -104,6 +104,16 @@ class EffectService
         return $effect ? $effect->getIcon() : self::FALLBACK_ICON;
     }
 
+    /** Inline icon styling for effects whose symbol has a fixed semantic color. */
+    public function getIconStyle(string $name): string
+    {
+        return match (strtolower($name)) {
+            'position_allongee' => ' style="color:green"',
+            'mouille' => ' style="color:blue"',
+            default => '',
+        };
+    }
+
     public function getLabel(string $name): string
     {
         $effect = $this->getEffectByName($name);
@@ -151,7 +161,12 @@ class EffectService
         $values = [
             'cible' => $receiverName,
             'acteur' => $actorName,
-            'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? ''),
+            'effet' => new MessagePart(
+                $this->getLabel($name),
+                $effect?->getDescription() ?? '',
+                $effect?->getIcon() ?? '',
+                iconStyle: $this->getIconStyle($name)
+            ),
             'intensite' => ($stackable ? '+' : 'x') . $value,
             'duree' => self::durationText($duration),
             'consequences' => $what === '' ? '' : ', ' . $what,
