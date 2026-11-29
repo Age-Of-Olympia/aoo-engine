@@ -373,20 +373,40 @@ $(document).ready(function(){
         var orange = 'rgba(235, 145, 20, 0.95)';
         var red = 'rgba(205, 40, 40, 0.9)';
         var events = [];
+        var redTiles = {};
+        (blockers || []).forEach(function(tile){
+            redTiles[tile[0] + ',' + tile[1]] = true;
+        });
         (characters || []).forEach(function(tile){
+            if(redTiles[tile[0] + ',' + tile[1]]){ return; }
             var center = tileCenter(tile);
             if(center){ events.push({point: projectOnLine(center), color: orange, label: '-2'}); }
         });
+        var markedObstacleTiles = {};
         (obstacles || []).forEach(function(tile){
             var center = tileCenter(tile);
-            if(center && passWall){ events.push({point: projectOnLine(center), color: red, label: '-5'}); }
+            var key = tile[0] + ',' + tile[1];
+            if(center && passWall && !markedObstacleTiles[key]){
+                events.push({point: projectOnLine(center), color: red, label: '-5'});
+                markedObstacleTiles[key] = true;
+            }
+        });
+        (blockers || []).forEach(function(tile){
+            var center = tileCenter(tile);
+            var key = tile[0] + ',' + tile[1];
+            if(center && !markedObstacleTiles[key]){
+                events.push({point: projectOnLine(center), color: red, label: '-5'});
+                markedObstacleTiles[key] = true;
+            }
         });
         if(blockerCenter){
-            events.push({point: projectOnLine(blockerCenter), color: red, label: ''});
-            var hitDistance = Math.hypot(blockerCenter.x - a.x, blockerCenter.y - a.y);
-            events = events.filter(function(event){
-                return Math.hypot(event.point.x - a.x, event.point.y - a.y) <= hitDistance;
+            var hasBlockerMarker = (blockers || []).some(function(tile){
+                return tile[0] === blocker[0] && tile[1] === blocker[1];
             });
+            var blockerKey = blocker[0] + ',' + blocker[1];
+            if(!hasBlockerMarker && !markedObstacleTiles[blockerKey]){
+                events.push({point: projectOnLine(blockerCenter), color: red, label: '-5'});
+            }
         }
         events.sort(function(left, right){
             var leftDistance = Math.hypot(left.point.x - a.x, left.point.y - a.y);
@@ -405,15 +425,8 @@ $(document).ready(function(){
         segment(cursor, b, currentColor);
         arrowHead(a, b, currentColor);
 
-        /* When the line is blocked, keep the existing marker on every
-           obstacle in the corridor. On a pass-wall shot, mark each obstacle
-           on the selected traversal and show its penalty above it. */
-        if(blockerCenter){
-            (blockers || []).forEach(function(tile){
-                var center = tileCenter(tile);
-                if(center){ point(projectOnLine(center), red, ''); }
-            });
-        }
+        /* Keep rendering characters and obstacle penalties along the full
+           corridor, including after a blocking obstacle. */
     };
 
     window.bindMapView = function(pageLoad, observed){

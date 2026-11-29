@@ -50,8 +50,6 @@ class DistancePureComputeCondition extends ComputePureCondition
 
     
     protected function getDistanceMalus(ActorInterface $actor): int {
-        $weaponType = $actor->emplacements->main1->data->subtype ?? null;
-
-        return DistanceComputeCondition::distanceMalusFor($this->distance, $weaponType);
+        return DistanceComputeCondition::distanceMalusForActor($this->distance, $actor);
     }
 }
