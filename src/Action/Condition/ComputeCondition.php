@@ -107,7 +107,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         if (in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
-            $result = $this->appendJumpDistanceResult($result, $actor, $target, $condition);
+            $result = $this->appendJumpDistanceResult($result, $actor, $target, $condition, $conditionObject);
         }
 
         return $result;
@@ -118,6 +118,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         ActorInterface $actor,
         ?ActorInterface $target,
         ActionCondition $condition,
+        ConditionObject $conditionObject,
     ): ConditionResult {
         if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated() || !$this->hasJumpInfluence($condition)) {
             return $result;
@@ -126,8 +127,18 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $rollTrait = intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2);
         $roll = (new CombatResolver($this->dice))->roll($rollTrait);
         $total = array_sum($roll);
-        $threshold = RollReach::triangular($this->distance + 1);
-        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . '.';
+        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $characterMalus = $conditionObject->getCharacterMalus();
+        $threshold = RollReach::triangular($this->distance + 1) + $conditionObject->getLineOfFireMalus();
+        $thresholdDetails = [];
+        if ($obstacleMalus > 0) {
+            $thresholdDetails[] = '+' . $obstacleMalus . ' obstacle' . ($obstacleMalus > 1 ? 's' : '');
+        }
+        if ($characterMalus > 0) {
+            $thresholdDetails[] = '+' . $characterMalus . ' personnage' . ($characterMalus > 1 ? 's' : '');
+        }
+        $thresholdDetail = $thresholdDetails !== [] ? ' (' . implode(', ', $thresholdDetails) . ')' : '';
+        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . $thresholdDetail . '.';
 
         if ($total < $threshold) {
             $damage = $threshold - $total;
@@ -237,7 +248,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
         $distanceMalus = $this->reach->malus($this->distance, $actor);
         $obstacleMalus = $conditionObject->getObstacleMalus();
-        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $obstacleMalus;
+        $characterMalus = $conditionObject->getCharacterMalus();
+        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $conditionObject->getLineOfFireMalus();
 
         $detail = new RollDetail(
             name: $actor->data->name,
@@ -247,6 +259,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             negativeEffect: $mods['neg'],
             distanceMalus: $distanceMalus,
             obstacleMalus: $obstacleMalus,
+            characterMalus: $characterMalus,
             total: $total,
             advantage: $actorRoll,
             isActor: true,

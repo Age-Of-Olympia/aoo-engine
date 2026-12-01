@@ -340,7 +340,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
             }
         }
 
-
         // Reincarnation weakens perception and action capacity with floors.
         foreach ($effectsList as $effect) {
             if ($effect->getName() !== 'reincarne') {
@@ -351,7 +350,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $this->caracs->a = max(2, $this->caracs->a - intdiv($intensity, 4));
             $this->caracs->p = max(4, $this->caracs->p - $intensity);
         }
-
 
         // turn caracs with bonus / malus
         $sql = '

@@ -341,6 +341,7 @@ class ActionExecutorService
     private function checkWithPreconditions(ConditionInterface $condition, ActionCondition $condEntity): ConditionResult
     {
         $this->conditionObject->setObstacleMalus(0);
+        $this->conditionObject->setCharacterMalus(0);
         $preconditions = $this->conditionPreconditionResolver->resolve($condEntity->getConditionType());
         if ($preconditions === []) {
             return $this->check($condition, $condEntity);
