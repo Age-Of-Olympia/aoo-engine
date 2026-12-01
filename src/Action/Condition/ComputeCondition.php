@@ -65,7 +65,7 @@ class ComputeCondition extends AbstractComputeCondition implements HasParameterS
         // roll_attack_mod — ex-dexterite/maladresse codées en dur).
         $mods = (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
         $distanceMalus = $this->getDistanceMalus($actor);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $obstacleMalus = $conditionObject->getLineOfFireMalus();
         $total = array_sum($actorRoll->roll) + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $obstacleMalus;
 
         $detail = new RollDetail(

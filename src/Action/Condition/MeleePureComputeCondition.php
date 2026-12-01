@@ -10,6 +10,6 @@ class MeleePureComputeCondition extends ComputePureCondition
     {
         $result = parent::check($actor, $target, $condition, $conditionObject);
 
-        return $this->appendJumpDistanceResult($result, $actor, $target, $condition);
+        return $this->appendJumpDistanceResult($result, $actor, $target, $condition, $conditionObject);
     }
 }

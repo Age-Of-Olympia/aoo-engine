@@ -14,7 +14,7 @@ class MeleeComputeCondition extends ComputeCondition implements DeclaresSimulati
     {
         $result = parent::check($actor, $target, $condition, $conditionObject);
 
-        return $this->appendJumpDistanceResult($result, $actor, $target, $condition);
+        return $this->appendJumpDistanceResult($result, $actor, $target, $condition, $conditionObject);
     }
 
     public static function targetDefenseValue(int $cc, int $agi): int

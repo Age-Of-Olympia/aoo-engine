@@ -26,7 +26,7 @@ class ComputePureCondition extends AbstractComputeCondition implements HasParame
         $tooltipOtherTxt = !empty($actorRollBonus) ? 'Bonus de compétence : ' . $actorRollBonus . ' ' : '';
         $actorTotal = array_sum($actorRoll->roll) + $bonus;
         $distanceMalus = $this->getDistanceMalus($actor);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $obstacleMalus = $conditionObject->getLineOfFireMalus();
         $distanceMalusTxt = ($distanceMalus) ? ' - '. $distanceMalus .' (Distance)' : '';
         $obstacleMalusTxt = ($obstacleMalus) ? ' - '. $obstacleMalus .' (Obstacle)' : '';
         $actorTotal = $actorTotal - $distanceMalus - $obstacleMalus;

@@ -73,6 +73,10 @@ $settingForms = [
             throw new \RuntimeException("Effet inconnu pour la mort : {$deathEffect}");
         }
         $settings->set(EffectService::SETTING_DEATH_EFFECT, $deathEffect);
+        $settings->set(
+            EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE,
+            isset($_POST[EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE]) ? '1' : '0'
+        );
 
         $seasonService->setCurrent($season);
         PlanService::forget();
@@ -215,6 +219,11 @@ ob_start();
                             <?= renderSelectOptions((new \App\Action\Schema\OptionCatalog())->effects(), $repairSettings->get(EffectService::SETTING_DEATH_EFFECT), 'Aucun') ?>
                         </select>
                     </div>
+                    <label class="d-flex align-items-center gap-1 mb-0">
+                        <input type="checkbox" name="<?= e(EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE) ?>" value="1"
+                            <?= $repairSettings->get(EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE, '0') === '1' ? 'checked' : '' ?> />
+                        Dégressif
+                    </label>
                     <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
                 </div>
                 <small class="form-text text-muted">
@@ -222,7 +231,8 @@ ob_start();
                     pages Cartes). Le plan principal est celui de la carte du monde ; les personnages
                     morts sont envoyés sur le plan des morts. Un plan référencé ici ne peut pas être supprimé.
                     L'effet reçu à la mort ne touche que les personnages des joueurs : intensité et durée
-                    (en tours) valent le rang du personnage avant sa mort.
+                    (en tours) valent le rang du personnage avant sa mort. « Dégressif » réduit son intensité
+                    de 1 à chaque tour.
                 </small>
             </form>
         </div>

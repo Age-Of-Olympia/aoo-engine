@@ -290,7 +290,9 @@ class TurnProcessingService
         // zéro et l'effet expire. Le blocage PRIME sur la régénération.
         if (in_array($k, ['pv', 'pm'], true)) {
             foreach ($player->effectService->turnEffects($carried, 'block_recovery', $k) as $blocker) {
-                $player->end_effect($blocker->getName());
+                if ($blocker->getBlockRecovery() !== 'all') {
+                    $player->end_effect($blocker->getName());
+                }
 
                 // Le pv historique avait une espace après le + ('+ 0').
                 $plus = $k === 'pv' ? '+ 0' : '+0';
