@@ -115,8 +115,9 @@ class Effect
 
     /**
      * Carac dont la récupération est bloquée au nouveau tour ('pv' pour
-     * le poison, 'pm' pour le poison magique) — l'effet expire en
-     * bloquant. '' = aucun blocage.
+     * le poison, 'pm' pour le poison magique, 'all' pour les deux) —
+     * les blocages simples expirent au déclenchement ; 'all' reste actif
+     * jusqu'à l'expiration normale de l'effet. '' = aucun blocage.
      */
     #[ORM\Column(type: "string", length: 4, options: ["default" => ""], name: "block_recovery")]
     private string $blockRecovery = '';
@@ -409,7 +410,7 @@ class Effect
 
     public function setBlockRecovery(string $carac): void
     {
-        $this->blockRecovery = in_array($carac, ['pv', 'pm'], true) ? $carac : '';
+        $this->blockRecovery = in_array($carac, ['pv', 'pm', 'all'], true) ? $carac : '';
     }
 
     public function isTurnRegen(): bool

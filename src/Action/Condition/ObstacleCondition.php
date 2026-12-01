@@ -75,7 +75,9 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
 
         $passWall = $condition->canPassWalls();
         $report = (new BuildingService())->lineOfFireReport($from, $to, $target->getId(), $passWall);
-        $conditionObject->setObstacleMalus($report['characterMalus'] + $report['obstacleMalus']);
+        $conditionObject
+            ->setCharacterMalus($report['characterMalus'])
+            ->setObstacleMalus($report['obstacleMalus']);
 
         if ($report['blocker'] === null) {
             $messages = ($report['characters'] !== [] || $report['obstacles'] !== [])

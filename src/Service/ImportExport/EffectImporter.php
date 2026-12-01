@@ -90,8 +90,10 @@ final class EffectImporter extends AbstractObjectImporter
             }
         }
         $effect->setCaracMods($mods);
-        $effect->setRollAttackMod(max(-1, min(1, (int) ($plan['rollAttackMod'] ?? 0))));
-        $effect->setRollDefenseMod(max(-1, min(1, (int) ($plan['rollDefenseMod'] ?? 0))));
+        // Réincarné alone scales its attack and defense penalties by 2 × intensity.
+        $rollModLimit = $name === 'reincarne' ? 2 : 1;
+        $effect->setRollAttackMod(max(-$rollModLimit, min($rollModLimit, (int) ($plan['rollAttackMod'] ?? 0))));
+        $effect->setRollDefenseMod(max(-$rollModLimit, min($rollModLimit, (int) ($plan['rollDefenseMod'] ?? 0))));
         $effect->setDamageDealtMod(max(-1, min(1, (int) ($plan['damageDealtMod'] ?? 0))));
         $effect->setDamageTakenMod(max(-1, min(1, (int) ($plan['damageTakenMod'] ?? 0))));
         $effect->setPushAttackMod(max(-1, min(1, (int) ($plan['pushAttackMod'] ?? 0))));

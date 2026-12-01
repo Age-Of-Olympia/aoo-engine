@@ -45,7 +45,7 @@ final class SimulatedEffectService
         return isset($this->effects[$name]);
     }
 
-    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable): void
+    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void
     {
     }
 

@@ -72,7 +72,8 @@ abstract class AbstractComputeCondition extends BaseCondition
         ConditionResult $result,
         ActorInterface $actor,
         ?ActorInterface $target,
-        ActionCondition $condition
+        ActionCondition $condition,
+        ConditionObject $conditionObject
     ): ConditionResult {
         if ($target === null || !$this->hasJumpInfluence($condition) || !($actor instanceof \Classes\Player)) {
             return $result;
@@ -81,8 +82,18 @@ abstract class AbstractComputeCondition extends BaseCondition
         $rollTrait = (int) floor(((int) $actor->caracs->cc + (int) $actor->caracs->agi) / 2);
         $roll = (new CombatResolver($this->dice))->roll($rollTrait);
         $total = array_sum($roll);
-        $threshold = self::triangularNumber($this->distance + 1);
-        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . '.';
+        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $characterMalus = $conditionObject->getCharacterMalus();
+        $threshold = self::triangularNumber($this->distance + 1) + $obstacleMalus + $characterMalus;
+        $thresholdDetails = [];
+        if ($obstacleMalus > 0) {
+            $thresholdDetails[] = '+' . $obstacleMalus . ' obstacle' . ($obstacleMalus > 1 ? 's' : '');
+        }
+        if ($characterMalus > 0) {
+            $thresholdDetails[] = '+' . $characterMalus . ' personnages';
+        }
+        $thresholdDetail = $thresholdDetails !== [] ? ' (' . implode(', ', $thresholdDetails) . ')' : '';
+        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . $thresholdDetail . '.';
 
         if ($total < $threshold) {
             $damage = $threshold - $total;

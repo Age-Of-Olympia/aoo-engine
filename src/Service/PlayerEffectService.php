@@ -55,7 +55,10 @@ class PlayerEffectService
     public function consumeOneTurnByPlayerId(int $playerId): void
     {
         (new Db())->exe(
-            'UPDATE players_effects SET endTime = endTime - 1 WHERE player_id = ? AND endTime >= 1',
+            'UPDATE players_effects
+                SET endTime = endTime - 1,
+                    value = CASE WHEN degressive = 1 THEN GREATEST(COALESCE(value, 0) - 1, 0) ELSE value END
+              WHERE player_id = ? AND endTime >= 1',
             [$playerId]
         );
     }
@@ -128,7 +131,7 @@ class PlayerEffectService
         return !empty($results);
     }
 
-    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable): void
+    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void
     {
         $repo = $this->entityManager->getRepository(PlayerEffect::class);
 
@@ -139,6 +142,7 @@ class PlayerEffectService
         ]);
 
         if ($existingEffect) {
+            $existingEffect->setDegressive($degressive);
             if ($stackable) {
                 $existingEffect->setValue($existingEffect->getValue() + $value);
                 // Certains effets empilables rafraîchissent aussi leur durée
@@ -162,6 +166,7 @@ class PlayerEffectService
             $newEffect->setName($name);
             $newEffect->setEndTime($endTime);
             $newEffect->setValue($value);
+            $newEffect->setDegressive($degressive);
 
             $this->entityManager->persist($newEffect);
         }
