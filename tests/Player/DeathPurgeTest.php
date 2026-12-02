@@ -24,7 +24,7 @@ class DeathPurgeTest extends LegacyPlayerFixtureTestCase
         $player->get_caracs();
         $this->assertSame(
             $wakeUpPv,
-            (int) $player->caracs->pv,
+            $player->getRemaining('pv'),
             'death weakens the character that wakes up with R PV'
         );
     }
