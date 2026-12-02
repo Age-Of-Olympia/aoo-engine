@@ -2087,7 +2087,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $db->exe('DELETE FROM players_effects WHERE player_id = ?', $this->id);
         $db->exe('DELETE FROM players_bonus WHERE player_id = ?', $this->id);
 
-        // Wake with PV = R and PM = RM, clamped to zero.
+        // Wake with PV = R and PM = RM, even when either exceeds its base pool.
         $this->get_caracs();
         foreach (['pv' => 'r', 'pm' => 'rm'] as $pool => $recovery) {
             $maximum = max(0, (int) $this->caracs->$pool);
