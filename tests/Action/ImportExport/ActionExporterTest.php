@@ -64,8 +64,8 @@ class ActionExporterTest extends TestCase
 
         $this->assertSame(
             [
-                ['type' => 'RequiresTraitValue', 'executionOrder' => 0, 'blocking' => true, 'parameters' => ['f' => 3]],
-                ['type' => 'Plan', 'executionOrder' => 1, 'blocking' => false, 'parameters' => null],
+                ['type' => 'RequiresTraitValue', 'executionOrder' => 0, 'blocking' => true, 'passWall' => false, 'parameters' => ['f' => 3]],
+                ['type' => 'Plan', 'executionOrder' => 1, 'blocking' => false, 'passWall' => false, 'parameters' => null],
             ],
             $payload['conditions']
         );

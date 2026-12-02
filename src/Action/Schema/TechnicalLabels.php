@@ -74,6 +74,7 @@ final class TechnicalLabels
         'onlylog' => 'Journal seulement',
         'placelayer' => 'Poser une route',
         'placestructure' => 'Poser une structure',
+        'purge' => 'Réduire les effets',
         'player' => 'Modifier une caractéristique',
         'refreshscreen' => 'Rafraîchir l\'écran',
         'removeaction' => 'Retirer une action',
