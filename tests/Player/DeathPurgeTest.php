@@ -15,15 +15,17 @@ class DeathPurgeTest extends LegacyPlayerFixtureTestCase
     public function testAWoundWithoutEffectsIsHealedByDeath(): void
     {
         $player = $this->createRealPlayer('GmBlesse');
+        $player->get_caracs();
+        $wakeUpPv = (int) $player->caracs->r;
         $player->putBonus(['pv' => -5]);
 
         $player->death(1);
 
         $player->get_caracs();
         $this->assertSame(
-            (int) $player->caracs->r,
+            $wakeUpPv,
             (int) $player->caracs->pv,
-            'death heals the wound and restores PV to the wake-up value'
+            'death weakens the character that wakes up with R PV'
         );
     }
 

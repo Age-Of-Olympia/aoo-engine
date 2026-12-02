@@ -2061,10 +2061,10 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $this->get_caracs();
         foreach (['pv' => 'r', 'pm' => 'rm'] as $pool => $recovery) {
             $maximum = max(0, (int) $this->caracs->$pool);
-            $remaining = min($maximum, max(0, (int) $this->caracs->$recovery));
+            $remaining = max(0, (int) $this->caracs->$recovery);
             $bonus = $remaining - $maximum;
 
-            if ($bonus < 0) {
+            if ($bonus !== 0) {
                 $db->exe(
                     'INSERT INTO players_bonus (player_id, name, n) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE n = VALUES(n)',
