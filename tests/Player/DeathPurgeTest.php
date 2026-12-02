@@ -19,10 +19,12 @@ class DeathPurgeTest extends LegacyPlayerFixtureTestCase
 
         $player->death(1);
 
-        $this->assertSame(0, (int) $this->link->fetchOne(
-            'SELECT COUNT(*) FROM players_bonus WHERE player_id = ?',
-            [(int) $player->id]
-        ));
+        $player->get_caracs();
+        $this->assertSame(
+            (int) $player->caracs->r,
+            (int) $player->caracs->pv,
+            'death heals the wound and restores PV to the wake-up value'
+        );
     }
 
     /** What the roll leaves behind stays with the dead character: never shelved, as a broken chest's is. */
