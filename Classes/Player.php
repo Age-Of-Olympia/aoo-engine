@@ -2087,14 +2087,14 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $db->exe('DELETE FROM players_effects WHERE player_id = ?', $this->id);
         $db->exe('DELETE FROM players_bonus WHERE player_id = ?', $this->id);
 
-        // Wake with PV = R and PM = RM, capped at each pool's maximum.
+        // Wake with PV = R and PM = RM, clamped to zero.
         $this->get_caracs();
         foreach (['pv' => 'r', 'pm' => 'rm'] as $pool => $recovery) {
             $maximum = max(0, (int) $this->caracs->$pool);
-            $remaining = min($maximum, max(0, (int) $this->caracs->$recovery));
+            $remaining = max(0, (int) $this->caracs->$recovery);
             $bonus = $remaining - $maximum;
 
-            if ($bonus < 0) {
+            if ($bonus !== 0) {
                 $db->exe(
                     'INSERT INTO players_bonus (player_id, name, n) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE n = VALUES(n)',
