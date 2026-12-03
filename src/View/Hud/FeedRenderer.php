@@ -8,7 +8,7 @@ use Classes\Player;
 use Classes\Str;
 
 /**
- * Rendu des flux du panneau latéral du HUD (option newHud).
+ * Rendu des flux du panneau latéral du HUD.
  *
  * Lecture seule, aucune nouvelle donnée — le flux « Général »
  * réutilise les messages du jour (players_logs, type mdj) et le flux

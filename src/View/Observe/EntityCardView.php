@@ -129,9 +129,8 @@ final class EntityCardView
             . EntityParts::statusHtml($profile)
             . self::familyStatusHtml($player, $target, (string) $coords->plan, (int) $x, (int) $y);
 
-        // Équipement porté — alvéoles de la vue de sélection du HUD
-        // papier (écrans larges) ; l'habillage hérité garde sa carte.
-        $equipStrip = Ui::usesPaperTheme() && $profile->detailed ? \App\View\EquipmentSlotsView::render($target->id) : '';
+        // Équipement porté — alvéoles de la vue de sélection du HUD (pas en old-school).
+        $equipStrip = Ui::theme() !== 'oldschool' && $profile->detailed ? \App\View\EquipmentSlotsView::render($target->id) : '';
 
         return [$card, $equipStrip];
     }

@@ -13,7 +13,7 @@ describe('HUD design screenshots', () => {
     /* ---- Mobile 390x844 (iPhone 12-ish) ---- */
     cy.viewport(390, 844);
     cy.login('Cradek', 'test');
-    cy.visit('index.php?hud=1');
+    cy.visit('index.php');
     cy.get('#hud', { timeout: 15000 }).should('exist');
     cy.wait(1500);
     cy.screenshot('mobile-01-initial', { capture: 'viewport' });
@@ -56,7 +56,7 @@ describe('HUD design screenshots', () => {
 
     /* ---- Desktop 1440x900 ---- */
     cy.viewport(1440, 900);
-    cy.visit('index.php?hud=1');
+    cy.visit('index.php');
     cy.get('#hud', { timeout: 15000 }).should('exist');
     cy.wait(1500);
     cy.screenshot('desktop-00-idle', { capture: 'viewport' });
@@ -85,7 +85,7 @@ describe('HUD panels audit', () => {
   it('opens each panel', () => {
     cy.viewport(1440, 900);
     cy.login('Cradek', 'test');
-    cy.visit('index.php?hud=1');
+    cy.visit('index.php');
     cy.get('#hud', { timeout: 15000 }).should('exist');
     cy.wait(1200);
 
@@ -115,7 +115,7 @@ describe('HUD panels audit', () => {
   });
 });
 
-/* Audit des pages autonomes (thème paper-app) */
+/* Audit des pages autonomes (thème papier) */
 describe('Standalone pages audit', () => {
   it('captures each page', () => {
     cy.viewport(1440, 900);

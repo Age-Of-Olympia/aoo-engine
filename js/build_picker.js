@@ -103,8 +103,8 @@ $(document).ready(function(){
     }
 
     var $banner = $(
-        '<div id="build-picker-banner" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);' +
-        'z-index:100000;background:#f4e9d4;border:2px solid #810303;border-radius:6px;padding:10px 16px;' +
+        '<div id="build-picker-banner" class="tx-banner" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);' +
+        'z-index:100000;border-radius:6px;padding:10px 16px;' +
         'font-weight:bold;box-shadow:0 2px 10px rgba(0,0,0,0.4);">' +
         '<span class="ra ra-tower"></span> Construire ' + pending.name +
         ' : cliquez une case libre adjacente' +

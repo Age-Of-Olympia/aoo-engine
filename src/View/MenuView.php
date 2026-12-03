@@ -27,7 +27,7 @@ class MenuView
                 $hasCompleted = $sessionManager->hasCompletedBefore($_SESSION['playerId']);
 
                 if (!$hasCompleted) {
-                    echo '<a href="#" id="tutorial-start-btn" title="Tutoriel"><button style="background: #4CAF50;"><span class="ra ra-compass"></span>&nbsp;Tutoriel</button></a>';
+                    echo '<a href="#" id="tutorial-start-btn" title="Tutoriel"><button class="tx-btn-green"><span class="ra ra-compass"></span>&nbsp;Tutoriel</button></a>';
                 }
             }
 

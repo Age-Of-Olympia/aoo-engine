@@ -363,10 +363,10 @@ class TutorialUI {
     }
 
     /**
-     * Adaptation au nouveau HUD (option newHud), transition Phase 1.
+     * Adaptation des sélecteurs de steps au HUD.
      *
-     * Les sélecteurs des steps sont seedés en base pour le layout
-     * hérité ; quand la grille #hud est présente, certains éléments ont
+     * Les sélecteurs des steps sont seedés en base avec les anciens
+     * identifiants ; quand la grille #hud est présente, certains éléments ont
      * un équivalent mieux placé (les compteurs A/MVT vivent en
      * pastilles permanentes dans la barre de statut — plus besoin
      * d'ouvrir le panneau de caracs, l'auto-ouverture de
@@ -375,8 +375,7 @@ class TutorialUI {
      *
      * Mutation en place : toutes les consommations aval (tooltip,
      * highlighter, validation, interactions) voient les sélecteurs
-     * traduits. La vraie migration des sélecteurs en base se fera
-     * quand le HUD deviendra le layout par défaut.
+     * traduits. Sans #hud (pages autonomes), rien n'est modifié.
      */
     adaptStepForHud(stepData) {
         if (!stepData || !document.getElementById('hud')) {
@@ -855,7 +854,7 @@ class TutorialUI {
 
                     // Track click for UI interaction validation
                     if (validationType === 'ui_interaction') {
-                        /* Navigation link. Legacy layout: intercept, validate,
+                        /* Navigation link. Full page (no HUD): intercept, validate,
                          * THEN navigate (the page unload would race the
                          * validation POST). HUD: the panel router turns the
                          * link into a sliding panel — no unload, so the click
@@ -926,7 +925,7 @@ class TutorialUI {
     trackElementClick(selector, targetElement, stepData) {
 
         // Check if this is a navigation link - if so, we need to wait for validation
-        // (legacy layout only: in the HUD the router opens links as sliding
+        // (full pages only: in the HUD the router opens links as sliding
         // panels — nothing unloads, the plain notify path below suffices)
         const $link = $(targetElement).closest('a[href]');
         const isNavigationLink = $link.length > 0 && $link.attr('href') && !$link.attr('href').startsWith('#')
@@ -1681,16 +1680,16 @@ class TutorialUI {
                     <p style="margin-bottom: 20px;">Vous rejouez le tutoriel.</p>
 
                     <div style="text-align: left; margin: 20px 0;">
-                        <div style="background: rgba(76, 175, 80, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #4CAF50;">
-                            <strong style="color: #4CAF50;">✓ Continuer le tutoriel</strong>
-                            <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
+                        <div class="tx-choice tx-choice-ok">
+                            <strong class="tx-green">✓ Continuer le tutoriel</strong>
+                            <p class="tx-choice-note">
                                 Continuez l'entraînement
                             </p>
                         </div>
 
-                        <div style="background: rgba(244, 67, 54, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #f44336;">
-                            <strong style="color: #f44336;">⊗ Retour au jeu</strong>
-                            <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
+                        <div class="tx-choice tx-choice-ko">
+                            <strong class="tx-red">⊗ Retour au jeu</strong>
+                            <p class="tx-choice-note">
                                 Quittez le tutoriel et retournez au jeu
                             </p>
                         </div>
@@ -1715,17 +1714,17 @@ class TutorialUI {
                     <p style="margin-bottom: 20px;">Vous n'avez pas encore terminé le tutoriel.</p>
 
                     <div style="text-align: left; margin: 20px 0;">
-                        <div style="background: rgba(76, 175, 80, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #4CAF50;">
-                            <strong style="color: #4CAF50;">✓ Continuer le tutoriel (recommandé)</strong>
-                            <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
-                                Vous pouvez gagner jusqu'à <strong style="color: #4CAF50;">${totalXP} XP/PI</strong> en terminant toutes les étapes
+                        <div class="tx-choice tx-choice-ok">
+                            <strong class="tx-green">✓ Continuer le tutoriel (recommandé)</strong>
+                            <p class="tx-choice-note">
+                                Vous pouvez gagner jusqu'à <strong class="tx-green">${totalXP} XP/PI</strong> en terminant toutes les étapes
                             </p>
                         </div>
 
-                        <div style="background: rgba(244, 67, 54, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #f44336;">
-                            <strong style="color: #f44336;">⊗ Passer le tutoriel</strong>
-                            <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
-                                Vous ne recevrez que <strong style="color: #f44336;">${skipXP} XP/PI</strong> au lieu de ${totalXP} XP/PI
+                        <div class="tx-choice tx-choice-ko">
+                            <strong class="tx-red">⊗ Passer le tutoriel</strong>
+                            <p class="tx-choice-note">
+                                Vous ne recevrez que <strong class="tx-red">${skipXP} XP/PI</strong> au lieu de ${totalXP} XP/PI
                             </p>
                         </div>
                     </div>

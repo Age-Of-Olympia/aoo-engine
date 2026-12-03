@@ -72,8 +72,7 @@ describe('lot 1 feedback fixes', () => {
         cy.viewport(1440, 900);
         /* Thyrias : seul perso sans isAdmin dans la base de dev */
         cy.login('Thyrias', 'test');
-        /* pas d'option newHud : forçage par paramètre */
-        cy.visit('index.php?hud=1');
+        cy.visit('index.php');
         cy.get('#hud', { timeout: 10000 }).should('exist');
         cy.wait(1000);
         cy.get('#hud-feed-full').click({ force: true });

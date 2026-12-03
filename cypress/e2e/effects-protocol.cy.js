@@ -58,8 +58,8 @@ describe('effects protocol', () => {
         // B's own caracs sheet (load_upgrades.php renders the bearer's)
         cy.login(String(B), 'test');
         cy.request('load_upgrades.php').its('body').then((b) => {
-            report('2 B sheet shows fire icon on F (blue)', /style="color:blue" title="feu"/.test(b), 'blue feu icon');
-            report('2 B sheet shows fire icon on E (red)', /style="color:red" title="feu"/.test(b), 'red feu icon');
+            report('2 B sheet shows fire icon on F (blue)', /tx-buff" title="feu"/.test(b), 'blue feu icon');
+            report('2 B sheet shows fire icon on E (red)', /tx-debuff" title="feu"/.test(b), 'red feu icon');
         });
         loginA();
         act('-24,25', 'zz_prot_test').then((t) => report('3 self message', /E2eAttaquant/.test(t) && /protection/.test(t), t.slice(0, 120)));

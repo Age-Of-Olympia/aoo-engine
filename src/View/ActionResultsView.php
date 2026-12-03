@@ -69,16 +69,16 @@ class ActionResultsView
     {
         if ($this->actionResults->isSuccess()) {
             if ($this->everyOutcomeRefused()) {
-                return '<div style="color: red;">Echec !</div>';
+                return '<div class="tx-fail">Echec !</div>';
             }
 
-            return '<div style="color: #66ccff;">Réussite !</div>';
+            return '<div class="tx-success">Réussite !</div>';
         }
         if ($this->actionResults->isBlocked()) {
-            return '<div class="action-blocked" style="color: orange;">Action Impossible.</div>';
+            return '<div class="action-blocked tx-blocked">Action Impossible.</div>';
         }
 
-        return '<div style="color: red;">Echec !</div>';
+        return '<div class="tx-fail">Echec !</div>';
     }
 
     /**

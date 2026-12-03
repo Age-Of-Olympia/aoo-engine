@@ -11,7 +11,7 @@
   z-index: 10010;
 }
 .modal {
-  background: #fff;
+  background: var(--modal-bg);
   padding: 20px;
   border-radius: 6px;
 }

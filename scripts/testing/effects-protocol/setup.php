@@ -37,7 +37,6 @@ $mk = function (string $name, int $coordsId) use ($c, $hash): int {
     (new \App\Service\AccountService())->setPassword($id, $hash);
     $c->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$coordsId, $id]);
     (new \App\Service\Map\EntityCellService($c))->syncCells($id);
-    $c->executeStatement("INSERT IGNORE INTO players_options (player_id, name) VALUES (?, 'newHud')", [$id]);
     return $id;
 };
 $a = $mk('E2eAttaquant', 108005);   // olympia -24,25

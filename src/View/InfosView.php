@@ -53,7 +53,7 @@ class InfosView
         if ($player->id == $_SESSION['originalPlayerId']) {
             $_SESSION['nonewturn'] = false;
         } else if (isset($_SESSION['nonewturn']) && $_SESSION['nonewturn']) {
-            $adminInfos = ' <a href="#" onclick="navigator.clipboard.writeText(\'session open ' . $player->id . ' -reactive\');" style="color: #e50000;" title="Nouveau Tour Désactivé (click to copy command)">⌀</a>';
+            $adminInfos = ' <a href="#" onclick="navigator.clipboard.writeText(\'session open ' . $player->id . ' -reactive\');" class="tx-danger" title="Nouveau Tour Désactivé (click to copy command)">⌀</a>';
         }
 
         echo '

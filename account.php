@@ -69,12 +69,19 @@ $nextTurnWindow = AccountView::nextTurnWindow($player);
  * avec le rendu en panneau du HUD (load_account.php). Elle sert ici à
  * la fois d'affichage ET de liste blanche du handler POST ci-dessous —
  * une copie locale qui dérive rend donc des options intogglables.
- * C'est exactement ce qui est arrivé à newHud et hideBoardCoords. */
+ * C'est exactement ce qui est arrivé à hideBoardCoords. */
 $options = AccountView::buildOptions($player);
 
 define('OPTIONS', $options);
 
 
+
+/* Theme choice: stored as oldSchoolTheme / darkMode on the real player
+   (Ui::saveTheme resolves it, also during the tutorial). */
+if(isset($_POST['theme'])){
+
+    exit(Ui::saveTheme((string) $_POST['theme']) ? 'ok' : 'error theme');
+}
 
 if(!empty($_POST['option'])){
 
@@ -144,6 +151,7 @@ echo '
 <table border="1" align="center" class="marbre">';
 
 echo '<tr><th colspan="2" align="center">Options du Profil</th></tr>';
+echo AccountView::renderThemeChoice();
 
 
 $checked = array();
@@ -294,7 +302,7 @@ echo '
     window.alreadyChanged = <?php if($player->have_option('alreadyChanged')) echo 1; else echo 0; ?>;
     window.oldName = "<?php echo $player->data->name ?>";
 </script>
-<script src="js/account.js?v=20260715"></script>
+<script src="js/account.js?v=20261201c"></script>
 
 
 <?php

@@ -84,12 +84,12 @@ final class UpgradesView
 
             if (!empty($player->debuffs->$k)) {
 
-                $debuff = ' <span class="ra ' . $player->effectService->getIcon($player->debuffs->$k) . '" style="color:red" title="' . htmlspecialchars((string) $player->debuffs->$k, ENT_QUOTES) . '"></span>';
+                $debuff = ' <span class="ra ' . $player->effectService->getIcon($player->debuffs->$k) . ' tx-debuff" title="' . htmlspecialchars((string) $player->debuffs->$k, ENT_QUOTES) . '"></span>';
             }
 
             if (!empty($player->buffs->$k)) {
 
-                $debuff .= ' <span class="ra ' . $player->effectService->getIcon($player->buffs->$k) . '" style="color:blue" title="' . htmlspecialchars((string) $player->buffs->$k, ENT_QUOTES) . '"></span>';
+                $debuff .= ' <span class="ra ' . $player->effectService->getIcon($player->buffs->$k) . ' tx-buff" title="' . htmlspecialchars((string) $player->buffs->$k, ENT_QUOTES) . '"></span>';
             }
 
             if ($reassign) {

@@ -8,7 +8,7 @@ use Classes\Player;
 use Classes\Ui;
 
 /**
- * Orchestrateur du nouveau HUD (option newHud).
+ * Orchestrateur du HUD.
  *
  * Émet la grille CSS (css/hud.css) et y place les vues EXISTANTES sans
  * les modifier : MenuView devient le rail gauche par pur CSS, et la
@@ -21,19 +21,18 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261117a';
+    public const VERSION = '20261203b';
 
     public static function render(Player $player): void
     {
         echo '<link rel="stylesheet" href="css/hud.min.css?v=' . self::VERSION . '" />';
 
-        /* Papier filigrané « aootest » hors prod (même mécanisme que le
-         * fond hérité, cf. aoo_app_background) : seule l'image change,
-         * cadrage et calques du CSS conservés. Appliqué aussi au damier,
-         * la feuille la plus visible de l'écran. */
+        /* Papier filigrané « aootest » hors prod (cf. aoo_paper_background) : seule la texture (--paper-tex, css/theme.css)
+         * change, cadrage et calques du CSS conservés. */
         $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
         if ($paperBg !== '/img/ui/paper/paper.jpg') {
-            echo '<style>body:has(#hud),#hud #game-map{background-image:url(\'' . $paperBg . '\')}</style>';
+            echo '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
+                . 'body.theme-dark{--paper-tex:url(\'' . Ui::darkPaperVariant($paperBg) . '\')}</style>';
         }
 
         echo '<div id="hud">';

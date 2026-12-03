@@ -18,6 +18,8 @@ class Ui{
          * return header and extra files timestamped
          */
 
+        $theme = self::theme();
+
         ob_start();
 
         echo '
@@ -38,29 +40,24 @@ class Ui{
                 <script src="js/main.js?v=20261027"></script>
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
-                <link href="css/main.min.css?v=20261021" rel="stylesheet">
+                <link href="css/theme.css?v=20261201c" rel="stylesheet">
+                <link href="css/main.min.css?v=20261203b" rel="stylesheet">
+                <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
+                <link href="css/content-colors.css?v=20261201c" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
 
-        // Environment-specific body background: test/experimental get a distinct
-        // image so it's obvious you're not on prod. Emitted only when it differs
-        // from the default, so prod's markup is unchanged. Placed after
-        // main.min.css so it overrides the body background-image there.
-        $appBg = function_exists('aoo_app_background') ? aoo_app_background() : '/img/ui/bg/bg.jpeg';
-        if ($appBg !== '/img/ui/bg/bg.jpeg') {
-            echo '<style>body{background-image:url(\'' . $appBg . '\')}</style>';
-        }
-
-        /* Thème papier & encre des pages autonomes : chargé UNIQUEMENT
-         * quand le joueur (réel, pas le personnage de tutoriel) a
-         * l'option newHud — l'habillage hérité ne change pas d'un
-         * pixel pour les autres. have_option est mémoïsé, le test est
-         * gratuit. Filigrane « aootest » hors prod, comme le HUD. */
-        if (self::usesPaperTheme()) {
-            echo '<link href="css/paper-app.css?v=20260927a" rel="stylesheet">';
-
+        if ($theme === 'oldschool') {
+            // Non-prod envs get a distinct body background (after the skin so it wins).
+            $appBg = function_exists('aoo_app_background') ? aoo_app_background() : '/img/ui/bg/bg.jpeg';
+            if ($appBg !== '/img/ui/bg/bg.jpeg') {
+                echo '<style>body{background-image:url(\'' . $appBg . '\')}</style>';
+            }
+        } else {
+            // Non-prod envs get a watermarked paper texture.
             $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
             if ($paperBg !== '/img/ui/paper/paper.jpg') {
-                echo '<style>body{background-image:url(\'' . $paperBg . '\')}</style>';
+                echo '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
+                    . 'body.theme-dark{--paper-tex:url(\'' . self::darkPaperVariant($paperBg) . '\')}</style>';
             }
         }
 
@@ -71,10 +68,10 @@ class Ui{
         }
 
         // Tutorial System (feature-flagged for specific players)
-        $tutorialVersion = '20261109b';
+        $tutorialVersion = '20261201b';
         echo '
                 <!-- Modal System -->
-                <link href="css/modal.css?v=20260715" rel="stylesheet">
+                <link href="css/modal.css?v=20261201b" rel="stylesheet">
                 <script src="js/modal.js?v=20261017"></script>
 
                 <!-- Tutorial System -->
@@ -92,7 +89,7 @@ class Ui{
         ';
 
         echo '    </head>
-            <body>
+            <body' . ($theme === 'oldschool' ? ' class="theme-oldschool"' : ($theme === 'dark' ? ' class="theme-dark"' : '')) . '>
                 ';
 
         // Pre-dim placeholder so the page paints with the spotlight
@@ -174,27 +171,82 @@ class Ui{
     }
 
     /**
-     * Le joueur courant voit-il le thème papier (option newHud) ?
-     *
-     * Lue sur le joueur RÉEL — pendant le tutoriel, le personnage
-     * temporaire n'a pas d'options mais l'interface choisie par le
-     * joueur doit rester la même (même logique qu'index.php).
+     * Dark twin of a (watermarked) paper texture, e.g. paper_test.jpg ->
+     * paper-dark_test.jpg; falls back to the plain dark paper when the
+     * variant is not on disk (see scripts/tools/make-dark-paper.php).
      */
-    public static function usesPaperTheme(): bool
+    public static function darkPaperVariant(string $paperBg): string
     {
-        /* Surface publique (inscription, connexion, reset) : papier
-         * pour tout le monde — l'accueil l'est déjà. */
+        $default = '/img/ui/paper/paper-dark.jpg';
+        $variant = preg_replace('#/paper(_[a-z0-9]+)?\.jpg$#', '/paper-dark$1.jpg', $paperBg);
+        if ($variant === null || $variant === $paperBg) {
+            return $default;
+        }
+        $docroot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+
+        return ($docroot !== '' && is_file($docroot . $variant)) ? $variant : $default;
+    }
+
+    private static ?string $themeCache = null;
+
+    /** Pure precedence rule: old-school wins over dark; none means light. */
+    public static function themeFromOptions(bool $oldSchool, bool $dark): string
+    {
+        return $oldSchool ? 'oldschool' : ($dark ? 'dark' : 'light');
+    }
+
+    /** Theme of the current player: 'oldschool' | 'light' | 'dark' (memoised per request). */
+    public static function theme(): string
+    {
+        if (self::$themeCache !== null) {
+            return self::$themeCache;
+        }
+
+        $player = self::themePlayer();
+        $theme = $player === null
+            ? 'light'
+            : self::themeFromOptions((bool) $player->have_option('oldSchoolTheme'), (bool) $player->have_option('darkMode'));
+
+        return self::$themeCache = $theme;
+    }
+
+    /** Persist a theme choice on the real player; false on unknown value or no player. */
+    public static function saveTheme(string $theme): bool
+    {
+        $player = self::themePlayer();
+        if ($player === null || !in_array($theme, ['oldschool', 'light', 'dark'], true)) {
+            return false;
+        }
+
+        $player->end_option('oldSchoolTheme');
+        $player->end_option('darkMode');
+        if ($theme === 'oldschool') {
+            $player->add_option('oldSchoolTheme');
+        } elseif ($theme === 'dark') {
+            $player->add_option('darkMode');
+        }
+        self::$themeCache = $theme;
+
+        return true;
+    }
+
+    /**
+     * The real player for option lookups (not the tutorial character),
+     * or null when logged out or unresolvable.
+     */
+    private static function themePlayer(): ?\Classes\Player
+    {
         if (empty($_SESSION['playerId'])) {
-            return true;
+            return null;
         }
 
         try {
             $mainPlayerId = \App\Tutorial\TutorialHelper::getMainPlayerId();
             $optionPlayerId = $mainPlayerId > 0 ? $mainPlayerId : (int) $_SESSION['playerId'];
 
-            return (bool) \App\Factory\PlayerFactory::legacy($optionPlayerId)->have_option('newHud');
+            return \App\Factory\PlayerFactory::legacy($optionPlayerId);
         } catch (\Throwable $e) {
-            return false;
+            return null;
         }
     }
 
@@ -402,7 +454,7 @@ class Ui{
                 </div>
                 <div class="preview-text">
                     '. $defaultItem->data->text .'
-                    <div class="preview-state" style="color:#7a4a12;font-weight:bold;"></div>
+                    <div class="preview-state"></div>
                 </div>
                 <div class="preview-action">
                 </div>
@@ -706,8 +758,7 @@ class Ui{
      * Voile de sang sur un portrait : la part manquante de PV monte
      * depuis le bas (même lecture que le filtre rouge de la carte de
      * sélection ci-dessus). Chaîne vide si indemne. Styles en ligne :
-     * utilisable dans l'habillage hérité comme dans le HUD sans
-     * toucher aux pipelines CSS. Le parent doit être en
+     * utilisable partout sans toucher aux pipelines CSS. Le parent doit être en
      * position:relative ; pointer-events:none laisse cliquer au
      * travers (cartes de personnages secondaires).
      */
@@ -864,7 +915,7 @@ class Ui{
 
         echo '
         <script src="js/dialog.js?v=20260716"></script>
-        <link rel="stylesheet" href="css/dialog.min.css">
+        <link rel="stylesheet" href="css/dialog.min.css?v=20261201b">
         ';
 
         return Str::minify(ob_get_clean());
