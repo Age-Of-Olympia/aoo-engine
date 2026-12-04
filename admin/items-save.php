@@ -247,6 +247,7 @@ $readEffectRows = static function (string $field) use ($effectService, $id): arr
             'duration' => $rawDuration === '' ? null : (int) $rawDuration,
             'value' => $rawValue === '' ? null : max(1, (int) $rawValue),
             'extra' => is_array($extra) ? $extra : [],
+            'degressive' => isset($_POST[$field . '_degressive'][$i]),
         ];
     }
 
@@ -266,6 +267,7 @@ foreach (array_values((array) ($_POST['strike_effects_name'] ?? [])) as $i => $r
         'value' => (int) ($_POST['strike_effects_value'][$i] ?? 1),
         'outcome' => (string) ($_POST['strike_effects_outcome'][$i] ?? 'hit'),
         'target' => (string) ($_POST['strike_effects_target'][$i] ?? 'target'),
+        'degressive' => isset($_POST['strike_effects_degressive'][$i]),
     ];
 }
 try {
@@ -284,12 +286,16 @@ $appliedRows = $readEffectRows('effets_appliques');
 $consumeEffects = array_map(static fn (array $row): string => $row['name'], $appliedRows);
 $consumeDurations = [];
 $consumeValues = [];
+$consumeDegressive = [];
 foreach ($appliedRows as $row) {
     if ($row['duration'] !== null) {
         $consumeDurations[$row['name']] = $row['duration'];
     }
     if ($row['value'] !== null && $row['value'] !== 1) {
         $consumeValues[$row['name']] = $row['value'];
+    }
+    if ($row['degressive']) {
+        $consumeDegressive[$row['name']] = true;
     }
 }
 foreach ((array) ($_POST['effets_retires'] ?? []) as $effectName) {
@@ -310,7 +316,7 @@ if ($extraObject !== null && !is_object($extraObject)) {
     redirectTo('/admin/items.php?action=edit&id=' . $id);
 }
 $extraObject ??= new stdClass();
-unset($extraObject->effet, $extraObject->effetDuree, $extraObject->effetIntensite);
+unset($extraObject->effet, $extraObject->effetDuree, $extraObject->effetIntensite, $extraObject->effetDegressif);
 if ($consumeEffects !== []) {
     $extraObject->effet = $consumeEffects;
 }
@@ -319,6 +325,9 @@ if ($consumeDurations !== []) {
 }
 if ($consumeValues !== []) {
     $extraObject->effetIntensite = (object) $consumeValues;
+}
+if ($consumeDegressive !== []) {
+    $extraObject->effetDegressif = (object) $consumeDegressive;
 }
 
 // Graine : growTo / growZMin recomposés depuis les champs dédiés du

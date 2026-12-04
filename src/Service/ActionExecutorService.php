@@ -435,7 +435,7 @@ class ActionExecutorService
 
                 foreach ($this->strikeReceivers((string) ($effect->target ?? 'target')) as $receiver) {
                     // add_effect, not the raw insert: the cancellation cycle and pv_on_apply come with it.
-                    $receiver->add_effect((string) $effect->name, $duration, $value);
+                    $receiver->add_effect((string) $effect->name, $duration, $value, false, (bool) ($effect->degressive ?? false));
                     $outcomeSuccessMessages[] = $effectService->landingMessage((string) $effect->name, $receiver->data->name, $this->actor->data->name, $duration, $value);
                 }
             }

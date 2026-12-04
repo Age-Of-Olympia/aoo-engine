@@ -29,7 +29,7 @@ if (isset($_POST['element_type'])) {
         $opacity = trim((string) ($_POST['opacity'] ?? ''));
         $elements->setOpacity($name, $opacity === '' ? null : (int) $opacity);
         $elements->setLabel($name, trim((string) ($_POST['label'] ?? '')));
-        $elements->setEffectStrength($name, (int) ($_POST['effect_duration'] ?? 1), (int) ($_POST['effect_value'] ?? 1));
+        $elements->setEffectStrength($name, (int) ($_POST['effect_duration'] ?? 1), (int) ($_POST['effect_value'] ?? 1), isset($_POST['effect_degressive']));
         $elements->setSpill($name, (int) ($_POST['lifetime_turns'] ?? 2), (int) ($_POST['spill_chance'] ?? 100));
         // Last: it needs element_types.depth, added by a migration
         $elements->setDepth($name, (int) ($_POST['depth'] ?? MapElementService::DEPTH_VOLUME));
@@ -98,6 +98,9 @@ foreach ($names as $name) {
         . $field('Intensité', '<input type="number" name="effect_value" min="1" class="form-control form-control-sm" style="width:4em"'
             . ' value="' . $elements->effectValueOf($name) . '"'
             . ' title="Intensité : multiplie les modificateurs de l\'effet">')
+        . $field('Dégressif', '<span class="form-control-sm"><input type="checkbox" name="effect_degressive" value="1"'
+            . ($elements->effectDegressiveOf($name) ? ' checked' : '')
+            . ' title="Réduit l’intensité de l’effet de 1 à chaque tour"></span>')
         . $field('Durée au sol', '<input type="number" name="lifetime_turns" min="-1" class="form-control form-control-sm" style="width:5em"'
             . ' value="' . $elements->lifetimeTurnsOf($name) . '"'
             . ' title="Versé par une blessure (sang…) : tours passés au sol, -1 sans fin">')

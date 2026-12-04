@@ -23,6 +23,7 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
             new ParameterField('duration', FieldType::INT, 'Durée (tours)', default: 1, help: '0 = jusqu\'au prochain tour, -1 = sans fin'),
             new ParameterField('value', FieldType::TRAIT_OR_INT, 'Intensité', default: 1, help: 'Multiplie les caracs modifiées par l\'effet (feu à E −1, intensité 3 → E −3) ; 1 = l\'effet tel que défini. Les PV à l\'application ne sont pas multipliés.'),
             new ParameterField('stackable', FieldType::BOOL, 'Cumulable', default: false, help: 'Réappliqué sur un porteur qui l\'a déjà : les intensités s\'additionnent (sinon la plus forte reste).'),
+            new ParameterField('degressive', FieldType::BOOL, 'Dégressif', default: false, help: 'Réduit l’intensité de l’effet de 1 à chaque tour.'),
             new ParameterField(
                 'targets',
                 FieldType::ENUM,
@@ -84,6 +85,7 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
         }
 
         $stackable = $params['stackable'] ?? false;
+        $degressive = (bool) ($params['degressive'] ?? false);
 
 
         $outcomeSuccessMessages = array();
@@ -95,16 +97,16 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
                 $outcomeSuccessMessages[0] = $res .' effet(s) terminé(s).';
             }
         } elseif ($this->mayReceiveEffect($receiver, $params, $apply)) {
-            $this->applyEffect($apply, $status, $duration, $value, $stackable, $receiver);
+            $this->applyEffect($apply, $status, $duration, $value, $stackable, $degressive, $receiver);
             $outcomeSuccessMessages[0] = $effectService->landingMessage($status, $receiver->data->name, $actor->data->name, $duration, (int) $value, (bool) $stackable);
         }
 
         return new OutcomeResult(true, outcomeSuccessMessages:$outcomeSuccessMessages, outcomeFailureMessages: array());
     }
 
-    private function applyEffect (bool $apply, string $effectName, int $duration, int $value, bool $stackable, Player $player){
+    private function applyEffect (bool $apply, string $effectName, int $duration, int $value, bool $stackable, bool $degressive, Player $player){
         if ($apply) {
-            $player->add_effect($effectName, $duration, $value, $stackable);
+            $player->add_effect($effectName, $duration, $value, $stackable, $degressive);
         } else {
             $player->end_effect($effectName);
         }

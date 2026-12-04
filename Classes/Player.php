@@ -877,8 +877,9 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
                 $duration = $elements->effectDurationOf($row->name);
                 $value = $elements->effectValueOf($row->name);
+                $degressive = $elements->effectDegressiveOf($row->name);
                 $alreadyOn = $this->have_effect($effect) > 0;
-                $ended = $this->add_effect($effect, $duration, $value);
+                $ended = $this->add_effect($effect, $duration, $value, false, $degressive);
 
                 // The walker's log keeps what the ground did (effect, PV). Not a
                 // "move": those stay out of the events feed.

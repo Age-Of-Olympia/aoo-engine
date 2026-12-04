@@ -362,7 +362,7 @@ function item_spell_select(string $field, string $selected): string
  * consumable ones. A duration is a TURN COUNT since the effects engine
  * moved to turns: 0 lasts until the next turn, -1 never ends.
  *
- * @param list<array{name: string, duration: ?int, value: ?int, extra: array<string, mixed>}> $entries
+ * @param list<array{name: string, duration: ?int, value: ?int, degressive?: bool, extra: array<string, mixed>}> $entries
  */
 function item_effect_duration_rows(string $field, array $entries, string $header): string
 {
@@ -371,9 +371,9 @@ function item_effect_duration_rows(string $field, array $entries, string $header
     $rows = '<div class="d-flex gap-2 text-muted" style="font-size:85%;">'
         . '<span style="flex:2;">' . $header . '</span>'
         . '<span style="flex:1;">Durée (tours)</span>'
-        . '<span style="flex:1;">Intensité</span></div>';
+        . '<span style="flex:1;">Intensité</span><span style="flex:1;">Dégressif</span></div>';
 
-    foreach (array_merge($entries, [['name' => '', 'duration' => null, 'value' => null, 'extra' => []]]) as $entry) {
+    foreach (array_merge($entries, [['name' => '', 'duration' => null, 'value' => null, 'degressive' => false, 'extra' => []]]) as $i => $entry) {
         $options = '<option value="">—</option>';
         if ($entry['name'] !== '' && !in_array($entry['name'], $known, true)) {
             $options .= '<option value="' . e($entry['name']) . '" selected>⚠ inconnue : ' . e($entry['name']) . '</option>';
@@ -391,6 +391,8 @@ function item_effect_duration_rows(string $field, array $entries, string $header
             . ' value="' . ($entry['duration'] === null ? '' : (int) $entry['duration']) . '" placeholder="1">'
             . '<input class="form-control form-control-sm" type="number" min="1" name="' . $field . '_value[]" style="flex:1;"'
             . ' value="' . ($entry['value'] === null ? '' : (int) $entry['value']) . '" placeholder="1">'
+            . '<label style="flex:1;"><input type="checkbox" name="' . $field . '_degressive[' . $i . ']" value="1"'
+            . (!empty($entry['degressive']) ? ' checked' : '') . '></label>'
             . '<input type="hidden" name="' . $field . '_extra[]" value="'
             . e($entry['extra'] === [] ? '' : (string) json_encode($entry['extra'], JSON_UNESCAPED_UNICODE)) . '">'
             . '</div>';
@@ -407,7 +409,7 @@ function item_effect_duration_rows(string $field, array $entries, string $header
  * Lignes des effets d'arme (table item_effects) : effet, durée, déclencheur
  * (coup réussi / raté) et receveur — plus une ligne vierge pour l'ajout.
  *
- * @param list<object{name: string, duration: int, value: int, outcome: string, target: string}> $rows
+ * @param list<object{name: string, duration: int, value: int, outcome: string, target: string, degressive: bool}> $rows
  */
 function item_strike_effect_rows(array $rows): string
 {
@@ -417,10 +419,10 @@ function item_strike_effect_rows(array $rows): string
 
     $html = '<div class="d-flex gap-2 text-muted" style="font-size:85%;">'
         . '<span style="flex:2;">Effet</span><span style="flex:1;">Durée (tours)</span><span style="flex:1;">Intensité</span>'
-        . '<span style="flex:1;">Quand</span><span style="flex:1;">Sur qui</span></div>';
+        . '<span style="flex:1;">Dégressif</span><span style="flex:1;">Quand</span><span style="flex:1;">Sur qui</span></div>';
 
-    $rows[] = (object) ['name' => '', 'duration' => 1, 'value' => 1, 'outcome' => 'hit', 'target' => 'target'];
-    foreach ($rows as $row) {
+    $rows[] = (object) ['name' => '', 'duration' => 1, 'value' => 1, 'outcome' => 'hit', 'target' => 'target', 'degressive' => false];
+    foreach ($rows as $i => $row) {
         $options = '<option value="">—</option>';
         foreach ($known as $effectName) {
             $options .= '<option value="' . e($effectName) . '"' . ($effectName === $row->name ? ' selected' : '') . '>' . e($effectName) . '</option>';
@@ -429,6 +431,7 @@ function item_strike_effect_rows(array $rows): string
             . '<select class="form-control form-control-sm" name="strike_effects_name[]" style="flex:2;">' . $options . '</select>'
             . '<input class="form-control form-control-sm" type="number" name="strike_effects_duration[]" style="flex:1;" value="' . (int) $row->duration . '">'
             . '<input class="form-control form-control-sm" type="number" min="1" name="strike_effects_value[]" style="flex:1;" value="' . (int) $row->value . '">'
+            . '<label style="flex:1;"><input type="checkbox" name="strike_effects_degressive[' . $i . ']" value="1"' . ($row->degressive ? ' checked' : '') . '></label>'
             . formSelect('strike_effects_outcome[]', $outcomes, $row->outcome, null, 'class="form-control form-control-sm" style="flex:1;"')
             . formSelect('strike_effects_target[]', $targets, $row->target, null, 'class="form-control form-control-sm" style="flex:1;"')
             . '</div>';
@@ -563,11 +566,14 @@ function items_render_edit(object $row, string $csrfToken): string
         ? (array) $extraJson->effetDuree : [];
     $consumeValues = (is_object($extraJson) && !empty($extraJson->effetIntensite))
         ? (array) $extraJson->effetIntensite : [];
+    $consumeDegressive = (is_object($extraJson) && !empty($extraJson->effetDegressif))
+        ? (array) $extraJson->effetDegressif : [];
     $effectsApplied = array_values(array_map(
         static fn (string $e): array => [
             'name' => $e,
             'duration' => array_key_exists($e, $consumeDurations) ? (int) $consumeDurations[$e] : null,
             'value' => array_key_exists($e, $consumeValues) ? (int) $consumeValues[$e] : null,
+            'degressive' => (bool) ($consumeDegressive[$e] ?? false),
             'extra' => [],
         ],
         array_filter($consumeEffects, static fn (string $e): bool => !str_starts_with($e, '-'))
