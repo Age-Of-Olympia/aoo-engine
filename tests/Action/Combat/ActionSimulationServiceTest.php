@@ -178,8 +178,8 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertSame(0, DistanceComputeCondition::distanceMalusFor(2, 'tir'));
         $this->assertSame(2, DistanceComputeCondition::distanceMalusFor(3, 'tir'));
         $this->assertSame(3, DistanceComputeCondition::distanceMalusFor(4, 'tir'));
-        $this->assertSame(2, DistanceComputeCondition::distanceMalusFor(3, 'jet'));
-        $this->assertSame(4, DistanceComputeCondition::distanceMalusFor(4, 'jet'));
+        $this->assertSame(3, DistanceComputeCondition::distanceMalusFor(3, 'jet'));
+        $this->assertSame(5, DistanceComputeCondition::distanceMalusFor(4, 'jet'));
         $this->assertSame(10, DistanceComputeCondition::distanceThresholdFor(4));
     }
 

@@ -327,7 +327,7 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
 
     $tour = '<div class="row">'
         . formField('Bloque la récupération',
-            formSelect('block_recovery', ['pv' => 'PV (ex-poison)', 'pm' => 'PM (ex-poison magique)'],
+            formSelect('block_recovery', ['pv' => 'PV', 'pm' => 'PM'],
                 $isEdit ? $effect->getBlockRecovery() : '', '— non —'),
             'form-group col-md-3',
             'Récupération de la carac nulle jusqu\'à expiration de l\'effet. Prioritaire sur la régénération.')
@@ -339,8 +339,8 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
             '<div>' . formCheckbox('turn_mvt_malus', $isEdit && $effect->isTurnMvtMalus(),
                 'Retire sa valeur en Mvt au tour suivant') . '</div>',
             'form-group col-md-3')
-        . formField('Perte au nouveau tour',
-            formSelect('turn_loss_carac', ['pv' => 'PV (brûlure)', 'pm' => 'PM (mouillé)'],
+        . formField('Perte de caractéristique au nouveau tour',
+            formSelect('turn_loss_carac', ['pv' => 'PV', 'pm' => 'PM'],
                 $isEdit ? $effect->getTurnLossCarac() : '', '— aucune —'),
             'form-group col-md-3',
             'Retire la valeur portée de la réserve au début du nouveau tour; la perte de PV peut tuer et la perte de PM peut passer sous zéro.')

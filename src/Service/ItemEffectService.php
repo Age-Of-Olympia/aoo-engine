@@ -24,7 +24,7 @@ class ItemEffectService
 
     /**
      * @param list<int> $itemIds
-     * @return list<object{name: string, duration: int, value: int, outcome: string, target: string}>
+     * @return list<object{name: string, duration: int, value: int, outcome: string, target: string, degressive: bool}>
      */
     public function listForItems(array $itemIds): array
     {
@@ -34,7 +34,7 @@ class ItemEffectService
         }
 
         $rows = $this->conn->fetchAllAssociative(
-            'SELECT item_id, effect AS name, duration, value, outcome, target FROM item_effects
+            'SELECT item_id, effect AS name, duration, value, outcome, target, degressive FROM item_effects
               WHERE item_id IN (' . implode(',', array_fill(0, count($itemIds), '?')) . ')
               ORDER BY id',
             $itemIds
@@ -43,6 +43,7 @@ class ItemEffectService
         return array_map(static function (array $row): object {
             $row['duration'] = (int) $row['duration'];
             $row['value'] = (int) $row['value'];
+            $row['degressive'] = (bool) $row['degressive'];
 
             return (object) $row;
         }, $rows);
@@ -52,7 +53,7 @@ class ItemEffectService
      * The same rows grouped by item, for a list rendered in one query.
      *
      * @param list<int> $itemIds
-     * @return array<int, list<object{name: string, duration: int, value: int, outcome: string, target: string}>>
+     * @return array<int, list<object{name: string, duration: int, value: int, outcome: string, target: string, degressive: bool}>>
      */
     public function mapForItems(array $itemIds): array
     {
@@ -67,7 +68,7 @@ class ItemEffectService
     /**
      * Replace the item's rows with the given ones.
      *
-     * @param list<array{name: string, duration: int, value?: int, outcome: string, target: string}> $rows
+     * @param list<array{name: string, duration: int, value?: int, outcome: string, target: string, degressive?: bool}> $rows
      * @throws \InvalidArgumentException unknown effect, outcome or target
      */
     public function replaceForItem(int $itemId, array $rows): void
@@ -87,7 +88,11 @@ class ItemEffectService
             foreach ($rows as $row) {
                 $conn->executeStatement(
                     'INSERT INTO item_effects (item_id, effect, duration, value, outcome, target, degressive) VALUES (?, ?, ?, ?, ?, ?, ?)',
+<<<<<<< HEAD
                     [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target'], (int) ($row['degressive'] ?? false)]
+=======
+                    [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target'], (bool) ($row['degressive'] ?? false)]
+>>>>>>> 1229b4b6 (Ajout de dégressif sur effets/éléments/objets + passage malus distance du jet de 2.0 à 2.5)
                 );
             }
         });

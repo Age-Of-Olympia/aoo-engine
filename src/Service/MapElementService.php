@@ -53,7 +53,7 @@ class MapElementService
         self::DEPTH_VOLUME => 'Volume ou effet',
     ];
 
-    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, lifetime: int, chance: int}>|null element_types, read once per request */
+    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int}>|null element_types, read once per request */
     private static ?array $types = null;
 
     /** Placeable elements that do apply an effect on step. @return list<string> */
@@ -86,14 +86,24 @@ class MapElementService
         return self::types()[$element]['value'] ?? 1;
     }
 
+    /** Whether the effect loses one intensity point per turn. */
+    public function effectDegressiveOf(string $element): bool
+    {
+        return self::types()[$element]['degressive'] ?? false;
+    }
+
     /** Duration in turns (0 = until next turn, -1 = endless) and intensity (≥ 1). */
-    public function setEffectStrength(string $element, int $duration, int $value): void
+    public function setEffectStrength(string $element, int $duration, int $value, bool $degressive = false): void
     {
         (new Db())->exe(
             'INSERT INTO element_types (name, effect_name, effect_duration, effect_value, effect_degressive)
              SELECT ?, (SELECT name FROM effects WHERE name = ?), ?, ?, ?
              ON DUPLICATE KEY UPDATE effect_duration = VALUES(effect_duration), effect_value = VALUES(effect_value), effect_degressive = VALUES(effect_degressive)',
+<<<<<<< HEAD
             [$element, $element, max(-1, $duration), max(1, $value), (int) $degressive]
+=======
+            [$element, $element, max(-1, $duration), max(1, $value), $degressive]
+>>>>>>> 1229b4b6 (Ajout de dégressif sur effets/éléments/objets + passage malus distance du jet de 2.0 à 2.5)
         );
         self::clearCache();
     }
@@ -208,19 +218,25 @@ class MapElementService
         self::clearCache();
     }
 
-    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, lifetime: int, chance: int}> */
+    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int}> */
     private static function types(): array
     {
         if (self::$types === null) {
             self::$types = [];
-            $columns = 'name, effect_name, fluid, opacity, label, effect_duration, effect_value';
+            $columns = 'name, effect_name, fluid, opacity, label, effect_duration, effect_value, effect_degressive';
             /* Until element_types.depth (and the spill columns) exist, a fluid
              * type is a sheet and the others volumes: fire already stands
              * over lava. */
             try {
                 $res = (new Db())->exe('SELECT ' . $columns . ', depth, lifetime_turns, spill_chance FROM element_types');
             } catch (\Throwable) {
-                $res = (new Db())->exe('SELECT ' . $columns . ' FROM element_types');
+                try {
+                    $res = (new Db())->exe('SELECT ' . $columns . ' FROM element_types');
+                } catch (\Throwable) {
+                    // A code deploy can precede the degressive-effects migration.
+                    $legacyColumns = str_replace(', effect_degressive', '', $columns);
+                    $res = (new Db())->exe('SELECT ' . $legacyColumns . ' FROM element_types');
+                }
             }
             while ($row = $res->fetch_object()) {
                 $fluid = (bool) $row->fluid;
@@ -228,7 +244,7 @@ class MapElementService
                     'opacity' => $row->opacity === null ? null : (int) $row->opacity,
                     'depth' => isset($row->depth) ? (int) $row->depth : ($fluid ? self::DEPTH_SHEET : self::DEPTH_VOLUME),
                     'label' => (string) $row->label, 'duration' => (int) $row->effect_duration,
-                    'value' => (int) $row->effect_value,
+                    'value' => (int) $row->effect_value, 'degressive' => (bool) ($row->effect_degressive ?? false),
                     'lifetime' => isset($row->lifetime_turns) ? (int) $row->lifetime_turns : 2,
                     'chance' => isset($row->spill_chance) ? (int) $row->spill_chance : 100];
             }

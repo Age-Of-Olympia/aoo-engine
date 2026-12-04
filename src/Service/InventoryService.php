@@ -248,6 +248,7 @@ class InventoryService
                        without one keeps the historical default below. */
                     $durations = (array) ($item->data->effetDuree ?? []);
                     $intensities = (array) ($item->data->effetIntensite ?? []);
+                    $degressiveEffects = (array) ($item->data->effetDegressif ?? []);
                     //dans le json de l'objet, les effet sont dans un tableau du type ["-sang","poison"]
                     foreach ($qte as $effet) {
                         //supression d'un effet
@@ -270,7 +271,7 @@ class InventoryService
                                 ? (int) $durations[$effet]
                                 : ($hidden ? PlayerEffectService::DURATION_INFINITE : 1);
 
-                            $player->add_effect($effet, $duration, max(1, (int) ($intensities[$effet] ?? 1)));
+                            $player->add_effect($effet, $duration, max(1, (int) ($intensities[$effet] ?? 1)), false, (bool) ($degressiveEffects[$effet] ?? false));
                             if (!$hidden) {
                                 /* les effets cachés (poison…) restent
                                  * muets dans le message de retour */
