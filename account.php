@@ -76,7 +76,7 @@ define('OPTIONS', $options);
 
 
 
-/* Theme choice: stored as oldSchoolTheme / darkMode on the real player
+/* Theme choice: stored as oldSchoolTheme / darkMode / greyMode on the real player
    (Ui::saveTheme resolves it, also during the tutorial). */
 if(isset($_POST['theme'])){
 
@@ -302,7 +302,7 @@ echo '
     window.alreadyChanged = <?php if($player->have_option('alreadyChanged')) echo 1; else echo 0; ?>;
     window.oldName = "<?php echo $player->data->name ?>";
 </script>
-<script src="js/account.js?v=20261201c"></script>
+<script src="js/account.js?v=20261204a"></script>
 
 
 <?php

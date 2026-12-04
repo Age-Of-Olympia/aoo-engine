@@ -3,17 +3,23 @@
 declare(strict_types=1);
 
 /**
- * Builds the dark paper textures used by the "parchemin nocturne" theme.
+ * Builds the dark paper textures: "parchemin nocturne" (paper-dark*.jpg,
+ * warm brown) and "gris" (paper-grey*.jpg, cool blue-grey slate).
  *
- *   php scripts/tools/make-dark-paper.php
+ *   php scripts/tools/make-dark-paper.php [dir]
  *
- * Reads img_standalone/ui/paper/paper.jpg (and paper_test.jpg when present,
- * the non-prod watermarked twin) and writes paper-dark.jpg / paper-dark_test.jpg
- * next to them. Needs PHP GD (available in the dev container).
+ * Reads <dir>/paper.jpg (and paper_test.jpg when present, the non-prod
+ * watermarked twin) and writes paper-{dark,grey}.jpg / paper-{dark,grey}_test.jpg
+ * next to them. <dir> defaults to img_standalone/ui/paper (local); on a server, where
+ * images live outside git, pass img/ui/paper. Needs PHP GD.
  */
 
-const BASE_RGB = [0x24, 0x1b, 0x13]; // warm dark brown the grain is spread around
-const TARGET_MEAN = 0.135;           // target mean luminance (0..1)
+// Per variant: base colour the grain is spread around, target mean luminance
+// (0..1) and the per-channel share of the grain (tints it warm or cool).
+const VARIANTS = [
+    'dark' => ['base' => [0x24, 0x1b, 0x13], 'mean' => 0.135, 'tint' => [1.0, 0.9, 0.75]],
+    'grey' => ['base' => [0x1b, 0x20, 0x27], 'mean' => 0.125, 'tint' => [0.8, 0.9, 1.0]],
+];
 const GRAIN_GAIN = 1.0;              // scales the luminance deviation (grain contrast)
 const JPEG_QUALITY = 85;
 
@@ -27,7 +33,8 @@ function clamp255(float $v): int
     return (int) max(0, min(255, round($v)));
 }
 
-function makeDark(string $source, string $target): void
+/** @param array{base: int[], mean: float, tint: float[]} $variant */
+function makeVariant(string $source, string $target, array $variant): void
 {
     $img = imagecreatefromjpeg($source);
     if ($img === false) {
@@ -48,8 +55,10 @@ function makeDark(string $source, string $target): void
 
     // Pass 2: each pixel keeps its deviation from the mean (the grain and the
     // watermark) added to the dark base, tinted by the base colour ratios.
-    $baseLum = luminance(...BASE_RGB);
-    $scale = TARGET_MEAN / $baseLum;
+    $base = $variant['base'];
+    $tint = $variant['tint'];
+    $baseLum = luminance(...$base);
+    $scale = $variant['mean'] / $baseLum;
     $out = imagecreatetruecolor($w, $h);
     for ($y = 0; $y < $h; $y++) {
         for ($x = 0; $x < $w; $x++) {
@@ -57,9 +66,9 @@ function makeDark(string $source, string $target): void
             $dev = (luminance(($c >> 16) & 255, ($c >> 8) & 255, $c & 255) - $mean) * GRAIN_GAIN * 255;
             $col = imagecolorallocate(
                 $out,
-                clamp255(BASE_RGB[0] * $scale + $dev),
-                clamp255(BASE_RGB[1] * $scale + $dev * 0.9),
-                clamp255(BASE_RGB[2] * $scale + $dev * 0.75)
+                clamp255($base[0] * $scale + $dev * $tint[0]),
+                clamp255($base[1] * $scale + $dev * $tint[1]),
+                clamp255($base[2] * $scale + $dev * $tint[2])
             );
             imagesetpixel($out, $x, $y, $col);
         }
@@ -69,11 +78,21 @@ function makeDark(string $source, string $target): void
     printf("%s -> %s (source mean %.3f)\n", $source, $target, $mean);
 }
 
-$dir = dirname(__DIR__, 2) . '/img_standalone/ui/paper';
-$pairs = ['paper.jpg' => 'paper-dark.jpg', 'paper_test.jpg' => 'paper-dark_test.jpg'];
+$root = dirname(__DIR__, 2);
+$dir = $argv[1] ?? 'img_standalone/ui/paper';
+if ($dir[0] !== '/') {
+    $dir = $root . '/' . $dir;
+}
+if (!is_file("$dir/paper.jpg")) {
+    fwrite(STDERR, "No paper.jpg in $dir\n");
+    exit(1);
+}
+$sources = ['paper.jpg' => '', 'paper_test.jpg' => '_test'];
 
-foreach ($pairs as $in => $out) {
-    if (is_file("$dir/$in")) {
-        makeDark("$dir/$in", "$dir/$out");
+foreach (VARIANTS as $name => $variant) {
+    foreach ($sources as $in => $suffix) {
+        if (is_file("$dir/$in")) {
+            makeVariant("$dir/$in", "$dir/paper-$name$suffix.jpg", $variant);
+        }
     }
 }

@@ -206,3 +206,116 @@ body.theme-dark {
     --tuto-black: #0e0e0e;
     --tuto-line-rgb: 200, 160, 100;
 }
+
+/* ============================================================
+ * Grey theme "gris": cool blue-grey slate, steel-blue accents.
+ * A dark variant: <body> carries theme-dark AND theme-grey (see
+ * Classes\Ui::bodyClass), so every dark rule keeps applying and
+ * only the palette below is replaced. The doubled selector beats
+ * body.theme-dark{--paper-tex} from the non-prod inline style.
+ * Contrast ratios (vs #262c34): ink 11.4, muted 5.7,
+ * bronze 6.5, link 7.7, blood 5.1, ok 6.5, ko 5.2, warn 6.3,
+ * info 6.6, mana 5.8, pv 5.1. Texture: paper-grey.jpg (make-dark-paper.php).
+ * ============================================================ */
+body.theme-dark.theme-grey {
+    --ink: #e3e8ef;
+    --ink-soft: rgba(227, 232, 239, 0.65);
+    --muted: #9aa6b5;
+    --bronze: #8fb4d9;
+    --bronze-bright: #aecbea;
+    --line: rgba(150, 175, 205, 0.35);
+    --line-soft: rgba(150, 175, 205, 0.18);
+    --link: #9cc3ee;
+    --on-fill: #f1f5fa;
+    --modal-bg: #262c34;
+    --border-strong: #6f7f93;
+
+    --paper-tex: url('/img/ui/paper/paper-grey.jpg');
+    --paper-base: #1b2027;
+    --parchment: #2f3742;
+    --surface: #262c34;
+    --surface-alt: #222830;
+    --surface-2: #2b323b;
+    --veil: rgba(27, 32, 39, 0.6);
+    --veil-light: rgba(27, 32, 39, 0.4);
+    --veil-warm: rgba(38, 44, 52, 0.5);
+
+    --night: #12161b;
+    --night-ink: #a9b4c2;
+    --night-link: #9cc3ee;
+    --chip: #353e4a;
+
+    --blood: #ee7a70;
+    --blood-hi: #9c2f2f;
+    --blood-fill: #8a2a2a;
+    --bronze-fill: #3f6088;
+    --ok: #6fc27a;
+    --ko: #ee7d76;
+    --warn: #e3a043;
+    --warn-hot: #ee9f4a;
+    --info: #84b8e0;
+    --mana: #7aa8e8;
+    --mana-deep: #a5adee;
+    --mana-hi: #6cbbe8;
+    --mana-lo: #5fa5d4;
+    --pv: #ea7a75;
+    --pv-deep: #f28d85;
+    --wear-low: #e0883f;
+    --log-harvest: #86c88a;
+    --log-travel: #b8b0a0;
+    --bronze-deep: #7f9fc4;
+
+    --btn-top: #38414d;
+    --btn-bot: #2c333d;
+    --btn-hover-top: #424c59;
+    --btn-hover-bot: #343c47;
+    --btn-active-top: #21272e;
+
+    --tuto-ink: #e3e8ef;
+    --tuto-ink-soft: #c1cad6;
+    --tuto-tan: #6f7f93;
+    --tuto-parchment: #262c34;
+    --tuto-parchment-2: #2f3742;
+    --tuto-parchment-3: #39424e;
+    --tuto-line-rgb: 150, 175, 205;
+
+    /* content-colors.css boxes (warm in the dark theme) */
+    --tx-box-bg: #262c34;
+    --tx-box-ink: #e3e8ef;
+    --tx-box-border: rgba(150, 175, 205, 0.35);
+    --tx-banner-bg: #2f3742;
+    --tx-tint-1: rgba(227, 232, 239, 0.06);
+    --tx-tint-2: rgba(227, 232, 239, 0.1);
+    --tx-card-border: rgba(150, 175, 205, 0.25);
+    --tx-card-bg: rgba(38, 44, 52, 0.6);
+    --tx-state: #aecbea;
+    --tx-ws-locked: #8a97a8;
+}
+
+/* Inverted ink images: drop the warm sepia cast of the dark theme. */
+body.theme-dark.theme-grey::after,
+body.theme-dark.theme-grey #hud::before,
+body.theme-dark.theme-grey #hud::after,
+body.theme-dark.theme-grey #hud-layers-btn::before,
+body.theme-dark.theme-grey .hud-dice-roll img,
+body.theme-dark.theme-grey .aoo-notice-flourish {
+    filter: invert(1) saturate(0.2);
+}
+
+body.theme-dark.theme-grey .hud-pill {
+    background: rgba(27, 32, 39, 0.6);
+}
+
+body.theme-dark.theme-grey .hud-pill--gauge {
+    background:
+        linear-gradient(
+            to left,
+            var(--hud-gauge-tint, rgba(227, 232, 239, 0.13)) var(--hud-missing, 0%),
+            rgba(27, 32, 39, 0) var(--hud-missing, 0%)
+        ),
+        rgba(27, 32, 39, 0.6);
+}
+
+body.theme-dark.theme-grey .anim-quality-rates button:hover {
+    background: rgba(150, 175, 205, 0.18);
+}

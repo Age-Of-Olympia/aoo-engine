@@ -116,6 +116,7 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
         $accepted = $this->canonicalOptions();
         $this->assertArrayNotHasKey('oldSchoolTheme', $accepted);
         $this->assertArrayNotHasKey('darkMode', $accepted);
+        $this->assertArrayNotHasKey('greyMode', $accepted);
 
         $source = file_get_contents(__DIR__ . '/../../account.php');
         $this->assertIsString($source);
@@ -129,6 +130,11 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('dark', \Classes\Ui::themeFromOptions(false, true));
         $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, false));
         $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, true));
+        $this->assertSame('grey', \Classes\Ui::themeFromOptions(false, false, true));
+        $this->assertSame('grey', \Classes\Ui::themeFromOptions(false, true, true));
+        $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, false, true));
+        $this->assertSame('theme-dark theme-grey', \Classes\Ui::bodyClass('grey'));
+        $this->assertSame('', \Classes\Ui::bodyClass('light'));
     }
 
     /**

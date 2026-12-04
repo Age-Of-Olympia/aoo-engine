@@ -31,8 +31,7 @@ final class HudLayoutView
          * change, cadrage et calques du CSS conservés. */
         $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
         if ($paperBg !== '/img/ui/paper/paper.jpg') {
-            echo '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
-                . 'body.theme-dark{--paper-tex:url(\'' . Ui::darkPaperVariant($paperBg) . '\')}</style>';
+            echo Ui::themedPaperCss($paperBg);
         }
 
         echo '<div id="hud">';

@@ -89,7 +89,7 @@ $(document).ready(function(){
         });
     });
 
-    /* Theme radio group: light <-> dark switches live on the body class;
+    /* Theme radio group: light <-> dark <-> grey switches live on the body class;
      * anything involving old-school changes the layout, so reload. */
     $('.theme-radio').change(function(){
 
@@ -117,7 +117,8 @@ $(document).ready(function(){
                     return;
                 }
 
-                document.body.classList.toggle('theme-dark', theme === 'dark');
+                document.body.classList.toggle('theme-dark', theme === 'dark' || theme === 'grey');
+                document.body.classList.toggle('theme-grey', theme === 'grey');
             }
         });
     });

@@ -95,7 +95,7 @@ final class AccountView
 
     /**
      * Table row with the theme radio group (not a checkbox option: it is
-     * stored as oldSchoolTheme / darkMode and POSTed as `theme`).
+     * stored as oldSchoolTheme / darkMode / greyMode and POSTed as `theme`).
      */
     public static function renderThemeChoice(): string
     {
@@ -104,6 +104,7 @@ final class AccountView
             'oldschool' => 'Old-school',
             'light' => 'Nouvelle interface (clair)',
             'dark' => 'Nouvelle interface (sombre)',
+            'grey' => 'Nouvelle interface (gris)',
         ];
 
         $html = '<tr><td>Thème<br /><sup>Apparence et disposition du jeu</sup></td><td class="theme-choice">';
@@ -292,6 +293,6 @@ final class AccountView
             . 'window.alreadyChanged = ' . ($player->have_option('alreadyChanged') ? 1 : 0) . ';'
             . 'window.oldName = "' . $player->data->name . '";'
             . '</script>'
-            . '<script src="js/account.js?v=20261201c"></script>';
+            . '<script src="js/account.js?v=20261204a"></script>';
     }
 }

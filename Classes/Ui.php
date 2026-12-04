@@ -40,7 +40,7 @@ class Ui{
                 <script src="js/main.js?v=20261027"></script>
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
-                <link href="css/theme.css?v=20261201c" rel="stylesheet">
+                <link href="css/theme.css?v=20261204b" rel="stylesheet">
                 <link href="css/main.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/content-colors.css?v=20261201c" rel="stylesheet">
@@ -56,8 +56,7 @@ class Ui{
             // Non-prod envs get a watermarked paper texture.
             $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
             if ($paperBg !== '/img/ui/paper/paper.jpg') {
-                echo '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
-                    . 'body.theme-dark{--paper-tex:url(\'' . self::darkPaperVariant($paperBg) . '\')}</style>';
+                echo self::themedPaperCss($paperBg);
             }
         }
 
@@ -89,7 +88,7 @@ class Ui{
         ';
 
         echo '    </head>
-            <body' . ($theme === 'oldschool' ? ' class="theme-oldschool"' : ($theme === 'dark' ? ' class="theme-dark"' : '')) . '>
+            <body' . (self::bodyClass($theme) !== '' ? ' class="' . self::bodyClass($theme) . '"' : '') . '>
                 ';
 
         // Pre-dim placeholder so the page paints with the spotlight
@@ -177,8 +176,27 @@ class Ui{
      */
     public static function darkPaperVariant(string $paperBg): string
     {
-        $default = '/img/ui/paper/paper-dark.jpg';
-        $variant = preg_replace('#/paper(_[a-z0-9]+)?\.jpg$#', '/paper-dark$1.jpg', $paperBg);
+        return self::paperVariant($paperBg, 'dark');
+    }
+
+    /** Grey-theme twin of a paper texture (paper-grey*.jpg), same fallback rule. */
+    public static function greyPaperVariant(string $paperBg): string
+    {
+        return self::paperVariant($paperBg, 'grey');
+    }
+
+    /** CSS overriding --paper-tex for the dark and grey themes (non-prod watermarked paper). */
+    public static function themedPaperCss(string $paperBg): string
+    {
+        return '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
+            . 'body.theme-dark{--paper-tex:url(\'' . self::darkPaperVariant($paperBg) . '\')}'
+            . 'body.theme-dark.theme-grey{--paper-tex:url(\'' . self::greyPaperVariant($paperBg) . '\')}</style>';
+    }
+
+    private static function paperVariant(string $paperBg, string $name): string
+    {
+        $default = '/img/ui/paper/paper-' . $name . '.jpg';
+        $variant = preg_replace('#/paper(_[a-z0-9]+)?\.jpg$#', '/paper-' . $name . '$1.jpg', $paperBg);
         if ($variant === null || $variant === $paperBg) {
             return $default;
         }
@@ -189,13 +207,28 @@ class Ui{
 
     private static ?string $themeCache = null;
 
-    /** Pure precedence rule: old-school wins over dark; none means light. */
-    public static function themeFromOptions(bool $oldSchool, bool $dark): string
+    /** Pure precedence rule: old-school wins over grey, grey over dark; none means light. */
+    public static function themeFromOptions(bool $oldSchool, bool $dark, bool $grey = false): string
     {
-        return $oldSchool ? 'oldschool' : ($dark ? 'dark' : 'light');
+        if ($oldSchool) {
+            return 'oldschool';
+        }
+
+        return $grey ? 'grey' : ($dark ? 'dark' : 'light');
     }
 
-    /** Theme of the current player: 'oldschool' | 'light' | 'dark' (memoised per request). */
+    /** Classes set on <body> for a theme ('' for light). Grey is a dark variant: it also carries theme-dark. */
+    public static function bodyClass(string $theme): string
+    {
+        return match ($theme) {
+            'oldschool' => 'theme-oldschool',
+            'dark' => 'theme-dark',
+            'grey' => 'theme-dark theme-grey',
+            default => '',
+        };
+    }
+
+    /** Theme of the current player: 'oldschool' | 'light' | 'dark' | 'grey' (memoised per request). */
     public static function theme(): string
     {
         if (self::$themeCache !== null) {
@@ -205,7 +238,7 @@ class Ui{
         $player = self::themePlayer();
         $theme = $player === null
             ? 'light'
-            : self::themeFromOptions((bool) $player->have_option('oldSchoolTheme'), (bool) $player->have_option('darkMode'));
+            : self::themeFromOptions((bool) $player->have_option('oldSchoolTheme'), (bool) $player->have_option('darkMode'), (bool) $player->have_option('greyMode'));
 
         return self::$themeCache = $theme;
     }
@@ -214,16 +247,19 @@ class Ui{
     public static function saveTheme(string $theme): bool
     {
         $player = self::themePlayer();
-        if ($player === null || !in_array($theme, ['oldschool', 'light', 'dark'], true)) {
+        if ($player === null || !in_array($theme, ['oldschool', 'light', 'dark', 'grey'], true)) {
             return false;
         }
 
         $player->end_option('oldSchoolTheme');
         $player->end_option('darkMode');
+        $player->end_option('greyMode');
         if ($theme === 'oldschool') {
             $player->add_option('oldSchoolTheme');
         } elseif ($theme === 'dark') {
             $player->add_option('darkMode');
+        } elseif ($theme === 'grey') {
+            $player->add_option('greyMode');
         }
         self::$themeCache = $theme;
 
