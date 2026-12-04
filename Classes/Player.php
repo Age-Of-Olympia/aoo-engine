@@ -673,22 +673,15 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
     /**
-     * @param int $duration durée en TOURS. Le compteur est décrémenté à
-     *        chaque tour du joueur et l'effet tombe à zéro.
-     *        PlayerEffectService::DURATION_INFINITE pour un effet qui ne
-     *        s'éteint jamais (vol des oiseaux, trait de race).
-     * @return list<string> effects this one cancelled, itself included when a carried one cancels it
-     */
-    /**
      * The status the ground gives on a step (an element, a bramble): applied,
      * logged for the walker, and told in the step's notices.
      *
      * @param list<mixed> $notices the step's notices, added to
      */
-    private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices): void
+    private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices, bool $degressive = false): void
     {
         $alreadyOn = $this->have_effect($effect) > 0;
-        $ended = $this->add_effect($effect, $duration, $value);
+        $ended = $this->add_effect($effect, $duration, $value, false, $degressive);
 
         // The walker's log keeps what the ground did (effect, PV). Not a
         // "move": those stay out of the events feed.
@@ -710,6 +703,13 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
     }
 
+    /**
+     * @param int $duration durée en TOURS. Le compteur est décrémenté à
+     *        chaque tour du joueur et l'effet tombe à zéro.
+     *        PlayerEffectService::DURATION_INFINITE pour un effet qui ne
+     *        s'éteint jamais (vol des oiseaux, trait de race).
+     * @return list<string> effects this one cancelled, itself included when a carried one cancels it
+     */
     public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array{
 
         /* endTime porte désormais un NOMBRE DE TOURS, plus un instant.
@@ -913,7 +913,14 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $effect = $elements->effectOf($row->name);
             if($effect !== null){
 
-                $this->stepStatus($effect, $elements->effectDurationOf($row->name), $elements->effectValueOf($row->name), $elements->labelOf($row->name), $notices);
+                $this->stepStatus(
+                    $effect,
+                    $elements->effectDurationOf($row->name),
+                    $elements->effectValueOf($row->name),
+                    $elements->labelOf($row->name),
+                    $notices,
+                    $elements->effectDegressiveOf($row->name)
+                );
             }
         }
 

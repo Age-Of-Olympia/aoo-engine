@@ -42,8 +42,8 @@ enum RollReach
 
         $malusPerCell = match ($weaponType) {
             'tir' => 1.5,
-            'jet' => 2.0,
-            default => 2.0,
+            'jet' => 2.5,
+            default => 2.5,
         };
 
         return (int) ceil($malusPerCell * $distanceBeyondTwo);

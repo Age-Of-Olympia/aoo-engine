@@ -188,8 +188,8 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertSame(0, RollReach::Ranged->malus(2, $armed('tir')));
         $this->assertSame(2, RollReach::Ranged->malus(3, $armed('tir')));
         $this->assertSame(3, RollReach::Ranged->malus(4, $armed('tir')));
-        $this->assertSame(2, RollReach::Ranged->malus(3, $armed('jet')));
-        $this->assertSame(4, RollReach::Ranged->malus(4, $armed('jet')));
+        $this->assertSame(3, RollReach::Ranged->malus(3, $armed('jet')));
+        $this->assertSame(5, RollReach::Ranged->malus(4, $armed('jet')));
         $this->assertSame(10, RollReach::Ranged->threshold(4, new PlayerMock()));
     }
 
