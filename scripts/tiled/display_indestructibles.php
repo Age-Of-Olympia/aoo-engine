@@ -72,7 +72,7 @@ echo '
 
 if($hiddenTransitions > 0){
 
-    echo '<p style="font-size: 11px; color: #888; margin: 4px 0;">'
+    echo '<p style="font-size: 11px; color: var(--muted, #888); margin: 4px 0;">'
         . $hiddenTransitions . ' fondus de transition masqués (biomes absents de ce niveau z) — '
         . 'poser un biome et générer ses transitions les fait apparaître au rechargement.</p>';
 }

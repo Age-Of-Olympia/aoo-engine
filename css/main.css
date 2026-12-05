@@ -1751,10 +1751,11 @@ ul.compact-list li {
     position: fixed;
     bottom: 10px;
     left: 10px;
-    background: rgba(255, 255, 255, 0.95);
+    background: var(--surface, rgba(255, 255, 255, 0.95));
+    color: var(--ink, inherit);
     padding: 10px;
     padding-top: 25px;
-    border: 2px solid #333;
+    border: 2px solid var(--border-strong, #333);
     border-radius: 4px;
     z-index: 100;
     box-shadow: 0 2px 8px rgba(0,0,0,0.3);
@@ -1776,7 +1777,7 @@ ul.compact-list li {
     width: 20px;
     height: 20px;
     line-height: 1;
-    color: #333;
+    color: var(--ink, #333);
 }
 
 #admin-coords-close:hover {
