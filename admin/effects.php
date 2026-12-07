@@ -112,7 +112,6 @@ function effect_render_list(array $effects): string
         $carriers = $carriersByEffect[$effect->getName()] ?? 0;
         $rows[] = '<tr>'
             . '<td><span class="ra ' . e($effect->getIcon()) . '"'
-            . $effectService->getIconStyle($effect->getName())
             . ' title="' . e($effect->getIcon()) . '"></span></td>'
             . '<td><code>' . e($effect->getName()) . '</code></td>'
             . '<td>' . e($effect->getLabel()) . '</td>'
@@ -252,6 +251,20 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
             . ' un effet qui annule celui-ci, les deux sont retirés. Ctrl+clic pour en choisir plusieurs.')
         . '</div>';
 
+    $distanceExemptions = $isEdit ? $effect->getRemoveMalusDistance() : [];
+    $distanceFields = '';
+    foreach (['tir' => 'Tir', 'jet' => 'Arme de jet'] as $weaponType => $label) {
+        $checkboxes = '';
+        foreach (['touche' => 'Jet de touche', 'dmg' => 'Dégâts'] as $component => $componentLabel) {
+            $checkboxes .= '<div>' . formCheckbox(
+                'remove_malus_distance[' . $weaponType . '][' . $component . ']',
+                in_array($component, $distanceExemptions[$weaponType] ?? [], true),
+                $componentLabel
+            ) . '</div>';
+        }
+        $distanceFields .= formField($label, $checkboxes, 'form-group col-md-3');
+    }
+
     $combat = '<div class="row">'
         . effect_mod_select('roll_attack_mod', 'Jet d\'attaque', $isEdit ? $effect->getRollAttackMod() : 0, 'Ex-dextérité (+1) / maladresse (−1)')
         . effect_mod_select('roll_defense_mod', 'Jet de défense', $isEdit ? $effect->getRollDefenseMod() : 0, 'Ex-protection (+1) / vulnérabilité (−1)')
@@ -267,7 +280,8 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
                 'type="number" step="0.05" min="0.05" max="5"'),
             'form-group col-md-3',
             '1 = neutre ; 0,75 = dégâts réduits d\'un quart (les facteurs de plusieurs effets se multiplient, minimum 1 dégât).')
-        . '</div>';
+        . '</div>'
+        . '<h3>Malus de distance annulés</h3><div class="row">' . $distanceFields . '</div>';
 
     $posture = '<div class="row">'
         . formField('Annule les attaques',

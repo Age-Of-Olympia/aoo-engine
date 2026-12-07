@@ -257,7 +257,7 @@ final class TopBarView
             $icon = $effectService->getIcon($effect->getName());
 
             $chips .= '<span class="hud-pill hud-pill--effect" title="' . htmlspecialchars($title, ENT_QUOTES) . '">'
-                . '<span class="ra ' . $icon . '"' . $effectService->getIconStyle($effect->getName()) . '></span>'
+                . '<span class="ra ' . $icon . '"></span>'
                 . '</span>';
             $count++;
         }

@@ -134,6 +134,9 @@ class Effect
     #[ORM\Column(type: "string", length: 4, options: ["default" => ""], name: "turn_loss_carac")]
     private string $turnLossCarac = '';
 
+    #[ORM\Column(type: "string", length: 100, options: ["default" => "{}"], name: "remove_malus_distance")]
+    private string $removeMalusDistance = '{}';
+
     /**
      * Posture de défense : portée d'annulation d'une attaque subie —
      * '' (pas une posture), 'spell', 'physical', 'distance' ou 'any'. La posture
@@ -441,6 +444,36 @@ class Effect
     public function setTurnLossCarac(string $carac): void
     {
         $this->turnLossCarac = in_array($carac, ['pv', 'pm'], true) ? $carac : '';
+    }
+
+    /** @return array<string, list<string>> */
+    public function getRemoveMalusDistance(): array
+    {
+        return self::normalizeDistanceExemptions(json_decode($this->removeMalusDistance, true));
+    }
+
+    public function setRemoveMalusDistance(mixed $exemptions): void
+    {
+        $this->removeMalusDistance = json_encode((object) self::normalizeDistanceExemptions($exemptions), JSON_THROW_ON_ERROR);
+    }
+
+    /** @return array<string, list<string>> */
+    private static function normalizeDistanceExemptions(mixed $exemptions): array
+    {
+        $result = [];
+        foreach (['tir', 'jet'] as $weaponType) {
+            $components = is_array($exemptions) ? ($exemptions[$weaponType] ?? null) : null;
+            if (!is_array($components)) {
+                continue;
+            }
+            foreach (['touche', 'dmg'] as $component) {
+                if (in_array($component, $components, true)) {
+                    $result[$weaponType][] = $component;
+                }
+            }
+        }
+
+        return $result;
     }
 
     public function getDodgeScope(): string

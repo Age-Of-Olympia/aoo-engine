@@ -64,6 +64,7 @@ final class EffectExporter implements ObjectExporterInterface
             'pushAttackMod'         => $entity->getPushAttackMod(),
             'pushDefenseMod'        => $entity->getPushDefenseMod(),
             'damageTakenFactor'     => $entity->getDamageTakenFactor(),
+            'removeMalusDistance'   => (object) $entity->getRemoveMalusDistance(),
             'blockRecovery'         => $entity->getBlockRecovery(),
             'turnRegen'             => $entity->isTurnRegen(),
             'turnMvtMalus'          => $entity->isTurnMvtMalus(),

@@ -662,8 +662,7 @@ foreach ($player->getEffects() as $carried) {
         . '<input type="hidden" name="effect_name" value="' . e($carried->getName()) . '">';
 
     $effectRows .= '<tr>'
-        . '<td><span class="ra ' . e($effectService->getIcon($carried->getName())) . '"'
-        . $effectService->getIconStyle($carried->getName()) . '></span> '
+        . '<td><span class="ra ' . e($effectService->getIcon($carried->getName())) . '"></span> '
         . e($effectService->getLabel($carried->getName()))
         . ' <code>' . e($carried->getName()) . '</code>' . $expiredHint . '</td>'
         . '<td><input type="number" class="form-control form-control-sm" name="effect_value" min="1"'

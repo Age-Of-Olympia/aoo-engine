@@ -102,16 +102,6 @@ class EffectService
         return $effect ? $effect->getIcon() : self::FALLBACK_ICON;
     }
 
-    /** Inline icon styling for effects whose symbol has a fixed semantic color. */
-    public function getIconStyle(string $name): string
-    {
-        return match (strtolower($name)) {
-            'position_allongee' => ' style="color:green"',
-            'mouille' => ' style="color:blue"',
-            default => '',
-        };
-    }
-
     public function getLabel(string $name): string
     {
         $effect = $this->getEffectByName($name);
@@ -158,7 +148,7 @@ class EffectService
         $effect = $this->catalog()[$name] ?? null;
         $icon = $effect === null ? '' : $effect->getIcon();
         $iconMarkup = $icon !== ''
-            ? ' <span class="ra ' . $icon . '"' . $this->getIconStyle($name) . '></span>'
+            ? ' <span class="ra ' . $icon . '"></span>'
             : '';
 
         $time = PlayerEffectService::isInfinite($duration)
@@ -287,6 +277,19 @@ class EffectService
         }
 
         return $map;
+    }
+
+    /** @param iterable<\App\Entity\PlayerEffect> $carried */
+    public function removesDistanceMalus(iterable $carried, string $weaponType, string $component): bool
+    {
+        foreach ($carried as $playerEffect) {
+            $exemptions = $this->getEffectByName($playerEffect->getName())?->getRemoveMalusDistance();
+            if (in_array($component, $exemptions[$weaponType] ?? [], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

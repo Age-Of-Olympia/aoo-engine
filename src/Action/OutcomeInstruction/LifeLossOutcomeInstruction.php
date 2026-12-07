@@ -68,7 +68,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         // damage_dealt_mod côté attaquant — ex-agressivite/faiblesse —,
         // damage_taken_mod côté cible — ex-fragilite/armure).
         $effectService = new \App\Service\EffectService();
-        $dealtMods = $effectService->modifierContributions($actor->getEffects(), 'getDamageDealtMod');
+        $actorEffects = $actor->getEffects();
+        $dealtMods = $effectService->modifierContributions($actorEffects, 'getDamageDealtMod');
         $takenMods = $effectService->modifierContributions($target->getEffects(), 'getDamageTakenMod');
 
         // Demolition: the weapon's anti-structure bonus (pickaxe, ram…) lands
@@ -129,6 +130,11 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                     'jet' => max(0, (int) ceil(($distance - 2) / 2)),
                     default => max(0, $distance - 2),
                 };
+                if ($distanceMalus > 0 && $weaponType !== null
+                    && $effectService->removesDistanceMalus($actorEffects, $weaponType, 'dmg')
+                ) {
+                    $distanceMalus = 0;
+                }
                 $totalDamages -= $distanceMalus;
             }
             if ($sautInfluence) {
