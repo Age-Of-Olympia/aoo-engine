@@ -133,7 +133,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $bonusDefense = is_numeric($bonusDefenseTrait) ? $bonusDefenseTrait : $target->caracs->{$bonusDefenseTrait};
 
         $effectService = new \App\Service\EffectService();
-        $dealtMods = $effectService->modifierContributions($actor->getEffects(), 'getDamageDealtMod');
+        $actorEffects = $actor->getEffects();
+        $dealtMods = $effectService->modifierContributions($actorEffects, 'getDamageDealtMod');
         $takenMods = $effectService->modifierContributions($target->getEffects(), 'getDamageTakenMod');
 
         $total = (new DamageCalculator())->rawDamage((int) $attack, (int) $defense, new DamageModifiers(
@@ -154,6 +155,12 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $cellCount = $distance - 1;
             if ($params['distance'] ?? false) {
                 $cellsLost = RollReach::rangedDamageMalus($distance, $actor);
+                $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
+                if ($cellsLost > 0 && is_string($weaponType) && $weaponType !== ''
+                    && $effectService->removesDistanceMalus($actorEffects, $weaponType, 'dmg')
+                ) {
+                    $cellsLost = 0;
+                }
                 $total -= $cellsLost;
             }
             if ($params['saut'] ?? false) {

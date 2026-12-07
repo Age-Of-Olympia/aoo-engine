@@ -3,6 +3,7 @@
 namespace App\Enum;
 
 use App\Interface\ActorInterface;
+use App\Service\EffectService;
 
 /**
  * How distance weighs on an opposed roll: a malus on the attacker's total, and
@@ -33,7 +34,9 @@ enum RollReach
         }
 
         $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
-        if ($weaponType === 'tir' && $actor->have_effect('position_allongee')) {
+        if (is_string($weaponType) && $weaponType !== ''
+            && (new EffectService())->removesDistanceMalus($actor->getEffects(), $weaponType, 'touche')
+        ) {
             return 0;
         }
 
