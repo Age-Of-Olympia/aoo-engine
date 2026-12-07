@@ -86,8 +86,8 @@ class ItemEffectService
             $conn->executeStatement('DELETE FROM item_effects WHERE item_id = ?', [$itemId]);
             foreach ($rows as $row) {
                 $conn->executeStatement(
-                    'INSERT INTO item_effects (item_id, effect, duration, value, outcome, target) VALUES (?, ?, ?, ?, ?, ?)',
-                    [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target']]
+                    'INSERT INTO item_effects (item_id, effect, duration, value, outcome, target, degressive) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target'], (int) ($row['degressive'] ?? false)]
                 );
             }
         });
