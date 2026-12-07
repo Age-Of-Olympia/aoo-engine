@@ -90,10 +90,10 @@ class MapElementService
     public function setEffectStrength(string $element, int $duration, int $value): void
     {
         (new Db())->exe(
-            'INSERT INTO element_types (name, effect_name, effect_duration, effect_value)
-             SELECT ?, (SELECT name FROM effects WHERE name = ?), ?, ?
-             ON DUPLICATE KEY UPDATE effect_duration = VALUES(effect_duration), effect_value = VALUES(effect_value)',
-            [$element, $element, max(-1, $duration), max(1, $value)]
+            'INSERT INTO element_types (name, effect_name, effect_duration, effect_value, effect_degressive)
+             SELECT ?, (SELECT name FROM effects WHERE name = ?), ?, ?, ?
+             ON DUPLICATE KEY UPDATE effect_duration = VALUES(effect_duration), effect_value = VALUES(effect_value), effect_degressive = VALUES(effect_degressive)',
+            [$element, $element, max(-1, $duration), max(1, $value), (int) $degressive]
         );
         self::clearCache();
     }
