@@ -30,6 +30,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
      * @param array<int,int>     $bonusCapture filled with every putBonus() argument
      * @param list<PlayerEffect> $effects
      */
+<<<<<<< HEAD
     private function player(
         string $name,
         array $caracs,
@@ -38,6 +39,11 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         ?int $id = null
     ): Player&MockObject {
         $id ??= $name === 'Actor' ? 1 : 2;
+=======
+    private function player(string $name, array $caracs, array &$bonusCapture, array $effects = []): Player&MockObject
+    {
+        $id = $name === 'Actor' ? 1 : 2;
+>>>>>>> ccf7a9ec1 (Update avec les demandes d'améliorations de Shao)
         $player = $this->createMock(Player::class);
         $player->data = (object) ['name' => $name];
         $player->caracs = (object) $caracs;
