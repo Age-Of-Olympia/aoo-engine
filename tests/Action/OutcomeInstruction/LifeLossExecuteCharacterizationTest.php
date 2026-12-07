@@ -5,6 +5,8 @@ namespace Tests\Action\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionPassive;
+use App\Entity\PlayerEffect;
+use App\Service\EffectService;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -23,8 +25,9 @@ class LifeLossExecuteCharacterizationTest extends TestCase
     /**
      * @param array<string,int> $caracs
      * @param array<int,int>     $bonusCapture filled with every putBonus() argument
+     * @param list<PlayerEffect> $effects
      */
-    private function player(string $name, array $caracs, array &$bonusCapture): Player&MockObject
+    private function player(string $name, array $caracs, array &$bonusCapture, array $effects = []): Player&MockObject
     {
         $id = $name === 'Actor' ? 1 : 2;
         $player = $this->createMock(Player::class);
@@ -34,7 +37,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $player->playerPassiveService = new PassiveServiceStub();
         $player->method('getId')->willReturn($id);
         $player->method('getEffectValue')->willReturn(0);
-        $player->method('getEffects')->willReturn([]);
+        $player->method('getEffects')->willReturn($effects);
         // Simulé : la garde d'usure (WearService, DB) doit rester inerte ici.
         $player->method('isSimulated')->willReturn(true);
         $player->method('getRemaining')->willReturn(99);
@@ -101,6 +104,37 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $message = $result->getOutcomeSuccessMessages()[1];
         $this->assertStringContainsString('>9</span> dégâts à Target.', $message);
         $this->assertStringContainsString('F vs E : 10', $message);
+    }
+
+    public function testDistanceDamageExemptionUsesTheDamageComponent(): void
+    {
+        $definition = (new EffectService())->getEffectByName('position_allongee');
+        self::assertNotNull($definition);
+        $initialExemptions = $definition->getRemoveMalusDistance();
+        $carried = new PlayerEffect();
+        $carried->setName($definition->getName());
+        $carried->setValue(1);
+
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus, [$carried]);
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+        $target->method('getId')->willReturn(-2000000000);
+        $actor->method('getCoords')->willReturn((object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
+        $target->method('getCoords')->willReturn((object) ['x' => 4, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
+        $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['subtype' => 'tir']]];
+
+        try {
+            $definition->setRemoveMalusDistance(['tir' => ['touche']]);
+            $result = $this->instruction(['distance' => true])->execute($actor, $target, new ConditionObject());
+            self::assertSame(7, $result->getTotalDamages());
+
+            $definition->setRemoveMalusDistance(['tir' => ['dmg']]);
+            $result = $this->instruction(['distance' => true])->execute($actor, $target, new ConditionObject());
+            self::assertSame(9, $result->getTotalDamages());
+        } finally {
+            $definition->setRemoveMalusDistance($initialExemptions);
+        }
     }
 
     public function testActorAttackPassiveAddsToDamage(): void

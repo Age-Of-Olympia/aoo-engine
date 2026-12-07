@@ -90,6 +90,15 @@ $applyForm = static function (Effect $effect): void {
     }
     $factor = (float) ($_POST['damage_taken_factor'] ?? 1);
     $effect->setDamageTakenFactor($factor > 0 ? $factor : 1.0);
+    $distanceExemptions = [];
+    foreach (['tir', 'jet'] as $weaponType) {
+        foreach (['touche', 'dmg'] as $component) {
+            if (isset($_POST['remove_malus_distance'][$weaponType][$component])) {
+                $distanceExemptions[$weaponType][] = $component;
+            }
+        }
+    }
+    $effect->setRemoveMalusDistance($distanceExemptions);
     $effect->setBlockRecovery(trim((string) ($_POST['block_recovery'] ?? '')));
     $effect->setTurnRegen(booleanCheckbox('turn_regen'));
     $effect->setTurnMvtMalus(booleanCheckbox('turn_mvt_malus'));

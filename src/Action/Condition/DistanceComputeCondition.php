@@ -6,6 +6,7 @@ use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
 use App\Action\Combat\RollDetailView;
 use App\Interface\DeclaresSimulationInputsInterface;
+use App\Service\EffectService;
 
 class DistanceComputeCondition extends ComputeCondition implements DeclaresSimulationInputsInterface
 {
@@ -38,11 +39,14 @@ class DistanceComputeCondition extends ComputeCondition implements DeclaresSimul
     public static function distanceMalusForActor(int $distance, ActorInterface $actor): int
     {
         $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
-        if ($weaponType === 'tir' && $actor->have_effect('position_allongee')) {
+        $malus = self::distanceMalusFor($distance, $weaponType);
+        if ($malus > 0 && $weaponType !== null
+            && (new EffectService())->removesDistanceMalus($actor->getEffects(), $weaponType, 'touche')
+        ) {
             return 0;
         }
 
-        return self::distanceMalusFor($distance, $weaponType);
+        return $malus;
     }
 
     public static function distanceThresholdFor(int $distance): int

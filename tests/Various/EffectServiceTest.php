@@ -35,6 +35,30 @@ class EffectServiceTest extends TestCase
         $this->service = new EffectService();
     }
 
+    public function testDistanceExemptionsDependOnWeaponAndComponent(): void
+    {
+        $actor = new \Tests\Action\Mock\PlayerMock();
+        $actor->effects = ['position_allongee' => 1];
+        $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['subtype' => 'tir']]];
+
+        self::assertSame(0, \App\Action\Condition\DistanceComputeCondition::distanceMalusForActor(4, $actor));
+        self::assertFalse($this->service->removesDistanceMalus($actor->getEffects(), 'tir', 'dmg'));
+
+        $actor->emplacements->main1->data->subtype = 'jet';
+        self::assertSame(5, \App\Action\Condition\DistanceComputeCondition::distanceMalusForActor(4, $actor));
+
+        $effect = new \App\Entity\Effect('distance_test');
+        $effect->setRemoveMalusDistance(['tir' => ['dmg'], 'jet' => ['touche', 'dmg', 'inconnu']]);
+        $service = $this->createPartialMock(EffectService::class, ['getEffectByName']);
+        $service->method('getEffectByName')->willReturn($effect);
+
+        self::assertFalse($service->removesDistanceMalus($actor->getEffects(), 'tir', 'touche'));
+        self::assertTrue($service->removesDistanceMalus($actor->getEffects(), 'tir', 'dmg'));
+        self::assertTrue($service->removesDistanceMalus($actor->getEffects(), 'jet', 'touche'));
+        self::assertTrue($service->removesDistanceMalus($actor->getEffects(), 'jet', 'dmg'));
+        self::assertSame(['tir' => ['dmg'], 'jet' => ['touche', 'dmg']], $effect->getRemoveMalusDistance());
+    }
+
     public function testTheCatalogIsTheExistenceValidator(): void
     {
         $this->assertTrue($this->service->exists('feu'));
