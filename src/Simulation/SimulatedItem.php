@@ -59,6 +59,7 @@ class SimulatedItem extends Item
                 'value' => (int) ($entry->value ?? 1),
                 'outcome' => (string) ($entry->outcome ?? 'hit'),
                 'target' => (string) ($entry->target ?? 'target'),
+                'degressive' => (bool) ($entry->degressive ?? false),
             ];
         }
 
