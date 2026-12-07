@@ -88,7 +88,7 @@ class ItemEffectService
             foreach ($rows as $row) {
                 $conn->executeStatement(
                     'INSERT INTO item_effects (item_id, effect, duration, value, outcome, target, degressive) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target'], (bool) ($row['degressive'] ?? false)]
+                    [$itemId, $row['name'], (int) $row['duration'], max(1, (int) ($row['value'] ?? 1)), $row['outcome'], $row['target'], (int) ($row['degressive'] ?? false)]
                 );
             }
         });
