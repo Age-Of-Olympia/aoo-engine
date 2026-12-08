@@ -269,11 +269,11 @@ class Dialog{
         foreach($raceNTbl as $k=>$e){
             if($e == $min1){
                 $raceTbl[] = $k;
-                $raceNTblFormat[$k] .= ' <span style="color: gold;">+200Po en bonus !</span>';
+                $raceNTblFormat[$k] .= ' <span class="tx-gold">+200Po en bonus !</span>';
             }
             else if($e == $min2 && $min2 > $min1){
                 $raceTbl[] = $k;
-                $raceNTblFormat[$k] .= ' <span style="color: gold;">+100Po en bonus !</span>';
+                $raceNTblFormat[$k] .= ' <span class="tx-gold">+100Po en bonus !</span>';
             }
         }
 

@@ -80,7 +80,7 @@ class DeathView
         $buttonLabel = self::dismissLabel(self::isOpenedSession(), empty($_SESSION['nonewturn']));
 
         echo '<link rel="stylesheet" href="css/hud.min.css?v=' . HudLayoutView::VERSION . '" />';
-        echo '<link rel="stylesheet" href="css/interstitial.css?v=20260821b" />';
+        echo '<link rel="stylesheet" href="css/interstitial.css?v=20261201b" />';
 
         echo '<div class="aoo-notice aoo-notice--death">';
 

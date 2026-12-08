@@ -38,7 +38,7 @@ class ForumHomeView
 
         $unreadBadge = function (int $n): string {
             return $n > 0
-                ? ' <span class="cartouche bulle-mini forum-unread-mini" style="background:#d9720f;">' . $n . '</span>'
+                ? ' <span class="cartouche bulle-mini forum-unread-mini tx-bg-unread">' . $n . '</span>'
                 : '';
         };
 

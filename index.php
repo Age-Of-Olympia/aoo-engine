@@ -215,17 +215,17 @@ if ($isInvisible && !$isAdmin && !$inTutorial && !$isBrandNew && !$autoStarting)
             <p style="margin-bottom: 20px;">Vous avez commencé le tutoriel sans le terminer.</p>
 
             <div style="text-align: left; margin: 20px 0;">
-                <div style="background: rgba(76, 175, 80, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #4CAF50;">
-                    <strong style="color: #4CAF50;">✓ Reprendre le tutoriel (recommandé)</strong>
-                    <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
-                        Terminez le tutoriel et gagnez jusqu\'à <strong style="color: #4CAF50;">' . $totalTutorialXP . ' XP/PI</strong>
+                <div class="tx-choice tx-choice-ok">
+                    <strong class="tx-green">✓ Reprendre le tutoriel (recommandé)</strong>
+                    <p class="tx-choice-note">
+                        Terminez le tutoriel et gagnez jusqu\'à <strong class="tx-green">' . $totalTutorialXP . ' XP/PI</strong>
                     </p>
                 </div>
 
-                <div style="background: rgba(244, 67, 54, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #f44336;">
-                    <strong style="color: #f44336;">⊗ Passer le tutoriel</strong>
-                    <p style="margin: 8px 0 0 0; font-size: 14px; color: #666;">
-                        Commencez à jouer tout de suite, avec seulement <strong style="color: #f44336;">' . $skipRewardXP . ' XP/PI</strong> au lieu de ' . $totalTutorialXP . ' XP/PI
+                <div class="tx-choice tx-choice-ko">
+                    <strong class="tx-red">⊗ Passer le tutoriel</strong>
+                    <p class="tx-choice-note">
+                        Commencez à jouer tout de suite, avec seulement <strong class="tx-red">' . $skipRewardXP . ' XP/PI</strong> au lieu de ' . $totalTutorialXP . ' XP/PI
                     </p>
                 </div>
             </div>
@@ -279,37 +279,24 @@ if ($isInvisible && !$isAdmin && !$inTutorial && !$isBrandNew && !$autoStarting)
 
 // Note: Auto-start tutorial logic has been moved earlier (before modal check)
 
-// Nouveau HUD (opt-in) : option joueur newHud, avec surcharge
-// ponctuelle ?hud=1 / ?hud=0 pour tester sans toucher à l'option.
-// L'option est lue sur le joueur RÉEL : pendant le tutoriel, $player
-// est le personnage temporaire (sans options) mais l'interface choisie
-// par le joueur doit rester la même.
-$hudOptionPlayer = $player;
 $mainPlayerId = TutorialHelper::getMainPlayerId();
-if ($player->id !== $mainPlayerId && $mainPlayerId > 0) {
-    $hudOptionPlayer = PlayerFactory::legacy($mainPlayerId);
-}
-$useNewHud = $hudOptionPlayer->have_option('newHud');
-if (isset($_GET['hud'])) {
-    $useNewHud = $_GET['hud'] === '1';
-}
 ?>
 <?php DeathView::renderDeathScreen($player) ?>
 
 <?php /* A HUD poll (js/hud.js) never starts a turn: only the player does. */ ?>
 <div id="new-turn"><?php if (empty($_SERVER['HTTP_X_AOO_POLL'])) NewTurnView::renderNewTurn($player) ?></div>
 
-<?php if ($useNewHud) { ?>
-
-<?php HudLayoutView::render($player); ?>
-
-<?php } else { ?>
+<?php if (Ui::theme() === 'oldschool') { ?>
 
 <div id="infos"><?php InfosView::renderInfos($player);?></div>
 
 <div id="menu"><?php MenuView::renderMenu(); ?></div>
 
 <?php MainView::render($player) ?>
+
+<?php } else { ?>
+
+<?php HudLayoutView::render($player); ?>
 
 <?php } ?>
 
@@ -331,8 +318,8 @@ if (!$inTutorial && !$isInvisible && !$isBrandNew && !$autoStarting && (int) $pl
         $exchangeUrl = 'give.php?targetId=' . (int) $sender->id . '&exchangeId=' . (int) $pendingExchange->id;
         $seenExchangeIds[] = (int) $pendingExchange->id;
         $_SESSION['playerExchangePromptSeen'] = array_slice($seenExchangeIds, -100);
-        echo '<div id="player-exchange-prompt" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;">'
-            . '<div style="background:#fff;padding:24px;border-radius:8px;max-width:420px;text-align:center;box-shadow:0 4px 20px #0008;">'
+        echo '<div id="player-exchange-prompt" role="dialog" aria-modal="true" class="tx-overlay">'
+            . '<div class="tx-overlay-box">'
             . '<p>' . $senderName . ' vous a proposé un échange.</p>'
             . '<button type="button" id="player-exchange-prompt-dismiss">Plus tard</button> '
             . '<button type="button" id="player-exchange-prompt-open">Voyons voir ça</button>'
@@ -349,7 +336,7 @@ if (isset($_SESSION['auto_start_tutorial'])) {
     unset($_SESSION['auto_start_tutorial']);
 }
 
-echo '<div id="debug-flags" style="color: red;">';
+echo '<div id="debug-flags" class="tx-fail">';
 
 if(!CACHED_KILLS) echo 'CACHED_KILLS = false<br />';
 if(!CACHED_CLASSEMENTS) echo 'CACHED_CLASSEMENTS = false<br />';

@@ -14,8 +14,8 @@ use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
  *
  * Conséquence : toute option proposée ailleurs dans l'interface mais
  * absente de cette liste est silencieusement intogglable — le bouton
- * existe, le clic ne fait rien. C'est arrivé pour de vrai à `newHud` et
- * `hideBoardCoords` : le refactor qui a centralisé la liste dans
+ * existe, le clic ne fait rien. C'est arrivé pour de vrai à `hideBoardCoords`
+ * et à une option retirée depuis : le refactor qui a centralisé la liste dans
  * AccountView a été suivi de la fusion d'une branche partie AVANT, dont
  * l'account.php a ressuscité une copie locale antérieure aux options
  * concernées. Deux listes, une seule consultée par le serveur.
@@ -88,15 +88,15 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
     }
 
     /**
-     * L'option qui donne accès à la nouvelle interface : c'est celle
-     * qu'on a perdue, elle mérite son propre garde-fou.
+     * Une option perdue lors de la panne d'origine : elle mérite son
+     * propre garde-fou.
      */
-    public function testTheNewHudOptionCanBeToggled(): void
+    public function testTheHideBoardCoordsOptionCanBeToggled(): void
     {
-        $this->assertArrayHasKey('newHud', $this->canonicalOptions());
+        $this->assertArrayHasKey('hideBoardCoords', $this->canonicalOptions());
 
         /* Membership seule ne prouve rien : AccountView a TOUJOURS eu
-         * newHud pendant la panne. Ce qui manquait, c'est qu'account.php
+         * hideBoardCoords pendant la panne. Ce qui manquait, c'est qu'account.php
          * consulte cette liste-là plutôt que sa copie. */
         $source = file_get_contents(__DIR__ . '/../../account.php');
         $this->assertIsString($source);
@@ -105,6 +105,36 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
             $source,
             'la liste blanche du POST doit être la liste canonique, pas une copie'
         );
+    }
+
+    /**
+     * Le thème n'est pas une case à cocher : il est hors de la liste
+     * blanche des options et passe par la branche POST `theme`.
+     */
+    public function testThemeOptionsAreHandledApartFromTheWhitelist(): void
+    {
+        $accepted = $this->canonicalOptions();
+        $this->assertArrayNotHasKey('oldSchoolTheme', $accepted);
+        $this->assertArrayNotHasKey('darkMode', $accepted);
+        $this->assertArrayNotHasKey('greyMode', $accepted);
+
+        $source = file_get_contents(__DIR__ . '/../../account.php');
+        $this->assertIsString($source);
+        $this->assertMatchesRegularExpression('/isset\(\$_POST\[\'theme\'\]\)/', $source);
+        $this->assertStringContainsString('Ui::saveTheme(', $source);
+    }
+
+    public function testThemePrecedence(): void
+    {
+        $this->assertSame('light', \Classes\Ui::themeFromOptions(false, false));
+        $this->assertSame('dark', \Classes\Ui::themeFromOptions(false, true));
+        $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, false));
+        $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, true));
+        $this->assertSame('grey', \Classes\Ui::themeFromOptions(false, false, true));
+        $this->assertSame('grey', \Classes\Ui::themeFromOptions(false, true, true));
+        $this->assertSame('oldschool', \Classes\Ui::themeFromOptions(true, false, true));
+        $this->assertSame('theme-dark theme-grey', \Classes\Ui::bodyClass('grey'));
+        $this->assertSame('', \Classes\Ui::bodyClass('light'));
     }
 
     /**

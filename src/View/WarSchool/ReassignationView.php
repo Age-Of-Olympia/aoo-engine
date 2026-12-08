@@ -29,7 +29,7 @@ class ReassignationView
         echo '<h1>Réassignation</h1>';
         echo '<h2 class="ws-info">Vous avez ' . $player->row->pi . ' Pi et ' . $player->get_gold() . ' Po</h2>';
 
-        echo '<details class="ws-info" style="cursor: pointer; margin-bottom: 20px; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 5px;">';
+        echo '<details class="ws-info ws-reassign-info" style="cursor: pointer; margin-bottom: 20px; padding: 10px; border-radius: 5px;">';
         echo '<summary style="cursor: pointer; font-weight: bold;">Plus d\'informations sur la Réassignation</summary>';
         echo '<h3>La <strong>réassignation</strong> permet d\'oublier des caractéristiques pour récupérer les Pi investis dans ces dernières.</h3>';
         echo '<h3>Chaque réassignation d\'une caractéristique coûte des Po à hauteur de la valeur de l\'upgrade.</h3>';

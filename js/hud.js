@@ -1,5 +1,5 @@
 /*
- * Nouveau HUD (option newHud) — Phase 1.
+ * HUD — Phase 1.
  * Onglets et chargement des flux du panneau latéral.
  *
  * Stratégie de rafraîchissement volontairement simple : chargement au

@@ -89,6 +89,40 @@ $(document).ready(function(){
         });
     });
 
+    /* Theme radio group: light <-> dark <-> grey switches live on the body class;
+     * anything involving old-school changes the layout, so reload. */
+    $('.theme-radio').change(function(){
+
+        var theme = $(this).val();
+        var wasOldSchool = document.body.classList.contains('theme-oldschool');
+
+        $.ajax({
+            type: "POST",
+            url: 'account.php',
+            data: {'theme': theme},
+            success: function(data)
+            {
+                // the page head is printed around the reply: look for the error marker
+                if(String(data).indexOf('error theme') !== -1){
+
+                    alert('Erreur lors du changement de thème.');
+
+                    return;
+                }
+
+                if(theme === 'oldschool' || wasOldSchool){
+
+                    document.location.reload();
+
+                    return;
+                }
+
+                document.body.classList.toggle('theme-dark', theme === 'dark' || theme === 'grey');
+                document.body.classList.toggle('theme-grey', theme === 'grey');
+            }
+        });
+    });
+
     $('#next-turn-apply').click(function(e){
 
         e.preventDefault();

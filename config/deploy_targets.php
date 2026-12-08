@@ -120,7 +120,7 @@ if (!function_exists('aoo_paper_background')) {
     /**
      * Resolve the paper background of the new HUD for the current environment.
      *
-     * Mirror of aoo_app_background() for the paper skin: prod always uses
+     * Resolves the paper skin background: prod always uses
      * paper.jpg; non-prod envs prefer paper_<env>.jpg, then the generic
      * paper_test.jpg (diagonal "aootest" watermark), so it stays obvious at a
      * glance that you're not on prod under the new HUD too.

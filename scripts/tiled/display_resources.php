@@ -10,7 +10,7 @@ echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 s
 
 echo '
 <div>
-<p style="font-size: 0.85em; color: #999; margin: 5px 0;">Les obstacles et le décor (murs, statues, coffres…) sont des entités : ils se posent dans la palette Bâtiments ci-dessous.</p>
+<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Les obstacles et le décor (murs, statues, coffres…) sont des entités : ils se posent dans la palette Bâtiments ci-dessous.</p>
 ';
 
 $hidden = 0;
@@ -89,7 +89,7 @@ echo '<div>État : <input type="text" id="resources-params" placeholder="-2 = é
 
 if($hidden > 0){
 
-    echo '<p style="font-size: 0.85em; color: #999;">'. $hidden .' obstacle(s) masqué(s) — devenus des bâtiments.</p>';
+    echo '<p style="font-size: 0.85em; color: var(--muted, #999);">'. $hidden .' obstacle(s) masqué(s) — devenus des bâtiments.</p>';
 }
 
 echo '

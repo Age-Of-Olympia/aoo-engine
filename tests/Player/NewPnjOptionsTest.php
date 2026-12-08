@@ -12,13 +12,13 @@ use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
  */
 class NewPnjOptionsTest extends LegacyPlayerFixtureTestCase
 {
-    public function testANewPnjHasTheNewHudAndIsAnonymousNotIncognito(): void
+    public function testANewPnjHasDisplayDefaultsAndIsAnonymousNotIncognito(): void
     {
         $pnj = (int) Player::put_player('PnjNeuf_' . bin2hex(random_bytes(4)), 'nain', true);
         $this->createdPlayerIds[] = $pnj;
         $options = new PlayerOptionsService();
 
-        foreach (['newHud', 'showActionDetails', 'hideStructureBorders', 'anonymeMode'] as $option) {
+        foreach (['showActionDetails', 'hideStructureBorders', 'anonymeMode'] as $option) {
             $this->assertTrue((bool) $options->hasOption($pnj, $option), "{$option} attendu");
         }
         $this->assertFalse((bool) $options->hasOption($pnj, 'incognitoMode'));

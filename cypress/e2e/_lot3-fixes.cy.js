@@ -3,7 +3,7 @@ describe('merchant action button and dialog links', () => {
     it('Marchander opens the panel, dialog bank link stays in panel', () => {
         cy.viewport(1440, 900);
         cy.login('Dorna', 'test');
-        cy.visit('index.php?hud=1');
+        cy.visit('index.php');
         cy.get('#hud', { timeout: 10000 }).should('exist');
         cy.wait(1500);
 

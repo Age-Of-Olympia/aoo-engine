@@ -585,7 +585,7 @@ $(document).ready(function(){
                     // zoom and scroll of the damier are untouched.
                     window.hudRefreshAfterMove();
                 } else {
-                    // Legacy layout: reload the page
+                    // Old-school layout: reload the page
                     document.location.reload();
                 }
             },
@@ -624,7 +624,9 @@ $(document).ready(function(){
 
     /* observed: the step was refused, the player has not moved and the
        panel on screen still holds (go.php, the go-rect error handler) */
-    if (ownCoords && !hudRestores && !observed && !window.TUTORIAL_IN_PROGRESS
+    /* Old-school layout: the panel is a floating card, not a side panel —
+       it only opens on a click. */
+    if (ownCoords && document.getElementById('hud') && !hudRestores && !observed && !window.TUTORIAL_IN_PROGRESS
         && !(window.tutorialUI && window.tutorialUI.isActive)) {
 
         openObservation(ownCoords, {force: true});

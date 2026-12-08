@@ -233,7 +233,7 @@ echo '
         overflow-y: auto;
         overflow-x: hidden;
         padding: 15px;
-        background: rgba(255, 255, 255, 0.25);
+        background: var(--veil-light, rgba(255, 255, 255, 0.25));
         border-left: 3px solid rgba(0, 0, 0, 0.3);
         box-sizing: border-box;
     }
@@ -241,7 +241,8 @@ echo '
     .tool-sidebar h2 {
         position: sticky;
         top: 0;
-        background: rgba(255, 255, 255, 0.95);
+        background: var(--surface, rgba(255, 255, 255, 0.95));
+        color: var(--ink, inherit);
         margin: 0 0 15px 0;
         padding: 10px 0;
         z-index: 10;
@@ -278,7 +279,8 @@ echo '
         position: fixed;
         bottom: 10px;
         left: 10px;
-        background: rgba(255, 255, 255, 0.95);
+        background: var(--surface, rgba(255, 255, 255, 0.95));
+        color: var(--ink, inherit);
         padding: 10px;
         padding-top: 25px;
         border: 2px solid #333;
@@ -304,7 +306,7 @@ echo '
         width: 20px;
         height: 20px;
         line-height: 1;
-        color: #333;
+        color: var(--ink, #333);
     }
 
     #ajax-data-close:hover {

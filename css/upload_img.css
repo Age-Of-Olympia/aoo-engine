@@ -1,5 +1,5 @@
 #drop_file_zone {
-    border: #333 1px dashed;
+    border: var(--border-strong) 1px dashed;
     width: 290px;
     padding: 8px;
     margin: 0 auto;
