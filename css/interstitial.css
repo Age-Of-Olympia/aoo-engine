@@ -14,23 +14,23 @@
 }
 
 .aoo-notice {
-    --an-ink: #1d1c1b;
-    --an-ink-soft: rgba(29, 28, 27, 0.6);
-    --an-bronze: #8d6839;
-    --an-bronze-bright: #b98a1c;
-    --an-line: rgba(93, 74, 42, 0.55);
-    --an-line-soft: rgba(93, 74, 42, 0.3);
-    --an-parchment: #f7e7c9;
-    --an-blood: #770001;
+    --an-ink: var(--ink);
+    --an-ink-soft: var(--ink-soft);
+    --an-bronze: var(--bronze);
+    --an-bronze-bright: var(--bronze-bright);
+    --an-line: var(--line);
+    --an-line-soft: var(--line-soft);
+    --an-parchment: var(--parchment);
+    --an-blood: var(--blood);
     /* Feed items (hud.min.css) rendered inside the sheet read this
      * token; their HUD scope body:has(#hud) does not exist here. */
-    --hud-line-soft: rgba(93, 74, 42, 0.3);
+    --hud-line-soft: var(--line-soft);
 
     box-sizing: border-box;
     width: min(620px, 94vw);
     margin: clamp(14px, 4vh, 44px) auto;
     padding: clamp(22px, 5vw, 40px) clamp(16px, 5vw, 46px) clamp(24px, 5vw, 38px);
-    background: #efe4cd url('../img/ui/paper/paper.jpg') center / cover;
+    background: var(--surface-alt) var(--paper-tex) center / cover;
     border: 1px solid var(--an-bronze);
     border-radius: 10px;
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 0 70px rgba(141, 104, 57, 0.16);
@@ -45,7 +45,7 @@
 }
 
 /* Death only: the room goes dark around the sheet. The shorthand also
- * clears the grey (main.css) or paper (paper-app.css) body image. */
+ * clears the paper body image. */
 body:has(.aoo-notice--death) {
     background: #0a0806;
 }
@@ -133,7 +133,7 @@ body:has(.aoo-notice--death) {
 }
 
 .aoo-notice button:hover {
-    background: #fdf6e5;
+    background: var(--surface-2);
     border-color: var(--an-bronze-bright);
 }
 
@@ -145,7 +145,7 @@ body:has(.aoo-notice--death) {
 .aoo-notice-ledger {
     margin: 12px auto;
     border-collapse: collapse;
-    background: rgba(252, 248, 238, 0.55);
+    background: var(--veil);
     border: 1px solid var(--an-line);
     min-width: min(320px, 100%);
 }
@@ -180,4 +180,11 @@ body:has(.aoo-notice--death) {
 .aoo-notice-empty {
     font-style: italic;
     opacity: 0.6;
+}
+
+
+/* Dark theme (body.theme-dark): the ink flourish is inverted onto the dark sheet. */
+body.theme-dark .aoo-notice-flourish {
+    filter: invert(1) sepia(0.35) saturate(0.8);
+    mix-blend-mode: screen;
 }

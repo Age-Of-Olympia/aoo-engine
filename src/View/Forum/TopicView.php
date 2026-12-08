@@ -374,7 +374,7 @@ class TopicView
                     >
                         <a href="forum.php?topic=' . htmlentities((string) $topJson->name) . '&page=' . (intdiv($postN, Forum::$PostsPerPage) + 1) . '#' . $postJson->name . '">#' . $postN + 1 . '</a>
                         <br />
-                        <span style="color: grey; font-size: 75%;"><span>' . $date . '</span><br /><span>' . date('H:i', timestampNormalization($postJson->name)) . '</span></span>
+                        <span class="tx-grey" style="font-size: 75%;"><span>' . $date . '</span><br /><span>' . date('H:i', timestampNormalization($postJson->name)) . '</span></span>
                     </div>';
 
 

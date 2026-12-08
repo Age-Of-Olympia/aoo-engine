@@ -1,9 +1,9 @@
 /* ============================================================
- * Nouveau HUD (option newHud) — Phase 1 desktop
+ * HUD — Phase 1 desktop
  *
  * Chargé uniquement par HudLayoutView : toutes les règles sont
- * scopées sous #hud ou body:has(#hud) pour ne rien changer à la
- * mise en page héritée ni aux autres pages.
+ * scopées sous #hud ou body:has(#hud) pour ne rien changer aux
+ * pages autonomes.
  *
  * Grille : topbar / rail | minimap | carte | panneau latéral,
  * bandeau bas = #ajax-data (sélection + actions d'observe.php).
@@ -50,18 +50,18 @@
  * parchemin brûlé pour la structure, parole sur parchemin clair, sang
  * pour les blessures. */
 body:has(#hud) {
-    --hud-ink: #1d1c1b;
-    --hud-ink-soft: rgba(29, 28, 27, 0.6);
-    --hud-bronze: #8d6839;
-    --hud-bronze-bright: #b98a1c;
-    --hud-line: rgba(93, 74, 42, 0.55);
-    --hud-line-soft: rgba(93, 74, 42, 0.3);
-    --hud-parchment: #f7e7c9;
-    --hud-night: #241d15;
-    --hud-blood: #770001;
-    --hud-veil: rgba(252, 248, 238, 0.55);
-    --hud-display: 'Gloock', goudy, serif;
-    --hud-speech: 'DM Serif Display', serif;
+    --hud-ink: var(--ink);
+    --hud-ink-soft: var(--ink-soft);
+    --hud-bronze: var(--bronze);
+    --hud-bronze-bright: var(--bronze-bright);
+    --hud-line: var(--line);
+    --hud-line-soft: var(--line-soft);
+    --hud-parchment: var(--parchment);
+    --hud-night: var(--night);
+    --hud-blood: var(--blood);
+    --hud-veil: var(--veil);
+    --hud-display: var(--font-display);
+    --hud-speech: var(--font-speech);
 }
 
 body:has(#hud) {
@@ -72,7 +72,7 @@ body:has(#hud) {
     color: var(--hud-ink);
     /* La feuille de papier entière, bords déchirés aux bords de
      * l'écran : tout le jeu est posé sur une seule feuille. */
-    background: #e7ded0 url('../img/ui/paper/paper.jpg') center / 100% 100% no-repeat fixed;
+    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat fixed;
 }
 
 /* Ornements de ferronnerie aux coins hauts DU DAMIER : les deux
@@ -107,7 +107,7 @@ body:has(#hud) {
     transform: scaleX(-1);
 }
 
-/* En revanche, les ornements de coin de la FEUILLE (paper-app.css,
+/* En revanche, les ornements de coin de la FEUILLE (main.css,
  * body::before/::after, communs aux pages papier autonomes) sont de
  * trop sur la page de jeu — retirés ici, gardés ailleurs (retour
  * testeur). */
@@ -238,8 +238,8 @@ body:has(#hud)::after {
 }
 
 .hud-pill--warn {
-    border-color: #a33;
-    color: #a00;
+    border-color: var(--pv);
+    color: var(--pv-deep);
     background: rgba(255, 230, 230, 0.85);
 }
 
@@ -257,8 +257,8 @@ body:has(#hud)::after {
 }
 
 .hud-pill--bonus {
-    border-color: #36a;
-    color: #226;
+    border-color: var(--mana);
+    color: var(--mana-deep);
 }
 
 .hud-place {
@@ -469,7 +469,7 @@ body:has(#hud) #load-caracs {
     border-radius: 6px;
     /* Le damier est une feuille : la même image de papier, entière,
      * avec ses bords déchirés pour cadre. */
-    background: #e7ded0 url('../img/ui/paper/paper.jpg') center / 100% 100% no-repeat;
+    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat;
 }
 
 /* Le damier s'adapte à son cadre, comme il s'adapte à l'écran en
@@ -593,7 +593,7 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     /* main.css clampe tous les div à 100% du parent (30px ici) */
     max-width: none;
     padding: 8px;
-    background: #e7ded0 url('../img/ui/paper/paper.jpg') center / 100% 100% no-repeat;
+    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat;
     border: 1px solid var(--hud-line);
     border-radius: 6px;
     box-shadow: 2px 3px 12px rgba(0, 0, 0, 0.35);
@@ -701,7 +701,7 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     overflow: hidden;
     border: 1px solid var(--hud-bronze);
     border-radius: 5px;
-    background: linear-gradient(#3f93c2, #2a6f9a);
+    background: linear-gradient(var(--mana-hi), var(--mana-lo));
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
@@ -763,10 +763,10 @@ body:has(#hud) #svg-container .blocked-tile-marker {
 }
 
 .anim-quality-rates button[aria-checked="true"] {
-    background: var(--hud-bronze);
-    border-color: #6d5029;
+    background: var(--bronze-fill);
+    border-color: var(--bronze-deep);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    color: var(--hud-parchment);
+    color: var(--on-fill);
 }
 
 .anim-quality-rates button:focus-visible {
@@ -780,8 +780,8 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     right: -3px;
     padding: 1px 2px;
     border-radius: 2px;
-    background: var(--hud-blood);
-    color: var(--hud-parchment);
+    background: var(--blood-fill);
+    color: var(--on-fill);
     font: bold 7px/1 -apple-system, system-ui, sans-serif;
     letter-spacing: 0.3px;
 }
@@ -830,7 +830,7 @@ body:has(#hud) #svg-container .blocked-tile-marker {
      * 13 unités rendent ~8px lisibles. */
     font-size: 13px;
     font-weight: bold;
-    fill: var(--hud-parchment);
+    fill: var(--on-fill);
     letter-spacing: 0.5px;
     pointer-events: none;
     user-select: none;
@@ -1266,8 +1266,8 @@ body:has(#hud) #view-landing-wrapper {
 }
 
 #hud .building-status-door--open {
-    border: 1px solid #3a6b35;
-    color: #3a6b35;
+    border: 1px solid var(--ok);
+    color: var(--ok);
 }
 
 #hud .building-status-door--closed {
@@ -1430,7 +1430,7 @@ body:has(#hud) #view-landing-wrapper {
 #hud .hud-panel .item-actions .row-action--worn {
     background: var(--hud-night);
     border-color: var(--hud-night);
-    color: var(--hud-parchment);
+    color: var(--on-fill);
 }
 
 /* Vue de sélection : en bout de la ligne de tête (nom, race, puis
@@ -1511,7 +1511,7 @@ body:has(#hud) #view-landing-wrapper {
     max-height: 70vh;
     overflow: auto;
     padding: 20px 24px;
-    background: #f6ecd8 url('../img/ui/paper/paper.jpg') center / cover;
+    background: var(--surface) var(--paper-tex) center / cover;
     border: 4px double var(--hud-bronze);
     border-radius: 8px;
     box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
@@ -1699,8 +1699,8 @@ body:has(#hud) #view-landing-wrapper {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #222;
-    color: #fff;
+    background: var(--chip);
+    color: var(--on-accent);
     font-size: 11px;
     cursor: pointer;
     z-index: 4;
@@ -1719,7 +1719,7 @@ body:has(#hud) #view-landing-wrapper {
     border-radius: 4px;
     background: rgba(36, 29, 21, 0.92);
     border: 1px solid var(--hud-bronze-bright);
-    color: var(--hud-parchment);
+    color: var(--on-fill);
     text-align: center;
     pointer-events: none;
 }
@@ -1857,8 +1857,8 @@ body:has(#hud) #view-landing-wrapper {
     padding: 1px 4px;
     margin-left: 5px;
     border-radius: 999px;
-    background: var(--hud-blood);
-    color: #fff;
+    background: var(--blood-fill);
+    color: var(--on-accent);
     font-size: 75%;
     line-height: 1.4;
     text-align: center;
@@ -2186,7 +2186,7 @@ body:has(#hud) #view-landing-wrapper {
     margin-left: auto;
 }
 
-/* The summary looks like the paper buttons (css/paper-app.css) */
+/* The summary looks like the paper buttons (css/main.css) */
 .hud-map-layers > summary {
     list-style: none;
     padding: 4px 12px 4px 30px;
@@ -2217,7 +2217,7 @@ body:has(#hud) #view-landing-wrapper {
     width: max-content;
     max-width: none;
     padding: 6px;
-    background: #e7ded0 url('../img/ui/paper/paper.jpg') center / 100% 100% no-repeat;
+    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat;
     border: 1px solid var(--hud-line);
     border-radius: 6px;
     box-shadow: 2px 3px 12px rgba(0, 0, 0, 0.35);
@@ -2291,7 +2291,7 @@ body:has(#hud) #view-landing-wrapper {
  * compris : opaque, la carte ne transparaît plus au travers. */
 .hud-panel,
 body:has(#hud) #load-caracs {
-    background: #e7ded0 url('../img/ui/paper/paper.jpg') center / 100% 100% no-repeat;
+    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat;
 }
 
 body:has(#hud) #load-caracs {
@@ -2477,7 +2477,7 @@ body:has(#hud) #load-caracs .progress-bar {
 
 /* ---------- Panel contents: one vocabulary for every fragment ----------
  * Rows divided by an ink rule instead of a spreadsheet grid (the
- * logs table of css/paper-app.css is the model), Gloock column heads,
+ * logs table of css/main.css is the model), Gloock column heads,
  * a leading heading at subtitle size since the head bar already names
  * the panel, and link-button rows as tabs (js/hud.js tidyPanelContent). */
 .hud-panel-content table {
@@ -2629,9 +2629,9 @@ body:has(#hud) #load-caracs .progress-bar {
 }
 
 .hud-panel-content .exchange-seal.is-sealed {
-    color: var(--hud-parchment);
+    color: var(--on-fill);
     border: none;
-    background: radial-gradient(circle at 35% 30%, #a3171c, var(--hud-blood) 72%);
+    background: radial-gradient(circle at 35% 30%, var(--blood-hi), var(--blood-fill) 72%);
     box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
@@ -3439,8 +3439,8 @@ body:has(#hud) #debug-flags {
         font-size: 11px;
         line-height: 18px;
         text-align: center;
-        background: var(--hud-blood);
-        color: #fff;
+        background: var(--blood-fill);
+        color: var(--on-accent);
     }
 
     /* --- Panneau latéral : volet « Discussions » du carrousel ---
@@ -3448,7 +3448,7 @@ body:has(#hud) #debug-flags {
      * Feuille OPAQUE : le voile translucide pose sur le damier en
      * mobile, illisible. Même papier que la page, cadré au volet. */
     #hud-carousel #hud-side {
-        background: #f2e8d3 url('../img/ui/paper/paper.jpg') center / cover;
+        background: var(--surface-alt) var(--paper-tex) center / cover;
         display: flex;
         flex-direction: column;
     }
@@ -3461,7 +3461,7 @@ body:has(#hud) #debug-flags {
 
     /* Tiroir de navigation : même exigence d'opacité que les volets */
     #hud-rail {
-        background: #f2e8d3 url('../img/ui/paper/paper.jpg') center / cover;
+        background: var(--surface-alt) var(--paper-tex) center / cover;
         box-shadow: 8px 0 28px rgba(0, 0, 0, 0.35);
     }
 
@@ -3659,12 +3659,12 @@ body:has(#hud) #debug-flags {
 }
 
 /* ---------- Dialogues mutualisés (js/modal.js) : feuille papier ----------
- * Le HUD ne charge pas paper-app.css : mêmes matériaux, portée body#hud. */
+ * Le HUD ne charge pas le thème papier de main.css : mêmes matériaux, portée body#hud. */
 body:has(#hud) .aoo-dialog {
     /* border-box : 90vw + rembourrage + double filet débordaient
      * l'écran mobile (boutons Ok/Annuler tronqués à droite) */
     box-sizing: border-box;
-    background: #f6ecd8 url('../img/ui/paper/paper.jpg') center / cover;
+    background: var(--surface) var(--paper-tex) center / cover;
     border: 4px double var(--hud-bronze);
     border-radius: 8px;
     color: var(--hud-ink);
@@ -3708,7 +3708,7 @@ body:has(#hud) .aoo-dialog-buttons button {
     top: -7px;
     right: -7px;
     left: auto;
-    background: #d9720f;
+    background: var(--warn-hot);
     font-size: 11px;
     line-height: 1.4;
 }
@@ -3772,7 +3772,7 @@ body:has(#hud) .aoo-dialog-buttons button {
     #hud.hud--theater.hud--theater-chat #hud-side,
     #hud.hud--theater #hud-actions {
         z-index: 5;
-        background: #f2e8d3 url('../img/ui/paper/paper.jpg') center / cover;
+        background: var(--surface-alt) var(--paper-tex) center / cover;
         border: 1px solid var(--hud-line);
         border-radius: 8px;
         box-shadow: 0 6px 22px rgba(0, 0, 0, 0.25);
@@ -3888,7 +3888,7 @@ body:has(#hud) .aoo-dialog-buttons button {
 }
 
 #hud-theater-btn:hover {
-    background: #fdf6e5;
+    background: var(--surface-2);
 }
 
 /* Poignée discussions du mode théâtre : même matière que les
@@ -3908,7 +3908,7 @@ body:has(#hud) .aoo-dialog-buttons button {
 }
 
 #hud-theater-chat-btn:hover {
-    background: #fdf6e5;
+    background: var(--surface-2);
 }
 
 /* ---------- Lavis réussite / échec du flux d'évènements ----------
@@ -3929,7 +3929,7 @@ body:has(#hud) .aoo-dialog-buttons button {
  * Feuille papier posée à l'endroit du clic (js/view.js), boutons
  * parchemin — la boîte blanche héritée reste aux autres habillages. */
 body:has(#hud) #admin-coords {
-    background: #f6ecd8 url('../img/ui/paper/paper.jpg') center / cover;
+    background: var(--surface) var(--paper-tex) center / cover;
     border: 1px solid var(--hud-bronze);
     border-radius: 8px;
     box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
@@ -3974,16 +3974,16 @@ body:has(#hud) #admin-coords #admin-coords-close {
 .equip-wear-fill {
     display: block;
     height: 100%;
-    background: var(--hud-bronze-bright, #b55300);
+    background: var(--hud-bronze-bright, var(--wear-low));
     border-radius: 2px;
 }
 
 .equip-wear--mid .equip-wear-fill {
-    background: #c77b1e;
+    background: var(--warn);
 }
 
 .equip-wear--low .equip-wear-fill {
-    background: #a41f1f;
+    background: var(--ko);
 }
 
 .equip-slot--broken img {
@@ -3998,8 +3998,52 @@ body:has(#hud) #admin-coords #admin-coords-close {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #a41f1f;
+    color: var(--ko);
     font-weight: bold;
     font-size: 20px;
     pointer-events: none;
+}
+
+
+/* ============================================================
+ * Dark theme (body.theme-dark): ink-on-paper images are inverted
+ * and screened onto the dark paper; literal light surfaces get
+ * dark translucent ones. Never filter game art here.
+ * ============================================================ */
+body.theme-dark #hud::before,
+body.theme-dark #hud::after,
+body.theme-dark #hud-layers-btn::before,
+body.theme-dark .hud-dice-roll img {
+    filter: invert(1) sepia(0.35) saturate(0.8);
+    mix-blend-mode: screen;
+}
+
+body.theme-dark .hud-map-layers > summary {
+    background-image: url('../img/ui/paper/icon-carte.png');
+}
+
+body.theme-dark #hud-topbar #player-avatar img {
+    border-color: var(--hud-line);
+}
+
+body.theme-dark .hud-pill {
+    background: rgba(30, 24, 18, 0.6);
+}
+
+body.theme-dark .hud-pill--gauge {
+    background:
+        linear-gradient(
+            to left,
+            var(--hud-gauge-tint, rgba(234, 220, 192, 0.13)) var(--hud-missing, 0%),
+            rgba(30, 24, 18, 0) var(--hud-missing, 0%)
+        ),
+        rgba(30, 24, 18, 0.6);
+}
+
+body.theme-dark .hud-pill--warn {
+    background: rgba(120, 30, 30, 0.45);
+}
+
+body.theme-dark .anim-quality-rates button:hover {
+    background: rgba(200, 160, 100, 0.18);
 }

@@ -57,14 +57,13 @@ final class AccountView
             // 'noPrompt'=>"Désactiver le système anti-misslick<br /><sup>Vous n'aurez plus d'alertes pour confirmer vos Actions</sup>",
             'hideGrid' => "Cacher le damier de la Vue<br /><sup>La grille ne s'affichera plus</sup>",
             'noMask' => "Désactiver les masques<br /><sup>Les effets de brumes et de pluie ne s'afficheront plus</sup>",
-            'hideBoardCoords' => "Masquer les coordonnées du bord<br /><sup>La bordure graduée du plateau (nouvelle interface) disparaît</sup>",
+            'hideBoardCoords' => "Masquer les coordonnées du bord<br /><sup>La bordure graduée du plateau disparaît</sup>",
             /* Proposée par le popover de calques du HUD : sans elle
              * dans cette liste, le serveur refusait la bascule et le
              * bouton ne faisait rien. */
             'hideBuildingsLayer' => "Masquer les bâtiments sur les cartes<br /><sup>Le calque des bâtiments disparaît des cartes</sup>",
             'hideStructureBorders' => "Masquer la bordure de race des décors<br /><sup>Murs, coffres et objets uniques perdent leur liseré ; les personnages gardent le leur</sup>",
             'showActionDetails' => "Afficher les détails des Actions<br /><sup>Affiche les calculs et les jets</sup>",
-            'newHud' => "Nouvelle interface (bêta)<br /><sup>Nouvelle disposition du jeu sur grand écran : barre de statut, rail de navigation, chat et évènements</sup>",
             'noTrain' => "Interdire les entraînements<br />",
             /* Remplace l'ancienne « DLA glissante » : le joueur choisit
              * l'heure de son prochain tour dans une fenêtre bornée. Ce
@@ -95,6 +94,29 @@ final class AccountView
     }
 
     /**
+     * Table row with the theme radio group (not a checkbox option: it is
+     * stored as oldSchoolTheme / darkMode / greyMode and POSTed as `theme`).
+     */
+    public static function renderThemeChoice(): string
+    {
+        $current = \Classes\Ui::theme();
+        $choices = [
+            'oldschool' => 'Old-school',
+            'light' => 'Nouvelle interface (clair)',
+            'dark' => 'Nouvelle interface (sombre)',
+            'grey' => 'Nouvelle interface (gris)',
+        ];
+
+        $html = '<tr><td>Thème<br /><sup>Apparence et disposition du jeu</sup></td><td class="theme-choice">';
+        foreach ($choices as $value => $label) {
+            $html .= '<label style="display:block"><input type="radio" name="theme" class="theme-radio" value="' . $value . '"'
+                . ($value === $current ? ' checked' : '') . ' /> ' . $label . '</label>';
+        }
+
+        return $html . '</td></tr>';
+    }
+
+    /**
      * @param array<string, string> $options sortie de buildOptions()
      * @param bool $hudPanel rendu en panneau du HUD : mdj et histoire
      *                       disparaissent des options — le mdj s'édite
@@ -121,6 +143,7 @@ final class AccountView
         <table border="1" align="center" class="marbre">';
 
         echo '<tr><th colspan="2" align="center">Options du Profil</th></tr>';
+        echo self::renderThemeChoice();
 
 
         $checked = array();
@@ -270,6 +293,6 @@ final class AccountView
             . 'window.alreadyChanged = ' . ($player->have_option('alreadyChanged') ? 1 : 0) . ';'
             . 'window.oldName = "' . $player->data->name . '";'
             . '</script>'
-            . '<script src="js/account.js?v=20260716"></script>';
+            . '<script src="js/account.js?v=20261204a"></script>';
     }
 }

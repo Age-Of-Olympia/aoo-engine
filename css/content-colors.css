@@ -1,0 +1,228 @@
+/* Colours that used to be inline in PHP/JS markup or stored as HTML in the
+   database. Every colour goes through a variable so a dark theme can override
+   it (body.theme-dark). Palette variables carry literal fallbacks. */
+:root {
+    /* Game meaning */
+    --tx-pa: #8e44ad;
+    --tx-pm: #2980b9;
+    --tx-mvt: #27ae60;
+    --tx-pv: #c0392b;
+    --tx-forbidden: #dc1e1e;
+    --tx-fail: red;
+    --tx-success: #66ccff;
+    --tx-blocked: orange;
+    --tx-debuff: red;
+    --tx-buff: blue;
+    --tx-gold: gold;
+    --tx-danger: #e50000;
+    --tx-grey: grey;
+    --tx-green: #4CAF50;
+    --tx-red: #f44336;
+    --tx-note: var(--muted, #666);
+    --tx-state: #7a4a12;
+    --tx-ws-warn: red;
+    --tx-ws-stealth: blue;
+    --tx-ws-locked: #888;
+    --tx-ws-muted: var(--muted, #666);
+
+    /* Surfaces */
+    --tx-box-bg: #fff;
+    --tx-box-ink: #000;
+    --tx-box-border: #ccc;
+    --tx-btn-active-bg: #007bff;
+    --tx-btn-active-ink: #fff;
+    --tx-hell-bg: #330000;
+    --tx-hell-border: #660000;
+    --tx-hell-ink: #ff6666;
+    --tx-banner-bg: #f4e9d4;
+    --tx-banner-border: #810303;
+    --tx-overlay-bg: rgba(0, 0, 0, .65);
+    --tx-choice-ok-bg: rgba(76, 175, 80, .1);
+    --tx-choice-ko-bg: rgba(244, 67, 54, .1);
+    --tx-tint-1: rgba(0, 0, 0, .05);
+    --tx-tint-2: rgba(0, 0, 0, .08);
+    --tx-card-border: rgba(0, 0, 0, .15);
+    --tx-card-bg: rgba(255, 255, 255, .35);
+    --tx-owned-bg: rgba(39, 174, 96, .12);
+    --tx-bg-unread: #d9720f;
+    --tx-bg-add-dest: #aaa;
+    --tx-bg-mail-other: blue;
+    --tx-state-bg: #888;
+    --tx-state-ink: #fff;
+}
+
+/* Action costs and rule texts (also stored in the database) */
+.tx-pa { color: var(--tx-pa); }
+.tx-pm { color: var(--tx-pm); }
+.tx-mvt { color: var(--tx-mvt); }
+.tx-pv { color: var(--tx-pv); }
+.tx-forbidden { color: var(--tx-forbidden); }
+
+/* Action results */
+.tx-fail { color: var(--tx-fail); }
+.tx-success { color: var(--tx-success); }
+.tx-blocked { color: var(--tx-blocked); }
+.ra.tx-debuff { color: var(--tx-debuff); }
+.ra.tx-buff { color: var(--tx-buff); }
+
+/* Misc text */
+.tx-gold { color: var(--tx-gold); }
+.tx-danger { color: var(--tx-danger); }
+.tx-grey { color: var(--tx-grey); }
+.tx-green { color: var(--tx-green); }
+.tx-red { color: var(--tx-red); }
+.preview-state { color: var(--tx-state); font-weight: bold; }
+
+/* Misc backgrounds */
+.cartouche.tx-bg-unread { background: var(--tx-bg-unread); }
+.cartouche.tx-bg-add-dest { background: var(--tx-bg-add-dest); }
+.cartouche.tx-mail-other { background: var(--tx-bg-mail-other); }
+button.tx-btn-green { background: var(--tx-green); }
+
+/* Tutorial resume / skip modal */
+.tx-choice {
+    padding: 15px;
+    border-radius: 8px;
+}
+.tx-choice-ok {
+    background: var(--tx-choice-ok-bg);
+    margin-bottom: 15px;
+    border-left: 4px solid var(--tx-green);
+}
+.tx-choice-ko {
+    background: var(--tx-choice-ko-bg);
+    border-left: 4px solid var(--tx-red);
+}
+.tx-choice-note {
+    margin: 8px 0 0 0;
+    font-size: 14px;
+    color: var(--tx-note);
+}
+
+/* Index: exchange prompt */
+.tx-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: var(--tx-overlay-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tx-overlay-box {
+    background: var(--tx-box-bg);
+    padding: 24px;
+    border-radius: 8px;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 4px 20px #0008;
+}
+
+/* Build picker banner (inline layout stays in JS) */
+.tx-banner {
+    background: var(--tx-banner-bg);
+    border: 2px solid var(--tx-banner-border);
+}
+
+/* map.php */
+.hell-message {
+    text-align: center;
+    margin: 20px 0;
+    padding: 15px;
+    background-color: var(--tx-hell-bg);
+    border: 1px solid var(--tx-hell-border);
+    color: var(--tx-hell-ink);
+}
+.map-notice {
+    padding: 15px;
+    margin: 15px;
+    border: 1px solid var(--tx-box-border);
+    background: var(--tx-box-bg);
+}
+.map-zlevel-btn {
+    padding: 2px 5px;
+    border: 1px solid var(--tx-box-border);
+    border-radius: 3px;
+    cursor: pointer;
+    background: var(--tx-box-bg);
+    color: var(--tx-box-ink);
+}
+.map-zlevel-btn.is-current {
+    background: var(--tx-btn-active-bg);
+    color: var(--tx-btn-active-ink);
+}
+
+/* War school: reassignation panel and skill tree */
+.ws-reassign-info { background: var(--tx-tint-1); }
+.ws-content .ws-legend { background: var(--tx-tint-1); }
+.ws-content .ws-wiki { color: var(--tx-pm); }
+.ws-content .ws-off { color: var(--tx-pv); }
+.ws-content .ws-curse { color: var(--tx-pa); }
+.ws-content .ws-buff { color: var(--tx-pm); }
+.ws-content .ws-support { color: var(--tx-mvt); }
+.ws-content .ws-warn { color: var(--tx-ws-warn); }
+.ws-content .ws-stealth { color: var(--tx-ws-stealth); }
+.ws-content .ws-full { color: var(--tx-ws-warn); }
+.ws-content .ws-level-head { background: var(--tx-tint-2); }
+.ws-content .ws-level-head.ws-locked { color: var(--tx-ws-locked); }
+.ws-content .ws-level-head.ws-open { border-left: 4px solid var(--tx-mvt); }
+.ws-content .ws-gate.ws-ko { color: var(--tx-pv); }
+.ws-content .ws-card {
+    border-color: var(--tx-card-border);
+    background: var(--tx-card-bg);
+}
+.ws-content .ws-card.ws-owned {
+    border-color: var(--tx-mvt);
+    background: var(--tx-owned-bg);
+}
+.ws-content .ws-card.ws-open { border-color: var(--tx-pm); }
+.ws-content .ws-state {
+    color: var(--tx-state-ink);
+    background: var(--tx-state-bg);
+}
+.ws-content .ws-owned .ws-state { background: var(--tx-mvt); }
+.ws-content .ws-open .ws-state { background: var(--tx-pm); }
+.ws-content .ws-kind,
+.ws-content .ws-cost-tier { color: var(--tx-ws-muted); }
+.ws-content .ws-ok { color: var(--tx-mvt); }
+.ws-content .ws-ko { color: var(--tx-pv); }
+
+/* Dark theme: game-meaning colours lightened for dark surfaces */
+body.theme-dark {
+    --tx-pa: #c58be0;
+    --tx-pm: #5dade2;
+    --tx-mvt: #58d68d;
+    --tx-pv: #ec7063;
+    --tx-forbidden: #ff6b6b;
+    --tx-fail: #ff6b6b;
+    --tx-success: #66ccff;
+    --tx-blocked: #ffb347;
+    --tx-debuff: #ff6b6b;
+    --tx-buff: #7fb0ff;
+    --tx-danger: #ff6b6b;
+    --tx-grey: #a0a0a0;
+    --tx-green: #6fbf68;
+    --tx-red: #ec7a72;
+    --tx-state: #e0b062;
+    --tx-ws-warn: #ff6b6b;
+    --tx-ws-stealth: #7fb0ff;
+    --tx-ws-locked: #9a8f7c;
+
+    --tx-box-bg: #2a2119;
+    --tx-box-ink: #eadcc0;
+    --tx-box-border: rgba(200, 160, 100, 0.35);
+    --tx-hell-bg: #3a0d0d;
+    --tx-hell-border: #7a1a1a;
+    --tx-hell-ink: #ff8a8a;
+    --tx-banner-bg: #33291f;
+    --tx-banner-border: #b0423a;
+    --tx-tint-1: rgba(234, 220, 192, 0.06);
+    --tx-tint-2: rgba(234, 220, 192, 0.1);
+    --tx-card-border: rgba(200, 160, 100, 0.25);
+    --tx-card-bg: rgba(42, 33, 25, 0.6);
+    --tx-bg-add-dest: #6b6254;
+    --tx-bg-mail-other: #3a5fa8;
+    --tx-state-bg: #6b6254;
+}
+
+body.theme-dark button.tx-btn-green { background: #3a7d3a; }

@@ -64,7 +64,7 @@ if($numberOfSpellsAvailable < 0){
      * eux qui font sortir de l'impasse, autant les désigner. */
     $buttonClass = ' blink';
 } else {
-    echo '<p style="color: black; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
+    echo '<p style="color: var(--ink); text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
 }
 
 echo '<style>.spell-row-muted>td:not(.item-actions){opacity:.45;filter:grayscale(1)}</style>';

@@ -214,7 +214,7 @@ final class InfosSheetView
         /* Sur sa propre fiche : l'histoire s'édite ici (l'entrée du
          * Profil du HUD a été retirée — retours joueurs juillet 2026).
          * account.php?story s'ouvre en panneau via js/hud.js, en page
-         * complète dans l'habillage hérité. */
+         * complète hors HUD. */
         $storyEdit = ($player->id == $targetEntity->getId())
             ? ' <a href="account.php?story"><button><span class="ra ra-quill-ink"></span> Modifier</button></a>'
             : '';

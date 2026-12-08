@@ -6,7 +6,7 @@ use Classes\Item;
 use Classes\Str;
 
 /**
- * Bandeau d'équipement porté — thème papier (option newHud).
+ * Bandeau d'équipement porté — thème papier.
  *
  * Rend les objets équipés d'un personnage en « alvéoles » : tuiles
  * parchemin fixes de 46px, creusées dans la feuille (ombre interne),

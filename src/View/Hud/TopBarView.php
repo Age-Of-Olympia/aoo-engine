@@ -9,7 +9,7 @@ use Classes\Player;
 use Classes\Str;
 
 /**
- * Barre de statut persistante du nouveau HUD (option newHud).
+ * Barre de statut persistante du HUD.
  *
  * Remplace InfosView en mode HUD : reprend ses deux éléments porteurs
  * (#player-avatar avec data-id, hôte de la pastille missives posée par
@@ -320,7 +320,7 @@ final class TopBarView
             $_SESSION['nonewturn'] = false;
         } elseif (isset($_SESSION['nonewturn']) && $_SESSION['nonewturn']) {
             $adminInfos = ' <a href="#" onclick="navigator.clipboard.writeText(\'session open ' . $player->id
-                . ' -reactive\');" style="color: #e50000;" title="Nouveau Tour Désactivé (click to copy command)">⌀</a>';
+                . ' -reactive\');" class="tx-danger" title="Nouveau Tour Désactivé (click to copy command)">⌀</a>';
         }
 
         return 'Prochain tour à <a href="#" id="next-turn-timer" title="dans ' . $timeToNextTurn . '">'

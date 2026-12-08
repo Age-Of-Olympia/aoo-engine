@@ -418,7 +418,7 @@ $(document).ready(function(){
 
         let popupOtherCharacter = $('#other-characters-mails');
         if (!popupOtherCharacter.length)
-            popupOtherCharacter = $('<div id="other-characters-mails" class="cartouche bulle blink" style="pointer-events: none; display:none; background:blue;"></div>').appendTo(avatar);
+            popupOtherCharacter = $('<div id="other-characters-mails" class="cartouche bulle blink tx-mail-other" style="pointer-events: none; display:none;"></div>').appendTo(avatar);
 
         let popupCurrentCharacter = $('#current-characters-mails');
         if (!popupCurrentCharacter.length)

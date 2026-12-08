@@ -128,7 +128,7 @@ echo '
         if(($e->player_id == $viewerId || $displayAllCondition) && $e->hiddenText != ''){
 
             /* Style porté par .logs-hidden (main.css pour l'habillage
-             * hérité, css/paper-app.css pour le thème papier). */
+             * hérité, css/main.css pour le thème papier). */
             $hiddenText = '<div class="logs-hidden">'. str_replace('<style>.action-details{display: none;}</style>', '', $e->hiddenText) .'</div>';
         }
 

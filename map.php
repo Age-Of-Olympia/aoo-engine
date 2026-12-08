@@ -47,7 +47,7 @@ ob_start();
     }
     function printHell()
     {
-        echo '<div class="hell-message" style="text-align: center; margin: 20px 0; padding: 15px; background-color: #330000; border: 1px solid #660000; color: #ff6666;">';
+        echo '<div class="hell-message">';
         echo '<h2>Vous êtes aux Enfers</h2>';
         echo '<p><em>On ne va pas vous faire un dessin, vous êtes bien dans le royaume des morts.<br>Les cartographes ne s\'aventurent pas ici. Vous devrez trouver votre chemin seul.<br>On sait quand même que la sortie est en 0,0. Une prière ne serait peut-être pas de trop.</em></p>';
         echo '</div>';
@@ -104,7 +104,7 @@ if (!isset($_GET['local'])) {
         $worldPlayersLayerPath = $viewService->generateWorldPlayersLayer();
         $worldPlayerLayerPath = $viewService->generateWorldPlayerLayer();
     } catch (Exception $e) {
-        echo '<div style="padding: 15px; margin: 15px; border: 1px solid #ccc; background: white;">';
+        echo '<div class="map-notice">';
         echo 'Carte du monde : ' . htmlspecialchars($e->getMessage());
         echo '</div>';
         echo Str::minify(ob_get_clean());
@@ -220,7 +220,7 @@ if(isset($_GET['local'])){
             $localPlayersLayerPath = $viewService->generateLocalPlayersLayer();
             $localPlayerLayerPath = $viewService->generateLocalPlayerLayer();
         } catch (Exception $e) {
-            echo '<div style="padding: 15px; margin: 15px; border: 1px solid #ccc; background: white;">';
+            echo '<div class="map-notice">';
             echo 'Carte locale : ' . htmlspecialchars($e->getMessage());
             echo '</div>';
             echo Str::minify(ob_get_clean());
@@ -319,8 +319,8 @@ if(isset($_GET['local'])){
                     echo '<div style="text-align: center; margin: 10px 0; padding: 5px; border-radius: 3px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;">';
                     foreach ($planJson->z_levels as $zLevel) {
                         $isCurrent = $player->coords->z == $zLevel->z;
-                        $style = $isCurrent ? 'background: #007bff; color: white;' : 'background: white; color: black;';
-                        echo '<button style="padding: 2px 5px; border: 1px solid #ccc; border-radius: 3px; cursor: pointer; ' . $style . '">
+                        $zClass = $isCurrent ? 'map-zlevel-btn is-current' : 'map-zlevel-btn';
+                        echo '<button class="' . $zClass . '">
                             Z' . $zLevel->z . ': ' . ($zLevel->{'z-name'} ?? 'Niveau ' . $zLevel->z) . '
                         </button>';
                     }
@@ -328,7 +328,7 @@ if(isset($_GET['local'])){
                 }
         } else {
             if (!$viewService->isLocalMapAvailable()) {
-                echo '<div style="padding: 15px; margin: 15px; border: 1px solid #ccc; background: white;"><em>Ces lieux n\'ont pas été cartographiés. Avancez à l\'aveugle... ou faites demi-tour.</em></div>';
+                echo '<div class="map-notice"><em>Ces lieux n\'ont pas été cartographiés. Avancez à l\'aveugle... ou faites demi-tour.</em></div>';
             } else {
                 echo '<p>La carte n\'est pas encore générée.</p>';
             }

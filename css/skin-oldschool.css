@@ -1,0 +1,140 @@
+/* Old-school skin: legacy look and layout, loaded when body.theme-oldschool. */
+
+body {
+    background: grey url('../img/ui/bg/bg.jpeg');
+}
+
+/* Style pour la barre de défilement globale */
+::-webkit-scrollbar {
+    width: 3px;  /* Largeur de la barre de défilement verticale */
+    height: 3px; /* Hauteur de la barre de défilement horizontale */
+}
+
+/* Style pour le pouce de la barre de défilement (la partie qui se déplace) */
+::-webkit-scrollbar-thumb {
+    background: #888;      /* Couleur du pouce */
+    border-radius: 10px;   /* Arrondir les coins */
+}
+
+a {
+    color: #17337e;
+}
+
+.marbre table {
+    border: 1px solid #b2b2b2;
+}
+
+.marbre td, .marbre th {
+    border-right: 1px solid #b2b2b2;
+    border-bottom: 1px solid #b2b2b2;
+    border-top: 1px solid #565656;
+    border-left: 1px solid #565656;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: goudy;
+}
+
+input[type="button"], button, select {
+    background-color: rgba(255, 255, 255, .4);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    box-shadow: rgba(255, 255, 255, .4) 0 1px 0 0 inset;
+    color: #000;
+    font-family: -apple-system,system-ui,"Segoe UI","Liberation Sans",sans-serif;
+}
+
+input[type="button"]:hover, button:hover,
+input[type="button"]:focus, button:focus,
+select:hover, select:focus{
+
+  background-color: #e6e6e6;
+}
+
+input[type="button"]:focus, button:focus, select:focus {
+
+  box-shadow: 0 0 0 4px rgba(0, 149, 255, .15);
+}
+
+input[type="button"]:active, button:active, select:active {
+
+  background-color: #d9d9d9;
+  box-shadow: none;
+}
+
+input[type="text"], input[type="password"], input[type="number"]{
+
+    background: white url('../img/ui/bg/bg_white2.jpeg');
+}
+
+.marbre {
+    background: url('../img/ui/bg/marbre.jpeg');
+}
+
+.progress-bar .bar {
+    background: linear-gradient(to right, #00c6ff, #0072ff);
+}
+
+#top-menu-button {
+    margin-top: -7px;
+    margin-bottom: -10px;
+    height: 43px;
+}
+
+#top-menu-button img {
+    filter: grayscale(1);
+    opacity: 0.5;
+}
+
+.logs-hidden {
+    background: black;
+    color: gray;
+    padding: 5px;
+}
+
+.missive-hint {
+    color: blue;
+}
+
+.missive-hint-warning {
+    color: red;
+}
+
+#svg-map {
+
+    background: url(../img/ui/map/parchemin.webp);
+}
+
+.section {
+    background: rgba(255,255,255, 0.2);
+}
+
+.tr-cat {
+    background: url('../img/ui/bg/marbre.jpeg');
+}
+
+.tr-topic1 {
+    background: url('../img/ui/bg/bg_white1.jpeg');
+}
+
+.tr-topic2 {
+    background: url('../img/ui/bg/bg_white2.jpeg');
+}
+
+code {
+    background: url(../img/ui/bg/bg_white2.jpeg);
+}
+
+blockquote {
+    background: rgba(255,255,255,0.3);
+    border-left: 15px solid grey;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: gray;
+}
+

@@ -108,8 +108,7 @@ class MissiveView
         echo '
         <span
         id="add-dest"
-        class="cartouche ' . $blink . '"
-        style="background: #aaa;"
+        class="cartouche tx-bg-add-dest ' . $blink . '"
         >
             +Ajouter
         </span>
@@ -204,7 +203,7 @@ class MissiveView
 
 
             /* Style porté par .missive-hint (main.css hérité : bleu/rouge ;
-             * css/paper-app.css : encre et sang de la maquette). */
+             * css/main.css : encre et sang de la maquette). */
             echo '<div class="missive-hint">Vous pouvez maintenant sélectionner un ou plusieurs destinataires de votre faction/peuple.<br />Pour envoyer un message à un personnage d\'une autre faction, cherchez-le par son nom, ou sélectionnez l\'animateur de sa faction tout en bas de la liste.<br />Ce dernier invitera ce personnage dans la discussion.<br />
     <span class="missive-hint-warning">Les Missives sans destinataires sont automatiquement supprimées.</span></div>';
         }

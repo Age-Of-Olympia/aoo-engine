@@ -96,7 +96,7 @@ $(document).ready(function(){
         /* État d'une instance (durabilité / brisé) : rempli seulement
            quand la ligne en porte un, vidé sinon. */
         $(".preview-text").text(text)
-            .append($('<div class="preview-state" style="color:#7a4a12;font-weight:bold;"></div>').text($item.data("state") || ''));
+            .append($('<div class="preview-state"></div>').text($item.data("state") || ''));
 
         preload(img, $previewImg);
     });
