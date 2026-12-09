@@ -45,7 +45,7 @@ final class ExchangePanesView
         echo '<table border="1" class="marbre">';
 
         foreach ($contents['stacks'] as $row) {
-            echo '<tr><td>' . self::rowSprite((string) $row['name'])
+            echo '<tr data-filter-text="' . self::filterText($row) . '"><td>' . self::rowSprite((string) $row['name'])
                 . htmlspecialchars(ContainerService::stackLabel($row), ENT_QUOTES, 'UTF-8') . '</td>';
             if ($direction !== '') {
                 echo '<td><button class="pane-move" data-kind="stack" data-direction="' . $direction . '"'
@@ -55,7 +55,7 @@ final class ExchangePanesView
         }
 
         foreach ($contents['exemplars'] as $row) {
-            echo '<tr><td>' . self::rowSprite((string) $row['name'])
+            echo '<tr data-filter-text="' . self::filterText($row) . '"><td>' . self::rowSprite((string) $row['name'])
                 . htmlspecialchars(ContainerService::exemplarEntryLabel($row), ENT_QUOTES, 'UTF-8')
                 . (isset($row['state']) ? ' <small>' . $row['state'] . '</small>' : '') . '</td>';
             if ($direction !== '') {
@@ -66,6 +66,24 @@ final class ExchangePanesView
         }
 
         echo '</table></div>';
+    }
+
+    /**
+     * Le texte sur lequel le filtre d'objets (js/item-filter.js) cherche :
+     * le libellé catalogue, plus le nom propre d'un exemplaire baptisé.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function filterText(array $row): string
+    {
+        $text = ucfirst((string) ($row['label'] ?? $row['name']));
+        $customName = (string) ($row['custom_name'] ?? '');
+
+        if ($customName !== '') {
+            $text .= ' ' . $customName;
+        }
+
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     }
 
     /** The panes' wrapper: side by side (css/main.css), stacked only on a

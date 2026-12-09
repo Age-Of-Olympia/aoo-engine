@@ -117,32 +117,41 @@ $(document).ready(function(){
 
         $(this).addClass('desaturate').css({'opacity':'0.5'});
     })
-    .on('keyup', function(){
+    .on('keyup input', function(){
 
+        var $input = $(this);
+        var $scope = $input.closest('.inventory-container');
 
-        // Récupère la valeur de l'input et la convertit en minuscules
-        var name = $(this).val().toLowerCase();
+        if(!$scope.length){
 
-        var $search = null;
-
-        // Parcourt tous les éléments avec l'attribut data-name
-        $('[data-name]').each(function() {
-            var dataName = $(this).data('name').toLowerCase();
-
-            // Vérifie si data-name contient la valeur de name
-            if (dataName.includes(name)) {
-                $search = $(this);
-                return false; // Sortir de la boucle each() si un élément est trouvé
-            }
-        });
-
-        // Si aucun élément n'est trouvé, sortir de la fonction
-        if (!$search) {
-            return false;
+            $scope = $(document);
         }
 
-        document.location = '#'+ $search.attr('id');
+        var typed = $input.val();
 
-        $(this).focus();
+        /* Champ vide ou valeur d'amorce : tout réafficher. */
+        var words = (typed === 'chercher') ? [] : normalizeSearch(typed).split(' ').filter(Boolean);
+
+        $scope.find('.item-case').each(function(){
+
+            var rowName = normalizeSearch(String($(this).attr('data-name') || '').replace(/<[^>]*>/g, ' '));
+            var matches = words.every(function(word){
+
+                return rowName.indexOf(word) !== -1;
+            });
+
+            $(this).prop('hidden', !matches);
+        });
     });
+
+    /* Minuscules, sans accents, espaces simplifiés. */
+    function normalizeSearch(text){
+
+        return String(text)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
 });

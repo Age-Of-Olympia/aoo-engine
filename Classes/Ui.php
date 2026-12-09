@@ -41,7 +41,7 @@ class Ui{
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
-                <link href="css/main.min.css?v=20261203b" rel="stylesheet">
+                <link href="css/main.min.css?v=20261209" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/content-colors.css?v=20261201c" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
@@ -784,7 +784,7 @@ class Ui{
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>
-        <script src="js/inventUi.js?v=20261103"></script>
+        <script src="js/inventUi.js?v=20261208"></script>
         <?php
 
         return Str::minify(ob_get_clean());

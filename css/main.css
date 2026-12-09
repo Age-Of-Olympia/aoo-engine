@@ -1813,3 +1813,81 @@ ul.compact-list li {
     color: #8a6d1a;
 }
 
+
+/* Filtre d'objets partagé (js/item-filter.js) */
+.item-filter-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.item-filter {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 8px;
+    background: var(--parchment);
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    color: var(--ink);
+}
+
+.item-filter-bar .item-filter {
+    flex: 1 1 auto;
+}
+
+.item-filter:focus {
+    outline: none;
+    border-color: var(--bronze);
+}
+
+.item-filter::placeholder {
+    color: var(--ink-soft);
+}
+
+/* Lignes masquées par le filtre : le display des lignes de tableau ou de grille ne doit pas l'emporter */
+[data-item-filter-hidden] {
+    display: none !important;
+}
+
+.item-filter-empty {
+    padding: 8px;
+    color: var(--ink-soft);
+    font-style: italic;
+    text-align: center;
+}
+
+/* Suggestions d'autocomplétion, collées sous le champ */
+.item-filter-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    background: var(--parchment);
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    text-align: left;
+}
+
+.item-filter-suggestions[hidden] {
+    display: none;
+}
+
+.item-filter-suggestions li {
+    padding: 4px 8px;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.item-filter-suggestions li:hover,
+.item-filter-suggestions li.is-active {
+    background: var(--surface);
+    color: var(--bronze);
+}

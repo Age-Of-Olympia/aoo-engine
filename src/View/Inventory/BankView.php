@@ -121,16 +121,32 @@ class BankView
         $bagGauge = ' (' . $container->lineCountOf((int) $player->id)
             . (($capacity = $container->capacityOf((int) $player->id)) !== null ? '/' . $capacity : '') . ')';
 
+        $bagContents = $container->contentsOf((int) $player->id);
+        $bankContents = $bank->contentsOf((int) $player->id);
+
+        /* Filtre d'objets au-dessus des volets, seulement s'il y a de quoi
+         * filtrer. Id stable : la valeur saisie survit au rechargement du
+         * panneau après chaque geste (AooItemFilter.values). */
+        if ($bagContents['stacks'] !== [] || $bagContents['exemplars'] !== []
+            || $bankContents['stacks'] !== [] || $bankContents['exemplars'] !== []
+        ) {
+            echo '<div class="item-filter-bar">'
+                . '<input type="search" class="item-filter" id="bank-filter"'
+                . ' data-item-filter=".exchange-panes .exchange-pane tr[data-filter-text]"'
+                . ' placeholder="Filtrer…" autocomplete="off"></div>'
+                . '<script src="js/item-filter.js?v=20261209"></script>';
+        }
+
         \App\View\ExchangePanesView::openPanes();
         \App\View\ExchangePanesView::pane(
             'Sac' . $bagGauge,
-            $container->contentsOf((int) $player->id),
+            $bagContents,
             $atCounter ? 'deposit' : '',
             'Déposer →'
         );
         \App\View\ExchangePanesView::pane(
             'Coffre en banque',
-            $bank->contentsOf((int) $player->id),
+            $bankContents,
             $atCounter ? 'withdraw' : '',
             '← Retirer'
         );

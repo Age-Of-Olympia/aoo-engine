@@ -160,6 +160,9 @@ class CraftView
         $recipeList = $recipeService->getRecipes($player, fromItemId: $item->id);
 
         echo '
+<div class="item-filter-bar">
+    <input type="search" class="item-filter" id="craft-recipe-filter" data-item-filter="#craft-wrapper tr.recipe-row" placeholder="Filtrer…" autocomplete="off">
+</div>
 <table border="1" class="marbre">
     <tr>
         <th></th>
@@ -187,9 +190,15 @@ class CraftView
             $workshopMessage = '';
             $workshopReady = $recipeService->workshopReached($recipe, $player, $workshopMessage);
 
+            // Searchable text: the result and every ingredient, by name
+            $filterText = $artItem->data->name;
+            foreach ($recipe->GetRecipeIngredients() as $ingredient) {
+                $filterText .= ' ' . self::itemReadModel($ingredient->GetItem())->data->name;
+            }
+
             // print
             echo '
-        <tr>
+        <tr class="recipe-row" data-filter-text="' . htmlspecialchars($filterText, ENT_QUOTES) . '">
             <td width="50">
 
               <a href="item.php?itemId=' . $artItem->id . '"><img src="' . $artItem->data->mini . '"' . Item::sheetAttributes($artItem->data) . ' /></a>
@@ -273,6 +282,7 @@ class CraftView
 
         ?>
         <script src="js/progressive_loader.js?v=20260716"></script>
+        <script src="js/item-filter.js?v=20261209"></script>
         <script>
             $('input[type="button"]').click(function(e) {
 

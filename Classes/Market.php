@@ -147,8 +147,23 @@ class Market
         ob_start();
 
 
+        $hasRows = !empty($this->get($table));
+
+        // Filtre d'objets (js/item-filter.js) : absent d'un marché vide,
+        // et du détail ?itemId (print_detail ne passe pas par ici).
+        if ($hasRows) {
+            echo '
+        <div class="item-filter-bar">
+            <input type="search" class="item-filter" id="market-filter-' . $table . '"
+                data-item-filter="#market-table-' . $table . ' tr.item"
+                placeholder="Filtrer…" autocomplete="off">
+        </div>
+        ';
+        }
+
+
         echo '
-        <table border="1" align="center" class="marbre">
+        <table border="1" align="center" class="marbre" id="market-table-' . $table . '">
         <tr>
             <th></th>
             <th>Objet</th>
@@ -179,6 +194,7 @@ class Market
                 data-name="' . $item->row->name . '"
                 data-id="' . $item->id . '"
                 data-target="' . $this->target->id . '"
+                data-filter-text="' . htmlspecialchars((string) $item->data->name, ENT_QUOTES) . '"
                 >
                 ';
 
@@ -222,6 +238,10 @@ class Market
         echo '
         </table>
         ';
+
+        if ($hasRows) {
+            echo '<script src="js/item-filter.js?v=20261209"></script>';
+        }
 
         return ob_get_clean();
     }

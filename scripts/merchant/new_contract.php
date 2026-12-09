@@ -31,6 +31,17 @@ elseif(isset($_GET['asks'])){
     echo '<div><p>Choisissez un objet que vous souhaitez Acheter.<br />Vous pourrez ensuite choisir le nombre d\'objet à acheter et fixer un prix.</p></div>';
 
 
+    // Filtre du sélecteur (js/item-filter.js, mode select) : il
+    // restreint les <option> et déclenche « change » sur #item.
+    echo '
+    <div class="item-filter-bar">
+        <input type="search" class="item-filter" id="item-filter-select"
+            data-item-filter-select="#item"
+            placeholder="Filtrer…" autocomplete="off">
+    </div>
+    ';
+
+
     echo '
     <select id="item">
         ';
@@ -88,6 +99,7 @@ elseif(isset($_GET['asks'])){
     <script>
     window.targetId = <?php echo $target->id ?>;
     </script>
+    <script src="js/item-filter.js?v=20261209"></script>
     <script src="js/new_contract.js?v=20261017b"></script>
     <?php
 

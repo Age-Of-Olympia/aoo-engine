@@ -4047,3 +4047,16 @@ body.theme-dark .hud-pill--warn {
 body.theme-dark .anim-quality-rates button:hover {
     background: rgba(200, 160, 100, 0.18);
 }
+
+/* Filtre d'objets partagé : le style des champs texte du panneau ne couvre pas type=search */
+.hud-panel-content input.item-filter[type="search"] {
+    background: var(--hud-parchment);
+    border: 1px solid var(--hud-line-soft);
+    border-radius: 4px;
+    color: var(--hud-ink);
+}
+
+.hud-panel-content input.item-filter[type="search"]:focus {
+    outline: none;
+    border-color: var(--hud-bronze);
+}
