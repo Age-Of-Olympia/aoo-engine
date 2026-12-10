@@ -79,7 +79,7 @@ elseif(isset($_GET['asks'])){
 
 
             echo '
-            <option value="'. $item->id .'">'. ucfirst($item->data->name) .'</option>
+            <option value="'. $item->id .'" data-type="'. htmlspecialchars((string) ($item->data->type ?? ''), ENT_QUOTES) .'">'. ucfirst($item->data->name) .'</option>
             ';
         }
 
@@ -99,7 +99,7 @@ elseif(isset($_GET['asks'])){
     <script>
     window.targetId = <?php echo $target->id ?>;
     </script>
-    <script src="js/item-filter.js?v=20261209"></script>
+    <script src="js/item-filter.js?v=20261210"></script>
     <script src="js/new_contract.js?v=20261017b"></script>
     <?php
 

@@ -195,6 +195,7 @@ class Market
                 data-id="' . $item->id . '"
                 data-target="' . $this->target->id . '"
                 data-filter-text="' . htmlspecialchars((string) $item->data->name, ENT_QUOTES) . '"
+                data-item-type="' . htmlspecialchars((string) ($item->data->type ?? ''), ENT_QUOTES) . '"
                 >
                 ';
 
@@ -240,7 +241,7 @@ class Market
         ';
 
         if ($hasRows) {
-            echo '<script src="js/item-filter.js?v=20261209"></script>';
+            echo '<script src="js/item-filter.js?v=20261210"></script>';
         }
 
         return ob_get_clean();

@@ -41,7 +41,7 @@ class Ui{
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
-                <link href="css/main.min.css?v=20261209" rel="stylesheet">
+                <link href="css/main.min.css?v=20261210" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/content-colors.css?v=20261201c" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
@@ -509,7 +509,11 @@ class Ui{
                 echo $poolInfo;
             }
 
-            echo '<input type="text" value="chercher" id="item-search" style="opacity: 0.5;" class="desaturate" />';
+            echo '<div class="item-filter-bar">
+                <input type="search" class="item-filter" id="inventory-filter"
+                    data-item-filter=".inventory-container .item-case"
+                    placeholder="Filtrer…" autocomplete="off">
+            </div>';
 
          echo '
         </td>
@@ -624,6 +628,9 @@ class Ui{
             $miniCandidate = 'img/items/'. $row->name .'_mini.webp';
             $rowMini = file_exists($miniCandidate) ? $miniCandidate : $rowSprite;
 
+            /* Plain text the item filter (js/item-filter.js) searches */
+            $filterText = html_entity_decode(strip_tags((string) $itemName), ENT_QUOTES, 'UTF-8');
+
             echo '
             <tr
                 class="item-case"
@@ -638,6 +645,8 @@ class Ui{
                 data-emplacement="'. $emp .'"
                 data-price="'. $item->data->price .'"
                 data-type="'. $type .'"
+                data-item-type="'. htmlspecialchars((string) $type, ENT_QUOTES, 'UTF-8') .'"
+                data-filter-text="'. htmlspecialchars($filterText, ENT_QUOTES, 'UTF-8') .'"
                 data-bankable="'. $item->row->is_bankable .'"
                 data-lockable="'. (!empty($item->row->lockable) ? '1' : '0') .'"
                 data-state="'. $stateAttr .'"
@@ -784,7 +793,8 @@ class Ui{
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>
-        <script src="js/inventUi.js?v=20261208"></script>
+        <script src="js/inventUi.js?v=20261210"></script>
+        <script src="js/item-filter.js?v=20261210"></script>
         <?php
 
         return Str::minify(ob_get_clean());

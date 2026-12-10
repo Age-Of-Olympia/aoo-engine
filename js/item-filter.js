@@ -5,6 +5,11 @@
  *   List mode:   <input type="search" class="item-filter" id="x" data-item-filter="tr.item">
  *   Select mode: <input type="search" class="item-filter" id="x" data-item-filter-select="#my-select">
  *
+ * Item type chips: when the rows carry data-item-type="equipement" (list mode) or the
+ * <option>s carry data-type="equipement" (select mode) and at least two distinct types
+ * exist, a "Tous / type..." chip bar is inserted after the input's .item-filter-bar.
+ * The active chip narrows the rows/options, together with the text query.
+ *
  * The script can run several times (HUD fragments re-execute their scripts):
  * the global object is reused and the document handlers are replaced, not stacked.
  */
@@ -13,6 +18,8 @@
 
     var AooItemFilter = window.AooItemFilter = window.AooItemFilter || { values: {} };
     AooItemFilter.values = AooItemFilter.values || {};
+    /* input id -> active item type ('' = all); survives panel reloads like values */
+    AooItemFilter.types = AooItemFilter.types || {};
     /* select element -> its original <option> nodes (first one is the placeholder) */
     AooItemFilter.originalOptions = AooItemFilter.originalOptions || new WeakMap();
 
@@ -20,6 +27,19 @@
     var EMPTY_CLASS = 'item-filter-empty';
     var HIDDEN_MARK = 'data-item-filter-hidden';
     var EMPTY_MESSAGE = 'Aucun résultat';
+    var TYPES_BAR_CLASS = 'item-filter-types';
+    var TYPES_FOR_ATTR = 'data-item-filter-types-for';
+    /* Mirrors admin/items.php::item_type_badge */
+    var TYPE_LABELS = {
+        equipement: 'Équipement',
+        consommable: 'Consommable',
+        matiere: 'Matière',
+        constructible: 'Constructible',
+        graine: 'Graine',
+        quete: 'Objet de quête',
+        structure: 'Structure (ancien)'
+    };
+    var TYPE_ORDER = ['equipement', 'consommable', 'matiere'];
     var anonymousCounter = 0;
 
     /* Lowercase, strip accents, collapse spaces. */
@@ -65,6 +85,26 @@
         return text !== null ? text : row.textContent;
     }
 
+    function typeLabel(type) {
+        return TYPE_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1));
+    }
+
+    function rowType(row) {
+        return row.getAttribute('data-item-type') || '';
+    }
+
+    function optionType(option) {
+        return option.getAttribute('data-type') || '';
+    }
+
+    function activeType(input) {
+        return AooItemFilter.types[filterId(input)] || '';
+    }
+
+    function matchesType(type, wanted) {
+        return wanted === '' || type === wanted;
+    }
+
     function filterableRows(selector) {
         var rows;
         try {
@@ -85,11 +125,16 @@
     /* Unique labels the input can complete: row texts, or the select's option labels. */
     function suggestionLabels(input) {
         var labels;
+        var wanted = activeType(input);
         if (input.hasAttribute('data-item-filter-select')) {
             var select = resolveSelect(input);
-            labels = select ? originalOptionsOf(select, input, true).slice(1).map(optionLabel) : [];
+            labels = select ? originalOptionsOf(select, input, true).slice(1).filter(function (option) {
+                return matchesType(optionType(option), wanted);
+            }).map(optionLabel) : [];
         } else {
-            labels = filterableRows(input.getAttribute('data-item-filter')).map(rowText);
+            labels = filterableRows(input.getAttribute('data-item-filter')).filter(function (row) {
+                return matchesType(rowType(row), wanted);
+            }).map(rowText);
         }
         var seen = {};
         return labels.map(function (label) {
@@ -205,10 +250,11 @@
     function applyToRows(input) {
         var rows = filterableRows(input.getAttribute('data-item-filter'));
         var words = queryWords(input);
+        var wanted = activeType(input);
         var visibleCount = 0;
 
         rows.forEach(function (row) {
-            var visible = matchesWords(normalize(rowText(row)), words);
+            var visible = matchesType(rowType(row), wanted) && matchesWords(normalize(rowText(row)), words);
             setRowVisible(row, visible);
             if (visible) {
                 visibleCount += 1;
@@ -239,10 +285,10 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    /* Original options are captured once; refreshing re-captures them only while the filter is empty. */
+    /* Original options are captured once; refreshing re-captures them only while nothing narrows the select. */
     function originalOptionsOf(select, input, allowRefresh) {
         var stored = AooItemFilter.originalOptions.get(select);
-        if (!stored || (allowRefresh && input.value === '')) {
+        if (!stored || (allowRefresh && input.value === '' && activeType(input) === '')) {
             stored = Array.prototype.slice.call(select.options);
             AooItemFilter.originalOptions.set(select, stored);
         }
@@ -263,16 +309,18 @@
             return;
         }
         var words = queryWords(input);
+        var wanted = activeType(input);
         var normalizedQuery = words.join(' ');
         var previousValue = select.value;
 
         /* Placeholder (first option) is always kept. */
         var kept = originals.filter(function (option, index) {
-            return index === 0 || matchesWords(normalize(optionLabel(option)), words);
+            return index === 0 || (matchesType(optionType(option), wanted)
+                && matchesWords(normalize(optionLabel(option)), words));
         });
         var exact = null;
         if (normalizedQuery !== '') {
-            exact = originals.slice(1).filter(function (option) {
+            exact = kept.slice(1).filter(function (option) {
                 return normalize(optionLabel(option)) === normalizedQuery;
             })[0] || null;
         }
@@ -299,6 +347,83 @@
         }
     }
 
+    /* ---------- Item type chips ---------- */
+
+    /* Distinct non-empty types of the rows (list mode) or original options (select mode), in display order. */
+    function collectTypes(input) {
+        var found = {};
+        if (input.hasAttribute('data-item-filter-select')) {
+            var select = resolveSelect(input);
+            if (select) {
+                originalOptionsOf(select, input, true).slice(1).forEach(function (option) {
+                    found[optionType(option)] = true;
+                });
+            }
+        } else {
+            filterableRows(input.getAttribute('data-item-filter')).forEach(function (row) {
+                found[rowType(row)] = true;
+            });
+        }
+        delete found[''];
+        var types = Object.keys(found);
+        var rank = function (type) {
+            var index = TYPE_ORDER.indexOf(type);
+            return index === -1 ? TYPE_ORDER.length : index;
+        };
+        types.sort(function (a, b) {
+            return rank(a) - rank(b) || (a < b ? -1 : (a > b ? 1 : 0));
+        });
+        return types;
+    }
+
+    function existingTypeBar(id) {
+        var bars = document.querySelectorAll('.' + TYPES_BAR_CLASS);
+        for (var i = 0; i < bars.length; i++) {
+            if (bars[i].getAttribute(TYPES_FOR_ATTR) === id) {
+                return bars[i];
+            }
+        }
+        return null;
+    }
+
+    function typeButton(type, label, pressed) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-type', type);
+        button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        button.textContent = label;
+        return button;
+    }
+
+    /* Idempotent: replaces the bar of this input, or removes it when fewer than two types remain. */
+    function buildTypeBar(input) {
+        var id = filterId(input);
+        var previous = existingTypeBar(id);
+        if (previous && previous.parentNode) {
+            previous.parentNode.removeChild(previous);
+        }
+        var types = collectTypes(input);
+        if (types.length < 2) {
+            AooItemFilter.types[id] = '';
+            return;
+        }
+        if (types.indexOf(AooItemFilter.types[id]) === -1) {
+            AooItemFilter.types[id] = '';
+        }
+        var current = AooItemFilter.types[id];
+        var bar = document.createElement('div');
+        bar.className = TYPES_BAR_CLASS;
+        bar.setAttribute(TYPES_FOR_ATTR, id);
+        bar.appendChild(typeButton('', 'Tous', current === ''));
+        types.forEach(function (type) {
+            bar.appendChild(typeButton(type, typeLabel(type), current === type));
+        });
+        var anchor = input.parentNode;
+        if (anchor && anchor.parentNode) {
+            anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+        }
+    }
+
     /* ---------- Public API ---------- */
 
     function apply(input) {
@@ -320,6 +445,8 @@
             if (Object.prototype.hasOwnProperty.call(AooItemFilter.values, id)) {
                 input.value = AooItemFilter.values[id];
             }
+            /* Also resets a remembered type that no longer exists */
+            buildTypeBar(input);
             apply(input);
         });
     }
@@ -329,7 +456,7 @@
 
     /* ---------- Delegated handlers (replaced on re-execution) ---------- */
 
-    var HANDLERS = { input: 'onInput', focusout: 'onFocusOut', keydown: 'onKeyDown', mousedown: 'onMouseDown' };
+    var HANDLERS = { input: 'onInput', focusout: 'onFocusOut', keydown: 'onKeyDown', mousedown: 'onMouseDown', click: 'onClick' };
 
     Object.keys(HANDLERS).forEach(function (type) {
         if (AooItemFilter[HANDLERS[type]]) {
@@ -391,6 +518,25 @@
         if (input) {
             chooseSuggestion(input, item.textContent);
         }
+    };
+
+    AooItemFilter.onClick = function (event) {
+        var button = event.target.closest ? event.target.closest('.' + TYPES_BAR_CLASS + ' button') : null;
+        if (!button) {
+            return;
+        }
+        var bar = button.parentNode;
+        var input = document.getElementById(bar.getAttribute(TYPES_FOR_ATTR));
+        if (!isFilterInput(input)) {
+            return;
+        }
+        AooItemFilter.types[input.id] = button.getAttribute('data-type') || '';
+        Array.prototype.forEach.call(bar.children, function (sibling) {
+            sibling.setAttribute('aria-pressed', sibling === button ? 'true' : 'false');
+        });
+        apply(input);
+        /* Refresh the open suggestions for the new type, or keep them closed when not typing */
+        showSuggestions(input);
     };
 
     AooItemFilter.onReady = function () {

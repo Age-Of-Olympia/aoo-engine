@@ -1891,3 +1891,37 @@ ul.compact-list li {
     background: var(--surface);
     color: var(--bronze);
 }
+
+/* Puces de type d'objet, sous le champ de recherche */
+.item-filter-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+
+/* Le :hover des skins (dégradé, translation) ne doit pas l'emporter sur les puces */
+.item-filter-types button,
+.item-filter-types button:hover,
+.item-filter-types button:active {
+    padding: 2px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    background: var(--parchment);
+    box-shadow: none;
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 0.9em;
+    transform: none;
+}
+
+.item-filter-types button:hover {
+    border-color: var(--bronze);
+}
+
+.item-filter-types button[aria-pressed="true"],
+.item-filter-types button[aria-pressed="true"]:hover {
+    border-color: var(--bronze);
+    background: var(--surface);
+    color: var(--bronze);
+}

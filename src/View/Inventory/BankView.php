@@ -134,7 +134,7 @@ class BankView
                 . '<input type="search" class="item-filter" id="bank-filter"'
                 . ' data-item-filter=".exchange-panes .exchange-pane tr[data-filter-text]"'
                 . ' placeholder="Filtrer…" autocomplete="off"></div>'
-                . '<script src="js/item-filter.js?v=20261209"></script>';
+                . '<script src="js/item-filter.js?v=20261210"></script>';
         }
 
         \App\View\ExchangePanesView::openPanes();

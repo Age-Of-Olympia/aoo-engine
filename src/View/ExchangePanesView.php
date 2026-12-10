@@ -45,7 +45,7 @@ final class ExchangePanesView
         echo '<table border="1" class="marbre">';
 
         foreach ($contents['stacks'] as $row) {
-            echo '<tr data-filter-text="' . self::filterText($row) . '"><td>' . self::rowSprite((string) $row['name'])
+            echo '<tr data-filter-text="' . self::filterText($row) . '" data-item-type="' . self::itemType($row) . '"><td>' . self::rowSprite((string) $row['name'])
                 . htmlspecialchars(ContainerService::stackLabel($row), ENT_QUOTES, 'UTF-8') . '</td>';
             if ($direction !== '') {
                 echo '<td><button class="pane-move" data-kind="stack" data-direction="' . $direction . '"'
@@ -55,7 +55,7 @@ final class ExchangePanesView
         }
 
         foreach ($contents['exemplars'] as $row) {
-            echo '<tr data-filter-text="' . self::filterText($row) . '"><td>' . self::rowSprite((string) $row['name'])
+            echo '<tr data-filter-text="' . self::filterText($row) . '" data-item-type="' . self::itemType($row) . '"><td>' . self::rowSprite((string) $row['name'])
                 . htmlspecialchars(ContainerService::exemplarEntryLabel($row), ENT_QUOTES, 'UTF-8')
                 . (isset($row['state']) ? ' <small>' . $row['state'] . '</small>' : '') . '</td>';
             if ($direction !== '') {
@@ -84,6 +84,16 @@ final class ExchangePanesView
         }
 
         return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * The catalogue type read by the item filter's type chips.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function itemType(array $row): string
+    {
+        return htmlspecialchars((string) ($row['type'] ?? ''), ENT_QUOTES, 'UTF-8');
     }
 
     /** The panes' wrapper: side by side (css/main.css), stacked only on a

@@ -198,7 +198,7 @@ class CraftView
 
             // print
             echo '
-        <tr class="recipe-row" data-filter-text="' . htmlspecialchars($filterText, ENT_QUOTES) . '">
+        <tr class="recipe-row" data-filter-text="' . htmlspecialchars($filterText, ENT_QUOTES) . '" data-item-type="' . htmlspecialchars((string) ($artItem->data->type ?? ''), ENT_QUOTES) . '">
             <td width="50">
 
               <a href="item.php?itemId=' . $artItem->id . '"><img src="' . $artItem->data->mini . '"' . Item::sheetAttributes($artItem->data) . ' /></a>
@@ -282,7 +282,7 @@ class CraftView
 
         ?>
         <script src="js/progressive_loader.js?v=20260716"></script>
-        <script src="js/item-filter.js?v=20261209"></script>
+        <script src="js/item-filter.js?v=20261210"></script>
         <script>
             $('input[type="button"]').click(function(e) {
 
