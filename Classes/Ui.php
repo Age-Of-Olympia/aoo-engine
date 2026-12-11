@@ -43,7 +43,7 @@ class Ui{
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
                 <link href="css/main.min.css?v=20261210" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
-                <link href="css/content-colors.css?v=20261201c" rel="stylesheet">
+                <link href="css/content-colors.css?v=20261211b" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
 
         if ($theme === 'oldschool') {

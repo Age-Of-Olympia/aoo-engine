@@ -73,10 +73,10 @@ final class UpgradesView
 
             if ($player->caracs->$k > $player->nude->$k) {
 
-                $carac = '<font color="blue">' . $player->caracs->$k . '</font>';
+                $carac = '<span class="tx-bonus">' . $player->caracs->$k . '</span>';
             } elseif ($player->caracs->$k < $player->nude->$k) {
 
-                $carac = '<font color="red">' . $player->caracs->$k . '</font>';
+                $carac = '<span class="tx-fail">' . $player->caracs->$k . '</span>';
             }
 
             // The icon of the effect that moves this carac, red for a malus, blue for a bonus.
@@ -154,10 +154,10 @@ final class UpgradesView
 
             if (is_numeric($turn) && $turn < 1) {
 
-                $turn = '<font color="red">' . $turn . '</font>';
+                $turn = '<span class="tx-fail">' . $turn . '</span>';
             } elseif (is_numeric($turn) && $turn == $carac) {
 
-                $turn = '<font color="blue">' . $turn . '</font>';
+                $turn = '<span class="tx-bonus">' . $turn . '</span>';
             }
 
             if ($hudPanel) {

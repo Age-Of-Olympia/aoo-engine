@@ -670,7 +670,7 @@ class Item{
 
         // spellMalus
         if(!empty($itemJson->spellMalus))
-            $return[] = '<font color="red"><del>M</del></font>';
+            $return[] = '<span class="tx-fail"><del>M</del></span>';
 
 
         // objet à sort intégré (items.spell) — le sort s'affiche en bleu
@@ -682,7 +682,7 @@ class Item{
             $spell = (new \App\Service\ActionService())->getCastableSpellNames()[$itemJson->spell] ?? null;
 
             if ($spell !== null) {
-                $return[] = '<font color="blue">'. htmlspecialchars($spell, ENT_QUOTES, 'UTF-8') .'</font>';
+                $return[] = '<span class="tx-bonus">'. htmlspecialchars($spell, ENT_QUOTES, 'UTF-8') .'</span>';
             }
         }
 
@@ -694,14 +694,14 @@ class Item{
             // special fF
             if($k == 'f' && !empty($itemJson->fixedF)){
 
-                $return[] = '<font color="blue">'. $e .'='. $itemJson->fixedF .'</font>';
+                $return[] = '<span class="tx-bonus">'. $e .'='. $itemJson->fixedF .'</span>';
                 continue;
             }
 
             // special mDamage
             if($k == 'f' && !empty($itemJson->mDamage)){
 
-                $return[] = '<font color="blue">'. $e .'=M</font>';
+                $return[] = '<span class="tx-bonus">'. $e .'=M</span>';
                 continue;
             }
 
@@ -717,18 +717,18 @@ class Item{
 
             // bonus blue or malus red
             if( $carac > 0 )
-                $return[] = '<font color="blue">'. $e .'+'. $carac .'</font>';
+                $return[] = '<span class="tx-bonus">'. $e .'+'. $carac .'</span>';
             if( $carac < 0 )
-                $return[] = '<font color="red">'. $e .''. $carac .'</font>';
+                $return[] = '<span class="tx-fail">'. $e .''. $carac .'</span>';
         }
 
         //special effets
         if(!empty($itemJson->effet)){
             foreach($itemJson->effet as $effet){
                 if (str_starts_with($effet,"-")){
-                    $return[] = '<font color="blue">'. $effet .'</font>';
+                    $return[] = '<span class="tx-bonus">'. $effet .'</span>';
                 } else {
-                    $return[] = '<font color="red">'. $effet .'</font>';
+                    $return[] = '<span class="tx-fail">'. $effet .'</span>';
                 }
             }
         }
@@ -742,9 +742,9 @@ class Item{
 
             // bonus blue or malus red
             if( $carac > 0 )
-                $return[] = '<font color="blue">PF+'. $carac .'</font>';
+                $return[] = '<span class="tx-bonus">PF+'. $carac .'</span>';
             if( $carac < 0 )
-                $return[] = '<font color="red">PF'. $carac .'</font>';
+                $return[] = '<span class="tx-fail">PF'. $carac .'</span>';
         }
 
         //special xp
@@ -753,9 +753,9 @@ class Item{
             $carac = $itemJson->xp;
 
             if( $carac > 0 )
-                $return[] = '<font color="blue">XP+'. $carac .'</font>';
+                $return[] = '<span class="tx-bonus">XP+'. $carac .'</span>';
             if( $carac < 0 )
-                $return[] = '<font color="red">XP'. $carac .'</font>';
+                $return[] = '<span class="tx-fail">XP'. $carac .'</span>';
         }
 
         //special malus
@@ -766,24 +766,21 @@ class Item{
 
             // bonus blue or malus red
             if( $carac < 0 )
-                $return[] = '<font color="blue">Malus'. $carac .'</font>';
+                $return[] = '<span class="tx-bonus">Malus'. $carac .'</span>';
             if( $carac > 0 )
-                $return[] = '<font color="red">Malus+'. $carac .'</font>';
+                $return[] = '<span class="tx-fail">Malus+'. $carac .'</span>';
         }
         
         // special demolition
         if(!empty($itemJson->demolition)){
 
-            $return[] = '<font color="blue">démolition+'. $itemJson->demolition .'</font>';
+            $return[] = '<span class="tx-bonus">démolition+'. $itemJson->demolition .'</span>';
         }
 
          // special esquive
          if(!empty($itemJson->esquive)){
-            $color = "red"; 
-            if($itemJson->esquive > 0){
-                $color = "blue";
-            }
-            $return[] = '<font color="' . $color . '">Esq'. $itemJson->esquive .'</font>';
+            $class = $itemJson->esquive > 0 ? 'tx-bonus' : 'tx-fail';
+            $return[] = '<span class="' . $class . '">Esq'. $itemJson->esquive .'</span>';
         }
 
         // special magique
@@ -798,12 +795,12 @@ class Item{
         }
         foreach($strikeEffects ?? [] as $e){
 
-            $return[] = '<font color="blue">+'. $e->name . ($e->outcome === 'miss' ? ' (raté)' : '') .'</font>';
+            $return[] = '<span class="tx-bonus">+'. $e->name . ($e->outcome === 'miss' ? ' (raté)' : '') .'</span>';
         }
 
         // pr
         if(!empty($itemJson->pr)){
-            $return[] = '<font color="blue">Pr+'. $itemJson->pr .'</font>';
+            $return[] = '<span class="tx-bonus">Pr+'. $itemJson->pr .'</span>';
         }
 
         return $return;

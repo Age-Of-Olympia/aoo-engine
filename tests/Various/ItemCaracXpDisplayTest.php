@@ -13,12 +13,12 @@ class ItemCaracXpDisplayTest extends TestCase
 {
     public function testAPositiveXpIsShownAsABonus(): void
     {
-        $this->assertContains('<font color="blue">XP+5</font>', Item::get_item_carac((object) ['xp' => 5], []));
+        $this->assertContains('<span class="tx-bonus">XP+5</span>', Item::get_item_carac((object) ['xp' => 5], []));
     }
 
     public function testANegativeXpIsShownAsAMalus(): void
     {
-        $this->assertContains('<font color="red">XP-3</font>', Item::get_item_carac((object) ['xp' => -3], []));
+        $this->assertContains('<span class="tx-fail">XP-3</span>', Item::get_item_carac((object) ['xp' => -3], []));
     }
 
     public function testNoXpShowsNothing(): void
