@@ -5,7 +5,7 @@ namespace App\View\Action;
 use App\Entity\Action;
 
 /**
- * The single place that turns an action icon (a `ra-…` glyph + an optional colour
+ * The single place that turns an action icon (a catalogue class + an optional colour
  * token) into HTML. Every site that shows an action icon — the in-game action
  * buttons, the observe panel, the spell tree, the admin workbench — renders
  * through here, so the markup stays consistent and a colour added in the editor
@@ -17,7 +17,7 @@ use App\Entity\Action;
 final class ActionIconView
 {
     /**
-     * @param string             $icon       the `ra-…` glyph class
+     * @param string             $icon       the catalogue icon class
      * @param string|null        $colorToken a palette token, or null for default
      * @param string             $tag        wrapper element ('i' modern, 'span' legacy)
      * @param array<int, string> $classes    extra CSS classes (e.g. 'wb-item-icon')

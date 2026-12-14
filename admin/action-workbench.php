@@ -16,7 +16,7 @@ use App\Service\Action\ActionOutcomeEditService;
 use App\Service\Action\ActionTargeting;
 use App\Service\Action\ActionTypeInstructionResolver;
 use App\Service\Action\ActionTypeRegistry;
-use App\Service\Action\RpgAwesomeIcons;
+use App\Service\Action\IconCatalog;
 use App\Service\CsrfProtectionService;
 use App\Service\OutcomeInstructionService;
 use App\Service\RaceService;
@@ -341,7 +341,7 @@ $editorBody = '<div class="wb-pane wb-config" data-tab="config"' . ($activeTab =
     . '<div class="wb-pane wb-sim" data-tab="sim"' . ($activeTab === 'sim' ? '' : ' hidden') . '>' . $simHtml . '</div>';
 
 $content = (new WorkbenchLayoutView())->render('Actions', count($actions), $listBody, $editorHead, $editorBody, 'wb-col-head--tabs')
-    . '<script>window.WB_ICONS = ' . json_encode((new RpgAwesomeIcons())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
+    . '<script>window.WB_ICONS = ' . json_encode((new IconCatalog())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
 echo admin_layout('Configuration des actions', $content, [
     'styles' => ['/css/rpg-awesome.min.css', '/admin/css/action-simulate.css', '/admin/css/icon-picker.css', '/admin/css/action-workbench.css'],
     'scripts' => ['/admin/js/action-simulate.js', '/admin/js/icon-picker.js', '/admin/js/action-workbench.js'],

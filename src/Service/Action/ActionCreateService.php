@@ -33,7 +33,7 @@ final class ActionCreateService
 
     /**
      * Create a new, empty action of the given STI type. text is NOT NULL on the
-     * table so it defaults to ''; the icon (an RPG-Awesome class, e.g.
+     * table so it defaults to ''; the icon (a catalogue icon class, e.g.
      * ra-crossed-swords) and category are optional.
      */
     public function create(string $type, string $name, string $displayName, int $level, ?string $category = null, string $icon = '', ?string $iconColor = null): Action
@@ -49,7 +49,7 @@ final class ActionCreateService
         }
 
         $icon = trim($icon);
-        (new RpgAwesomeIcons())->assertKnown($icon);
+        (new IconCatalog())->assertKnown($icon);
 
         $class = $map[$type];
         /** @var Action $action */

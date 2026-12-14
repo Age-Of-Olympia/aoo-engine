@@ -11,7 +11,7 @@ use App\Service\AdminAuthorizationService;
 (new AdminMenuAccessService())->enforcePage(basename($_SERVER['PHP_SELF']));
 
 /** Bump to bust the cache when admin CSS/JS changes. */
-const ADMIN_ASSET_VERSION = '20261022';
+const ADMIN_ASSET_VERSION = '20261213b';
 
 
 /**
@@ -256,8 +256,12 @@ function admin_layout(string $title, string $content, array $options = []): stri
     $version = ADMIN_ASSET_VERSION;
     $tabTitle = strip_tags($title);
 
+    $styles = $options['styles'] ?? [];
+    if (in_array('/css/rpg-awesome.min.css', $styles, true)) {
+        $styles = array_merge($styles, \App\Service\Action\IconCatalog::stylesheetPaths());
+    }
     $styleLinks = '';
-    foreach ($options['styles'] ?? [] as $href) {
+    foreach ($styles as $href) {
         $styleLinks .= "\n    <link rel=\"stylesheet\" href=\"{$href}?v={$version}\">";
     }
     $scriptTags = '';

@@ -54,7 +54,7 @@ class Effect
     #[ORM\Column(type: "json", nullable: true, name: "loss_mods")]
     private ?array $lossMods = null;
 
-    /** RPG-Awesome icon class ('ra-small-fire'…). */
+    /** Catalogue icon class ('ra-small-fire'…). */
     #[ORM\Column(type: "string", length: 50, options: ["default" => "ra-fairy-wand"])]
     private string $icon = 'ra-fairy-wand';
 

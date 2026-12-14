@@ -1,8 +1,4 @@
-/* Icon picker (IconFieldView) : un déclencheur qui ouvre une grille
-   filtrable des icônes RPG-Awesome, plus les pastilles de couleur
-   optionnelles. Partagé entre le workbench des actions et les effets —
-   dépend des variables du design system admin (admin-design-system.css)
-   et de window.WB_ICONS + admin/js/icon-picker.js. */
+/* Searchable icon picker and optional color swatches (IconFieldView). */
 .wb-icon-field { position: relative; margin-bottom: 6px; }
 .wb-icon-trigger { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; color: var(--ink); text-align: left; }
 .wb-icon-trigger:hover { background: #f7f9fb; }
@@ -12,10 +8,13 @@
 .wb-icon-search { width: 100%; padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; font-size: 13px; box-sizing: border-box; margin-bottom: 6px; }
 .wb-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 3px; max-height: 240px; overflow-y: auto; }
 .wb-icon-opt { display: inline-flex; align-items: center; justify-content: center; height: 32px; border: 1px solid transparent; border-radius: 6px; background: #f7f9fb; color: var(--mute); font-size: 16px; cursor: pointer; }
+.wb-icon-more { margin-top: 6px; }
+.wb-icon-more[hidden] { display: none; }
 .wb-icon-opt:hover { background: var(--accent); color: #fff; }
 
 /* Pastilles de couleur de l'icône (IconFieldView, actions seulement) */
 .wb-icon-colors { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+.wb-icon-colors[hidden] { display: none; }
 .wb-color-swatch { cursor: pointer; line-height: 0; }
 .wb-color-swatch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .wb-color-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); box-sizing: border-box; }

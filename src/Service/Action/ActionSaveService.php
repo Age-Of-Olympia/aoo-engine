@@ -241,8 +241,8 @@ final class ActionSaveService
     }
 
     /**
-     * Set an action's display icon: empty, or an RPG-Awesome glyph class
-     * (ra-crossed-swords) the shipped font draws. A no-op when unchanged, so
+     * Set an action's display icon to a shipped class or an empty string.
+     * A no-op when unchanged, so
      * a stale stored value never blocks saving the rest of the form.
      */
     public function saveIcon(int $actionId, string $icon): void
@@ -253,7 +253,7 @@ final class ActionSaveService
         if ($icon === $action->getIcon()) {
             return;
         }
-        (new RpgAwesomeIcons())->assertKnown($icon);
+        (new IconCatalog())->assertKnown($icon);
 
         $action->setIcon($icon);
         $this->entityManager->flush();
