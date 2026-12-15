@@ -238,6 +238,10 @@ $applyForm = static function (Race $race) use ($face, $action): array {
     if (isset($_POST['build_work'])) {
         $race->setBuildWork(max(0, min(999, (int) $_POST['build_work'])));
     }
+    // Same guard: only the building form carries the "Se ferme" box.
+    if (isset($_POST['lockable_shown'])) {
+        $race->setLockable(booleanCheckbox('lockable'));
+    }
     /* The footprint: a full w×h box, only when the dimensions CHANGED —
      * a hand-tuned figure (holes, per-cell roles from Cartes → Emprises)
      * keeps its shape as long as the box stays the same. */

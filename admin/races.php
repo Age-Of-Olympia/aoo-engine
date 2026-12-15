@@ -561,7 +561,11 @@ HTML;
                     . ' min="0" max="999" value="' . ($isEdit ? (int) $race->getBuildWork() : 0) . '"'
                     . ' title="Unités de travail par case pour le construire (multipliées par le nombre de cases de l\'emprise). 0 : construit en une action.'
                     . ' Sinon, construire ouvre un chantier fermé, aux PV minimum, que l\'action travailler fait avancer.">'
-                    . ' <small class="text-muted">par case, 0 = instantané</small></label> ' : '')
+                    . ' <small class="text-muted">par case, 0 = instantané</small></label> '
+                    /* The hidden field tells the save the box was on the form: an unticked box sends nothing. */
+                    . '<label class="mr-3"><input type="hidden" name="lockable_shown" value="1">'
+                    . '<input type="checkbox" name="lockable" ' . checked($isEdit && $race->isLockable())
+                    . ' title="Coché : une porte se ferme et s\'ouvre depuis la page de faction ; un bâtiment a une serrure."> Se ferme</label> ' : '')
                     . '<label class="mr-3">Emprise '
                     . '<input type="number" class="form-control form-control-sm d-inline-block" style="width:64px" name="fp_w"'
                     . ' min="1" max="8" value="' . $w . '" title="Largeur en cases"> × '
