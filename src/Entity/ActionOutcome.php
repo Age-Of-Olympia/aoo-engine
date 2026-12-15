@@ -2,22 +2,35 @@
 namespace App\Entity;
 
 use App\Enum\OutcomeTarget;
+use App\Enum\OutcomeTrigger;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 
+/**
+ * What an action does, to whom and when. It belongs to one action, or to an
+ * action type ("attack"): every action of that type then inherits it
+ * ({@see \App\Service\Action\ActionTypeOutcomeResolver}). Never both.
+ */
 #[ORM\Entity]
 #[ORM\Table(name: "action_outcomes")]
+#[ORM\Index(name: "idx_action_outcomes_type_key", columns: ["type_key"])]
 class ActionOutcome
 {
+    /** Who a type's outcome can reach: "both" is about what an action can aim at. */
+    public const TYPE_RECEIVERS = [OutcomeTarget::Target, OutcomeTarget::Self];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: "integer")]
     private ?int $id = null;
 
     #[ORM\ManyToOne(targetEntity: Action::class, inversedBy: "outcomes")]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: true)]
     private ?Action $action = null;
+
+    #[ORM\Column(type: "string", length: 100, name: "type_key", nullable: true)]
+    private ?string $typeKey = null;
 
     #[ORM\Column(type: "string", length: 10, name: "apply_to", enumType: OutcomeTarget::class, options: ["default" => "target"])]
     private OutcomeTarget $applyTo = OutcomeTarget::Target;
@@ -25,8 +38,8 @@ class ActionOutcome
     #[ORM\Column(type: "string", length: 100, nullable: true)]
     private ?string $name = null;
 
-    #[ORM\Column(type: "boolean", name: "on_success", options: ["default" => true])]
-    private bool $onSuccess = false;
+    #[ORM\Column(type: "string", length: 10, name: "runs_on", enumType: OutcomeTrigger::class, options: ["default" => "success"])]
+    private OutcomeTrigger $trigger = OutcomeTrigger::Success;
 
     #[ORM\OneToMany(
         mappedBy: "outcome",
@@ -68,6 +81,17 @@ class ActionOutcome
         return $this;
     }
 
+    public function getTypeKey(): ?string
+    {
+        return $this->typeKey;
+    }
+
+    public function setTypeKey(?string $typeKey): self
+    {
+        $this->typeKey = $typeKey;
+        return $this;
+    }
+
     public function getApplyTo(): OutcomeTarget
     {
         return $this->applyTo;
@@ -90,14 +114,14 @@ class ActionOutcome
         return $this;
     }
 
-    public function isOnSuccess(): bool
+    public function getTrigger(): OutcomeTrigger
     {
-        return $this->onSuccess;
+        return $this->trigger;
     }
 
-    public function setOnSuccess(bool $onSuccess): self
+    public function setTrigger(OutcomeTrigger $trigger): self
     {
-        $this->onSuccess = $onSuccess;
+        $this->trigger = $trigger;
         return $this;
     }
 

@@ -137,7 +137,7 @@ class ActionImporterPreviewTest extends TestCase
         $instruction = new LifeLossOutcomeInstruction();
         $instruction->setParameters(['amount' => 3]);
         $outcome = new ActionOutcome();
-        $outcome->setOnSuccess(true);
+        $outcome->setTrigger(\App\Enum\OutcomeTrigger::Success);
         $outcome->addInstruction($instruction);
         $action->addOutcome($outcome);
 

@@ -51,7 +51,7 @@ final class ActionTypeTreeView
                 . ($node->label !== $node->key ? ' <code class="tech-name">' . $this->esc($node->key) . '</code>' : '') . '</a>';
 
             $badge = '<span class="tt-badge' . ($count === 0 ? ' tt-badge--zero' : '') . '"'
-                . ' title="' . $count . ' instruction(s) propre(s)">' . $count . '</span>';
+                . ' title="' . $count . ' résultat(s) propre(s)">' . $count . '</span>';
 
             $html .= '<li class="' . $liClass . '"><div class="tt-row">' . $toggle . $link . $badge . '</div>';
             if ($hasChildren) {

@@ -2,23 +2,18 @@
 require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/layout.php');
 require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
-use App\Factory\OutcomeInstructionFactory;
 use App\Action\Schema\ActionSchemaCatalog;
-use App\Action\Schema\Form\ParameterFieldRenderer;
-use App\Action\Schema\Form\RawParamsEditor;
 use App\Action\Schema\OptionCatalog;
-use App\Action\Schema\ParameterSchema;
 use App\Action\Schema\TechnicalLabels;
 use App\Service\Action\ActionCatalogService;
 use App\Service\Action\ActionConditionEditService;
 use App\Service\Action\ActionCreateService;
 use App\Service\Action\ActionOutcomeEditService;
 use App\Service\Action\ActionTargeting;
-use App\Service\Action\ActionTypeInstructionResolver;
+use App\Service\Action\ActionTypeOutcomeResolver;
 use App\Service\Action\ActionTypeRegistry;
 use App\Service\Action\IconCatalog;
 use App\Service\CsrfProtectionService;
-use App\Service\OutcomeInstructionService;
 use App\Service\RaceService;
 use App\View\Action\AutomaticOutcomesView;
 use App\View\Action\IconFieldView;
@@ -29,6 +24,7 @@ use App\View\Action\WorkbenchFooterView;
 use App\View\Action\WorkbenchLayoutView;
 use App\View\Action\NewActionFormView;
 use App\View\Action\OutcomeEditorView;
+use App\View\Action\ParameterFieldsView;
 use App\View\Action\SimulationPanelView;
 use App\View\Action\WorkbenchListHeaderView;
 
@@ -53,9 +49,10 @@ $conditionTypes = (new ActionConditionEditService())->availableTypes();
 $conditionEditor = new ConditionEditorView();
 $outcomeEditService = new ActionOutcomeEditService();
 $instructionTypes = $outcomeEditService->availableInstructionTypes();
-$outcomeEditor = new OutcomeEditorView();
+$parameterFields = new ParameterFieldsView();
+$outcomeEditor = OutcomeEditorView::forAction($parameterFields);
 $automaticView = new AutomaticOutcomesView();
-$typeInstructionResolver = new ActionTypeInstructionResolver();
+$typeOutcomeResolver = new ActionTypeOutcomeResolver();
 $id = (int) ($_GET['id'] ?? ($_POST['id'] ?? 0));
 $action = $id ? $catalogService->getActionById($id) : ($actions[0] ?? null);
 
@@ -64,31 +61,8 @@ $activeTab = in_array($_GET['tab'] ?? null, ['config', 'sim'], true)
     ? $_GET['tab']
     : ($_SERVER['REQUEST_METHOD'] === 'POST' ? 'sim' : 'config');
 
-$renderer = new ParameterFieldRenderer();
-$rawEditor = new RawParamsEditor();
 $schemaCatalog = new ActionSchemaCatalog();
-$instructionService = new OutcomeInstructionService();
 $csrf = new CsrfProtectionService();
-
-/**
- * Render the typed schema fields for a condition/instruction, followed by the
- * raw key→value editor for any parameters the schema doesn't model (the whole
- * map for schema-less handlers like RequiresTraitValue; the dynamic effect key
- * for ApplyStatus). $typedPrefix/$rawPrefix are the POST name prefixes.
- *
- * @param array<string, mixed> $params
- */
-$renderParams = static function (ParameterSchema $schema, array $params, string $typedPrefix, string $rawPrefix) use ($renderer, $rawEditor): string {
-    $out = '';
-    $reserved = [];
-    foreach ($schema->fields() as $field) {
-        $reserved[] = $field->key;
-        $out .= $renderer->render($field, $typedPrefix . '[' . $field->key . ']', $params[$field->key] ?? null);
-    }
-    $out .= $rawEditor->render($rawPrefix, $params, $reserved, $schema->isEmpty());
-
-    return $out;
-};
 
 /* ---------- Panel 1: actions list ---------- */
 $ownerCounts = (new \App\Service\SkillOwnershipService())->actionOwnerCounts();
@@ -230,7 +204,7 @@ if ($action === null) {
             . ($condition->isDisplayContext() ? ' <span class="badge badge-info">contextuelle</span>' : '')
             . $conditionEditor->removeButton((int) $condition->getId()) . '</div>';
         echo '<div class="wb-block-body">';
-        echo $renderParams($schema, $params, 'cond[' . (int) $condition->getId() . ']', 'cond_raw[' . (int) $condition->getId() . ']');
+        echo $parameterFields->render($schema, $params, 'cond[' . (int) $condition->getId() . ']', 'cond_raw[' . (int) $condition->getId() . ']');
         /* Blocking: an unmet condition REFUSES the action — the executor
          * stops before the outcomes and before the costs. Unchecked, the
          * action runs and is paid for even though the condition failed,
@@ -250,42 +224,14 @@ if ($action === null) {
     }
     echo '</div>';
 
-    echo '<div class="wb-section-title wb-section-title--row">Résultats' . $outcomeEditor->addOutcomeControls() . '</div>';
-    if ($action->getOutcomes()->count() === 0) {
-        echo '<p class="wb-muted">Aucun résultat.</p>';
-    }
-    echo '<div class="wb-grid">';
-    foreach ($action->getOutcomes() as $outcome) {
-        echo '<div class="wb-block">';
-        echo '<div class="wb-block-head">Résultat '
-            . ($outcome->isOnSuccess() ? '<span class="badge badge-success">succès</span>' : '<span class="badge badge-danger">échec</span>')
-            . ' ' . $outcomeEditor->targetToggle((int) $outcome->getId(), $outcome->getApplyTo())
-            . ($outcome->getName() ? ' <code class="wb-chip">' . e($outcome->getName()) . '</code>' : '')
-            . $outcomeEditor->removeOutcomeButton((int) $outcome->getId()) . '</div>';
-        echo '<div class="wb-block-body">';
-        $instructions = $instructionService->getOutcomeInstructionsByOutcome((int) $outcome->getId());
-        if (count($instructions) === 0) {
-            echo '<p class="wb-muted">Aucune instruction.</p>';
-        }
-        foreach ($instructions as $instruction) {
-            $instructionType = OutcomeInstructionFactory::typeOf($instruction);
-            $schema = $schemaCatalog->schemaForOutcomeInstruction($instructionType);
-            $params = $instruction->getParameters() ?? [];
-            echo '<div class="wb-inst-name">' . techLabel(TechnicalLabels::instruction($instructionType), $instructionType)
-                . $outcomeEditor->removeInstructionButton((int) $instruction->getId()) . '</div>';
-            echo $renderParams($schema, $params, 'inst[' . (int) $instruction->getId() . ']', 'inst_raw[' . (int) $instruction->getId() . ']');
-        }
-        echo $outcomeEditor->addInstructionControls((int) $outcome->getId(), $instructionTypes);
-        echo '</div></div>';
-    }
-    echo '</div>';
+    echo $outcomeEditor->render('Résultats', $action->getOutcomes(), $instructionTypes);
 
-    // Instructions inherited from the action's type (e.g. an attack's adrenaline),
+    // Outcomes inherited from the action's type (e.g. an attack's adrenaline),
     // shown read-only — they're configured on the type, not this action.
-    echo $automaticView->render($typeInstructionResolver->resolve($action));
+    echo $automaticView->render($typeOutcomeResolver->resolve($action));
     echo '<p class="wb-muted"><a href="/admin/action-type-defaults.php">Gérer les défauts par type d\'action →</a></p>';
 
-    echo $renderer->traitDatalist();
+    echo $parameterFields->traitDatalist();
     echo '</form>';
 
     // The delete form is a sibling form (no nested forms); its button lives in

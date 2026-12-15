@@ -37,7 +37,7 @@ final class ActionTargeting
             // Only success outcomes say who the action is aimed at. A failure
             // outcome that lands on the caster (e.g. self-damage on a missed jump
             // attack) must not make the action usable on yourself.
-            if (!$outcome->isOnSuccess()) {
+            if (!$outcome->getTrigger()->matches(true)) {
                 continue;
             }
             $hasSelf = $hasSelf || $outcome->getApplyTo()->appliesToSelf();

@@ -8,6 +8,7 @@ use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTarget;
+use App\Enum\OutcomeTrigger;
 use App\Service\Action\ActionTargeting;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +67,7 @@ final class ActionTargetingTest extends TestCase
         // missed jump. The failure outcome must not add self-aim.
         $attack = new MeleeAction();
         $attack->addOutcome($this->successOutcome(OutcomeTarget::Target));
-        $attack->addOutcome((new ActionOutcome())->setApplyTo(OutcomeTarget::Self)->setOnSuccess(false));
+        $attack->addOutcome((new ActionOutcome())->setApplyTo(OutcomeTarget::Self)->setTrigger(OutcomeTrigger::Failure));
 
         $this->assertSame(ActionTargeting::TARGET, $this->targeting->scopeOf($attack));
         $this->assertFalse($this->targeting->canTargetSelf($attack));
@@ -133,6 +134,6 @@ final class ActionTargetingTest extends TestCase
 
     private function successOutcome(OutcomeTarget $applyTo): ActionOutcome
     {
-        return (new ActionOutcome())->setApplyTo($applyTo)->setOnSuccess(true);
+        return (new ActionOutcome())->setApplyTo($applyTo)->setTrigger(OutcomeTrigger::Success);
     }
 }

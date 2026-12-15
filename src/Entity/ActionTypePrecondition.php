@@ -14,7 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
  * + its params + whether failure blocks); the runnable ActionCondition is built
  * from it by ActionTypePreconditionResolver.
  *
- * Same shape as action_type_instructions but for conditions: a type_key, the
+ * A row holds a type_key, the
  * condition type, JSON parameters, an order and a blocking flag.
  */
 #[ORM\Entity]

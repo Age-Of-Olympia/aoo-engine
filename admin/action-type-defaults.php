@@ -4,7 +4,6 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
 use App\Action\Schema\ActionSchemaCatalog;
 use App\Service\Action\ActionOutcomeEditService;
-use App\Service\Action\ActionTypeInstructionEditService;
 use App\Service\Action\ActionTypeLogEditService;
 use App\Service\Action\ActionTypePreconditionEditService;
 use App\Service\Action\ActionTypeRegistry;
@@ -23,16 +22,16 @@ if (!isset($assignableTypes[$selectedType])) {
     $selectedType = (string) array_key_first($assignableTypes);
 }
 
-$editService = new ActionTypeInstructionEditService();
-$instructions = $editService->instructionsForType($selectedType);
-$instructionTypes = (new ActionOutcomeEditService())->availableInstructionTypes();
+$outcomeService = new ActionOutcomeEditService();
+$outcomes = $outcomeService->outcomesForType($selectedType);
+$instructionTypes = $outcomeService->availableInstructionTypes();
 $csrf = new CsrfProtectionService();
 
 $treeRail = (new ActionTypeTreeView())->render(
     $registry->tree(),
     '/admin/action-type-defaults.php',
     $selectedType,
-    $editService->countsByType(),
+    $outcomeService->countsByType(),
 );
 
 $logTemplates = (new ActionTypeLogEditService())->templatesForType($selectedType);
@@ -79,7 +78,7 @@ $precondSection = $preconditionsView->render(
 $body = (new TypeDefaultsView())->render(
     $selectedType,
     $treeRail,
-    $instructions,
+    $outcomes,
     $instructionTypes,
     $csrf->renderTokenField(),
     [
