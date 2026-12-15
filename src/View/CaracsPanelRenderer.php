@@ -79,8 +79,8 @@ final class CaracsPanelRenderer
 
         echo '<tr>';
         if (!empty($caracsJson->esquive)) {
-            $color = $caracsJson->esquive < 0 ? 'red' : 'blue';
-            echo '<td colspan="' . count(CARACS) . '" style="color:' . $color . '">Esquive : ' . $caracsJson->esquive . '.</td>';
+            $class = $caracsJson->esquive < 0 ? 'tx-fail' : 'tx-bonus';
+            echo '<td colspan="' . count(CARACS) . '" class="' . $class . '">Esquive : ' . $caracsJson->esquive . '.</td>';
         }
         echo '</tr>';
 

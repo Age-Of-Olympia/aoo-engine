@@ -13,6 +13,7 @@
     --tx-blocked: orange;
     --tx-debuff: red;
     --tx-buff: blue;
+    --tx-bonus: blue;
     --tx-gold: gold;
     --tx-danger: #e50000;
     --tx-grey: grey;
@@ -64,6 +65,8 @@
 .tx-blocked { color: var(--tx-blocked); }
 .ra.tx-debuff { color: var(--tx-debuff); }
 .ra.tx-buff { color: var(--tx-buff); }
+/* Carac raised by the equipment: green on dark/grey, where pure blue is unreadable */
+.tx-bonus { color: var(--tx-bonus); }
 
 /* Misc text */
 .tx-gold { color: var(--tx-gold); }
@@ -199,6 +202,7 @@ body.theme-dark {
     --tx-blocked: #ffb347;
     --tx-debuff: #ff6b6b;
     --tx-buff: #7fb0ff;
+    --tx-bonus: #f2d36b;
     --tx-danger: #ff6b6b;
     --tx-grey: #a0a0a0;
     --tx-green: #6fbf68;

@@ -132,7 +132,7 @@ final class ContainerService
     public function contentsOf(int $containerId): array
     {
         $stacks = $this->conn->fetchAllAssociative(
-            "SELECT pi.item_id, it.name, " . ItemInstanceService::DISPLAY_NAME . " AS label, pi.n
+            "SELECT pi.item_id, it.name, it.type, " . ItemInstanceService::DISPLAY_NAME . " AS label, pi.n
                FROM players_items pi
                JOIN items it ON it.id = pi.item_id
               WHERE pi.player_id = ? AND pi.slot = '' AND pi.equiped = '' AND pi.n > 0
@@ -141,7 +141,7 @@ final class ContainerService
         );
 
         $exemplars = $this->conn->fetchAllAssociative(
-            "SELECT it.name, " . ItemInstanceService::DISPLAY_NAME . " AS label, i.item_id, i.id AS instance_id, i.custom_name, e.id AS entity_id
+            "SELECT it.name, it.type, " . ItemInstanceService::DISPLAY_NAME . " AS label, i.item_id, i.id AS instance_id, i.custom_name, e.id AS entity_id
                FROM players e
                JOIN item_instances i ON i.entity_id = e.id
                JOIN items it ON it.id = i.item_id

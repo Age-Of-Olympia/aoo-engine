@@ -69,7 +69,7 @@ class Exchange{
             SELECT e.id, e.exchange_id, e.item_id, e.n, e.player_id, e.target_id, e.instance_id,
                    ' . \App\Service\ItemInstanceService::WEAR_SELECT . ',
                    i.quality, i.custom_name, i.destroyed,
-                   cat.name, COALESCE(NULLIF(cat.label, \'\'), cat.name) AS label
+                   cat.name, cat.type, COALESCE(NULLIF(cat.label, \'\'), cat.name) AS label
             FROM players_items_exchanges e
             JOIN items cat ON cat.id = e.item_id
             LEFT JOIN item_instances i ON i.id = e.instance_id

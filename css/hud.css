@@ -4047,3 +4047,43 @@ body.theme-dark .hud-pill--warn {
 body.theme-dark .anim-quality-rates button:hover {
     background: rgba(200, 160, 100, 0.18);
 }
+
+/* Filtre d'objets partagé : le style des champs texte du panneau ne couvre pas type=search */
+.hud-panel-content input.item-filter[type="search"] {
+    background: var(--hud-parchment);
+    border: 1px solid var(--hud-line-soft);
+    border-radius: 4px;
+    color: var(--hud-ink);
+}
+
+.hud-panel-content input.item-filter[type="search"]:focus {
+    outline: none;
+    border-color: var(--hud-bronze);
+}
+
+/* Puces de type d'objet : le style générique des boutons du panneau ne doit pas les recouvrir */
+.hud-panel-content .item-filter-types button,
+.hud-panel-content .item-filter-types button:hover,
+.hud-panel-content .item-filter-types button:active {
+    min-width: 0;
+    width: auto;
+    padding: 2px 10px;
+    border: 1px solid var(--hud-line-soft);
+    border-radius: 999px;
+    background: var(--hud-parchment);
+    box-shadow: none;
+    color: var(--hud-ink);
+    font-size: 0.9em;
+    text-transform: none;
+    transform: none;
+}
+
+.hud-panel-content .item-filter-types button:hover {
+    border-color: var(--hud-bronze);
+}
+
+.hud-panel-content .item-filter-types button[aria-pressed="true"],
+.hud-panel-content .item-filter-types button[aria-pressed="true"]:hover {
+    border-color: var(--hud-bronze);
+    color: var(--hud-bronze);
+}

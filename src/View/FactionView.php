@@ -455,7 +455,7 @@ class FactionView
             if ($member) {
                 $cells[] = AssetTableView::contentsCellHtml($chest['id'], $actorId);
             }
-            $cells[] = ($chest['isOpen'] ? 'Ouvert' : '<span class="ra ra-key"></span> Fermé')
+            $cells[] = AssetTableView::stateHtml($chest['id'], $chest['isOpen'], 'Ouvert', 'Fermé')
                 . ($member ? AssetTableView::lockCellHtml($chest['id'], $actorId) : '');
             $cells[] = AssetTableView::territoryHtml($chest['plan'], $chest['x'], $chest['y'], $chest['z']);
             if ($members !== []) {
