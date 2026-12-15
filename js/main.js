@@ -303,6 +303,15 @@ function aooViewParam(name) {
  * l'habillage hérité, reload classique. Point unique : tous les
  * scripts d'action doivent passer par ici plutôt que par
  * document.location.reload(). */
+/* Reloads the open panel AND redraws the board: for a gesture that changes
+ * what the board shows (a lock turning shuts a door and swaps its sprite). */
+function aooPanelAndBoard(url, title) {
+    aooPanelOrReload(url, title);
+    if (window.hudRefreshAfterAction) {
+        window.hudRefreshAfterAction();
+    }
+}
+
 function aooReload() {
 
     if (window.hudReloadPanels) {

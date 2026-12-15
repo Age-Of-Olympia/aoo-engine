@@ -37,7 +37,7 @@ class Ui{
                 <title>Age of Olympia - ' . $title . '</title>
                 <link rel="icon" type="image/x-icon" href="/img/ui/favicons/favicon.png">
                 <script src="js/jquery.js"></script>
-                <script src="js/main.js?v=20261027"></script>
+                <script src="js/main.js?v=20261215"></script>
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">

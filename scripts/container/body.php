@@ -127,7 +127,7 @@ function renderContainerScript(int $containerId): string
         $(document).off('click.containerFlows', '#container-lock')
             .on('click.containerFlows', '#container-lock', function(){
                 aooGestureFetch('api/lock/turn.php', { targetId: containerId, open: $(this).data('open') }, function(){
-                    aooPanelOrReload('load_container.php?targetId=' + containerId, 'Contenant');
+                    aooPanelAndBoard('load_container.php?targetId=' + containerId, 'Contenant');
                 });
             });
     })();

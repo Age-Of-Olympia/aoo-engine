@@ -522,7 +522,11 @@
                 var doc = new DOMParser().parseFromString(html, 'text/html');
 
                 refreshPills(doc);
-                refreshBoardSprites(doc);
+                if (boardResized(doc)) {
+                    applyMovedPage(doc, true);
+                } else {
+                    refreshBoardSprites(doc);
+                }
 
                 var freshBar = doc.getElementById('hud-topbar');
                 if (freshBar) {
@@ -536,6 +540,17 @@
                     timer.title = freshTimer.title || timer.title;
                 }
             });
+    }
+
+    /* Perception sets the board's size, and every sprite's position is
+     * counted from its corner: when it changes, all positions move and the
+     * sprite-by-sprite diff cannot follow, so the whole board is swapped. */
+    function boardResized(doc) {
+        var fresh = doc.getElementById('svg-view');
+        var current = document.getElementById('svg-view');
+
+        return !!fresh && !!current
+            && fresh.getAttribute('viewBox') !== (current.dataset.origViewbox || current.getAttribute('viewBox'));
     }
 
     function refreshAfterAction(fromPoll) {
@@ -1037,9 +1052,10 @@
     }
 
     /* Swaps in the moved page's board, position, minimap and top bar pills;
-     * view.js then asks for the new cell's panel. False when the page has
-     * to be reloaded instead. */
-    function applyMovedPage(doc) {
+     * view.js then asks for the new cell's panel. keepSelection leaves the
+     * observed cell's panel and its stored coordinates alone. False when
+     * the page has to be reloaded instead. */
+    function applyMovedPage(doc, keepSelection) {
         var freshMap = doc.getElementById('game-map');
         var current = document.getElementById('game-map');
         if (!freshMap || !current) {
@@ -1069,10 +1085,14 @@
          * the rest of the bar keeps its handlers. */
         refreshPills(doc);
 
-        /* Sélection et actions de l'ancienne case : obsolètes. */
-        $('#ajax-data').empty();
-        $('#hud-actions').empty();
-        aooStore.remove('hudSelCoords');
+        /* Sélection et actions de l'ancienne case : obsolètes, sauf quand
+         * le joueur reste où il est (la perception a changé le damier) :
+         * les coordonnées de la case ne bougent pas. */
+        if (!keepSelection) {
+            $('#ajax-data').empty();
+            $('#hud-actions').empty();
+            aooStore.remove('hudSelCoords');
+        }
         window.clickedCases = [];
 
         /* Les gestionnaires du SVG sont morts avec l'ancien
