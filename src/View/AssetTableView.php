@@ -283,7 +283,7 @@ HTML;
 (function(){
     function reloadFrom(el){
         var target = ($(el).closest('[data-reload]').data('reload') || '').split('|');
-        aooPanelOrReload(target[0], target[1] || '');
+        aooPanelAndBoard(target[0], target[1] || '');
     }
 
     $(document).off('click.assetTable', '.asset-lock-toggle')
