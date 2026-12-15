@@ -48,7 +48,7 @@ class ActionParameterValidatorTest extends TestCase
     public function testRejectsInvalidEnumValue(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->validator->coerce($this->catalog->schemaForOutcomeInstruction('malus'), ['to' => 'nobody']);
+        $this->validator->coerce($this->catalog->schemaForOutcomeInstruction('setgod'), ['to' => 'nobody']);
     }
 
     public function testRejectsMissingRequiredField(): void
@@ -103,7 +103,6 @@ class ActionParameterValidatorTest extends TestCase
         $result = $this->validator->coerce($this->catalog->schemaForOutcomeInstruction('malus'), []);
 
         $this->assertSame(0, $result['rollDivisor']);
-        $this->assertSame('target', $result['to']);
     }
 
     public function testCoerceRawBuildsAFlatMapWithJsonTypedValues(): void

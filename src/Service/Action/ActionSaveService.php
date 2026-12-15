@@ -80,19 +80,19 @@ final class ActionSaveService
     }
 
     /**
-     * Set each outcome's apply_to value (who it applies to: self, target or
-     * both — see App\Enum\OutcomeTarget). Drives the action's derived targeting
+     * Set each outcome's apply_to value (who receives it: self or target, see
+     * App\Enum\OutcomeTarget). Drives the action's derived targeting
      * scope (see App\Service\Action\ActionTargeting). Outcomes absent from the
      * payload — and unknown posted values — are left untouched; flushes only
      * when something changed.
      *
-     * @param array<int|string, mixed> $outcomeTargets outcomeId => "self"|"target"|"both"
+     * @param array<int|string, mixed> $outcomeTargets outcomeId => "self"|"target"
      */
     public function saveOutcomeTargets(int $actionId, array $outcomeTargets): void
     {
         $action = EntityFinder::orFail($this->entityManager, Action::class, $actionId, 'Action');
 
-        if ($this->applyOutcomeTargets($action->getOutcomes(), $outcomeTargets, OutcomeTarget::cases())) {
+        if ($this->applyOutcomeTargets($action->getOutcomes(), $outcomeTargets)) {
             $this->entityManager->flush();
         }
     }
@@ -111,7 +111,7 @@ final class ActionSaveService
 
         // Validation throws before the one flush, so nothing is half-saved.
         $this->mergeInstructionParameters($outcomes, $instructionParams, $instructionRaw);
-        $this->applyOutcomeTargets($outcomes, $outcomeTargets, ActionOutcome::TYPE_RECEIVERS);
+        $this->applyOutcomeTargets($outcomes, $outcomeTargets);
         $this->entityManager->flush();
     }
 
@@ -138,17 +138,16 @@ final class ActionSaveService
     }
 
     /**
-     * @param iterable<ActionOutcome>   $outcomes
-     * @param array<int|string, mixed>  $targetsById posted value per outcome id
-     * @param array<int, OutcomeTarget> $allowed
+     * @param iterable<ActionOutcome>  $outcomes
+     * @param array<int|string, mixed> $targetsById posted value per outcome id
      * @return bool whether an outcome changed
      */
-    private function applyOutcomeTargets(iterable $outcomes, array $targetsById, array $allowed): bool
+    private function applyOutcomeTargets(iterable $outcomes, array $targetsById): bool
     {
         $changed = false;
         foreach ($outcomes as $outcome) {
             $applyTo = OutcomeTarget::tryFrom((string) ($targetsById[(int) $outcome->getId()] ?? ''));
-            if (in_array($applyTo, $allowed, true) && $applyTo !== $outcome->getApplyTo()) {
+            if ($applyTo !== null && $applyTo !== $outcome->getApplyTo()) {
                 $outcome->setApplyTo($applyTo);
                 $changed = true;
             }

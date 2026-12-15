@@ -174,6 +174,18 @@ class ActionImporterCommitTest extends TestCase
         $this->assertSame(OutcomeTarget::Self, $this->persistedAction()->getOutcomes()->first()->getApplyTo());
     }
 
+    public function testImportsTheLegacyBothValueAsTheTarget(): void
+    {
+        $payload = $this->fullPayload();
+        $payload['outcomes'][0]['applyTo'] = 'both';
+
+        $em = $this->entityManager(existing: null, knownRaces: ['Nain']);
+        $report = (new ActionImporter($em))->import([$payload]);
+
+        $this->assertSame([], $report->rejected());
+        $this->assertSame(OutcomeTarget::Target, $this->persistedAction()->getOutcomes()->first()->getApplyTo());
+    }
+
     public function testAnUnknownApplyToValueIsRejectedAndRollsBack(): void
     {
         $payload = $this->fullPayload();

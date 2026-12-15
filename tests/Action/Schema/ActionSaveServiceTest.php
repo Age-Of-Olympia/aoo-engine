@@ -91,19 +91,19 @@ class ActionSaveServiceTest extends TestCase
     {
         $toSelf = new ActionOutcome();
         $this->setId($toSelf, ActionOutcome::class, 3);     // currently target -> set self
-        $toBoth = (new ActionOutcome())->setApplyTo(OutcomeTarget::Self);
-        $this->setId($toBoth, ActionOutcome::class, 4);      // currently self -> set both
+        $toTarget = (new ActionOutcome())->setApplyTo(OutcomeTarget::Self);
+        $this->setId($toTarget, ActionOutcome::class, 4);   // currently self -> set target
 
         $action = $this->createMock(Action::class);
         $action->method('getConditions')->willReturn(new ArrayCollection());
-        $action->method('getOutcomes')->willReturn(new ArrayCollection([$toSelf, $toBoth]));
+        $action->method('getOutcomes')->willReturn(new ArrayCollection([$toSelf, $toTarget]));
 
         $service = new ActionSaveService($this->entityManagerReturning($action), null, null, $this->createMock(OutcomeInstructionService::class));
 
-        $service->saveOutcomeTargets(1, [3 => 'self', 4 => 'both']);
+        $service->saveOutcomeTargets(1, [3 => 'self', 4 => 'target']);
 
         $this->assertSame(OutcomeTarget::Self, $toSelf->getApplyTo());
-        $this->assertSame(OutcomeTarget::Both, $toBoth->getApplyTo());
+        $this->assertSame(OutcomeTarget::Target, $toTarget->getApplyTo());
     }
 
     public function testSaveOutcomeTargetsLeavesOutcomesAbsentFromThePayloadUntouched(): void
@@ -125,7 +125,7 @@ class ActionSaveServiceTest extends TestCase
     public function testSaveOutcomeTargetsIgnoresAnUnknownPostedValue(): void
     {
         // A tampered/stale form value must not corrupt the stored enum.
-        $outcome = (new ActionOutcome())->setApplyTo(OutcomeTarget::Both);
+        $outcome = (new ActionOutcome())->setApplyTo(OutcomeTarget::Self);
         $this->setId($outcome, ActionOutcome::class, 9);
 
         $action = $this->createMock(Action::class);
@@ -134,9 +134,9 @@ class ActionSaveServiceTest extends TestCase
 
         $service = new ActionSaveService($this->entityManagerReturning($action), null, null, $this->createMock(OutcomeInstructionService::class));
 
-        $service->saveOutcomeTargets(1, [9 => '1']);
+        $service->saveOutcomeTargets(1, [9 => 'both']);
 
-        $this->assertSame(OutcomeTarget::Both, $outcome->getApplyTo());
+        $this->assertSame(OutcomeTarget::Self, $outcome->getApplyTo());
     }
 
     private function entityManager(Action $action): EntityManagerInterface&MockObject

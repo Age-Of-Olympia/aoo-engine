@@ -38,26 +38,23 @@ final class OutcomeEditorView
     private ActionSchemaCatalog $catalog;
 
     /**
-     * @param string                    $endpointPrefix start of the add/remove endpoint URLs
-     * @param array<int, OutcomeTarget> $receivers      the "applies to" choices
+     * @param string $endpointPrefix start of the add/remove endpoint URLs
      */
     private function __construct(
         private ParameterFieldsView $fields,
         private string $endpointPrefix,
-        private array $receivers,
     ) {
         $this->catalog = new ActionSchemaCatalog();
     }
 
     public static function forAction(ParameterFieldsView $fields): self
     {
-        return new self($fields, '/admin/action-', [OutcomeTarget::Target, OutcomeTarget::Self, OutcomeTarget::Both]);
+        return new self($fields, '/admin/action-');
     }
 
-    /** "Sur soi ou la cible" says what an action can aim at, so a type doesn't offer it. */
     public static function forType(ParameterFieldsView $fields): self
     {
-        return new self($fields, '/admin/action-type-', ActionOutcome::TYPE_RECEIVERS);
+        return new self($fields, '/admin/action-type-');
     }
 
     /**
@@ -132,13 +129,13 @@ final class OutcomeEditorView
     }
 
     /**
-     * The "applies to" picker of an outcome, saved with the rest of the form.
+     * The "who receives it" picker of an outcome, saved with the rest of the form.
      * On an action it also drives the derived targeting scope.
      */
     private function targetToggle(int $outcomeId, OutcomeTarget $applyTo): string
     {
         $options = '';
-        foreach ($this->receivers as $receiver) {
+        foreach (OutcomeTarget::cases() as $receiver) {
             $options .= $this->option($receiver->value, $receiver->label(), $receiver === $applyTo);
         }
 

@@ -4,16 +4,20 @@ namespace App\Service\Action;
 
 use App\Action\BuffAction;
 use App\Entity\Action;
+use App\Enum\OutcomeTarget;
 
 /**
  * Single source of truth for an action's targeting scope — who it can be used
  * on: only the actor (SELF), only another player (TARGET), both (BOTH), or
  * NONE (not usable on anyone via the observe panel).
  *
- * There is no stored scope column; the rule is derived from the SUCCESS
- * outcomes' apply_to value (self / target / both — see
- * {@see \App\Enum\OutcomeTarget}), each outcome contributing the sides it
- * covers. Failure outcomes are ignored: a jump attack that hurts the caster
+ * There is no stored scope column; the rule is derived from who receives the
+ * SUCCESS outcomes ({@see \App\Enum\OutcomeTarget}):
+ *   - only the actor: SELF;
+ *   - the target, for a buff or a heal: BOTH, unless a condition rules the
+ *     actor out (a minimum distance, structures only);
+ *   - the target, for anything else: TARGET.
+ * Failure outcomes are ignored: a jump attack that hurts the caster
  * only when it MISSES is still a target action. An action with no success
  * outcomes (and not a buff) is NONE — it surfaces no button (e.g. a technique /
  * spell-modifier that only tweaks a later attack), so it must not appear on a
@@ -32,7 +36,6 @@ final class ActionTargeting
     public function scopeOf(Action $action): string
     {
         $hasSelf = false;
-        $hasTarget = false;
         foreach ($action->getOutcomes() as $outcome) {
             // Only success outcomes say who the action is aimed at. A failure
             // outcome that lands on the caster (e.g. self-damage on a missed jump
@@ -40,23 +43,35 @@ final class ActionTargeting
             if (!$outcome->getTrigger()->matches(true)) {
                 continue;
             }
-            $hasSelf = $hasSelf || $outcome->getApplyTo()->appliesToSelf();
-            $hasTarget = $hasTarget || $outcome->getApplyTo()->appliesToTarget();
+            if ($outcome->getApplyTo() === OutcomeTarget::Target) {
+                return $this->supportsItsCaster($action) ? self::BOTH : self::TARGET;
+            }
+            $hasSelf = true;
         }
 
-        if ($hasSelf && $hasTarget) {
-            return self::BOTH;
-        }
         if ($hasSelf) {
             return self::SELF;
-        }
-        if ($hasTarget) {
-            return self::TARGET;
         }
 
         // No success outcomes: a buff (heal included) with none still acts on the
         // caster; anything else is a no-target modifier (no observe button).
         return $action instanceof BuffAction ? self::SELF : self::NONE;
+    }
+
+    /** A buff or a heal whose conditions let its caster be the target. */
+    private function supportsItsCaster(Action $action): bool
+    {
+        if (!$action instanceof BuffAction || !$this->canTargetEntity($action, null)) {
+            return false;
+        }
+
+        foreach ($action->getConditions() as $condition) {
+            if ($condition->getConditionType() === 'RequiresDistance' && (int) ($condition->getParameters()['min'] ?? 0) > 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** True when the action can be used on the actor themselves. */

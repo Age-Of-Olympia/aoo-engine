@@ -64,12 +64,12 @@ class ParameterFieldRendererTest extends TestCase
 
     public function testEnumFieldRendersASelectOfItsOptions(): void
     {
-        $field = $this->field($this->catalog->schemaForOutcomeInstruction('malus'), 'to');
+        $field = $this->field($this->catalog->schemaForOutcomeInstruction('setgod'), 'to');
 
         $html = $this->renderer->render($field, 'p[to]', 'target');
 
-        $this->assertStringContainsString('<option value="actor">Acteur</option>', $html);
-        $this->assertStringContainsString('<option value="target" selected>Cible</option>', $html);
+        $this->assertStringContainsString('<option value="actor">Celui qui agit</option>', $html);
+        $this->assertStringContainsString('<option value="target" selected>La cible</option>', $html);
     }
 
     public function testTraitOrIntFieldReferencesTheTraitDatalist(): void

@@ -350,12 +350,17 @@ final class ActionImporter extends AbstractObjectImporter
     /**
      * An outcome's applyTo value. Accepts the current "applyTo" string and, for
      * bundles exported before the tri-state, the legacy "applyToSelf" boolean.
+     * "both", from older bundles, meant whoever was aimed at: the target.
      * A present-but-unknown applyTo rejects the action (buildPlan catches).
      *
      * @param array<string, mixed> $outcome
      */
     private function applyToOf(array $outcome): OutcomeTarget
     {
+        if (($outcome['applyTo'] ?? null) === 'both') {
+            return OutcomeTarget::Target;
+        }
+
         if (array_key_exists('applyTo', $outcome)) {
             $applyTo = is_string($outcome['applyTo']) ? OutcomeTarget::tryFrom($outcome['applyTo']) : null;
             if ($applyTo === null) {
