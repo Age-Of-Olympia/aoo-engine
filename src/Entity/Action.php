@@ -302,12 +302,14 @@ abstract class Action implements ActionInterface
     }
 
     /**
+     * The outcomes that run on that result, "always" ones included.
+     *
      * @return Collection<int, ActionOutcome>
      */
     public function getOnSuccessOutcomes(bool $success = true): Collection
     {
         $filteredCollection = $this->outcomes->filter(function($element) use ($success) {
-            return $element->isOnSuccess() == $success;
+            return $element->getTrigger()->matches($success);
         });
         return $filteredCollection;
     }

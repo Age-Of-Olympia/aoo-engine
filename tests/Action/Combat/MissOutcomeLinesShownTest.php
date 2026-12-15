@@ -3,6 +3,7 @@
 namespace Tests\Action\Combat;
 
 use App\Factory\ActionFactory;
+use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\View\ActionResultsView;
@@ -38,6 +39,37 @@ class MissOutcomeLinesShownTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame(99, $this->remainingLifeOf($sword), 'the swing wears the weapon');
         $this->assertSame(100, $this->remainingLifeOf($helm), 'a blow that does not land wears no protection');
+    }
+
+    public function testAnAttackGivesAdrenalineToBothEvenOnAMiss(): void
+    {
+        [$actor, $target] = $this->certainMiss('GmFougue', 'GmVif');
+
+        $this->assertFalse($this->melee($actor, $target)->isSuccess(), 'forty ranks of agility: a miss');
+
+        $this->assertEqualsCanonicalizing([$actor->id, $target->id], $this->link->fetchFirstColumn(
+            "SELECT player_id FROM players_effects WHERE name = 'adrenaline' AND player_id IN (?, ?)",
+            [$actor->id, $target->id]
+        ));
+    }
+
+    public function testAnOutcomeThatAlwaysRunsWearsTheWeaponOnceOnAMiss(): void
+    {
+        $successOutcomes = "action_id = (SELECT id FROM actions WHERE name = 'melee') AND runs_on = ";
+        [$actor, $target] = $this->certainMiss('GmTenace', 'GmLeste');
+        $sword = $this->wear($actor, 'main1', ['subtype' => 'melee']);
+
+        $this->link->executeStatement("UPDATE action_outcomes SET runs_on = 'always' WHERE {$successOutcomes}'success'");
+        EntityManagerFactory::getEntityManager()->clear();
+        try {
+            $results = $this->melee(PlayerFactory::legacy($actor->id), PlayerFactory::legacy($target->id));
+        } finally {
+            $this->link->executeStatement("UPDATE action_outcomes SET runs_on = 'success' WHERE {$successOutcomes}'always'");
+            EntityManagerFactory::getEntityManager()->clear();
+        }
+
+        $this->assertFalse($results->isSuccess(), 'forty ranks of agility: a miss');
+        $this->assertSame(99, $this->remainingLifeOf($sword));
     }
 
     /** @return array{0: \Classes\Player, 1: \Classes\Player} */

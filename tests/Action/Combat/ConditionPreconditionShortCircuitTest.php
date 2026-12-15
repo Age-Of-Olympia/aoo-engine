@@ -7,7 +7,7 @@ use App\Entity\ActionCondition;
 use App\Entity\ActionConditionPrecondition;
 use App\Service\Action\ActionLogResolver;
 use App\Service\Action\ActionXpResolver;
-use App\Service\Action\ActionTypeInstructionResolver;
+use App\Service\Action\ActionTypeOutcomeResolver;
 use App\Service\Action\ActionTypePreconditionResolver;
 use App\Service\Action\ConditionPreconditionResolver;
 use App\Service\ActionExecutorService;
@@ -58,7 +58,7 @@ class ConditionPreconditionShortCircuitTest extends TestCase
             $actor,
             $target,
             simulationMode: true,
-            typeInstructionResolver: new ActionTypeInstructionResolver($this->em([])),
+            typeOutcomeResolver: new ActionTypeOutcomeResolver($this->em([])),
             preconditionResolver: new ActionTypePreconditionResolver($this->em([])),
             conditionPreconditionResolver: new ConditionPreconditionResolver($this->em([
                 $this->precondition('MeleeCompute', 'NoBerserk', blocking: true),
@@ -113,7 +113,7 @@ class ConditionPreconditionShortCircuitTest extends TestCase
             $actor,
             $target,
             simulationMode: true,
-            typeInstructionResolver: new ActionTypeInstructionResolver($this->em([])),
+            typeOutcomeResolver: new ActionTypeOutcomeResolver($this->em([])),
             preconditionResolver: new ActionTypePreconditionResolver($this->em([])),
             conditionPreconditionResolver: new ConditionPreconditionResolver($this->em([
                 $this->precondition('MeleeCompute', 'NoBerserk'),

@@ -57,7 +57,7 @@ $mkAction = function (string $name, string $effect, string $applyTo) use ($c, $c
     foreach ([['RequiresDistance', '{"max":1}'], ['TargetType', '{"allowed":["character"]}'], ['RequiresTraitValue', '{"a":1}']] as [$type, $params]) {
         $c->executeStatement('INSERT INTO action_conditions (conditionType, parameters, action_id, execution_order, blocking, display_context) VALUES (?, ?, ?, 1, 1, 0)', [$type, $params, $id]);
     }
-    $outcome = $edit->addOutcome($id, true);
+    $outcome = $edit->addOutcome($id, \App\Enum\OutcomeTrigger::Success);
     $c->executeStatement('UPDATE action_outcomes SET apply_to = ? WHERE id = ?', [$applyTo, $outcome->getId()]);
     $instruction = $edit->addInstruction((int) $outcome->getId(), 'applystatus');
     $c->executeStatement('UPDATE outcome_instructions SET parameters = ? WHERE id = ?', [json_encode(['effect' => $effect, 'apply' => true, 'duration' => 2, 'value' => 1]), $instruction->getId()]);

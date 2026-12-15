@@ -11,10 +11,8 @@ use Throwable;
 
 /**
  * Shared add/remove/edit logic for the type-scoped config rows of the
- * type-defaults page (instructions and preconditions). Subclasses supply the
- * entity, the "which condition/instruction" field, the parameter schema and the
- * validation; everything else — list, count, add, remove, save-params — lives
- * here so the two editors don't diverge.
+ * type-defaults page. The subclass supplies the entity, the "which condition"
+ * field, the parameter schema and the validation.
  *
  * @template T of TypeChildConfigInterface
  */

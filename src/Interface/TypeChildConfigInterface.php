@@ -3,12 +3,10 @@
 namespace App\Interface;
 
 /**
- * A row of type-scoped config edited by the type-defaults page: an instruction
- * ({@see ActionTypeInstruction}) or a precondition ({@see ActionTypePrecondition})
- * attached to an action type key (or the global empty scope). The common shape
- * lets {@see \App\Service\Action\AbstractTypeChildEditService} list/save them
- * generically; the per-kind "which condition/instruction" field stays on the
- * concrete entity.
+ * A row of type-scoped config edited by the type-defaults page: a precondition
+ * ({@see \App\Entity\ActionTypePrecondition}) attached to an action type key (or
+ * the global empty scope). {@see \App\Service\Action\AbstractTypeChildEditService}
+ * lists and saves it; the "which condition" field stays on the entity.
  */
 interface TypeChildConfigInterface
 {

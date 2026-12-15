@@ -137,7 +137,9 @@ final class ActionExporter implements ObjectExporterInterface
             /** @var ActionOutcome $outcome */
             $rows[] = [
                 'name' => $outcome->getName(),
-                'onSuccess' => $outcome->isOnSuccess(),
+                'runsOn' => $outcome->getTrigger()->value,
+                // For a server that does not read runsOn yet.
+                'onSuccess' => $outcome->getTrigger()->matches(true),
                 'applyTo' => $outcome->getApplyTo()->value,
                 'instructions' => $this->instructions($outcome),
             ];

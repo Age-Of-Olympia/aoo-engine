@@ -979,12 +979,6 @@ parameters:
 			path: src/Entity/ActionPassive.php
 
 		-
-			message: '#^Property App\\Entity\\ActionTypeInstruction\:\:\$parameters type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Entity/ActionTypeInstruction.php
-
-		-
 			message: '#^Property App\\Entity\\ActionTypePrecondition\:\:\$parameters type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

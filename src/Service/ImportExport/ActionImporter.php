@@ -11,6 +11,7 @@ use App\Factory\EntityManagerFactory;
 use App\Entity\OutcomeInstruction;
 use App\Entity\Race;
 use App\Enum\OutcomeTarget;
+use App\Enum\OutcomeTrigger;
 use App\Service\Action\ActionCatalogService;
 use App\Service\Action\ActionParameterValidator;
 use App\Service\Action\ActionTypeRegistry;
@@ -183,7 +184,7 @@ final class ActionImporter extends AbstractObjectImporter
             }
             $outcomes[] = [
                 'name' => is_string($outcome['name'] ?? null) ? $outcome['name'] : null,
-                'onSuccess' => (bool) ($outcome['onSuccess'] ?? false),
+                'trigger' => $this->triggerOf($outcome),
                 'applyTo' => $this->applyToOf($outcome),
                 'instructions' => $instructions,
             ];
@@ -284,7 +285,7 @@ final class ActionImporter extends AbstractObjectImporter
         foreach ($outcomes as $row) {
             $outcome = new ActionOutcome();
             $outcome->setName($row['name']);
-            $outcome->setOnSuccess($row['onSuccess']);
+            $outcome->setTrigger($row['trigger']);
             $outcome->setApplyTo($row['applyTo']);
             $outcome->setAction($action);
             $action->addOutcome($outcome);
@@ -367,6 +368,25 @@ final class ActionImporter extends AbstractObjectImporter
         }
 
         return ((bool) ($outcome['applyToSelf'] ?? false)) ? OutcomeTarget::Self : OutcomeTarget::Target;
+    }
+
+    /**
+     * When an outcome runs: the "runsOn" string or, for an older bundle, the
+     * "onSuccess" boolean. An unknown runsOn rejects the action (buildPlan catches).
+     *
+     * @param array<string, mixed> $outcome
+     */
+    private function triggerOf(array $outcome): OutcomeTrigger
+    {
+        if (!array_key_exists('runsOn', $outcome)) {
+            return ($outcome['onSuccess'] ?? false) ? OutcomeTrigger::Success : OutcomeTrigger::Failure;
+        }
+
+        $trigger = is_string($outcome['runsOn']) ? OutcomeTrigger::tryFrom($outcome['runsOn']) : null;
+
+        return $trigger ?? throw new InvalidArgumentException(
+            'Valeur runsOn inconnue : ' . json_encode($outcome['runsOn'], JSON_UNESCAPED_UNICODE) . '.'
+        );
     }
 
     /**

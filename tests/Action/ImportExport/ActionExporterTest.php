@@ -77,7 +77,7 @@ class ActionExporterTest extends TestCase
 
         $outcome = new ActionOutcome();
         $outcome->setName('hit');
-        $outcome->setOnSuccess(true);
+        $outcome->setTrigger(\App\Enum\OutcomeTrigger::Success);
         $outcome->setApplyTo(OutcomeTarget::Both);
         $outcome->addInstruction($this->instruction(['amount' => 5], 0));
         $outcome->addInstruction($this->instruction(['amount' => 2], 1));
@@ -89,6 +89,7 @@ class ActionExporterTest extends TestCase
             [
                 [
                     'name' => 'hit',
+                    'runsOn' => 'success',
                     'onSuccess' => true,
                     'applyTo' => 'both',
                     'instructions' => [

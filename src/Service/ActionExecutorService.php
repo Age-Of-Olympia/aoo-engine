@@ -14,7 +14,7 @@ use App\Entity\OutcomeInstruction;
 use App\Interface\ConditionInterface;
 use App\Service\Action\ActionLogResolver;
 use App\Service\Action\ActionXpResolver;
-use App\Service\Action\ActionTypeInstructionResolver;
+use App\Service\Action\ActionTypeOutcomeResolver;
 use App\Service\Action\ActionTypePreconditionResolver;
 use App\Service\Action\ConditionPreconditionResolver;
 use App\Action\OutcomeInstruction\OutcomeResult;
@@ -30,7 +30,7 @@ class ActionExecutorService
     private Player $target;
     private Action $action;
     private ?PlayerService $playerService;
-    private ActionTypeInstructionResolver $typeInstructionResolver;
+    private ActionTypeOutcomeResolver $typeOutcomeResolver;
     private ActionTypePreconditionResolver $preconditionResolver;
     private ConditionPreconditionResolver $conditionPreconditionResolver;
     private ActionLogResolver $logResolver;
@@ -45,9 +45,9 @@ class ActionExecutorService
     private array $deathReports = [];
 
     /** @param array<string, mixed> $input what the player picked for this run, handed to the rules */
-    public function __construct(Action $action, Player $actor, Player $target, bool $simulationMode = false, ?ActionTypeInstructionResolver $typeInstructionResolver = null, ?ActionTypePreconditionResolver $preconditionResolver = null, ?ConditionPreconditionResolver $conditionPreconditionResolver = null, ?ActionLogResolver $logResolver = null, ?ActionXpResolver $xpResolver = null, array $input = []){
+    public function __construct(Action $action, Player $actor, Player $target, bool $simulationMode = false, ?ActionTypeOutcomeResolver $typeOutcomeResolver = null, ?ActionTypePreconditionResolver $preconditionResolver = null, ?ConditionPreconditionResolver $conditionPreconditionResolver = null, ?ActionLogResolver $logResolver = null, ?ActionXpResolver $xpResolver = null, array $input = []){
         $this->conditionRegistry = new ConditionRegistry();
-        $this->typeInstructionResolver = $typeInstructionResolver ?? new ActionTypeInstructionResolver();
+        $this->typeOutcomeResolver = $typeOutcomeResolver ?? new ActionTypeOutcomeResolver();
         $this->logResolver = $logResolver ?? new ActionLogResolver();
         $this->xpResolver = $xpResolver ?? new ActionXpResolver();
         $this->preconditionResolver = $preconditionResolver ?? new ActionTypePreconditionResolver();
@@ -259,10 +259,14 @@ class ActionExecutorService
             $this->wearWeaponOnMiss();
         }
 
-        // Inherited type-level instructions (data-driven defaults for the action
-        // type, e.g. an attack's adrenaline).
-        foreach ($this->typeInstructionResolver->resolve($this->action) as $outcomeInstruction) {
-            $this->applyActionOutcomeInstruction($outcomeInstruction);
+        // Outcomes inherited from the action's type (e.g. an attack's adrenaline).
+        foreach ($this->typeOutcomeResolver->resolve($this->action) as $typeOutcome) {
+            if (!$typeOutcome->getTrigger()->matches($this->globalConditionsResult)) {
+                continue;
+            }
+            foreach ($typeOutcome->getInstructions() as $outcomeInstruction) {
+                $this->applyActionOutcomeInstruction($outcomeInstruction);
+            }
         }
 
         // Instructions added dynamically during this execution — notably the
@@ -399,6 +403,10 @@ class ActionExecutorService
     private function hitDealsDamage(): bool
     {
         foreach ($this->action->getOnSuccessOutcomes() as $outcomeEntity) {
+            // An "always" outcome also runs on a miss: its damage wears the weapon itself.
+            if ($outcomeEntity->getTrigger()->matches(false)) {
+                continue;
+            }
             foreach ($outcomeEntity->getInstructions() as $instruction) {
                 if ($instruction instanceof \App\Action\OutcomeInstruction\LifeLossOutcomeInstruction) {
                     return true;

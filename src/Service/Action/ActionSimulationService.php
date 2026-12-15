@@ -22,7 +22,7 @@ use Classes\Item;
 final class ActionSimulationService
 {
     private ?ActionPassiveService $passiveService;
-    private ?ActionTypeInstructionResolver $typeInstructionResolver;
+    private ?ActionTypeOutcomeResolver $typeOutcomeResolver;
     private ?ActionTypePreconditionResolver $preconditionResolver;
     private ?ConditionPreconditionResolver $conditionPreconditionResolver;
     private ?SimulationWeaponCatalog $weaponCatalog;
@@ -31,7 +31,7 @@ final class ActionSimulationService
 
     public function __construct(
         ?ActionPassiveService $passiveService = null,
-        ?ActionTypeInstructionResolver $typeInstructionResolver = null,
+        ?ActionTypeOutcomeResolver $typeOutcomeResolver = null,
         ?ActionTypePreconditionResolver $preconditionResolver = null,
         ?ConditionPreconditionResolver $conditionPreconditionResolver = null,
         ?SimulationWeaponCatalog $weaponCatalog = null,
@@ -39,7 +39,7 @@ final class ActionSimulationService
         ?ActionXpResolver $xpResolver = null,
     ) {
         $this->passiveService = $passiveService;
-        $this->typeInstructionResolver = $typeInstructionResolver;
+        $this->typeOutcomeResolver = $typeOutcomeResolver;
         $this->preconditionResolver = $preconditionResolver;
         $this->conditionPreconditionResolver = $conditionPreconditionResolver;
         $this->weaponCatalog = $weaponCatalog;
@@ -67,7 +67,7 @@ final class ActionSimulationService
                     $actor,
                     $target,
                     simulationMode: true,
-                    typeInstructionResolver: $this->typeInstructionResolver,
+                    typeOutcomeResolver: $this->typeOutcomeResolver,
                     preconditionResolver: $this->preconditionResolver,
                     conditionPreconditionResolver: $this->conditionPreconditionResolver,
                     logResolver: $this->logResolver,

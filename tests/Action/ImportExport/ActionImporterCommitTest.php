@@ -10,10 +10,12 @@ use App\Entity\ActionOutcome;
 use App\Entity\CharacterRace;
 use App\Entity\Race;
 use App\Enum\OutcomeTarget;
+use App\Enum\OutcomeTrigger;
 use App\Service\ImportExport\ActionExporter;
 use App\Service\ImportExport\ActionImporter;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -23,6 +25,37 @@ class ActionImporterCommitTest extends TestCase
 {
     /** @var array<int, object> */
     private array $persisted = [];
+
+    /**
+     * @return array<string, array{array<string, mixed>, OutcomeTrigger|null}> [what the bundle says, trigger or null if refused]
+     */
+    public static function bundledTriggers(): array
+    {
+        return [
+            'always, whatever the boolean says' => [['runsOn' => 'always', 'onSuccess' => true], OutcomeTrigger::Always],
+            'older bundle, success' => [['onSuccess' => true], OutcomeTrigger::Success],
+            'older bundle, failure' => [['onSuccess' => false], OutcomeTrigger::Failure],
+            'unknown value' => [['runsOn' => 'sometimes'], null],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $bundled
+     */
+    #[DataProvider('bundledTriggers')]
+    public function testReadsWhenAnOutcomeRuns(array $bundled, ?OutcomeTrigger $expected): void
+    {
+        $outcome = $bundled + ['name' => null, 'applyTo' => 'target', 'instructions' => []];
+
+        $report = (new ActionImporter($this->entityManager(existing: null, knownRaces: ['Nain'])))
+            ->import([$this->fullPayload(['outcomes' => [$outcome]])]);
+
+        if ($expected === null) {
+            $this->assertCount(1, $report->rejected());
+            return;
+        }
+        $this->assertSame($expected, $this->persistedAction()->getOutcomes()->first()->getTrigger());
+    }
 
     public function testCreatesANewActionWithItsChildrenAndCommits(): void
     {
@@ -222,7 +255,7 @@ class ActionImporterCommitTest extends TestCase
         $instruction->setOrderIndex(0);
         $outcome = new ActionOutcome();
         $outcome->setName('hit');
-        $outcome->setOnSuccess(true);
+        $outcome->setTrigger(OutcomeTrigger::Success);
         $outcome->setApplyTo(OutcomeTarget::Target);
         $outcome->addInstruction($instruction);
         $action->addOutcome($outcome);

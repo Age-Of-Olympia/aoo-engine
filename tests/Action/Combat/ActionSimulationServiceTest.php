@@ -10,14 +10,15 @@ use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionConditionPrecondition;
-use App\Entity\ActionTypeInstruction;
+use App\Entity\ActionOutcome;
+use App\Enum\OutcomeTrigger;
 use App\Entity\ActionTypeLog;
 use App\Entity\ActionTypePrecondition;
 use App\Entity\ActionTypeXp;
 use App\Service\Action\ActionLogResolver;
 use App\Service\Action\ActionSimulationService;
 use App\Service\Action\ActionXpResolver;
-use App\Service\Action\ActionTypeInstructionResolver;
+use App\Service\Action\ActionTypeOutcomeResolver;
 use App\Service\Action\ActionTypePreconditionResolver;
 use App\Service\Action\ConditionPreconditionResolver;
 use App\Service\Action\SimulationInput;
@@ -59,12 +60,12 @@ class ActionSimulationServiceTest extends TestCase
      * instructions configured), so these tests exercise the legacy automatic
      * path without hitting the database.
      *
-     * @param array<int, \App\Entity\ActionTypeInstruction> $typeConfigs
+     * @param array<int, ActionOutcome> $typeOutcomes
      */
-    private function simulationService(array $typeConfigs = []): ActionSimulationService
+    private function simulationService(array $typeOutcomes = []): ActionSimulationService
     {
         $instructionRepo = $this->createMock(EntityRepository::class);
-        $instructionRepo->method('findBy')->willReturn($typeConfigs);
+        $instructionRepo->method('findBy')->willReturn($typeOutcomes);
         $emptyRepo = $this->createMock(EntityRepository::class);
         $emptyRepo->method('findBy')->willReturn([]); // no global/type/condition preconditions in combat sims
 
@@ -76,7 +77,7 @@ class ActionSimulationServiceTest extends TestCase
         );
 
         return new ActionSimulationService(
-            typeInstructionResolver: new ActionTypeInstructionResolver($em),
+            typeOutcomeResolver: new ActionTypeOutcomeResolver($em),
             preconditionResolver: new ActionTypePreconditionResolver($em),
             conditionPreconditionResolver: new ConditionPreconditionResolver($em),
             weaponCatalog: new SimulationWeaponCatalog([]), // no real datas in the test env
@@ -106,7 +107,7 @@ class ActionSimulationServiceTest extends TestCase
         });
 
         return new ActionSimulationService(
-            typeInstructionResolver: new ActionTypeInstructionResolver($em),
+            typeOutcomeResolver: new ActionTypeOutcomeResolver($em),
             preconditionResolver: new ActionTypePreconditionResolver($em),
             conditionPreconditionResolver: new ConditionPreconditionResolver($em),
             weaponCatalog: new SimulationWeaponCatalog($weapons),
@@ -126,7 +127,7 @@ class ActionSimulationServiceTest extends TestCase
         });
 
         return new ActionSimulationService(
-            typeInstructionResolver: new ActionTypeInstructionResolver($em),
+            typeOutcomeResolver: new ActionTypeOutcomeResolver($em),
             preconditionResolver: new ActionTypePreconditionResolver($em),
             conditionPreconditionResolver: new ConditionPreconditionResolver($em),
             weaponCatalog: new SimulationWeaponCatalog([]),
@@ -367,18 +368,17 @@ class ActionSimulationServiceTest extends TestCase
         // A LifeLoss configured on the action's TYPE applies even though the
         // action carries no automatic/DB instructions of its own — proving the
         // gate runs the resolved type-level instructions.
-        $config = (new ActionTypeInstruction())
+        $typeOutcome = (new ActionOutcome())
             ->setTypeKey('buff')
-            ->setInstructionType('lifeloss')
-            ->setOrderIndex(0)
-            ->setParameters(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi', 'autoCrit' => true]);
+            ->setTrigger(OutcomeTrigger::Always)
+            ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi', 'autoCrit' => true]));
 
         $action = new BuffAction();
         $action->setName('drain');
         $action->setDisplayName('Drain');
         $input = new SimulationInput(actorCaracs: ['cc' => 20], targetCaracs: ['agi' => 2]);
 
-        $results = ($this->simulationService([$config]))->simulate($action, $input);
+        $results = ($this->simulationService([$typeOutcome]))->simulate($action, $input);
 
         $damage = 0;
         foreach ($results->getOutcomesResultsArray() as $outcome) {
@@ -389,17 +389,32 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertSame(21, $damage);
     }
 
+    public function testATypeOutcomeOnFailureDoesNotRunOnASuccess(): void
+    {
+        $onFailure = (new ActionOutcome())
+            ->setTypeKey('buff')
+            ->setTrigger(OutcomeTrigger::Failure)
+            ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi']));
+        $action = new BuffAction();
+        $action->setName('drain');
+        $action->setDisplayName('Drain');
+
+        $results = $this->simulationService([$onFailure])->simulate($action, new SimulationInput(actorCaracs: ['cc' => 20], targetCaracs: ['agi' => 2]));
+
+        $this->assertTrue($results->isSuccess());
+        $this->assertSame([], $results->getOutcomesResultsArray());
+    }
+
     public function testTypeLevelAndDynamicAutomaticInstructionsBothRun(): void
     {
         // A type-level LifeLoss (inherited) AND a dynamically-added automatic
         // LifeLoss (the shape a compute condition's miss-malus uses) must BOTH
         // apply — the executor runs both sources, it doesn't pick one. This guards
         // against the earlier gate that skipped the dynamic ones for attacks.
-        $config = (new ActionTypeInstruction())
+        $typeOutcome = (new ActionOutcome())
             ->setTypeKey('buff')
-            ->setInstructionType('lifeloss')
-            ->setOrderIndex(0)
-            ->setParameters(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi']);
+            ->setTrigger(OutcomeTrigger::Always)
+            ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi']));
 
         $action = new BuffAction();
         $action->setName('drain');
@@ -409,7 +424,7 @@ class ActionSimulationServiceTest extends TestCase
         );
         $input = new SimulationInput(actorCaracs: ['cc' => 20], targetCaracs: ['agi' => 2]);
 
-        $results = ($this->simulationService([$config]))->simulate($action, $input);
+        $results = ($this->simulationService([$typeOutcome]))->simulate($action, $input);
 
         $damaging = 0;
         foreach ($results->getOutcomesResultsArray() as $o) {
