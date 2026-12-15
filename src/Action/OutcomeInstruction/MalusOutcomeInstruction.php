@@ -18,7 +18,6 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
     {
         return new ParameterSchema(
             new ParameterField('rollDivisor', FieldType::INT, 'Diviseur du jet (0 = 1D3 seul)', default: 0),
-            new ParameterField('to', FieldType::ENUM, 'Appliquer à', default: 'target', options: ['actor' => 'Acteur', 'target' => 'Cible']),
         );
     }
 
@@ -38,20 +37,14 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
             $malusText = $baseRoll . ' + ' . $difference . ' (Jet)';
         }
 
-        $to = $params["to"] ?? "target";
-
-        $malusTot = $this->computeMalusTotal($baseRoll, $difference, false);
-        $subject = $this->resolveSubject($to, $actor, $target);
-        if ($subject !== null) {
-            $inepuisable = $subject->playerPassiveService->triggerByName($subject->getId(), "inepuisable");
-            $malusTot = $this->computeMalusTotal($baseRoll, $difference, $inepuisable);
-            $subject->put_malus($malusTot);
-        }
+        $receiver = $this->receiver($actor, $target);
+        $inepuisable = $receiver->playerPassiveService->triggerByName($receiver->getId(), "inepuisable");
+        $malusTot = $this->computeMalusTotal($baseRoll, $difference, $inepuisable);
+        $receiver->put_malus($malusTot);
 
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
-        $subjectName = ($subject ?? $target)->data->name;
         $outcomeMalusMessages = array();
-        $outcomeMalusMessages[0] = 'Votre action inflige '. $malusTotalTxt .' malus à ' . $subjectName . '.';
+        $outcomeMalusMessages[0] = 'Votre action inflige '. $malusTotalTxt .' malus à ' . $receiver->data->name . '.';
 
         return new OutcomeResult(true, $outcomeMalusMessages, array());
     }

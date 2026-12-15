@@ -17,8 +17,6 @@ use Doctrine\Common\Collections\Collection;
 #[ORM\Index(name: "idx_action_outcomes_type_key", columns: ["type_key"])]
 class ActionOutcome
 {
-    /** Who a type's outcome can reach: "both" is about what an action can aim at. */
-    public const TYPE_RECEIVERS = [OutcomeTarget::Target, OutcomeTarget::Self];
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

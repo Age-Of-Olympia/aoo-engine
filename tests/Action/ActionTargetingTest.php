@@ -21,11 +21,11 @@ final class ActionTargetingTest extends TestCase
         $this->targeting = new ActionTargeting();
     }
 
-    public function testABothOutcomeMakesTheActionUsableOnSelfAndOnATarget(): void
+    public function testABuffForTheTargetIsUsableOnSelfAndOnATarget(): void
     {
         // The "coup précis" case: a support buff castable on yourself or an ally.
         $buff = new BuffAction();
-        $buff->addOutcome($this->successOutcome(OutcomeTarget::Both));
+        $buff->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
         $this->assertSame(ActionTargeting::BOTH, $this->targeting->scopeOf($buff));
         $this->assertTrue($this->targeting->canTargetSelf($buff));
@@ -42,15 +42,26 @@ final class ActionTargetingTest extends TestCase
         $this->assertFalse($this->targeting->canTargetOther($buff));
     }
 
-    public function testHealWithATargetSuccessOutcomeTargetsTheTarget(): void
+    public function testAMinimumDistanceKeepsAHealOffItsCaster(): void
     {
-        // The "barbier" case: a heal aimed at an ally must not be self-only.
+        // The "brancardier" case: a heal for others only.
         $heal = new HealAction();
+        $heal->addCondition((new ActionCondition())->setConditionType('RequiresDistance')->setParameters(['min' => 1]));
         $heal->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
         $this->assertSame(ActionTargeting::TARGET, $this->targeting->scopeOf($heal));
         $this->assertFalse($this->targeting->canTargetSelf($heal));
         $this->assertTrue($this->targeting->canTargetOther($heal));
+    }
+
+    public function testABuffForStructuresIsNotUsableOnSelf(): void
+    {
+        // The "consacrer" case: it blesses an altar.
+        $buff = new BuffAction();
+        $buff->addCondition($this->targetType(['structure']));
+        $buff->addOutcome($this->successOutcome(OutcomeTarget::Target));
+
+        $this->assertSame(ActionTargeting::TARGET, $this->targeting->scopeOf($buff));
     }
 
     public function testHealWithASelfSuccessOutcomeTargetsSelf(): void
@@ -81,13 +92,13 @@ final class ActionTargetingTest extends TestCase
         $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf($action));
     }
 
-    public function testMixedSuccessOutcomesIsBoth(): void
+    public function testAnAttackThatAlsoHelpsItsCasterStillAimsAtOthersOnly(): void
     {
         $action = new MeleeAction();
         $action->addOutcome($this->successOutcome(OutcomeTarget::Self));
         $action->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
-        $this->assertSame(ActionTargeting::BOTH, $this->targeting->scopeOf($action));
+        $this->assertSame(ActionTargeting::TARGET, $this->targeting->scopeOf($action));
     }
 
     public function testNoSuccessOutcomesIsNoneForANonBuff(): void
