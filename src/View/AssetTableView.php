@@ -3,6 +3,7 @@
 namespace App\View;
 
 use App\Factory\EntityManagerFactory;
+use App\Service\BuildingService;
 use App\Service\ContainerService;
 use App\Service\LockService;
 
@@ -45,6 +46,22 @@ final class AssetTableView
     {
         return htmlspecialchars((string) (plans()->read($plan)->name ?? $plan), ENT_QUOTES, 'UTF-8')
             . " ({$x}, {$y}, {$z})";
+    }
+
+    /**
+     * The state a visitor meets: shut by hand, but also by damage, ruin or
+     * construction, which never touch the is_open flag.
+     */
+    public static function stateHtml(int $entityId, bool $isOpen, string $openLabel, string $shutLabel): string
+    {
+        $closure = (new BuildingService())->closureReasonOf($entityId);
+        if ($closure === null && $isOpen) {
+            return $openLabel;
+        }
+
+        $why = $closure !== null && $closure !== BuildingService::CLOSED_BY_HAND ? ' (' . $closure . ')' : '';
+
+        return '<span class="ra ra-key"></span> ' . $shutLabel . $why;
     }
 
     /**
@@ -113,7 +130,7 @@ final class AssetTableView
         foreach ($doors as $door) {
             $rows[] = [
                 self::entityLinkHtml($door['id'], $door['name']),
-                ($door['isOpen'] ? 'Ouverte' : '<span class="ra ra-key"></span> Fermée') . self::lockCellHtml($door['id'], $actorId),
+                self::stateHtml($door['id'], $door['isOpen'], 'Ouverte', 'Fermée') . self::lockCellHtml($door['id'], $actorId),
                 self::territoryHtml($door['plan'], $door['x'], $door['y'], $door['z']),
             ];
         }

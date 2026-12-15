@@ -146,7 +146,7 @@ window.hasFaction = ' . ((string) ($player->get_data(false)->faction ?? '') !== 
                 $rows[] = [
                     AssetTableView::entityLinkHtml($chest['id'], $chest['name']),
                     AssetTableView::contentsCellHtml($chest['id'], $playerId),
-                    ($chest['isOpen'] ? 'Ouvert' : '<span class="ra ra-key"></span> Fermé')
+                    AssetTableView::stateHtml($chest['id'], $chest['isOpen'], 'Ouvert', 'Fermé')
                         . AssetTableView::lockCellHtml($chest['id'], $playerId),
                     AssetTableView::territoryHtml($chest['plan'], $chest['x'], $chest['y'], $chest['z']),
                     $chestService->mayEntrust($chest['id'], $playerId) ? AssetTableView::entrustCellHtml($chest['id']) : '',

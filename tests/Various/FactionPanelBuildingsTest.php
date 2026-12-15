@@ -55,6 +55,31 @@ class FactionPanelBuildingsTest extends LegacyPlayerFixtureTestCase
         $this->assertNotContains($id, array_column((new FactionService())->buildingsOf($code), 'id'));
     }
 
+    public function testAJammedDoorIsListedShutWhateverItsFlag(): void
+    {
+        $this->requireBuildingsOrSkip();
+        $code = $this->factionOrSkip();
+        if ((new \App\Service\RaceService())->getRaceByName('porte_bois')?->isDoor() !== true) {
+            $this->markTestSkipped("'porte_bois' not seeded as a door (run migrations).");
+        }
+
+        $id = (new BuildingService())->place('porte_bois', $this->tile(122, 102), null, $code);
+        $this->trackEntityId($id);
+        $row = static function () use ($code, $id): string {
+            $mine = array_filter((new FactionService())->doorsOf($code), static fn (array $door): bool => $door['id'] === $id);
+
+            return \App\View\AssetTableView::doorRows($mine, 0)[0][1];
+        };
+
+        $this->assertStringContainsString('Ouverte', $row());
+
+        // A ruin shuts the door without touching is_open.
+        $this->link->executeStatement("UPDATE buildings SET build_state = 'ruin' WHERE player_id = ?", [$id]);
+        \App\Factory\EntityManagerFactory::getEntityManager()->clear();
+
+        $this->assertStringContainsString('Fermée (en ruine)', $row());
+    }
+
     public function testAPlayerFindsTheBuildingsAndDoorsTheyOwn(): void
     {
         $this->requireBuildingsOrSkip();
