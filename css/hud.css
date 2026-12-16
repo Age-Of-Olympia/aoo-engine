@@ -2220,6 +2220,26 @@ body:has(#hud) #view-landing-wrapper {
     justify-self: end;
 }
 
+/* Narrow screen: the buttons fill the bar, the plan's status goes below */
+@media (max-width: 1023px) {
+    .hud-map-bar {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .hud-map-zoom {
+        grid-column: 2;
+    }
+
+    .hud-map-layers {
+        grid-column: 3;
+    }
+
+    .hud-map-plan-status {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
 /* The summary looks like the paper buttons (css/main.css) */
 .hud-map-layers > summary {
     list-style: none;

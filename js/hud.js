@@ -534,6 +534,13 @@
                     $('#hud-topbar').attr('data-live', freshBar.getAttribute('data-live'));
                 }
 
+                /* Consecrating an altar can change who controls the plan */
+                var freshControl = doc.querySelector('.hud-minimap-divine-status');
+                if (freshControl) {
+                    $('.hud-minimap-divine-status').text(freshControl.textContent);
+                    fitMinimap();
+                }
+
                 var freshTimer = doc.getElementById('next-turn-timer');
                 var timer = document.getElementById('next-turn-timer');
                 if (freshTimer && timer) {

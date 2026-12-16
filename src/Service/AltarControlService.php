@@ -58,15 +58,16 @@ final class AltarControlService
     }
 
     /**
-     * Divine control shown for the actor's current plan. The same Plan
-     * conditions that block `consacrer` decide whether the plan can be controlled.
+     * Divine control shown for the actor's current plan, by the rule of the
+     * ranking: the consecrated altars standing there decide. Without any, the
+     * Plan conditions that block `consacrer` tell whether one could.
      *
      * @return array{status: 'uncontrollable'|'uncontrolled'|'contested'|'controlled', godName: ?string}
      */
     public function planControlStatus(string $plan, Player $actor): array
     {
         $planConfig = (new PlanService())->read($plan);
-        if ($planConfig === false || $this->consecrationIsBlockedByPlan($actor)) {
+        if ($planConfig === false) {
             return ['status' => 'uncontrollable', 'godName' => null];
         }
 
@@ -81,7 +82,10 @@ final class AltarControlService
         );
 
         if ($gods === []) {
-            return ['status' => 'uncontrolled', 'godName' => null];
+            return [
+                'status' => $this->consecrationIsBlockedByPlan($actor) ? 'uncontrollable' : 'uncontrolled',
+                'godName' => null,
+            ];
         }
         if (count($gods) > 1) {
             return ['status' => 'contested', 'godName' => null];
