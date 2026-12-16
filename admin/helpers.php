@@ -315,19 +315,17 @@ function render_validation_group(array $items, string $variant, string $icon, st
 }
 
 /**
- * Rend les groupes de validation des niveaux Z : erreurs, avertissements,
+ * Rend les groupes de validation d'un plan : erreurs, avertissements,
  * puis (optionnel) les validations OK. Chaque groupe vide est ignoré.
  *
- * @param array{z: array{errors: string[], warnings: string[], ok: string[]}} $validation
+ * @param array{errors: string[], warnings: string[], ok: string[]} $validation
  */
 function render_validation_report(array $validation, bool $includeOk = true): void
 {
-    $z = $validation['z'];
-
-    render_validation_group($z['errors'],   'danger',  'fa-times-circle',        'Erreurs (niveaux Z)', true);
-    render_validation_group($z['warnings'], 'warning', 'fa-exclamation-triangle', 'Avertissements (niveaux Z)', true);
+    render_validation_group($validation['errors'],   'danger',  'fa-times-circle',        'Erreurs', true);
+    render_validation_group($validation['warnings'], 'warning', 'fa-exclamation-triangle', 'Avertissements', true);
     if ($includeOk) {
-        render_validation_group($z['ok'], 'success', 'fa-check-circle', 'Validations OK (niveaux Z)', false);
+        render_validation_group($validation['ok'], 'success', 'fa-check-circle', 'Validations OK', false);
     }
 }
 
