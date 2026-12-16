@@ -2,6 +2,8 @@
 
 namespace App\Action\Condition;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Action\SpellAction;
 use App\Action\DistanceAction;
 use App\Entity\ActionCondition;
@@ -110,15 +112,16 @@ class DodgeCondition extends BaseCondition implements HasParameterSchemaInterfac
         }
     }
 
-    private function message(Effect $stance, ActorInterface $actor, ActorInterface $target): string
+    private function message(Effect $stance, ActorInterface $actor, ActorInterface $target): RuleMessage
     {
-        $text = strtr($stance->getDodgeMessage() !== ''
+        $sentence = $stance->getDodgeMessage() !== ''
             ? $stance->getDodgeMessage()
-            : '{defender} esquive votre attaque !', [
-            '{attacker}' => $actor->data->name,
-            '{defender}' => $target->data->name,
-        ]);
+            : '{defender} esquive votre attaque !';
 
-        return $text . ' (' . $stance->getName() . ' <span class="ra ' . $stance->getIcon() . '"></span>)';
+        return new RuleMessage($sentence . ' ({posture})', [
+            'attacker' => $actor->data->name,
+            'defender' => $target->data->name,
+            'posture' => new MessagePart($stance->getName(), icon: $stance->getIcon()),
+        ]);
     }
 }

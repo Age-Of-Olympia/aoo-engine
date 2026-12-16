@@ -54,18 +54,18 @@ class EquipItemOutcomeInstruction extends OutcomeInstruction implements HasParam
                 // par catalogue déséquipe ce qui vient d'être équipé
                 $actor->equip($item, instanceId: $conditionObject->getPickedInstanceId());
 
-                return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Pas assez d\'Ae pour équiper ' . htmlspecialchars($item->data->name, ENT_QUOTES, 'UTF-8') . '.']);
+                return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Pas assez d\'Ae pour équiper ' . $item->data->name . '.']);
             }
 
             $actor->putBonus(array('ae' => -1));
 
-            return new OutcomeResult(true, outcomeSuccessMessages: ['Vous équipez ' . htmlspecialchars($item->data->name, ENT_QUOTES, 'UTF-8') . '.'], outcomeFailureMessages: array());
+            return new OutcomeResult(true, outcomeSuccessMessages: ['Vous équipez ' . $item->data->name . '.'], outcomeFailureMessages: array());
         }
 
         if ($return == EquipResult::Unequip) {
-            return new OutcomeResult(true, outcomeSuccessMessages: ['Vous déséquipez ' . htmlspecialchars($item->data->name, ENT_QUOTES, 'UTF-8') . '.'], outcomeFailureMessages: array());
+            return new OutcomeResult(true, outcomeSuccessMessages: ['Vous déséquipez ' . $item->data->name . '.'], outcomeFailureMessages: array());
         }
 
-        return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: [htmlspecialchars($item->data->name, ENT_QUOTES, 'UTF-8') . ' ne peut pas être équipé.']);
+        return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: [$item->data->name . ' ne peut pas être équipé.']);
     }
 }

@@ -42,8 +42,8 @@ class ApplyConsumableOutcomeInstruction extends OutcomeInstruction implements Ha
 
         $details = InventoryService::applyConsumablePayload($actor, $item);
 
-        $message = 'Vous consommez ' . htmlspecialchars($item->data->name, ENT_QUOTES, 'UTF-8') . '.'
-            . ($details !== [] ? ' <i>' . htmlspecialchars(implode(', ', $details), ENT_QUOTES, 'UTF-8') . '</i>' : '');
+        $message = 'Vous consommez ' . $item->data->name . '.'
+            . ($details !== [] ? ' ' . implode(', ', $details) : '');
 
         return new OutcomeResult(true, outcomeSuccessMessages: [$message], outcomeFailureMessages: array());
     }

@@ -27,6 +27,23 @@ class RuleMessageViewTest extends TestCase
         $this->assertSame('<font color="red">Critique ! +3</font>', (new RuleMessageView())->render(new RuleMessage('Critique ! +{n}', ['n' => 3], isAlert: true)));
     }
 
+    public function testTheSentenceIsEscapedToo(): void
+    {
+        $this->assertSame("L'arme &lt;b&gt; 9", (new RuleMessageView())->render(new RuleMessage("L'arme <b> {n}", ['n' => 9])));
+    }
+
+    public function testAnIconFollowsItsValue(): void
+    {
+        $message = new RuleMessage('{objet} cède.', ['objet' => new MessagePart('Épée', icon: 'ra-broken-shield')]);
+
+        $this->assertSame('Épée <span class="ra ra-broken-shield"></span> cède.', (new RuleMessageView())->render($message));
+    }
+
+    public function testTheHudIsToldToReload(): void
+    {
+        $this->assertStringContainsString('hud-reload-on-close', (new RuleMessageView())->render(new RuleMessage('Autel', reloadsOnClose: true)));
+    }
+
     public function testValuesAreEscaped(): void
     {
         $message = new RuleMessage('{nom} {detail}', ['nom' => '<b>', 'detail' => new MessagePart('<i>', '"><script>')]);

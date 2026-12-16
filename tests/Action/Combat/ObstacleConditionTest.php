@@ -6,6 +6,7 @@ use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ObstacleCondition;
 use App\Entity\ActionCondition;
 use App\Service\BuildingService;
+use App\View\RuleMessageView;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
@@ -462,7 +463,7 @@ class ObstacleConditionTest extends LegacyPlayerFixtureTestCase
         );
 
         $message = $result->getConditionFailureMessages()[0];
-        $this->assertStringContainsString('showLineOfFire', $message);
-        $this->assertStringNotContainsString('alert(', $message, 'plus de modale navigateur');
+        $this->assertSame([$x + 2, $y], $message->lineOfFire['blocker']);
+        $this->assertStringContainsString('showLineOfFire', (new RuleMessageView())->render($message));
     }
 }

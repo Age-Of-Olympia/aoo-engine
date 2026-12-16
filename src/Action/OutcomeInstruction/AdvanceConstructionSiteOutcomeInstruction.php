@@ -43,7 +43,7 @@ class AdvanceConstructionSiteOutcomeInstruction extends OutcomeInstruction imple
 
         if ($progress['completed']) {
             $this->getOutcome()?->getAction()?->setRefreshScreen(true);
-            $name = htmlspecialchars((string) ($target->data->name ?? ''), ENT_QUOTES, 'UTF-8');
+            $name = (string) ($target->data->name ?? '');
 
             return new OutcomeResult(true, outcomeSuccessMessages: ["Le chantier s'achève : {$name} est construit !"], outcomeFailureMessages: array());
         }

@@ -38,7 +38,7 @@ class InscribeOutcomeInstruction extends OutcomeInstruction implements HasParame
 
         return new OutcomeResult(
             true,
-            outcomeSuccessMessages: [trim($text) === '' ? 'Vous effacez l\'inscription.' : 'Vous écrivez sur ' . htmlspecialchars((string) $target->data->name, ENT_QUOTES, 'UTF-8') . '.'],
+            outcomeSuccessMessages: [trim($text) === '' ? 'Vous effacez l\'inscription.' : 'Vous écrivez sur ' . $target->data->name . '.'],
             outcomeFailureMessages: array()
         );
     }

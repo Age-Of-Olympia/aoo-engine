@@ -30,7 +30,7 @@ class RepairOutcomeInstruction extends OutcomeInstruction implements HasParamete
         }
 
         $repairs = new TypeRepairService();
-        $name = htmlspecialchars((string) ($target->data->name ?? ''), ENT_QUOTES, 'UTF-8');
+        $name = (string) ($target->data->name ?? '');
         $message = 'Vous réparez ' . $dose['amount'] . ' PV de ' . $name . ' pour ' . $repairs->label($dose['costs']) . '.';
 
         if ($actor->isSimulated()) {

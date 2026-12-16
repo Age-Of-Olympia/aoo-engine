@@ -14,6 +14,7 @@ use App\Service\EffectService;
 use App\Service\MapElementService;
 use App\Service\PlayerEffectService;
 use App\Service\RaceService;
+use App\View\RuleMessageView;
 use Exception;
 use Throwable;
 
@@ -879,7 +880,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
                 // The walker's log keeps what the ground did (effect, PV). Not a
                 // "move": those stay out of the events feed.
-                Log::put($this, $this, $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value), 'element');
+                $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value);
+                Log::put($this, $this, (new RuleMessageView())->render($landing), 'element');
 
                 $notice = $this->effectService->stepNotice($effect, $value, $elements->labelOf($row->name));
                 if($notice !== ''){
@@ -2014,7 +2016,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
          * player's. */
         $worn = (new \App\Service\WearService())->wearEverythingOnDeath((int) $this->id);
         if ($worn !== []) {
-            Log::put($this, $this, $this->data->name . ' : ' . strip_tags(implode(' ', $worn)), type: "loot");
+            Log::put($this, $this, $this->data->name . ' : ' . strip_tags(implode(' ', array_map((new RuleMessageView())->render(...), $worn))), type: "loot");
         }
 
         $db = new Db();

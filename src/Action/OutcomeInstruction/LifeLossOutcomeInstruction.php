@@ -165,7 +165,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                 $wear = new \App\Service\WearService();
                 $wearRecap = $wear->wearWeaponOnAttack($actor->id);
                 foreach ($wear->wearProtectionOnHit($target->id) as $line) {
-                    $wearRecap[] = $target->data->name . ' : ' . $line;
+                    $wearRecap[] = new RuleMessage('{porteur} : ' . $line->sentence, ['porteur' => $target->data->name] + $line->values);
                 }
             }
 

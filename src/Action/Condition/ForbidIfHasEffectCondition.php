@@ -2,6 +2,8 @@
 
 namespace App\Action\Condition;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
@@ -40,7 +42,7 @@ class ForbidIfHasEffectCondition extends BaseCondition implements HasParameterSc
      *
      * @param string       $bearerIs "Vous êtes", "Dorna est"
      * @param list<string> $others
-     * @return list<string>
+     * @return list<RuleMessage>
      */
     private function refusals(ActorInterface $bearer, string $bearerIs, string $effectName, array $others): array
     {
@@ -48,8 +50,10 @@ class ForbidIfHasEffectCondition extends BaseCondition implements HasParameterSc
         $messages = [];
         foreach (array_filter([$effectName, ...$others]) as $name) {
             if ($bearer->have_effect($name)) {
-                $messages[] = $bearerIs . ' sous l\'effet ' . htmlspecialchars($effects->getLabel($name), ENT_QUOTES, 'UTF-8')
-                    . ' <span class="ra ' . $effects->getIcon($name) . '"></span>';
+                $messages[] = new RuleMessage('{porteur} sous l\'effet {effet}', [
+                    'porteur' => $bearerIs,
+                    'effet' => new MessagePart($effects->getLabel($name), icon: $effects->getIcon($name)),
+                ]);
             }
         }
 

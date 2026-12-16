@@ -143,7 +143,7 @@ class ActionResultsView
         return match (true) {
             $message instanceof RollDetail => (new RollDetailView())->render($message),
             $message instanceof RuleMessage => (new RuleMessageView())->render($message),
-            default => $message,
+            default => (new RuleMessageView())->render(new RuleMessage($message)),
         };
     }
 
@@ -151,7 +151,7 @@ class ActionResultsView
     {
         $html = '';
         foreach ($this->actionResults->getCostsResultsArray() as $costResult) {
-            $html .= $costResult . "<br>";
+            $html .= $this->renderMessage($costResult) . "<br>";
         }
 
         return $html;

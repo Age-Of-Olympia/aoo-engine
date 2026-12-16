@@ -47,7 +47,7 @@ class ForbidIfHasEffectConditionTest extends TestCase
      * @param list<string>         $actorEffects
      * @param list<string>         $targetEffects
      * @param array<string, mixed> $params
-     * @return list<string> the refusal lines, without the icon
+     * @return list<string> the refusal lines
      */
     private function refusals(ForbidIfHasEffectCondition $condition, array $actorEffects, array $targetEffects, array $params): array
     {
@@ -57,7 +57,7 @@ class ForbidIfHasEffectConditionTest extends TestCase
             (new ActionCondition())->setParameters($params),
             new ConditionObject()
         );
-        $lines = array_map(static fn (string $line): string => trim(strip_tags($line)), $result->getConditionFailureMessages());
+        $lines = array_map(strval(...), $result->getConditionFailureMessages());
         $this->assertSame($lines === [], $result->isSuccess());
 
         return $lines;

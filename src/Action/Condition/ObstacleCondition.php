@@ -1,6 +1,7 @@
 <?php
 namespace App\Action\Condition;
 
+use App\Action\RuleMessage;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
@@ -79,35 +80,17 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
 
         [$blockerX, $blockerY] = $report['blocker'];
 
-        $message = htmlspecialchars((string) $report['blockerName'], ENT_QUOTES, 'UTF-8')
-            . ' bloque la ligne de tir en (' . $blockerX . ', ' . $blockerY . ')'
-            . ' : vous ne tirez pas.'
-            . $this->traceScript($from, $to, $report);
+        $message = new RuleMessage(
+            '{obstacle} bloque la ligne de tir en ({x}, {y}) : vous ne tirez pas.',
+            ['obstacle' => (string) $report['blockerName'], 'x' => $blockerX, 'y' => $blockerY],
+            lineOfFire: [
+                'from' => [(int) $from->x, (int) $from->y],
+                'to' => [(int) $to->x, (int) $to->y],
+                'blocker' => $report['blocker'],
+                'blockers' => $report['blockers'],
+            ]
+        );
 
         return new ConditionResult(false, array(), array($message));
-    }
-
-    /**
-     * Le tracé, rendu par le même code que le clic droit sur une case.
-     *
-     * Injecté dans le message : ActionResultsView concatène les messages
-     * bruts dans #ajax-data, que jQuery exécute. C'est le canal qu'utilisait
-     * déjà l'ancienne alerte — sans le `exit()` qui tuait la requête avant
-     * que l'action ne rende son résultat.
-     *
-     * @param array{tiles: list<array{int,int}>, blocker: ?array{int,int}, blockerName: ?string, blockers: list<array{int,int}>} $report
-     */
-    private function traceScript(object $from, object $to, array $report): string
-    {
-        $payload = json_encode([
-            'from' => [(int) $from->x, (int) $from->y],
-            'to' => [(int) $to->x, (int) $to->y],
-            'blocker' => $report['blocker'],
-            'blockers' => $report['blockers'],
-        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-
-        return '<script>(function(t){'
-            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers);}'
-            . '})(' . $payload . ');</script>';
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Action\OutcomeInstruction;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\BuildSitePick;
 use App\Action\Condition\ConditionObject;
@@ -140,21 +142,22 @@ class PlaceStructureOutcomeInstruction extends OutcomeInstruction implements Has
 
         $this->getOutcome()?->getAction()?->setRefreshScreen(true);
 
-        $label = htmlspecialchars($name !== '' ? $name : $type, ENT_QUOTES, 'UTF-8');
+        $label = $name !== '' ? $name : $type;
+        $where = ['x' => $goCoords->x, 'y' => $goCoords->y];
 
         // A type declaring work was born a SITE (place, asConstructionSite):
         // `travailler` will raise it gesture by gesture.
         $site = (new \App\Service\ConstructionSiteService())->progressOf($id);
         if ($site !== null) {
             $messages = [
-                'Vous ouvrez le chantier de ' . $label . ' <span class="ra ra-hammer"></span> en (' . $goCoords->x . ', ' . $goCoords->y . ').',
+                new RuleMessage('Vous ouvrez le chantier de {structure} en ({x}, {y}).', ['structure' => new MessagePart($label, icon: 'ra-hammer')] + $where),
                 'Travaux : 0/' . $site['total'] . '.',
             ];
 
             return new OutcomeResult(true, outcomeSuccessMessages: $messages, outcomeFailureMessages: array());
         }
 
-        $message = 'Vous construisez ' . $label . ' <span class="ra ra-tower"></span> en (' . $goCoords->x . ', ' . $goCoords->y . ').';
+        $message = new RuleMessage('Vous construisez {structure} en ({x}, {y}).', ['structure' => new MessagePart($label, icon: 'ra-tower')] + $where);
 
         return new OutcomeResult(true, outcomeSuccessMessages: [$message], outcomeFailureMessages: array());
     }

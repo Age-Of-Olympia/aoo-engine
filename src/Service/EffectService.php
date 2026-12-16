@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Entity\Effect;
 use App\Factory\EntityManagerFactory;
 use RuntimeException;
@@ -135,49 +137,33 @@ class EffectService
 
     /**
      * The line shown when the effect lands on $receiverName: the effect's
-     * own sentence ({cible}, {acteur}, {effet} filled, template escaped)
-     * or the generic one, followed by value, duration and PV change.
-     * $valueLabel is "x1" or "+3" as the caller counts it; $duration in
-     * turns (0 = until next turn, negative = no end).
+     * own sentence ({cible}, {acteur}, {effet}) or the generic one, with
+     * value, duration and PV change. $duration in turns (0 = until next
+     * turn, negative = no end).
      */
-    public function landingMessage(string $name, string $receiverName, string $actorName, int $duration, int $value = 1, bool $stackable = false): string
+    public function landingMessage(string $name, string $receiverName, string $actorName, int $duration, int $value = 1, bool $stackable = false): RuleMessage
     {
         $effect = $this->catalog()[$name] ?? null;
-        $icon = $effect === null ? '' : $effect->getIcon();
-        $iconMarkup = $icon !== '' ? ' <span class="ra ' . $icon . '"></span>' : '';
-        $label = $this->labelMarkup($name) . $iconMarkup;
-
-        $time = PlayerEffectService::isInfinite($duration)
-            ? 'sans limite de durée'
-            : ($duration === 0 ? 'jusqu\'au prochain tour' : 'pour ' . $duration . ' tour' . ($duration > 1 ? 's' : ''));
-
-        $valueLabel = ($stackable ? '+' : 'x') . $value;
         $what = $this->describe($name, $value);
-        $whatLabel = $what === '' ? '' : ', ' . $what;
+        $values = [
+            'cible' => $receiverName,
+            'acteur' => $actorName,
+            'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? '', isUnderlined: false),
+            'intensite' => ($stackable ? '+' : 'x') . $value,
+            'duree' => PlayerEffectService::isInfinite($duration)
+                ? 'sans limite de durée'
+                : ($duration === 0 ? 'jusqu\'au prochain tour' : 'pour ' . $duration . ' tour' . ($duration > 1 ? 's' : '')),
+            'consequences' => $what === '' ? '' : ', ' . $what,
+        ];
 
-        if ($effect === null || trim($effect->getApplyText()) === '') {
-            return 'L\'effet ' . $label
-                . ' (' . $valueLabel . ') est appliqué ' . $time . ' à ' . $receiverName . $whatLabel;
-        }
+        $own = $effect?->getApplyText() ?? '';
 
-        $own = strtr(htmlspecialchars($effect->getApplyText(), ENT_QUOTES, 'UTF-8'), [
-            '{cible}' => $receiverName,
-            '{acteur}' => $actorName,
-            '{effet}' => $label,
-        ]);
-
-        return $own . ' (' . $valueLabel . ', ' . $time . $whatLabel . ')';
-    }
-
-    /** The label, with the description on hover when there is one. */
-    private function labelMarkup(string $name): string
-    {
-        $label = htmlspecialchars($this->getLabel($name), ENT_QUOTES, 'UTF-8');
-        $description = $this->getEffectByName($name)?->getDescription() ?? '';
-
-        return $description === ''
-            ? $label
-            : '<span flow="up" tooltip="' . htmlspecialchars($description, ENT_QUOTES, 'UTF-8') . '">' . $label . '</span>';
+        return new RuleMessage(
+            trim($own) === ''
+                ? 'L\'effet {effet} ({intensite}) est appliqué {duree} à {cible}{consequences}'
+                : $own . ' ({intensite}, {duree}{consequences})',
+            $values
+        );
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Enum\EntityCategory;
 use App\Service\Action\EnergieRule;
 use App\Service\TurnScheduleService;
 use App\Tutorial\TutorialHelper;
+use App\View\RuleMessageView;
 use Classes\Db;
 use Classes\Log;
 use Classes\Player;
@@ -230,7 +231,7 @@ class TurnProcessingService
 
         // Usure : le tour est l'unité de décrément — appliquer ici ce que
         // les événements du tour ont armé.
-        $wearRecap = (new WearService())->applyNewTurnWear($player->id);
+        $wearRecap = array_map((new RuleMessageView())->render(...), (new WearService())->applyNewTurnWear($player->id));
 
         // The turn's own clock belongs to `turns`; malus and energie describe
         // the character and stay on its row.

@@ -6,25 +6,62 @@ use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Trait\EscapesHtmlTrait;
 
-/** Writes the HTML of a RuleMessage. */
+/**
+ * Writes the HTML of a RuleMessage.
+ *
+ * @phpstan-import-type LineOfFire from RuleMessage
+ */
 final class RuleMessageView
 {
     use EscapesHtmlTrait;
 
     public function render(RuleMessage $message): string
     {
-        $html = $message->fill($this->renderValue(...));
-
-        return $message->isAlert ? '<font color="red">' . $html . '</font>' : $html;
-    }
-
-    private function renderValue(string|int|float|MessagePart $value): string
-    {
-        if (!$value instanceof MessagePart) {
-            return $this->esc((string) $value);
+        $html = $message->fill($this->renderPart(...));
+        if ($message->isAlert) {
+            $html = '<font color="red">' . $html . '</font>';
+        }
+        if ($message->reloadsOnClose) {
+            // Read by js/hud.js when the result closes.
+            $html .= '<span class="hud-reload-on-close"></span>';
         }
 
-        return '<span style="text-decoration: underline;" flow="up" tooltip="' . $this->esc($value->tooltip) . '">'
-            . $this->esc($value->text) . '</span>';
+        return $html . ($message->lineOfFire === null ? '' : $this->lineOfFireScript($message->lineOfFire));
+    }
+
+    private function renderPart(string|int|float|MessagePart $part): string
+    {
+        if (!$part instanceof MessagePart) {
+            return $this->text((string) $part);
+        }
+
+        $html = $this->text($part->text);
+        if ($part->tooltip !== '') {
+            $html = '<span' . ($part->isUnderlined ? ' style="text-decoration: underline;"' : '')
+                . ' flow="up" tooltip="' . $this->esc($part->tooltip) . '">' . $html . '</span>';
+        }
+
+        return $html . ($part->icon === '' ? '' : ' <span class="ra ' . $this->esc($part->icon) . '"></span>');
+    }
+
+    /** Outside an attribute, quotes stay as they are. */
+    private function text(string $text): string
+    {
+        return htmlspecialchars($text, ENT_NOQUOTES, 'UTF-8');
+    }
+
+    /**
+     * The same drawing as the right click on a cell (js/view.js). jQuery runs
+     * the script when the result is placed in the page.
+     *
+     * @param LineOfFire $lineOfFire
+     */
+    private function lineOfFireScript(array $lineOfFire): string
+    {
+        $payload = json_encode($lineOfFire, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+        return '<script>(function(t){'
+            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers);}'
+            . '})(' . $payload . ');</script>';
     }
 }

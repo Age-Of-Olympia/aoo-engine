@@ -31,7 +31,7 @@ class TakeItemOutcomeInstruction extends OutcomeInstruction implements HasParame
             return new OutcomeResult(true, outcomeSuccessMessages: ['Ramasserait l\'objet.'], outcomeFailureMessages: array());
         }
 
-        $targetName = htmlspecialchars((string) ($target->data->name ?? ''), ENT_QUOTES, 'UTF-8');
+        $targetName = (string) ($target->data->name ?? '');
 
         // The bag's lines are the race's to grant (ContainerService,
         // the one capacity rule for bags and chests alike).
