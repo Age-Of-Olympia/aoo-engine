@@ -43,7 +43,13 @@ EOT);
         if ($action === 'removeupgrade') {
             return $this->rightOnCharacter('players.rank-removal', $argumentValues[1] ?? null);
         }
-        if (in_array($action, ['edit', 'additem', 'addxp', 'addupgrade', 'unequip', 'checkpi'], true)) {
+        // The race sets a character's base caracs, so changing it is a progression edit.
+        $changesCaracs = in_array($action, ['addxp', 'addupgrade', 'checkpi'], true)
+            || ($action === 'edit' && strtolower($argumentValues[2] ?? '') === 'race');
+        if ($changesCaracs) {
+            return $this->rightOnCharacter('players.progression', $argumentValues[1] ?? null);
+        }
+        if (in_array($action, ['edit', 'additem', 'unequip'], true)) {
             return $this->rightOnCharacter('players.sheet', $argumentValues[1] ?? null);
         }
         return $this->rightOnCharacter('console.player', $argumentValues[1] ?? null);

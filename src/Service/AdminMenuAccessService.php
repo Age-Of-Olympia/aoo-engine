@@ -66,6 +66,7 @@ class AdminMenuAccessService
         'actions.import'           => ['Actions · Importer', 'Actions', self::LEVEL_SUPERADMIN],
 
         'players.sheet'            => ['Joueurs · Fiche et compétences des PJ', 'Joueurs', self::LEVEL_ADMIN],
+        'players.progression'      => ['Joueurs · XP, PI et rangs de carac des PJ', 'Joueurs', self::LEVEL_SUPERADMIN],
         'players.rank-removal'     => ['Joueurs · Retrait de rang des PJ', 'Joueurs', self::LEVEL_SUPERADMIN],
         'players.block'            => ['Joueurs · Blocage de compte', 'Joueurs', self::LEVEL_SUPERADMIN],
         'players.images'           => ['Joueurs · Avatars & portraits', 'Joueurs', self::LEVEL_ADMIN],
@@ -119,6 +120,7 @@ class AdminMenuAccessService
      */
     private const NPC_TWINS = [
         'players.sheet'        => 'npcs.sheet',
+        'players.progression'  => 'npcs.sheet',
         'players.rank-removal' => 'npcs.sheet',
         'console.player'       => 'npcs.sheet',
     ];
