@@ -89,10 +89,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['player_save'])) {
         $plan = trim((string) ($_POST['plan'] ?? ''));
 
         // The position fields are disabled without the right: they would post zeros.
-        $moved = $canTeleport && $x !== (int) $coords->x
+        $moved = $canTeleport && (
+            $x !== (int) $coords->x
             || $y !== (int) $coords->y
             || $z !== (int) $coords->z
-            || $plan !== (string) $coords->plan;
+            || $plan !== (string) $coords->plan
+        );
 
         if ($moved) {
             $known = $db->exe('SELECT 1 FROM coords WHERE plan = ? LIMIT 1', $plan);
