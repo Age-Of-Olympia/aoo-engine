@@ -12,6 +12,12 @@ class View{
     public const TILE_PX = 50;
 
     /**
+     * Shows through see-through ground (the sky) and tiles. The same in every
+     * theme: the grey of the old-school page, which the maps were drawn on.
+     */
+    private const BOARD_BACKGROUND = '#b5b5b5';
+
+    /**
      * Width of the fade on an element's open side, as a fraction of the
      * tile. An element bordered by a cell without the same element fades
      * out on that side, so a lake ends in a soft shore, not a square.
@@ -597,7 +603,7 @@ class View{
             width="100%"
             height="100%"
 
-            style="max-width: '. $sizeW .'px;"
+            style="max-width: '. $sizeW .'px; background: '. self::BOARD_BACKGROUND .';"
 
             class="box-shadow"
             >
@@ -619,8 +625,8 @@ class View{
              * les tuiles de sol n'ont pas toutes le même format — gaia
              * fait 500 (dix cases), underground et sky en font 50. La
              * figer aurait changé l\'échelle du décor selon le plan. */
-            // A missing ground image leaves the board transparent, as the CSS
-            // background did: an SVG <image> that fails is drawn broken by Chrome.
+            // A missing ground image leaves the board's plain background: an SVG
+            // <image> that fails is drawn broken by Chrome.
             if(file_exists($tile)){
 
                 $tileSize = @getimagesize($tile);
