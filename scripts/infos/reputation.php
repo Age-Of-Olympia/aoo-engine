@@ -147,7 +147,7 @@ else{
             else{
 
 
-                echo '<th><a href="forum.php?topic='. $topJson->name .'">'. $topJson->title .'</a></th>
+                echo '<th><a href="forum.php?topic='. $topJson->name .'">'. htmlspecialchars($topJson->title) .'</a></th>
                 <td>';
             }
 

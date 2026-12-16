@@ -13,6 +13,7 @@ use Closure;
  */
 class bbcode
 {
+    private const LINK_SCHEMES = ['http', 'https', 'ftp', 'mailto'];
 
     /**
      * Constants with the names of the built-in default tags
@@ -194,6 +195,19 @@ class bbcode
                             $inTag  = false;
                             $inName = false;
 
+                            if ($tag->valid and $this->readsItsContent($tag)) {
+                                $closing = '[/'.$tag->name.']';
+                                $end = mb_stripos($text, $closing, $i);
+
+                                // Without its closing tag, it shows nothing and the text goes on.
+                                if ($end !== false) {
+                                    $content = mb_substr($text, $i + 1, $end - $i - 1);
+                                    $html .= $this->contentTag($tag->name, $content);
+                                    $i = $end + mb_strlen($closing) - 1;
+                                }
+                                continue;
+                            }
+
                             if ($tag->valid) {
                                 $code = null;
 
@@ -329,48 +343,10 @@ class bbcode
                 }
                 break;
             case self::TAG_NAME_EMAIL:
-                if ($tag->opening) {
-                    if ($tag->property) {
-                        $code = '<a href="mailto:'.$tag->property.'">';
-                    } else {
-                        $code = '<a href="mailto:';
-                    }
-                } else {
-                    if ($openingTag->property) {
-                        $code = '</a>';
-                    } else {
-                        $code .= '">'.mb_substr($html, $openingTag->position + 16).'</a>';
-                    }
-                }
+                $code = $tag->opening ? '<a href="mailto:'.$tag->property.'">' : '</a>';
                 break;
             case self::TAG_NAME_URL:
-                if ($tag->opening) {
-                    if ($tag->property) {
-
-                        // no js
-                        if(in_array(substr($tag->property, 0, 11), array('javascript:')))
-                            $tag->property = 'javascript:alert(\'not allowed\')';
-
-                        $code = '<a href="'.$tag->property.'">';
-                    } else {
-                        $code = '<a href="';
-                    }
-                } else {
-                    if ($openingTag->property) {
-                        $code = '</a>';
-                    } else {
-                        $partial = mb_substr($html, $openingTag->position + 9);
-                        $html = mb_substr($html, 0, $openingTag->position + 9)
-                            .strip_tags($partial).'">'.$partial.'</a>';
-                    }
-                }
-                break;
-            case self::TAG_NAME_IMG:
-                if ($tag->opening) {
-                    $code = '<img src="';
-                } else {
-                    $code = '" />';
-                }
+                $code = $tag->opening ? '<a href="'.$this->safeUrl($tag->property).'">' : '</a>';
                 break;
             case self::TAG_NAME_LIST:
                 if ($tag->opening) {
@@ -446,18 +422,10 @@ class bbcode
                     $code = '</blockquote>';
                 }
                 break;
-            case self::TAG_NAME_YOUTUBE:
-                if ($tag->opening) {
-                    $code = '<iframe class="youtube-player" type="text/html" width="' . $this->youTubeWidth . '"\
-                        height="' . $this->youTubeHeight . '" src="https://www.youtube.com/embed/';
-                } else {
-                    $code = '" frameborder="0"></iframe>';
-                }
-                break;
             case self::TAG_NAME_FONT:
                 if ($tag->opening) {
                     if ($tag->property) {
-                        $code = '<span style="font-family: '.$tag->property.'">';
+                        $code = '<span style="font-family: '.$this->styleValue($tag->property).'">';
                     }
                 } else {
                     $code = '</span>';
@@ -466,7 +434,7 @@ class bbcode
             case self::TAG_NAME_SIZE:
                 if ($tag->opening) {
                     if ($tag->property) {
-                        $code = '<span style="font-size: '.$tag->property.'%">';
+                        $code = '<span style="font-size: '.$this->styleValue($tag->property).'%">';
                     }
                 } else {
                     $code = '</span>';
@@ -475,7 +443,7 @@ class bbcode
             case self::TAG_NAME_COLOR:
                 if ($tag->opening) {
                     if ($tag->property) {
-                        $code = '<span style="color: '.$tag->property.'">';
+                        $code = '<span style="color: '.$this->styleValue($tag->property).'">';
                     }
                 } else {
                     $code = '</span>';
@@ -526,6 +494,51 @@ class bbcode
         }
 
         return $code;
+    }
+
+    /**
+     * Tags whose content becomes an HTML attribute. They are written in one
+     * go: opened and closed separately, a tag nested between the two would
+     * land inside the attribute and could add others, such as onerror.
+     */
+    private function readsItsContent(Tag $tag): bool
+    {
+        if (! $tag->opening or in_array($tag->name, $this->ignoredTags)) {
+            return false;
+        }
+
+        return match ($tag->name) {
+            self::TAG_NAME_IMG, self::TAG_NAME_YOUTUBE => true,
+            self::TAG_NAME_URL, self::TAG_NAME_EMAIL => ! $tag->property,
+            default => false,
+        };
+    }
+
+    private function contentTag(string $name, string $content): string
+    {
+        $value = htmlspecialchars(trim($this->renderPlain($content)), ENT_QUOTES, 'UTF-8', false);
+
+        return match ($name) {
+            self::TAG_NAME_IMG => '<img src="'.$value.'" />',
+            self::TAG_NAME_YOUTUBE => '<iframe class="youtube-player" type="text/html" width="'.$this->youTubeWidth.'"'
+                .' height="'.$this->youTubeHeight.'" src="https://www.youtube.com/embed/'.$value.'" frameborder="0"></iframe>',
+            self::TAG_NAME_EMAIL => '<a href="mailto:'.$value.'">'.$value.'</a>',
+            default => '<a href="'.$this->safeUrl($value).'">'.$value.'</a>',
+        };
+    }
+
+    /** A relative address, or one of the listed schemes: anything else, javascript: first, could run code. */
+    private function safeUrl(string $url): string
+    {
+        $hasScheme = preg_match('~^([^/?#]*?):~', html_entity_decode($url, ENT_QUOTES | ENT_HTML5), $match);
+
+        return $hasScheme && ! in_array(strtolower(trim($match[1])), self::LINK_SCHEMES, true) ? '#' : $url;
+    }
+
+    /** One CSS value: what follows a semicolon would be another declaration. */
+    private function styleValue(string $value): string
+    {
+        return htmlspecialchars(explode(';', html_entity_decode($value, ENT_QUOTES | ENT_HTML5))[0]);
     }
 
     /**

@@ -5,10 +5,12 @@ namespace App\Service;
 use App\Factory\EntityManagerFactory;
 use App\Entity\ForumCookie;
 use Classes\Player;
-use Exception;
+use InvalidArgumentException;
 
 class ForumCookieService
 {
+    private const SECONDS_PER_DAY = 86400;
+
     private $entityManager;
 
     public function __construct()
@@ -41,29 +43,41 @@ class ForumCookieService
         $this->entityManager->flush();
     }
 
-    public function giveCookie(int $playerId, String $postName ) : void
+    /** Why this player may not give a cookie to this post, null when they may. The page and the server both ask here. */
+    public function refusal(int $playerId, object $postJson): ?string
     {
-        $postJson = json()->decode('forum', 'posts/'. $postName);
-        if (!$postJson) {
-            return;
+        if (!empty($this->getForumCookie($playerId, $postJson->name))) {
+            return 'Vous avez donné un cookie';
         }
-        $topJson = json()->decode('forum', 'topics/' .$postJson->top_id);
-        if (!$topJson) {
-            return;
+        if ($playerId === (int) $postJson->author) {
+            return 'Vous êtes l\'auteur du message';
         }
 
-        if ($topJson->forum_id == 'Missives' ) {
-            if(!(new ReputationSettingsService())->missiveCookies())
-                throw new Exception("Impossible de donner un cookie sur une missive");
+        // A post is named after its date, in milliseconds
+        $maxAge = (new ReputationSettingsService())->cookieMaxDays() * self::SECONDS_PER_DAY;
+
+        return $postJson->name / 1000 < time() - $maxAge ? 'Trop tard pour donner un cookie' : null;
+    }
+
+    /** The caller has checked that the player can read the topic. */
+    public function giveCookie(Player $player, object $postJson, object $topJson): void
+    {
+        $isMissive = $topJson->forum_id == 'Missives';
+        $refusal = $isMissive && !(new ReputationSettingsService())->missiveCookies()
+            ? 'Impossible de donner un cookie sur une missive'
+            : $this->refusal((int) $player->id, $postJson);
+        if ($refusal !== null) {
+            throw new InvalidArgumentException($refusal);
         }
-        else {
+
+        // First: its primary key stops a second, simultaneous cookie before it earns anything
+        $this->create((int) $player->id, (string) $postJson->name);
+
+        if (!$isMissive) {
             $author = new Player($postJson->author);
-            $player = new Player($playerId);
             $reputation = new ReputationService();
             $reputation->add((int) $author->id, $reputation->perCookie($author->check_share_factions($player)));
         }
-        
-        $this->create($playerId,$postName);        
     }
 
 }

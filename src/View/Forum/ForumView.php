@@ -62,7 +62,7 @@ class ForumView
     <a href="forum.php">Forum (' . $forumJson->category_id . ')</a> >
     <a href="forum.php?forum=' . $forumJson->name . '">' . $forumJson->name . '</a>
 
-    <a href="forum.php?newTopic=' . $_GET['forum'] . '" style="position: absolute; right: 0px; top: -10px;"><button class="newTopic" ><span class="ra ra-quill-ink"></span> Nouveau sujet</button></a>
+    <a href="forum.php?newTopic=' . urlencode($_GET['forum']) . '" style="position: absolute; right: 0px; top: -10px;"><button class="newTopic" ><span class="ra ra-quill-ink"></span> Nouveau sujet</button></a>
 </div>';
 
 
@@ -251,7 +251,7 @@ class ForumView
 ';
 
 
-        echo '<div><a href="forum.php?newTopic=' . $_GET['forum'] . '"><button class="newTopic" ><span class="ra ra-quill-ink"></span> Nouveau sujet</button></a></div>';
+        echo '<div><a href="forum.php?newTopic=' . urlencode($_GET['forum']) . '"><button class="newTopic" ><span class="ra ra-quill-ink"></span> Nouveau sujet</button></a></div>';
 
         echo Str::minify(ob_get_clean());
     }

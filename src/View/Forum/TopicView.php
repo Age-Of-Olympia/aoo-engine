@@ -196,7 +196,7 @@ class TopicView
             window.topicName = <?php echo $topJson->name ?>;
             window.pageN = <?php echo $page ?>;
         </script>
-        <script src="js/forum_topic.js?v=20261011b"></script>
+        <script src="js/forum_topic.js?v=20261216"></script>
 <?php
     }
 

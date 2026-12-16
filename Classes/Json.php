@@ -9,6 +9,12 @@ class Json{
     public function decode($type, $name){
 
 
+        // A name built from request input must not climb out of datas/.
+        if(str_contains($type . $name, '..')){
+
+            return false;
+        }
+
         // id
         $this->id = $name;
 
