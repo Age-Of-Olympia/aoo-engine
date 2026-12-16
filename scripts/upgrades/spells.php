@@ -82,6 +82,7 @@ if (!$ownedSpells) {
 $actionService = new ActionService();
 $costView = new ActionCostView($actionService);
 $effectService = new \App\Service\EffectService();
+$rulesText = new \App\View\Action\RulesTextView($effectService);
 foreach($ownedSpells as $e){
     $grantedBy = $grantedSpells[$e] ?? null;
     $spell = $actionService->getActionByName($e);
@@ -201,7 +202,7 @@ foreach($ownedSpells as $e){
 
     // Cellule Effet : texte descriptif du sort + badges des effets posés.
     // (le texte doit rester de la prose, sans réénumérer les effets)
-    $effetCell = $spell->getText();
+    $effetCell = $rulesText->render($spell->getText());
     if (!empty($effectBadges)) {
         $effetCell .= '<br />' . implode(' ; ', $effectBadges);
     }
@@ -317,7 +318,7 @@ if (!empty($passives)) {
         <tr>
             <td width="50"><img src="'. $imgP .'" width="50" /></td>
             <td align="left"><b>'. $passive->getDisplayName() .'</b></td>
-            <td align="center">'. $passive->getText() .'</td>
+            <td align="center">'. $rulesText->render((string) $passive->getText()) .'</td>
             <td align="center"><strong>'. $passive->getCategoryRender() .'</strong></td>
             <td align="center" style="font-size: 0.9em; max-width: 300px;">'. $passive->getLevel() .'</td>';
         

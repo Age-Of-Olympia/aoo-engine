@@ -43,6 +43,7 @@ echo '<section class="marbre pnj-container">';
 
 
 $playerEffectService = new PlayerEffectService();
+$effectService = new \App\Service\EffectService();
 
 $allMails = $main->get_new_mails(true);
 foreach($playersTbl as $pnj){
@@ -58,7 +59,8 @@ foreach($playersTbl as $pnj){
         
         $endTime = \App\Service\PlayerEffectService::describeRemaining($effect->getEndTime());
 
-        $effectsTbl[] = '<span class="ra '. (new \App\Service\EffectService())->getIcon($effect->getName()) .'"></span> <sup>'. $endTime .'</sup>';
+        $effectsTbl[] = '<span class="ra '. $effectService->getIcon($effect->getName()) .'" title="'
+            . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) .'"></span> <sup>'. $endTime .'</sup>';
     }
     
     $raceJson = $raceService->getRaceData($pnj->data->race);

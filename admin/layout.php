@@ -11,7 +11,7 @@ use App\Service\AdminAuthorizationService;
 (new AdminMenuAccessService())->enforcePage(basename($_SERVER['PHP_SELF']));
 
 /** Bump to bust the cache when admin CSS/JS changes. */
-const ADMIN_ASSET_VERSION = '20261213b';
+const ADMIN_ASSET_VERSION = '20261216';
 
 
 /**
@@ -57,6 +57,7 @@ function admin_nav_tree(): array
                 ['Couleurs', '/admin/tile-colors.php'],
                 ['Ombres', '/admin/tile-shade.php'],
             ]],
+            ['Météo', '/admin/weather.php'],
             ['Tuiles & images', '/admin/tile-assets.php'],
             ['Transitions de terrain', '/admin/terrain-transitions.php'],
             ['Formes', '/admin/footprints.php'],

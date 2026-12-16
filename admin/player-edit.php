@@ -14,6 +14,7 @@ require_once __DIR__ . '/helpers.php';
 
 use App\Factory\PlayerFactory;
 use App\Service\AccountService;
+use App\Service\AdminPlayerPositionService;
 use App\Service\AdminMenuAccessService;
 use App\Service\PlayerLookupService;
 use App\Service\CsrfProtectionService;
@@ -80,37 +81,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['player_save'])) {
             $db->exe('UPDATE players SET name = ? WHERE id = ?', array($name, $id));
         }
 
-        // Position — téléportation directe (les règles de déplacement ne
-        // s'appliquent pas à l'admin), plan existant exigé pour ne pas
-        // créer un plan fantôme sur une faute de frappe.
-        $x = (int) ($_POST['x'] ?? 0);
-        $y = (int) ($_POST['y'] ?? 0);
-        $z = (int) ($_POST['z'] ?? 0);
-        $plan = trim((string) ($_POST['plan'] ?? ''));
-
         // The position fields are disabled without the right: they would post zeros.
-        $moved = $canTeleport && (
-            $x !== (int) $coords->x
-            || $y !== (int) $coords->y
-            || $z !== (int) $coords->z
-            || $plan !== (string) $coords->plan
-        );
-
-        if ($moved) {
-            $known = $db->exe('SELECT 1 FROM coords WHERE plan = ? LIMIT 1', $plan);
-            if (!$known || !$known->num_rows) {
-                throw new RuntimeException("Plan inconnu : « {$plan} ».");
-            }
-            $goCoords = (object) ['x' => $x, 'y' => $y, 'z' => $z, 'plan' => $plan];
-            $coordsId = View::get_coords_id($goCoords);
-            if ($coordsId === null) {
-                throw new RuntimeException('Coordonnées invalides.');
-            }
-            \App\Service\Map\BoardChanges::entity($id);
-            $db->exe('UPDATE players SET coords_id = ? WHERE id = ?', array($coordsId, $id));
-            (new \App\Service\Map\EntityCellService())->syncCells($id);
-            \App\Service\Map\BoardChanges::cell($goCoords);
-        }
+        (new AdminPlayerPositionService())->moveIfAllowed($id, $coords, (object) [
+            'x' => (int) ($_POST['x'] ?? 0),
+            'y' => (int) ($_POST['y'] ?? 0),
+            'z' => (int) ($_POST['z'] ?? 0),
+            'plan' => trim((string) ($_POST['plan'] ?? '')),
+        ], $canTeleport);
 
         // Vitalités : le restant voulu devient un écart en players_bonus
         // (restant = carac + n). Écart nul → ligne supprimée, comme le

@@ -415,6 +415,11 @@ details.card[open] > summary { border-bottom: 1px solid var(--rule); }
     max-width: none;
 }
 
+/* Behind a translucent preview, until a ground is chosen (groundPreviewSelect) */
+.checker {
+    background: repeating-conic-gradient(#d8d8d8 0 25%, #fff 0 50%) 0 0/16px 16px;
+}
+
 /* =============================================================================
    Badges — one family; the Bootstrap 5 `bg-*` spellings map onto it
    ============================================================================ */

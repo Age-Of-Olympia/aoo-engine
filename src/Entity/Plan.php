@@ -64,17 +64,9 @@ class Plan
     #[ORM\Column(type: "string", length: 255, nullable: true)]
     private ?string $bg = null;
 
-    /** Scrolling overlay image path (fog, clouds). */
-    #[ORM\Column(type: "string", length: 255, nullable: true)]
-    private ?string $mask = null;
-
-    /** Overlay scroll period in seconds; fractional values are real data. */
-    #[ORM\Column(name: "scrolling_mask", type: "float", nullable: true)]
-    private ?float $scrollingMask = null;
-
-    /** Overlay scrolls vertically instead of horizontally. */
-    #[ORM\Column(name: "vertical_scrolling", type: "boolean", options: ["default" => false])]
-    private bool $verticalScrolling = false;
+    /** Code of the weather over the board (weathers.code); null = none. */
+    #[ORM\Column(type: "string", length: 50, nullable: true)]
+    private ?string $weather = null;
 
     /** Cell shade overrides; null = global admin defaults (CellShadeService). */
     #[ORM\Column(name: "shade_step", type: "float", nullable: true)]
@@ -227,34 +219,14 @@ class Plan
         $this->bg = $bg;
     }
 
-    public function getMask(): ?string
+    public function getWeather(): ?string
     {
-        return $this->mask;
+        return $this->weather;
     }
 
-    public function setMask(?string $mask): void
+    public function setWeather(?string $weather): void
     {
-        $this->mask = $mask;
-    }
-
-    public function getScrollingMask(): ?float
-    {
-        return $this->scrollingMask;
-    }
-
-    public function setScrollingMask(?float $scrollingMask): void
-    {
-        $this->scrollingMask = $scrollingMask;
-    }
-
-    public function isVerticalScrolling(): bool
-    {
-        return $this->verticalScrolling;
-    }
-
-    public function setVerticalScrolling(bool $verticalScrolling): void
-    {
-        $this->verticalScrolling = $verticalScrolling;
+        $this->weather = $weather;
     }
 
     public function getShadeStep(): ?float

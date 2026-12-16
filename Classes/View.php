@@ -120,53 +120,6 @@ class View{
         return $defs .'</defs>';
     }
     /**
-     * A mark named meteo_<x> is weather: painted in Tiled like any mark
-     * (its 50x50 icon in img/marks feeds the palette) but drawn as the
-     * board-wide mask img/tiles/<x> while the viewer stands on it.
-     */
-    public const WEATHER_MARK_PREFIX = 'meteo_';
-
-    /**
-     * How each weather texture scrolls: seconds per loop and axis. Same
-     * values as the plans that use these textures as their own mask;
-     * a texture absent here is drawn still.
-     */
-    private const WEATHER_SCROLL = [
-        'rain'           => ['seconds' => 0.2, 'vertical' => true],
-        'fog'            => ['seconds' => 10,  'vertical' => false],
-        'fog_ice'        => ['seconds' => 8,   'vertical' => false],
-        'sand_storm'     => ['seconds' => 20,  'vertical' => false],
-        'sand_storm_red' => ['seconds' => 20,  'vertical' => false],
-        'dust_storm'     => ['seconds' => 10,  'vertical' => false],
-        'ethereal_storm' => ['seconds' => 60,  'vertical' => false],
-        'cloud_shadow'   => ['seconds' => 60,  'vertical' => false],
-        'ombres'         => ['seconds' => 60,  'vertical' => false],
-    ];
-
-    /**
-     * Mask of a weather mark: texture path and scroll settings, or null
-     * when no texture of that name is on disk.
-     *
-     * @return array{mask: string, seconds: float, vertical: bool}|null
-     */
-    public static function weatherMask(string $markName): ?array
-    {
-        $name = substr($markName, strlen(self::WEATHER_MARK_PREFIX));
-
-        foreach(\App\Service\TileCatalogService::IMAGE_EXTENSIONS as $ext){
-
-            if(file_exists('img/tiles/'. $name .'.'. $ext)){
-
-                $scroll = self::WEATHER_SCROLL[$name] ?? ['seconds' => 0, 'vertical' => false];
-
-                return ['mask' => 'img/tiles/'. $name .'.'. $ext] + $scroll;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * Sides of a cell joined to a neighbour of its family, by side. A
      * straight run joins two opposite sides, an elbow two sides at a right
      * angle.
@@ -560,8 +513,9 @@ class View{
 
         $planJson = plans()->read($this->coords->plan);
 
-        // Texture of the weather on the viewer's cell, set by the render loop
-        $weatherMask = null;
+        $weathers = new \App\Service\Map\WeatherService();
+        // Weather of the zone the viewer stands in, set by the render loop
+        $zoneWeather = null;
 
         // Load invisible players to filter them from view
         $invisiblePlayers = array();
@@ -1024,11 +978,11 @@ class View{
                 /* A weather mark is never drawn on its cell (the editor
                  * excepted, where the mapper must see it): the one under
                  * the viewer picks the mask laid over the whole board. */
-                if(!$this->tiled && $row->whichTable == 'marks' && str_starts_with($row->name, self::WEATHER_MARK_PREFIX)){
+                if(!$this->tiled && $row->whichTable == 'marks' && str_starts_with($row->name, \App\Service\Map\WeatherService::MARK_PREFIX)){
 
                     if($coords->x == $this->coords->x && $coords->y == $this->coords->y){
 
-                        $weatherMask = self::weatherMask($row->name);
+                        $zoneWeather = $weathers->byMark($row->name);
                     }
 
                     continue;
@@ -1653,38 +1607,23 @@ class View{
         </svg>
         ';
 
-        /* The weather on the viewer's cell wins over the plan's own mask,
-         * and brings its own scroll settings; the plan's apply to its mask. */
-        $mask = $weatherMask['mask'] ?? (!empty($planJson->mask) ? $planJson->mask : null);
-        $scrollSeconds = $weatherMask['seconds'] ?? (float) ($planJson->scrollingMask ?? 0);
-        $scrollVertical = $weatherMask['vertical'] ?? !empty($planJson->verticalScrolling);
+        // A zone's weather wins over the plan's; none underground.
+        $weather = $this->coords->z < 0 ? null : ($zoneWeather ?? $weathers->byCode($planJson->weather ?? null));
 
-        if($mask !== null && $this->coords->z >= 0 && !in_array('noMask', $this->options)){
+        if($weather !== null){
 
+            // Read by js/hud.js when no cell is selected, even with the image turned off
+            echo '<span id="board-weather" hidden>'. htmlspecialchars($weather['label'], ENT_QUOTES) .'</span>';
 
-            /* A scrolling mask slides by a transform, not by its
-             * background-position: the texture is painted once on a block
-             * one image longer than the board, the compositor moves it,
-             * nothing is repainted. Stepped like the element layers. */
-            $scroller = '';
-            if($scrollSeconds > 0){
+            if(!in_array('noMask', $this->options)){
 
-                [$maskW, $maskH] = getimagesize($mask);
-                [$block, $to] = $scrollVertical
-                    ? ['top:-'. $maskH .'px;left:0;right:0;bottom:0;', 'translateY('. $maskH .'px)']
-                    : ['top:0;left:0;right:-'. $maskW .'px;bottom:0;', 'translateX(-'. $maskW .'px)'];
-
-                echo '<style>@keyframes scrollMask{to{transform:'. $to .'}}</style>';
-                $scroller = '<div class="view-mask-scroll" data-segments="1" style="position:absolute;'. $block .'max-width:none;max-height:none;will-change:transform;'
-                    . 'background:url(\''. $mask .'\');animation:scrollMask '. $scrollSeconds .'s '. \App\View\AnimatedLayersView::steps($scrollSeconds) .' infinite"></div>';
+                echo '
+                <div
+                    class="view-mask"
+                    style="overflow: hidden; max-width:'. $sizeW .'px; max-height:'. $sizeH .'px; "
+                    >'. \App\View\WeatherView::render($weather) .'</div>
+                ';
             }
-
-            echo '
-            <div
-                class="view-mask"
-                style="'. ($scroller === '' ? 'background: url(\''. $mask .'\'); ' : 'overflow: hidden; ') .'max-width:'. $sizeW .'px; max-height:'. $sizeH .'px; "
-                >'. $scroller .'</div>
-            ';
         }
 
         echo '

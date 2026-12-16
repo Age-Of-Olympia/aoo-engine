@@ -133,3 +133,28 @@
         }
     });
 })();
+
+/* Ground behind the previews (groundPreviewSelect in helpers.php). */
+(() => {
+    const select = document.querySelector('[data-ground-preview]');
+    if (!select) {
+        return;
+    }
+    const KEY = 'admin-ground-preview';
+    const apply = () => document.querySelectorAll('.checker').forEach(box => {
+        box.style.background = select.value ? `url(/${select.value}) 0 0/50px 50px` : '';
+    });
+
+    try {
+        const saved = localStorage.getItem(KEY) || '';
+        // The tile may have been deleted since
+        if ([...select.options].some(option => option.value === saved)) {
+            select.value = saved;
+        }
+    } catch (e) { /* storage refused: not remembered */ }
+    apply();
+    select.addEventListener('change', () => {
+        apply();
+        try { localStorage.setItem(KEY, select.value); } catch (e) { /* same */ }
+    });
+})();

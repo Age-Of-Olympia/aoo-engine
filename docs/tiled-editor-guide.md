@@ -203,7 +203,7 @@ La configuration du plan est éditable directement : chaque clé apparaît
 en **propriété de la carte** préfixée `aooPlan_` — `name`, `shortName`,
 `season` (numéro de saison ; vide = toutes les saisons), `x`/`y`
 (position sur la carte du monde), `player_visibility` (`true`/`false`),
-`pnj`, `size`, `bg`, `mask`, `scrollingMask`, `verticalScrolling`.
+`pnj`, `size`, `bg`, `weather` (code d'une météo).
 Une valeur vide = clé retirée. Tout est validé et appliqué au push ; le
 rapport remonte le bilan de santé du plan (`PlanJsonValidator` : niveaux z).
 
@@ -233,8 +233,8 @@ Tout est écrit dans `z_levels` du JSON de plan au push.
 
 #### Le fond et l'ambiance (admin → Plans)
 
-Le fond (`bg`, l'image affichée sous les tuiles) et le masque animé
-(`mask`, l'effet d'ambiance météo qui défile par-dessus) sont des clés de
+Le fond (`bg`, l'image affichée sous les tuiles) et la météo (`weather`,
+l'image qui défile par-dessus, choisie dans admin → Météo) sont des clés de
 la config du plan : leur **édition assistée vit dans l'admin du jeu, page
 Plans** (catalogue des fonds). Les rendements des ressources se règlent sur
 leur type, et par plan dans admin → Cartes → Rendements.

@@ -1894,6 +1894,34 @@ body:has(#hud) #view-landing-wrapper {
     border-bottom: 1px solid var(--hud-line-soft);
 }
 
+/* The feed scrolls: a bubble centred on its word was cut by the edges. Here
+ * it opens under the event, as wide as the event. */
+.hud-feed-item {
+    position: relative;
+}
+
+.hud-feed-item [tooltip][flow] {
+    position: static;
+    text-decoration-color: currentColor;
+}
+
+.hud-feed-item [tooltip][flow]::before {
+    content: none;
+}
+
+.hud-feed-item [tooltip][flow]:hover::after {
+    top: 100%;
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    /* the hover animation would centre it again, and carries the opacity */
+    animation: none;
+    opacity: 0.9;
+    transform: none;
+}
+
 .hud-feed-meta {
     font-size: 85%;
     opacity: 0.65;
