@@ -4,7 +4,6 @@ namespace App\Service;
 
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ConditionRegistry;
-use App\Entity\ActionCondition;
 use App\Factory\EntityManagerFactory;
 use App\Service\Action\ActionTypePreconditionResolver;
 use Classes\Player;
@@ -125,7 +124,7 @@ final class AltarControlService
         $conditionObject = new ConditionObject();
 
         foreach ($conditions as $condition) {
-            if (!$condition instanceof ActionCondition || $condition->getConditionType() !== 'Plan') {
+            if ($condition->getConditionType() !== 'Plan') {
                 continue;
             }
 
