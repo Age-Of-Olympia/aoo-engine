@@ -24,6 +24,7 @@ class NpcAdminRightsTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('players.sheet', $access->forCharacter('players.sheet', (int) $real->id));
         $this->assertSame('npcs.sheet', $access->forCharacter('players.sheet', $npcId));
         $this->assertSame('npcs.sheet', $access->forCharacter('players.rank-removal', $npcId));
+        $this->assertSame('npcs.sheet', $access->forCharacter('players.teleport', $npcId));
         $this->assertSame('npcs.sheet', $access->forCharacter('players.progression', $npcId));
         $this->assertSame('players.progression', $access->forCharacter('players.progression', (int) $real->id));
         $this->assertSame('players.block', $access->forCharacter('players.block', $npcId));
@@ -36,8 +37,8 @@ class NpcAdminRightsTest extends LegacyPlayerFixtureTestCase
         $commands = CommandFactory::initCommmandFactory()->getCommands();
 
         $this->assertSame('npcs.sheet', $commands['tp']->accessKey([(string) $npcId, '0,0,0,gaia']));
-        $this->assertSame('players.sheet', $commands['tp']->accessKey([(string) $real->id, '0,0,0,gaia']));
-        $this->assertSame('players.sheet', $commands['tp']->accessKey(['everyone', '0,0,0,gaia']));
+        $this->assertSame('players.teleport', $commands['tp']->accessKey([(string) $real->id, '0,0,0,gaia']));
+        $this->assertSame('players.teleport', $commands['tp']->accessKey(['everyone', '0,0,0,gaia']));
         $this->assertSame('npcs.sheet', $commands['player']->accessKey(['removeupgrade', (string) $npcId, 'A']));
         $this->assertSame('npcs.sheet', $commands['player']->accessKey(['addxp', (string) $npcId, '10']));
         $this->assertSame('players.progression', $commands['player']->accessKey(['addxp', (string) $real->id, '10']));
