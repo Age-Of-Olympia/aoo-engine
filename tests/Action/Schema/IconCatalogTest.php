@@ -63,4 +63,20 @@ final class IconCatalogTest extends TestCase
         self::assertSame($assetIcons, array_values(array_unique($assetIcons)));
         self::assertLessThanOrEqual(50, max(array_map('strlen', $assetIcons)));
     }
+
+    public function testCssForKeepsOnlyTheAskedIcons(): void
+    {
+        $css = (new IconCatalog())->cssFor(['fai-s-fire', 'shi-longsword', 'ra-sword', '', 'fai-s-fire', 'unknown']);
+
+        self::assertStringContainsString('.fai-s-fire{--catalog-icon:url(/css/vector-icons/font-awesome/solid/fire.svg)}', $css);
+        self::assertStringContainsString('.shi-longsword{--pixel-icon:url(/css/shikashi-icons/longsword.png)}', $css);
+        self::assertSame(2, preg_match_all('/^\.[a-z0-9-]+\{--/m', $css));
+        self::assertSame(2, substr_count($css, '::before {'), 'one base rule per collection used');
+        self::assertStringNotContainsString('--game-icon', $css);
+    }
+
+    public function testCssForIsEmptyWithRpgAwesomeOnly(): void
+    {
+        self::assertSame('', (new IconCatalog())->cssFor(['ra-sword', '']));
+    }
 }

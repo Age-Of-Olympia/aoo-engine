@@ -45,9 +45,7 @@ class Ui{
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/content-colors.css?v=20261211b" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
-        foreach (\App\Service\Action\IconCatalog::stylesheetPaths() as $path) {
-            echo '<link rel="stylesheet" href="' . $path . '?v=20261213b">';
-        }
+        echo '<style>' . (new \App\Service\Action\IconCatalog())->usedIconsCss() . '</style>';
 
         if ($theme === 'oldschool') {
             // Non-prod envs get a distinct body background (after the skin so it wins).

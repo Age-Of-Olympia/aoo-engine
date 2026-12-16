@@ -2,6 +2,12 @@
 
 Le sélecteur des actions, des effets, des factions et des boutons de dialogue utilise les classes du [catalogue](../src/Service/Action/IconCatalog.php). Les SVG utilisent la couleur de texte. Les PNG pixel art gardent leurs propres couleurs.
 
+## Icônes envoyées aux joueurs
+
+Les pages du jeu ne chargent pas les listes complètes, qui pèsent plus de 1 Mo. Chaque page contient seulement les règles CSS des icônes enregistrées en base : actions, effets, factions, tutoriels et boutons de dialogue. Une icône choisie dans l’admin apparaît donc au chargement de page suivant. Les pages d’admin avec le sélecteur gardent les listes complètes.
+
+Si vous ajoutez une colonne d’icône en base, ajoutez-la aussi à `IconCatalog::ICON_COLUMNS`. Une icône écrite directement dans le code doit venir de RPG Awesome (`ra-*`), car les autres collections ne sont pas chargées en entier dans le jeu.
+
 ## Raven Fantasy Icons
 
 Installez les visuels de Clockwork Raven sur chaque environnement qui les utilise, à partir de la version obtenue pour cet usage. Les fichiers installés sont exclus de Git. Les licences du code et des autres collections ne couvrent pas les visuels Raven. [Pack et conditions de Clockwork Raven](https://clockworkraven.itch.io/raven-fantasy-icons)
