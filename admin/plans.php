@@ -257,7 +257,7 @@ function plans_render_list(array $inventory, Db $db, string $csrfToken): string
 
         . '<table class="table table-striped table-sm" data-admin-list data-page-size="30"><thead><tr>'
         . '<th>Code</th><th>Nom</th><th>Saison</th><th>Statut</th><th>Coords</th>'
-        . '<th title="Bilan PlanJsonValidator (niveaux Z)">Validation</th>'
+        . '<th title="Niveaux Z, image de fond et masque">Validation</th>'
         . '<th title="Carte telle que le jeu la compose ; survol pour l\'agrandir">Carte</th><th></th>'
         . '</tr></thead><tbody>' . $rows . '</tbody></table>'
         . '<style>'
