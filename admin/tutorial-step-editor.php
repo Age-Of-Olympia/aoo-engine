@@ -611,7 +611,7 @@ ob_start();
                             <input type="checkbox" class="form-check-input" id="consume_movements" name="consume_movements" value="1"
                                    <?= $hasFormData && $stepPrerequisites && $stepPrerequisites['consume_movements'] ? 'checked' : '' ?>>
                             <label class="form-check-label" for="consume_movements">
-                                Les déplacements consomment des mouvements
+                                Les déplacements consomment des mouvements (sinon, ils sont gratuits)
                             </label>
                         </div>
 
