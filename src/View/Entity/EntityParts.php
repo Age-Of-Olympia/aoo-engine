@@ -18,10 +18,12 @@ final class EntityParts
     /** Effect icons beside the name (card). */
     public static function effectIconsHtml(EntityProfile $profile): string
     {
+        $effectService = $profile->target->effectService;
         $html = '';
         foreach ($profile->effects() as $effect) {
-            $html .= ' <a href="infos.php?targetId=' . $profile->id() . '"><span class="ra '
-                . $profile->target->effectService->getIcon($effect->getName()) . '"></span></a>';
+            $html .= ' <a href="infos.php?targetId=' . $profile->id() . '" title="'
+                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '"><span class="ra '
+                . $effectService->getIcon($effect->getName()) . '"></span></a>';
         }
 
         return '<div class="effects">' . $html . '</div>';
@@ -39,7 +41,7 @@ final class EntityParts
             $what = $effectService->describe($effect->getName(), (int) ($effect->getValue() ?? 1), false);
 
             $html .= '<a href="https://age-of-olympia.net/wiki/doku.php?id=regles:effets#' . $effect->getName() . '" title="'
-                . htmlspecialchars(ucfirst($effect->getName()) . ($what !== '' ? ' : ' . $what : ''), ENT_QUOTES) . '">'
+                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '">'
                 . '<span class="ra ' . $effectService->getIcon($effect->getName()) . '"></span>'
                 . '<span style="font-size: 88%;">(' . $effect->getValue() . ') ' . $endTime . ($what !== '' ? ' · ' . $what : '') . '</span></a><br />';
         }

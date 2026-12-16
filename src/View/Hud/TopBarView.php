@@ -250,10 +250,8 @@ final class TopBarView
                 continue;
             }
 
-            $endTime = PlayerEffectService::describeRemaining($effect->getEndTime());
-
-            $what = $effectService->describe($effect->getName(), (int) ($effect->getValue() ?? 1), false);
-            $title = ucfirst($effect->getName()) . ' (' . $effect->getValue() . ') · ' . $endTime . ($what !== '' ? ' · ' . $what : '');
+            $title = $effectService->summary($effect->getName(), $effect->getValue())
+                . ' · ' . PlayerEffectService::describeRemaining($effect->getEndTime());
             $icon = $effectService->getIcon($effect->getName());
 
             $chips .= '<span class="hud-pill hud-pill--effect" title="' . htmlspecialchars($title, ENT_QUOTES) . '">'

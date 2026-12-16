@@ -145,6 +145,7 @@ class EffectService
         $effect = $this->catalog()[$name] ?? null;
         $icon = $effect === null ? '' : $effect->getIcon();
         $iconMarkup = $icon !== '' ? ' <span class="ra ' . $icon . '"></span>' : '';
+        $label = $this->labelMarkup($name) . $iconMarkup;
 
         $time = PlayerEffectService::isInfinite($duration)
             ? 'sans limite de durée'
@@ -155,17 +156,44 @@ class EffectService
         $whatLabel = $what === '' ? '' : ', ' . $what;
 
         if ($effect === null || trim($effect->getApplyText()) === '') {
-            return 'L\'effet ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . $iconMarkup
+            return 'L\'effet ' . $label
                 . ' (' . $valueLabel . ') est appliqué ' . $time . ' à ' . $receiverName . $whatLabel;
         }
 
         $own = strtr(htmlspecialchars($effect->getApplyText(), ENT_QUOTES, 'UTF-8'), [
             '{cible}' => $receiverName,
             '{acteur}' => $actorName,
-            '{effet}' => htmlspecialchars($effect->getLabel(), ENT_QUOTES, 'UTF-8') . $iconMarkup,
+            '{effet}' => $label,
         ]);
 
         return $own . ' (' . $valueLabel . ', ' . $time . $whatLabel . ')';
+    }
+
+    /** The label, with the description on hover when there is one. */
+    private function labelMarkup(string $name): string
+    {
+        $label = htmlspecialchars($this->getLabel($name), ENT_QUOTES, 'UTF-8');
+        $description = $this->getEffectByName($name)?->getDescription() ?? '';
+
+        return $description === ''
+            ? $label
+            : '<span flow="up" tooltip="' . htmlspecialchars($description, ENT_QUOTES, 'UTF-8') . '">' . $label . '</span>';
+    }
+
+    /**
+     * A carried effect in one line, as plain text for a title attribute:
+     * "Vulnérabilité (2) : Diminue votre jet de défense · jet de défense −2".
+     */
+    public function summary(string $name, ?int $value): string
+    {
+        $details = array_filter([
+            rtrim($this->getEffectByName($name)?->getDescription() ?? '', '.'),
+            $this->describe($name, $value ?? 1, false),
+        ]);
+
+        return $this->getLabel($name)
+            . ($value !== null ? ' (' . $value . ')' : '')
+            . ($details !== [] ? ' : ' . implode(' · ', $details) : '');
     }
 
     /** "Lave : vous avez perdu 30 PV et 2 Mvt." — what landing on $where took, '' when nothing. */

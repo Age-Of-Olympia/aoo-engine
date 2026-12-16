@@ -15,7 +15,7 @@ class EffectCaracModsTest extends LegacyPlayerFixtureTestCase
 {
     protected function tearDown(): void
     {
-        $this->link->executeStatement("DELETE FROM effects WHERE name IN ('brasier_test', 'flamme_test', 'braise_test')");
+        $this->link->executeStatement("DELETE FROM effects WHERE name IN ('brasier_test', 'flamme_test', 'braise_test', 'cendre_test')");
         EffectService::clearCache();
         parent::tearDown();
     }
@@ -56,7 +56,24 @@ class EffectCaracModsTest extends LegacyPlayerFixtureTestCase
             $service->landingMessage('flamme_test', 'Dorna', 'Cradek', 2, 3),
             'placeholders filled, template escaped, caracs and losses × intensity'
         );
-        $this->assertStringStartsWith('L\'effet feu', $service->landingMessage('feu', 'Dorna', 'Cradek', 1), 'no text = the generic line');
+    }
+
+    public function testAnEffectIsNamedByItsLabelAndExplained(): void
+    {
+        $this->link->executeStatement(
+            "INSERT INTO effects (name, label, icon, description, roll_defense_mod)
+             VALUES ('braise_test', 'Braisé', '', 'Brûle l''air.', -1), ('cendre_test', 'Cendré', '', '', 0)"
+        );
+        EffectService::clearCache();
+        $service = new EffectService();
+
+        $this->assertSame(
+            'L\'effet <span flow="up" tooltip="Brûle l&#039;air.">Braisé</span> (x2) est appliqué pour 1 tour à Dorna, jet de défense −2',
+            $service->landingMessage('braise_test', 'Dorna', 'Cradek', 1, 2),
+            'an effect without its own sentence'
+        );
+        $this->assertSame('Braisé (2) : Brûle l\'air · jet de défense −2', $service->summary('braise_test', 2));
+        $this->assertSame('Cendré', $service->summary('cendre_test', null));
     }
 
     public function testAnEffectHurtsEachTimeItLands(): void

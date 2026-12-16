@@ -124,7 +124,7 @@ class WeaponEffectsOnHitAndMissTest extends LegacyPlayerFixtureTestCase
         foreach ($results->getOutcomesResultsArray() as $outcome) {
             $shown = array_merge($shown, $outcome->getOutcomeSuccessMessages());
         }
-        $this->assertNotEmpty(array_filter($shown, static fn (string $m): bool => str_contains($m, 'honte_test')), 'the miss line is told with what the outcome did');
+        $this->assertNotEmpty(array_filter($shown, static fn (string $m): bool => str_contains($m, 'Honte')), 'the miss line is told with what the outcome did');
         $this->assertSame(1, (int) $this->link->fetchOne(
             "SELECT COUNT(*) FROM players_effects WHERE player_id = ? AND name = 'honte_test'", [$actor->id]
         ), 'and the effect landed on the bearer');

@@ -33,7 +33,7 @@ class ApplyStatusOutcomeInstructionCharacterizationTest extends TestCase
 
         $this->assertTrue($result->isSuccess());
         $message = $result->getOutcomeSuccessMessages()[0];
-        $this->assertStringContainsString('adrenaline', $message);
+        $this->assertStringContainsString((new \App\Service\EffectService())->getLabel('adrenaline'), $message);
         $this->assertStringContainsString('Actor', $message);
     }
 
