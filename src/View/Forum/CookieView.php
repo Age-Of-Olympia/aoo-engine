@@ -3,7 +3,6 @@
 namespace App\View\Forum;
 use App\Factory\PlayerFactory;
 use App\Service\ForumCookieService;
-use App\Service\ReputationSettingsService;
 
 
 class CookieView
@@ -27,40 +26,20 @@ class CookieView
         }else{
             $tooltip  = "Pas de cookie";
         }
-        if (!empty($forumCookieService->getForumCookie($player->id, $postJson->name))){
+        $refusal = $forumCookieService->refusal((int) $player->id, $postJson);
+        if ($refusal !== null) {
             echo ' <img class="give-cookie disable"
                             src="img/ui/forum/cookie.png"
-                            title="Vous avez donné un cookie"
+                            title="' . $refusal . '"
                         />';
-        } else if($player->id == $postJson->author){
-            echo ' <img class="give-cookie disable"
-                            src="img/ui/forum/cookie.png"
-                            title="Vous êtes l\'auteur du message"
-                        />';
-            $tooltip.=' - Vous êtes l\'auteur du message ';
-        } else {            
-            $postTimestamp = $postJson->name / 1000;
-            $sevenDaysAgo = time() - ((new ReputationSettingsService())->cookieMaxDays() * 24 * 60 * 60);
-
-            if ($postTimestamp < $sevenDaysAgo) { // Si post trop vieux, pas de possibilité de donner un cookie
-                echo ' <img class="give-cookie disable"
-                            src="img/ui/forum/cookie.png"
-                            title="Trop tard pour donner un cookie"
-                        />';
-                $tooltip.=' - Trop tard pour donner un cookie ';
-            }else{
-                    echo '<img data-post-name="' . $postJson->name . '" data-player-id="' . $player->id . '"
+            $tooltip .= ' - ' . $refusal . ' ';
+        } else {
+            echo '<img data-post-name="' . $postJson->name . '"
                             class="give-cookie"
                             src="img/ui/forum/cookie.png"
                         />';
-            }
-        
         }
         echo '<span class="cookie-giver" tooltip="'.$tooltip.'" flow="right">'.$nbCookie.'</span>';
         echo '</div>';
-                
-                   
-
-        
     }
 }
