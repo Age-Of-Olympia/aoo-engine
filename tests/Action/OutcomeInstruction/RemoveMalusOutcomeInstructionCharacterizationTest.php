@@ -41,10 +41,11 @@ class RemoveMalusOutcomeInstructionCharacterizationTest extends TestCase
         $this->assertSame(0, $instruction->computeMalusToRemove(0, false, 0.0, 1));
     }
 
-    public function testRemovalTargetsTheConfiguredSubject(): void
+    public function testRemovalFollowsAnOutcomeOnTheActor(): void
     {
         $instruction = new RemoveMalusOutcomeInstruction();
-        $instruction->setParameters(['fixedMalus' => 3, 'to' => 'actor']);
+        $instruction->setParameters(['fixedMalus' => 3]);
+        $instruction->setOutcome((new \App\Entity\ActionOutcome())->setApplyTo(\App\Enum\OutcomeTarget::Self));
 
         $actor = $this->player('Actor');
         $target = $this->player('Target');

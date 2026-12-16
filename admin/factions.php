@@ -27,7 +27,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/layout.php');
 require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
 use App\Entity\Faction;
-use App\Service\Action\RpgAwesomeIcons;
+use App\Service\Action\IconCatalog;
 use App\View\Action\IconFieldView;
 use App\Entity\FactionRole;
 use App\Service\CsrfProtectionService;
@@ -312,7 +312,7 @@ if ($action === 'new' || $action === 'edit') {
     $options['scripts'] = ['/admin/js/icon-picker.js'];
     // Icon catalogue of the picker (IconFieldView), as on the effects form.
     $content .= '<script>window.WB_ICONS = '
-        . json_encode((new RpgAwesomeIcons())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
+        . json_encode((new IconCatalog())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
 } else {
     $title = 'Factions';
     $options = ['actions' => '<a class="btn btn-outline-secondary" href="/admin/action-export.php?type=faction"'

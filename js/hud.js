@@ -117,7 +117,8 @@
         }
 
         var boxW = $box.innerWidth() - 8;
-        var boxH = $box.innerHeight() - 8;
+        var statusH = $box.find('.hud-minimap-divine-status').outerHeight(true) || 0;
+        var boxH = $box.innerHeight() - statusH - 8;
         var w = Math.min(boxW, boxH * ratio);
 
         $map.css({ width: w + 'px', height: (w / ratio) + 'px' });
@@ -531,6 +532,13 @@
                 var freshBar = doc.getElementById('hud-topbar');
                 if (freshBar) {
                     $('#hud-topbar').attr('data-live', freshBar.getAttribute('data-live'));
+                }
+
+                /* Consecrating an altar can change who controls the plan */
+                var freshControl = doc.querySelector('.hud-minimap-divine-status');
+                if (freshControl) {
+                    $('.hud-minimap-divine-status').text(freshControl.textContent);
+                    fitMinimap();
                 }
 
                 var freshTimer = doc.getElementById('next-turn-timer');

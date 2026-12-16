@@ -41,10 +41,10 @@ class MalusOutcomeInstructionCharacterizationTest extends TestCase
         $this->assertStringContainsString('à Target.', $result->getOutcomeSuccessMessages()[0]);
     }
 
-    public function testMalusAppliesToActorWhenConfigured(): void
+    public function testMalusFollowsAnOutcomeOnTheActor(): void
     {
         $instruction = new MalusOutcomeInstruction();
-        $instruction->setParameters(['to' => 'actor']);
+        $instruction->setOutcome((new \App\Entity\ActionOutcome())->setApplyTo(\App\Enum\OutcomeTarget::Self));
 
         $passives = new PassiveServiceStub();
         $actor = $this->player('Actor', $passives);

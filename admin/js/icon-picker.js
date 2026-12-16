@@ -1,73 +1,133 @@
-/* Icon picker (IconFieldView) : grille filtrable des icônes RPG-Awesome
- * listées dans window.WB_ICONS, émis par la page. Partagé entre le
- * workbench des actions et les effets — styles dans css/icon-picker.css. */
-(function () {
-    var ICONS = window.WB_ICONS || [];
-    function buildGrid(grid) {
-        if (grid.childElementCount) { return; }
-        var frag = document.createDocumentFragment();
-        ICONS.forEach(function (name) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'wb-icon-opt';
-            b.setAttribute('data-icon', name);
-            b.title = name;
-            b.innerHTML = '<i class="ra ' + name + '"></i>';
-            frag.appendChild(b);
-        });
-        grid.appendChild(frag);
+/* Shared icon picker. Pages provide the classes through window.WB_ICONS. */
+(() => {
+    const icons = window.WB_ICONS || [];
+    const pageSize = 72;
+    const matchesByPopover = new WeakMap();
+
+    function appendIcons(pop) {
+        const grid = pop.querySelector('.wb-icon-grid');
+        const matches = matchesByPopover.get(pop);
+        const first = grid.childElementCount;
+        const fragment = document.createDocumentFragment();
+
+        for (const name of matches.slice(first, first + pageSize)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'wb-icon-opt';
+            button.dataset.icon = name;
+            button.title = name;
+            button.setAttribute('aria-label', name);
+
+            const icon = document.createElement('i');
+            icon.className = 'ra ' + name;
+            icon.setAttribute('aria-hidden', 'true');
+            button.append(icon);
+            fragment.append(button);
+        }
+
+        grid.append(fragment);
+        pop.querySelector('.wb-icon-more').hidden = grid.childElementCount >= matches.length;
     }
+
+    function filterIcons(pop) {
+        const source = pop.querySelector('.wb-icon-source').value;
+        const query = pop.querySelector('input.wb-icon-search').value.toLowerCase().trim().replace(/\s+/g, '-');
+        const matches = icons.filter(name => name.startsWith(source) && name.includes(query));
+
+        matchesByPopover.set(pop, matches);
+        const grid = pop.querySelector('.wb-icon-grid');
+        grid.replaceChildren();
+        grid.scrollTop = 0;
+        pop.querySelector('.wb-icon-empty').hidden = matches.length > 0;
+        appendIcons(pop);
+    }
+
+    function close(field) {
+        field.classList.remove('is-open');
+        field.querySelector('.wb-icon-pop').hidden = true;
+        field.querySelector('.wb-icon-trigger').setAttribute('aria-expanded', 'false');
+    }
+
     function closeAll(except) {
-        document.querySelectorAll('.wb-icon-field.is-open').forEach(function (f) {
-            if (f !== except) { f.classList.remove('is-open'); f.querySelector('.wb-icon-pop').hidden = true; }
-        });
+        for (const field of document.querySelectorAll('.wb-icon-field.is-open')) {
+            if (field !== except) {
+                close(field);
+            }
+        }
     }
-    document.addEventListener('click', function (e) {
-        var trigger = e.target.closest && e.target.closest('.wb-icon-trigger');
-        if (trigger) {
-            var field = trigger.closest('.wb-icon-field');
-            var pop = field.querySelector('.wb-icon-pop');
-            var willOpen = pop.hidden;
-            closeAll(field);
-            if (willOpen) {
-                buildGrid(field.querySelector('.wb-icon-grid'));
+
+    document.addEventListener('click', event => {
+        const field = event.target.closest('[data-icon-picker]');
+        closeAll(field);
+        if (!field) {
+            return;
+        }
+
+        const pop = field.querySelector('.wb-icon-pop');
+        const trigger = field.querySelector('.wb-icon-trigger');
+        if (event.target.closest('.wb-icon-trigger')) {
+            if (pop.hidden) {
                 pop.hidden = false;
                 field.classList.add('is-open');
-                field.querySelector('.wb-icon-search').focus();
+                trigger.setAttribute('aria-expanded', 'true');
+                if (!matchesByPopover.has(pop)) {
+                    filterIcons(pop);
+                }
+                pop.querySelector('input.wb-icon-search').focus();
             } else {
-                pop.hidden = true;
-                field.classList.remove('is-open');
+                close(field);
             }
             return;
         }
-        var opt = e.target.closest && e.target.closest('.wb-icon-opt');
-        if (opt) {
-            var picked = opt.closest('.wb-icon-field');
-            var name = opt.getAttribute('data-icon');
-            picked.querySelector('.wb-icon-input').value = name;
-            picked.querySelector('.wb-icon-preview i').className = 'ra ' + name;
-            picked.querySelector('.wb-icon-label').textContent = name;
-            picked.querySelector('.wb-icon-pop').hidden = true;
-            picked.classList.remove('is-open');
+
+        const option = event.target.closest('.wb-icon-opt');
+        if (option) {
+            const name = option.dataset.icon;
+            field.querySelector('.wb-icon-input').value = name;
+            field.querySelector('.wb-icon-preview i').className = 'ra ' + name;
+            field.querySelector('.wb-icon-label').textContent = name;
+            const swatches = field.querySelector('.wb-icon-colors');
+            if (swatches) {
+                const pixelArt = name.startsWith('shi-') || name.startsWith('rvn-');
+                swatches.hidden = pixelArt;
+                field.querySelector('.wb-icon-original-colors').hidden = !pixelArt;
+            }
+            close(field);
+            trigger.focus();
             return;
         }
-        var swatch = e.target.closest && e.target.closest('.wb-color-swatch');
+
+        if (event.target.closest('.wb-icon-more')) {
+            const grid = pop.querySelector('.wb-icon-grid');
+            const first = grid.childElementCount;
+            appendIcons(pop);
+            grid.children[first]?.focus();
+            return;
+        }
+
+        const swatch = event.target.closest('.wb-color-swatch');
         if (swatch) {
-            var fld = swatch.closest('.wb-icon-field');
-            var inp = swatch.querySelector('input');
-            var prev = fld && fld.querySelector('.wb-icon-preview i');
-            if (prev) { prev.style.color = inp.getAttribute('data-hex') || ''; }
-            return;
-        }
-        if (!e.target.closest || !e.target.closest('.wb-icon-field')) { closeAll(null); }
-    });
-    document.addEventListener('input', function (e) {
-        if (e.target && e.target.classList && e.target.classList.contains('wb-icon-search')) {
-            var q = e.target.value.toLowerCase();
-            e.target.closest('.wb-icon-pop').querySelectorAll('.wb-icon-opt').forEach(function (o) {
-                o.style.display = o.getAttribute('data-icon').indexOf(q) === -1 ? 'none' : '';
-            });
+            field.querySelector('.wb-icon-preview i').style.color = swatch.querySelector('input').dataset.hex || '';
         }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAll(null); } });
+
+    document.addEventListener('input', event => {
+        if (event.target.matches('input.wb-icon-search')) {
+            filterIcons(event.target.closest('.wb-icon-pop'));
+        }
+    });
+
+    document.addEventListener('change', event => {
+        if (event.target.matches('.wb-icon-source')) {
+            filterIcons(event.target.closest('.wb-icon-pop'));
+        }
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            const field = event.target.closest('.wb-icon-field.is-open');
+            closeAll();
+            field?.querySelector('.wb-icon-trigger').focus();
+        }
+    });
 })();

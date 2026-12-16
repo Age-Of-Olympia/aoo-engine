@@ -94,12 +94,7 @@ echo '
     </tr>
     ';
 
-    /* Identité de CELUI QUI LIT, figée avant la boucle : $player y est
-     * réaffecté à l'acteur de chaque ligne (voir $actor plus bas). Sans
-     * cette copie, le test de propriété du détail se comparait à
-     * lui-même — toujours vrai — et exposait les jets de dés de tout le
-     * monde. */
-    $viewerId = (int) $player->id;
+    $showActionDetails = (bool) $player->have_option('showActionDetails');
 
     foreach($logsToDisplay as $e){
         if(
@@ -122,10 +117,9 @@ echo '
 
         $hiddenText = '';
 
-        /* Le détail d'une action (jets de dés, calculs) n'appartient
-         * qu'à son auteur. Les administrateurs gardent la vue complète,
-         * c'est l'objet de leurs onglets dédiés. */
-        if(($e->player_id == $viewerId || $displayAllCondition) && $e->hiddenText != ''){
+        /* Le lecteur choisit dans ses options s'il veut voir les détails
+         * des actions présentes dans son journal. */
+        if($showActionDetails && $e->hiddenText != ''){
 
             /* Style porté par .logs-hidden (main.css pour l'habillage
              * hérité, css/main.css pour le thème papier). */

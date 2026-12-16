@@ -5,6 +5,7 @@ namespace App\Service\Action;
 use App\Factory\OutcomeInstructionFactory;
 use App\Action\Schema\ActionSchemaCatalog;
 use App\Entity\Action;
+use App\Entity\ActionOutcome;
 use App\Factory\EntityManagerFactory;
 use App\Enum\OutcomeTarget;
 use App\Service\OutcomeInstructionService;
@@ -68,19 +69,7 @@ final class ActionSaveService
                 $condition->setBlocking(!empty($conditionBlocking[$condition->getId()]));
             }
 
-            foreach ($action->getOutcomes() as $outcome) {
-                foreach ($this->instructionService->getOutcomeInstructionsByOutcome((int) $outcome->getId()) as $instruction) {
-                    $merged = $this->merger->merge(
-                        $this->catalog->schemaForOutcomeInstruction(OutcomeInstructionFactory::typeOf($instruction)),
-                        $instruction->getParameters() ?? [],
-                        $instructionParams[$instruction->getId()] ?? null,
-                        $instructionRaw[$instruction->getId()] ?? null
-                    );
-                    if ($merged !== null) {
-                        $instruction->setParameters($merged);
-                    }
-                }
-            }
+            $this->mergeInstructionParameters($action->getOutcomes(), $instructionParams, $instructionRaw);
 
             $this->entityManager->flush();
             $this->entityManager->commit();
@@ -91,34 +80,80 @@ final class ActionSaveService
     }
 
     /**
-     * Set each outcome's apply_to value (who it applies to: self, target or
-     * both — see App\Enum\OutcomeTarget). Drives the action's derived targeting
+     * Set each outcome's apply_to value (who receives it: self or target, see
+     * App\Enum\OutcomeTarget). Drives the action's derived targeting
      * scope (see App\Service\Action\ActionTargeting). Outcomes absent from the
      * payload — and unknown posted values — are left untouched; flushes only
      * when something changed.
      *
-     * @param array<int|string, mixed> $outcomeTargets outcomeId => "self"|"target"|"both"
+     * @param array<int|string, mixed> $outcomeTargets outcomeId => "self"|"target"
      */
     public function saveOutcomeTargets(int $actionId, array $outcomeTargets): void
     {
         $action = EntityFinder::orFail($this->entityManager, Action::class, $actionId, 'Action');
 
-        $changed = false;
-        foreach ($action->getOutcomes() as $outcome) {
-            $id = (int) $outcome->getId();
-            if (!array_key_exists($id, $outcomeTargets)) {
-                continue;
+        if ($this->applyOutcomeTargets($action->getOutcomes(), $outcomeTargets)) {
+            $this->entityManager->flush();
+        }
+    }
+
+    /**
+     * Save the outcomes a type owns: their instructions' parameters and who
+     * they reach.
+     *
+     * @param array<int|string, array<string, mixed>>     $instructionParams instructionId => posted typed params
+     * @param array<int|string, array<int|string, mixed>> $instructionRaw    instructionId => posted raw rows
+     * @param array<int|string, mixed>                    $outcomeTargets    outcomeId => "self"|"target"
+     */
+    public function saveTypeOutcomes(string $typeKey, array $instructionParams, array $instructionRaw, array $outcomeTargets): void
+    {
+        $outcomes = $this->entityManager->getRepository(ActionOutcome::class)->findBy(['typeKey' => $typeKey]);
+
+        // Validation throws before the one flush, so nothing is half-saved.
+        $this->mergeInstructionParameters($outcomes, $instructionParams, $instructionRaw);
+        $this->applyOutcomeTargets($outcomes, $outcomeTargets);
+        $this->entityManager->flush();
+    }
+
+    /**
+     * @param iterable<ActionOutcome>                     $outcomes
+     * @param array<int|string, array<string, mixed>>     $typedById
+     * @param array<int|string, array<int|string, mixed>> $rawById
+     */
+    private function mergeInstructionParameters(iterable $outcomes, array $typedById, array $rawById): void
+    {
+        foreach ($outcomes as $outcome) {
+            foreach ($this->instructionService->getOutcomeInstructionsByOutcome((int) $outcome->getId()) as $instruction) {
+                $merged = $this->merger->merge(
+                    $this->catalog->schemaForOutcomeInstruction(OutcomeInstructionFactory::typeOf($instruction)),
+                    $instruction->getParameters() ?? [],
+                    $typedById[$instruction->getId()] ?? null,
+                    $rawById[$instruction->getId()] ?? null
+                );
+                if ($merged !== null) {
+                    $instruction->setParameters($merged);
+                }
             }
-            $applyTo = OutcomeTarget::tryFrom((string) $outcomeTargets[$id]);
+        }
+    }
+
+    /**
+     * @param iterable<ActionOutcome>  $outcomes
+     * @param array<int|string, mixed> $targetsById posted value per outcome id
+     * @return bool whether an outcome changed
+     */
+    private function applyOutcomeTargets(iterable $outcomes, array $targetsById): bool
+    {
+        $changed = false;
+        foreach ($outcomes as $outcome) {
+            $applyTo = OutcomeTarget::tryFrom((string) ($targetsById[(int) $outcome->getId()] ?? ''));
             if ($applyTo !== null && $applyTo !== $outcome->getApplyTo()) {
                 $outcome->setApplyTo($applyTo);
                 $changed = true;
             }
         }
 
-        if ($changed) {
-            $this->entityManager->flush();
-        }
+        return $changed;
     }
 
     /**
@@ -241,8 +276,8 @@ final class ActionSaveService
     }
 
     /**
-     * Set an action's display icon: empty, or an RPG-Awesome glyph class
-     * (ra-crossed-swords) the shipped font draws. A no-op when unchanged, so
+     * Set an action's display icon to a shipped class or an empty string.
+     * A no-op when unchanged, so
      * a stale stored value never blocks saving the rest of the form.
      */
     public function saveIcon(int $actionId, string $icon): void
@@ -253,7 +288,7 @@ final class ActionSaveService
         if ($icon === $action->getIcon()) {
             return;
         }
-        (new RpgAwesomeIcons())->assertKnown($icon);
+        (new IconCatalog())->assertKnown($icon);
 
         $action->setIcon($icon);
         $this->entityManager->flush();

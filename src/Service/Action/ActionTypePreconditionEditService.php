@@ -13,8 +13,7 @@ use InvalidArgumentException;
 /**
  * Add/remove/edit the preconditions configured on an action TYPE — or globally
  * (an empty type key applies to every action, e.g. the "Plan: enfers" rule).
- * Shares its plumbing with the instructions editor via
- * {@see AbstractTypeChildEditService}; adds a per-row blocking flag and allows the
+ * Extends {@see AbstractTypeChildEditService}; adds a per-row blocking flag and allows the
  * global scope.
  *
  * @extends AbstractTypeChildEditService<ActionTypePrecondition>

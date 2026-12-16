@@ -246,7 +246,8 @@ echo '</div>'; /* /#landing-partners */
  * Placé après les partenaires pour ne pas peser dans le premier écran. */
 echo '<div id="landing-legal">'
     . '<a href="https://age-of-olympia.net/wiki/doku.php?id=about:cgu" target="_blank" rel="noopener">'
-    . 'Conditions générales d\'utilisation</a>'
+    . 'Conditions générales d\'utilisation</a> · '
+    . '<a href="/css/icon-credits.html">Crédits des icônes</a>'
     . '</div>';
 
 

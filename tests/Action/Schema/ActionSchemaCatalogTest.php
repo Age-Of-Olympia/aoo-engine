@@ -61,9 +61,7 @@ class ActionSchemaCatalogTest extends TestCase
         $schema = $this->catalog->schemaForOutcomeInstruction('malus');
 
         $this->assertSame(0, $schema->field('rollDivisor')->default);
-        $to = $schema->field('to');
-        $this->assertSame(FieldType::ENUM, $to->type);
-        $this->assertSame(['actor' => 'Acteur', 'target' => 'Cible'], $to->options);
+        $this->assertNull($schema->field('to'), 'the outcome says who receives it');
     }
 
     public function testManaLossOutcomeSchema(): void

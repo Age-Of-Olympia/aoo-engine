@@ -2,70 +2,166 @@
 
 namespace App\View\Action;
 
+use App\Action\Schema\ActionSchemaCatalog;
 use App\Action\Schema\TechnicalLabels;
-use App\Trait\RendersOptionsTrait;
+use App\Entity\ActionOutcome;
+use App\Entity\OutcomeInstruction;
 use App\Enum\OutcomeTarget;
+use App\Enum\OutcomeTrigger;
+use App\Factory\OutcomeInstructionFactory;
+use App\Trait\RendersOptionsTrait;
 
 /**
- * Workbench controls for adding/removing an action's outcomes (« résultats ») and their
- * instructions. Like ConditionEditorView these render INSIDE the Configurer save
- * form, so they are not <form>s: the buttons use formaction (+ formnovalidate)
- * to post to the endpoints while reusing the save form's csrf_token/action_id.
- * The add-instruction select is named per outcome (instruction_type_<id>) so
- * multiple outcomes' selects don't collide when the form is submitted.
+ * The editor of a list of outcomes (« résultats ») and their instructions,
+ * shared by the action workbench and the type-defaults page. It renders INSIDE
+ * the page's save form, so nothing here is a <form>: the add/remove buttons use
+ * formaction (+ formnovalidate) to post to the endpoints while reusing the save
+ * form's csrf_token and owner field. The add-instruction select is named per
+ * outcome (instruction_type_<id>) so they don't collide in that one form.
  */
 final class OutcomeEditorView
 {
     use RendersOptionsTrait;
 
-    public function addOutcomeControls(): string
+    private const ADD_LABELS = [
+        OutcomeTrigger::Success->value => '+ Résultat en cas de succès',
+        OutcomeTrigger::Failure->value => '+ Résultat en cas d\'échec',
+        OutcomeTrigger::Always->value => '+ Résultat dans tous les cas',
+    ];
+
+    private const TRIGGER_BADGES = [
+        OutcomeTrigger::Success->value => 'badge-success',
+        OutcomeTrigger::Failure->value => 'badge-danger',
+        OutcomeTrigger::Always->value => 'badge-info',
+    ];
+
+    private ActionSchemaCatalog $catalog;
+
+    /**
+     * @param string $endpointPrefix start of the add/remove endpoint URLs
+     */
+    private function __construct(
+        private ParameterFieldsView $fields,
+        private string $endpointPrefix,
+    ) {
+        $this->catalog = new ActionSchemaCatalog();
+    }
+
+    public static function forAction(ParameterFieldsView $fields): self
     {
-        return '<div class="wb-add">'
-            . '<button type="submit" class="btn btn-sm btn-default" name="on_success" value="1" formaction="/admin/action-outcome-add.php" formnovalidate>+ Résultat en cas de succès</button>'
-            . '<button type="submit" class="btn btn-sm btn-default" name="on_success" value="0" formaction="/admin/action-outcome-add.php" formnovalidate>+ Résultat en cas d\'échec</button>'
-            . '</div>';
+        return new self($fields, '/admin/action-');
+    }
+
+    public static function forType(ParameterFieldsView $fields): self
+    {
+        return new self($fields, '/admin/action-type-');
     }
 
     /**
-     * The "applies to" picker for an outcome — the actor (sur soi), the target
-     * (sur la cible), or either (sur soi ou la cible). Rendered inside the
-     * Configurer save form (name outcome_apply_to[<id>]) so it saves with
-     * everything else; ActionSaveService persists it and it drives the action's
-     * derived targeting scope.
+     * @param iterable<ActionOutcome> $outcomes
+     * @param array<int, string>      $instructionTypes the instruction types to add
      */
-    public function targetToggle(int $outcomeId, OutcomeTarget $applyTo): string
+    public function render(string $title, iterable $outcomes, array $instructionTypes): string
     {
+        $blocks = '';
+        foreach ($outcomes as $outcome) {
+            $blocks .= $this->block($outcome, $instructionTypes);
+        }
+
+        return '<div class="wb-section-title wb-section-title--row">' . $this->esc($title) . $this->addOutcomeControls() . '</div>'
+            . ($blocks === '' ? '<p class="wb-muted">Aucun résultat.</p>' : '')
+            . '<div class="wb-grid">' . $blocks . '</div>';
+    }
+
+    /**
+     * When the outcome runs, as a badge. Also used by the read-only view.
+     */
+    public static function triggerBadge(OutcomeTrigger $trigger): string
+    {
+        return '<span class="badge ' . self::TRIGGER_BADGES[$trigger->value] . '">' . $trigger->label() . '</span>';
+    }
+
+    private function addOutcomeControls(): string
+    {
+        $buttons = '';
+        foreach (self::ADD_LABELS as $trigger => $label) {
+            $buttons .= '<button type="submit" class="btn btn-sm btn-default" name="runs_on" value="' . $trigger . '"'
+                . ' formaction="' . $this->endpointPrefix . 'outcome-add.php" formnovalidate>' . $label . '</button>';
+        }
+
+        return '<div class="wb-add">' . $buttons . '</div>';
+    }
+
+    /**
+     * @param array<int, string> $instructionTypes
+     */
+    private function block(ActionOutcome $outcome, array $instructionTypes): string
+    {
+        $id = (int) $outcome->getId();
+        $instructions = '';
+        foreach ($outcome->getInstructions() as $instruction) {
+            $instructions .= $this->instruction($instruction);
+        }
+
+        return '<div class="wb-block"><div class="wb-block-head">Résultat ' . self::triggerBadge($outcome->getTrigger())
+            . ' ' . $this->targetToggle($id, $outcome->getApplyTo())
+            . ($outcome->getName() ? ' <code class="wb-chip">' . $this->esc($outcome->getName()) . '</code>' : '')
+            . $this->removeButton('outcome', $id, 'Retirer ce résultat et ses instructions ?') . '</div>'
+            . '<div class="wb-block-body">'
+            . ($instructions === '' ? '<p class="wb-muted">Aucune instruction.</p>' : $instructions)
+            . $this->addInstructionControls($id, $instructionTypes)
+            . '</div></div>';
+    }
+
+    private function instruction(OutcomeInstruction $instruction): string
+    {
+        $id = (int) $instruction->getId();
+        $type = OutcomeInstructionFactory::typeOf($instruction);
+
+        return '<div class="wb-inst-name">' . $this->labelWithCode(TechnicalLabels::instruction($type), $type)
+            . $this->removeButton('instruction', $id, 'Retirer cette instruction ?') . '</div>'
+            . $this->fields->render(
+                $this->catalog->schemaForOutcomeInstruction($type),
+                $instruction->getParameters() ?? [],
+                'inst[' . $id . ']',
+                'inst_raw[' . $id . ']',
+            );
+    }
+
+    /**
+     * The "who receives it" picker of an outcome, saved with the rest of the form.
+     * On an action it also drives the derived targeting scope.
+     */
+    private function targetToggle(int $outcomeId, OutcomeTarget $applyTo): string
+    {
+        $options = '';
+        foreach (OutcomeTarget::cases() as $receiver) {
+            $options .= $this->option($receiver->value, $receiver->label(), $receiver === $applyTo);
+        }
+
         return '<select class="wb-outcome-target" name="outcome_apply_to[' . $outcomeId . ']" title="Sur qui s\'applique ce résultat">'
-            . $this->option(OutcomeTarget::Target->value, 'sur la cible', $applyTo === OutcomeTarget::Target)
-            . $this->option(OutcomeTarget::Self->value, 'sur soi', $applyTo === OutcomeTarget::Self)
-            . $this->option(OutcomeTarget::Both->value, 'sur soi ou la cible', $applyTo === OutcomeTarget::Both)
-            . '</select>';
-    }
-
-    public function removeOutcomeButton(int $outcomeId): string
-    {
-        return '<button type="submit" class="wb-remove-btn" name="outcome_id" value="' . $outcomeId . '"'
-            . ' formaction="/admin/action-outcome-remove.php" formnovalidate'
-            . ' data-confirm="Retirer ce résultat et ses instructions ?" title="Retirer">&times;</button>';
+            . $options . '</select>';
     }
 
     /**
-     * @param array<int, string> $types available instruction types
+     * @param array<int, string> $types
      */
-    public function addInstructionControls(int $outcomeId, array $types): string
+    private function addInstructionControls(int $outcomeId, array $types): string
     {
         return '<div class="wb-add">'
             . '<select class="form-control" name="instruction_type_' . $outcomeId . '">' . $this->labeledOptions($types, TechnicalLabels::instruction(...)) . '</select>'
             . '<button type="submit" class="btn btn-sm btn-default" name="outcome_id" value="' . $outcomeId . '"'
-            . ' formaction="/admin/action-instruction-add.php" formnovalidate>+ Instruction</button>'
+            . ' formaction="' . $this->endpointPrefix . 'instruction-add.php" formnovalidate>+ Instruction</button>'
             . '</div>';
     }
 
-    public function removeInstructionButton(int $instructionId): string
+    /**
+     * @param 'outcome'|'instruction' $what
+     */
+    private function removeButton(string $what, int $id, string $confirm): string
     {
-        return '<button type="submit" class="wb-remove-btn" name="instruction_id" value="' . $instructionId . '"'
-            . ' formaction="/admin/action-instruction-remove.php" formnovalidate'
-            . ' data-confirm="Retirer cette instruction ?" title="Retirer">&times;</button>';
+        return '<button type="submit" class="wb-remove-btn" name="' . $what . '_id" value="' . $id . '"'
+            . ' formaction="' . $this->endpointPrefix . $what . '-remove.php" formnovalidate'
+            . ' data-confirm="' . $this->esc($confirm) . '" title="Retirer">&times;</button>';
     }
-
 }

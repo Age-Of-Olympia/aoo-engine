@@ -9,6 +9,7 @@ use App\Enum\FieldType;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
+use App\Service\EffectService;
 
 class ForbidIfHasEffectCondition extends BaseCondition implements HasParameterSchemaInterface
 {
@@ -22,42 +23,36 @@ class ForbidIfHasEffectCondition extends BaseCondition implements HasParameterSc
         );
     }
 
-    private array $errorMessage = array();
-
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
-        $result = new ConditionResult(true, array(), array());
-        $params = $condition->getParameters(); // e.g. { "effectName": "adrenaline" }
-        $actorEffectName = $params['actorEffect'] ?? '';
-        $actorEffectsArrayName = $params['actorEffects'] ?? array();
-        $targetEffectName = $params['targetEffect'] ?? '';
-        $targetEffectsArrayName = $params['targetEffects'] ?? array();
+        $params = $condition->getParameters() ?? []; // e.g. { "actorEffect": "adrenaline" }
 
-        $this->checkEffect($actor, $actorEffectName);
-        $this->checkEffect($target, $targetEffectName);
-
-        if (sizeof($actorEffectsArrayName) > 0) {
-            foreach ($actorEffectsArrayName as $k => $v ) {
-                $this->checkEffect($actor, $v);
-            }
+        $messages = $this->refusals($actor, 'Vous êtes', $params['actorEffect'] ?? '', $params['actorEffects'] ?? []);
+        if ($target !== null) {
+            array_push($messages, ...$this->refusals($target, $target->get_data()->name . ' est', $params['targetEffect'] ?? '', $params['targetEffects'] ?? []));
         }
 
-        if (sizeof($targetEffectsArrayName) > 0) {
-            foreach ($targetEffectsArrayName as $k => $v ) {
-                $this->checkEffect($target, $v);
-            }
-        }
-
-        if (sizeof($this->errorMessage) > 0) {
-            $result = new ConditionResult(false, array(), $this->errorMessage);
-        }
-        return $result;
+        return new ConditionResult($messages === [], array(), $messages);
     }
 
-    private function checkEffect(ActorInterface $player, string $effectName)
+    /**
+     * One line per forbidden effect the bearer carries.
+     *
+     * @param string       $bearerIs "Vous êtes", "Dorna est"
+     * @param list<string> $others
+     * @return list<string>
+     */
+    private function refusals(ActorInterface $bearer, string $bearerIs, string $effectName, array $others): array
     {
-        if ($player && $player->have_effect($effectName)) {
-            $this->errorMessage[sizeof($this->errorMessage)] = 'Un effet empêche l\'action : ' .$effectName. ' <span class="ra '. (new \App\Service\EffectService())->getIcon($effectName) .'"></span>' ;
+        $effects = new EffectService();
+        $messages = [];
+        foreach (array_filter([$effectName, ...$others]) as $name) {
+            if ($bearer->have_effect($name)) {
+                $messages[] = $bearerIs . ' sous l\'effet ' . htmlspecialchars($effects->getLabel($name), ENT_QUOTES, 'UTF-8')
+                    . ' <span class="ra ' . $effects->getIcon($name) . '"></span>';
+            }
         }
+
+        return $messages;
     }
 }

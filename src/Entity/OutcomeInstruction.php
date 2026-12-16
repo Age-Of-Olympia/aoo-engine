@@ -57,9 +57,9 @@ abstract class OutcomeInstruction implements OutcomeInstructionInterface
 
     /**
      * Who an instruction acts on, from its outcome's toggle: « sur soi »
-     * is the actor; « sur la cible » and « les deux » are whoever the
-     * action was aimed at (the actor, for a self-aimed action). No
-     * outcome (a bare instruction) means the target.
+     * is the actor; « sur la cible » is whoever the action was aimed at
+     * (the actor, for a self-aimed action). No outcome (a bare
+     * instruction) means the target.
      */
     public function receiver(Player $actor, Player $target): Player
     {
@@ -89,13 +89,4 @@ abstract class OutcomeInstruction implements OutcomeInstructionInterface
     }
 
     abstract public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult;
-
-    protected function resolveSubject(string $to, Player $actor, Player $target): ?Player
-    {
-        return match ($to) {
-            'actor' => $actor,
-            'target' => $target,
-            default => null,
-        };
-    }
 }

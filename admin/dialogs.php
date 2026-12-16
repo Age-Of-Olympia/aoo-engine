@@ -21,7 +21,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 use App\Service\CsrfProtectionService;
 use App\Service\DialogService;
 use App\View\Action\IconFieldView;
-use App\Service\Action\RpgAwesomeIcons;
+use App\Service\Action\IconCatalog;
 
 /** What a dialogue opens from, by its stored type. */
 const DIALOG_TYPE_LABELS = ['pnj' => 'PNJ', 'building' => 'Bâtiment'];
@@ -275,7 +275,7 @@ if ($title !== 'Dialogues') {
     /* Catalogue d'icônes du sélecteur (IconFieldView) — même mécanisme que
      * le workbench des actions et l'admin des effets ; le formulaire seul en a besoin. */
     $content .= '<script>window.WB_ICONS = '
-        . json_encode((new RpgAwesomeIcons())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
+        . json_encode((new IconCatalog())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
 }
 
 echo admin_layout($title, $content, $options);

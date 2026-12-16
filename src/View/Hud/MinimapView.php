@@ -2,6 +2,7 @@
 
 namespace App\View\Hud;
 
+use App\Service\AltarControlService;
 use App\Service\ViewService;
 use Classes\Db;
 use Classes\Player;
@@ -42,6 +43,10 @@ final class MinimapView
             }
 
             $planId = $coords->plan;
+
+            $divineMessage = (new AltarControlService())->planControlMessage($planId, $player);
+            echo '<div class="hud-minimap-divine-status">'
+                . htmlspecialchars($divineMessage, ENT_QUOTES, 'UTF-8') . '</div>';
 
             $viewService = new ViewService(new Db(), $coords->x, $coords->y, $coords->z, $player->id, $planId, $player->traitBonus('vue'));
 

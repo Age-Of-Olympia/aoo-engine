@@ -16,6 +16,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
 use App\Entity\Effect;
 use App\Service\AdminMenuAccessService;
+use App\Service\Action\IconCatalog;
 use App\Service\EffectService;
 
 (new AdminMenuAccessService())->enforce('effects.edit');
@@ -50,8 +51,8 @@ $validate = static function () use ($service): ?string {
     if (trim((string) ($_POST['label'] ?? '')) === '') {
         return 'Le nom affiché est requis.';
     }
-    if (!preg_match('/^ra-[a-z0-9-]+$/', (string) ($_POST['icon'] ?? ''))) {
-        return 'Icône invalide (classe RPG-Awesome attendue, ex : ra-small-fire).';
+    if (!(new IconCatalog())->contains((string) ($_POST['icon'] ?? ''))) {
+        return 'Icône inconnue du catalogue.';
     }
     foreach (array_keys((array) ($_POST['carac_mods'] ?? [])) as $carac) {
         if (!isset(CARACS[$carac])) {

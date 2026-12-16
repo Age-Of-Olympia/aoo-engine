@@ -774,5 +774,6 @@ echo admin_layout(e($player->data->name) . ' <span class="text-muted">(#' . (int
     'back' => $isNpc ? ['/admin/pnjs.php', 'PNJ'] : ['/admin/players.php', 'Personnages'],
     'actions' => ($isNpc ? embodyButton($id, $csrf->generateToken(), 'btn btn-primary') : '')
         . '<a class="btn btn-outline-secondary" href="/admin/player-skills.php?id=' . (int) $id . '">Compétences</a>',
+    'styles' => ['/css/rpg-awesome.min.css'],
     'scripts' => ['/admin/js/scroll-keeper.js'],
 ]);

@@ -94,11 +94,12 @@ final class FeedRenderer
          * data-own : nos propres actions ne comptent pas comme non
          * lues — seul ce que les autres nous font mérite le badge. */
         $isOwn = ((int) $e->player_id === (int) $viewer->id);
+        $showActionDetails = (bool) $viewer->have_option('showActionDetails');
         $own = $isOwn ? ' data-own="1"' : '';
 
-        return '<div class="hud-feed-item' . self::outcomeClass((string) $e->hiddenText) . '" data-time="' . (int) $e->time . '"' . $own . '>'
+        return '<div class="hud-feed-item' . self::outcomeClass($showActionDetails ? (string) $e->hiddenText : '') . '" data-time="' . (int) $e->time . '"' . $own . '>'
             . '<span class="log-' . $e->type . '">' . $e->text . '</span>'
-            . self::renderDetail($isOwn, (string) $e->hiddenText)
+            . self::renderDetail($showActionDetails, (string) $e->hiddenText)
             . '<div class="hud-feed-meta">'
             . self::authorName($playerService, (int) $e->player_id)
             . ' · ' . self::humanDate((int) $e->time)
@@ -142,13 +143,12 @@ final class FeedRenderer
      * « perfectible ». Le détail revient donc là où il est lu, replié
      * par défaut pour ne pas rendre le flux bavard.
      *
-     * Réservé à son auteur : hiddenText est renvoyé par Log::get pour
-     * TOUTES les lignes visibles, y compris celles des autres, et les
-     * jets de dés d'autrui ne nous regardent pas.
+     * Affiché selon la préférence du lecteur : les témoins qui l'activent
+     * peuvent consulter les détails des évènements visibles dans leur journal.
      */
-    private static function renderDetail(bool $isOwn, string $hiddenText): string
+    private static function renderDetail(bool $showDetails, string $hiddenText): string
     {
-        if (!$isOwn || $hiddenText === '') {
+        if (!$showDetails || $hiddenText === '') {
             return '';
         }
 

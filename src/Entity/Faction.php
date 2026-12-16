@@ -30,7 +30,7 @@ class Faction
     #[ORM\Column(type: "text", nullable: true)]
     private ?string $text = null;
 
-    /** RPG-Awesome icon css class ('ra-moon-sun'…). */
+    /** Catalogue icon css class ('ra-moon-sun'…). */
     #[ORM\Column(type: "string", length: 50, options: ["default" => ""])]
     private string $raFont = '';
 

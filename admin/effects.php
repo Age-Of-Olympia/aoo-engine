@@ -23,7 +23,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/layout.php');
 require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
 use App\Entity\Effect;
-use App\Service\Action\RpgAwesomeIcons;
+use App\Service\Action\IconCatalog;
 use App\Service\CsrfProtectionService;
 use App\Service\EffectService;
 use App\View\Action\IconFieldView;
@@ -211,7 +211,7 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
                 'icon', null, 'icon_color', false
             ),
             'form-group col-md-3',
-            'Classe RPG-Awesome, affichée sur les fiches et le HUD.')
+            'Icône affichée sur les fiches et le HUD.')
         . formField('Flags',
             '<div>'
             . formCheckbox('hidden', $isEdit && $effect->isHidden(), 'Caché',
@@ -394,7 +394,7 @@ if (isset($title)) {
     /* Catalogue d'icônes du sélecteur (IconFieldView) — même mécanisme que
      * le workbench des actions ; le formulaire seul en a besoin. */
     $content .= '<script>window.WB_ICONS = '
-        . json_encode((new RpgAwesomeIcons())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
+        . json_encode((new IconCatalog())->all(), JSON_UNESCAPED_SLASHES) . ';</script>';
 } else {
     $title = 'Effets';
     $options['actions'] = '<a class="btn btn-outline-secondary" href="/admin/action-export.php?type=effect"'

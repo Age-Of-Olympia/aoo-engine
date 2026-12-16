@@ -4,82 +4,58 @@ namespace App\View\Action;
 
 use App\Action\Schema\TechnicalLabels;
 use App\Trait\EscapesHtmlTrait;
-use App\Action\Schema\ActionSchemaCatalog;
-use App\Entity\ActionTypeInstruction;
+use App\Entity\ActionOutcome;
 
 /**
- * The "type defaults" editor body: a type picker plus the editable instructions
- * configured on the selected action type (the data-driven home of what used to
- * be code automatics, e.g. an attack's adrenaline). The instructions form is the
- * shared {@see TypeChildFormView} (same as the preconditions editor); this wraps
- * it in the type rail + tabs layout and slots in the injected XP/Journal tabs.
+ * The "type defaults" editor body: a type picker plus the outcomes the selected
+ * action type owns (e.g. an attack's adrenaline), edited with the workbench's
+ * {@see OutcomeEditorView}; this wraps it in the type rail + tabs layout and
+ * slots in the injected Préconditions/XP/Journal tabs.
  */
 final class TypeDefaultsView
 {
     use EscapesHtmlTrait;
 
-    private ActionSchemaCatalog $catalog;
-    private TypeChildFormView $form;
+    private ParameterFieldsView $fields;
     private WorkbenchListHeaderView $listHeader;
 
     public function __construct(
-        ?ActionSchemaCatalog $catalog = null,
-        ?TypeChildFormView $form = null,
+        ?ParameterFieldsView $fields = null,
         ?WorkbenchListHeaderView $listHeader = null,
     ) {
-        $this->catalog = $catalog ?? new ActionSchemaCatalog();
-        $this->form = $form ?? new TypeChildFormView();
+        $this->fields = $fields ?? new ParameterFieldsView();
         $this->listHeader = $listHeader ?? new WorkbenchListHeaderView();
     }
 
     /**
      * @param string                            $treeRail         pre-rendered ActionTypeTreeView rail
-     * @param array<int, ActionTypeInstruction> $instructions
+     * @param array<int, ActionOutcome>         $outcomes         the outcomes the type owns
      * @param array<int, string>                $instructionTypes available instruction types
-     * @param array<int, array{label: string, html: string}> $extraTabs additional tabs (XP, Journal, Préconditions) shown beside Instructions
+     * @param array<int, array{label: string, html: string}> $extraTabs additional tabs (XP, Journal, Préconditions) shown beside the outcomes
      */
     public function render(
         string $selectedType,
         string $treeRail,
-        array $instructions,
+        array $outcomes,
         array $instructionTypes,
         string $csrfTokenField,
         array $extraTabs = [],
     ): string {
-        $rows = [];
-        foreach ($instructions as $instruction) {
-            $id = (int) $instruction->getId();
-            $rows[] = [
-                'id' => $id,
-                'childType' => $instruction->getInstructionType(),
-                'schema' => $this->catalog->schemaForOutcomeInstruction($instruction->getInstructionType()),
-                'params' => $instruction->getParameters() ?? [],
-                'typedPrefix' => 'type_inst[' . $id . ']',
-                'rawPrefix' => 'type_inst_raw[' . $id . ']',
-                'headExtra' => '',
-            ];
-        }
+        $form = '<form method="post" action="/admin/action-type-save.php" class="wb-form">'
+            . $csrfTokenField
+            . '<input type="hidden" name="type_key" value="' . $this->esc($selectedType) . '">'
+            . OutcomeEditorView::forType($this->fields)->render(
+                'Résultats du type « ' . TechnicalLabels::actionType($selectedType) . ' »',
+                $outcomes,
+                $instructionTypes,
+            )
+            . $this->fields->traitDatalist()
+            . '<div class="wb-form-actions"><button type="submit" class="btn btn-primary">Enregistrer</button></div>'
+            . '</form>';
 
-        $form = $this->form->render(
-            saveAction: '/admin/action-type-save.php',
-            addAction: '/admin/action-type-instruction-add.php',
-            removeAction: '/admin/action-type-instruction-remove.php',
-            csrfTokenField: $csrfTokenField,
-            sectionTitle: 'Instructions du type « ' . TechnicalLabels::actionType($selectedType) . ' »',
-            childSelectName: 'instruction_type',
-            childOptions: $instructionTypes,
-            addLabel: '+ Instruction',
-            removeIdName: 'instruction_id',
-            removeConfirm: 'Retirer cette instruction du type ?',
-            rows: $rows,
-            emptyLabel: 'Aucune instruction pour ce type.',
-            hidden: ['type_key' => $selectedType],
-            labelOf: TechnicalLabels::instruction(...),
-        );
-
-        // Instructions + the injected XP/Journal/Préconditions sections become tabs
+        // Outcomes + the injected XP/Journal/Préconditions sections become tabs
         // so the wide column shows one config area at a time.
-        $tabs = array_merge([['label' => 'Instructions', 'html' => $form]], array_values($extraTabs));
+        $tabs = array_merge([['label' => 'Résultats', 'html' => $form]], array_values($extraTabs));
 
         // The export lives at the top of the left column (a wb-list-header, same
         // component the action/passive workbenches use) instead of floating above

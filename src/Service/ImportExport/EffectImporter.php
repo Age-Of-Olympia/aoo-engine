@@ -4,6 +4,7 @@ namespace App\Service\ImportExport;
 
 use App\Entity\Effect;
 use App\Factory\EntityManagerFactory;
+use App\Service\Action\IconCatalog;
 use App\Service\EffectService;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -14,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * sont écrasés par le bundle.
  *
  * Mêmes règles de validation que le formulaire (effects-save.php) : code en
- * minuscules, icône RPG-Awesome, caracs connues, chance de casse 0-100. Une
+ * minuscules, icône du catalogue, caracs connues, chance de casse 0-100. Une
  * annulation vers un effet absent du catalogue ET du bundle est importée mais
  * signalée (le lot peut créer la cible plus loin dans le même import).
  */
@@ -135,8 +136,8 @@ final class EffectImporter extends AbstractObjectImporter
             return null;
         }
 
-        if (!preg_match('/^ra-[a-z0-9-]+$/', (string) ($object['icon'] ?? ''))) {
-            $report->reject($name, 'Icône invalide (classe RPG-Awesome attendue, ex : ra-small-fire).');
+        if (!(new IconCatalog())->contains((string) ($object['icon'] ?? ''))) {
+            $report->reject($name, 'Icône inconnue du catalogue.');
             return null;
         }
 

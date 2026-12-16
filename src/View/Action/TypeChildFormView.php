@@ -3,13 +3,11 @@
 namespace App\View\Action;
 
 use App\Trait\RendersOptionsTrait;
-use App\Action\Schema\Form\ParameterFieldRenderer;
-use App\Action\Schema\Form\RawParamsEditor;
 use App\Action\Schema\ParameterSchema;
 
 /**
- * Renders one "type-scoped child config" form — the shared shape behind the
- * instructions editor and the preconditions editor: a section title with an
+ * Renders one "type-scoped child config" form, the shape of the preconditions
+ * editor: a section title with an
  * add-control, one block per row (typed schema fields + raw editor, plus an
  * optional per-row extra such as a blocking toggle), and a save button. Add /
  * remove reuse the save form's csrf_token + hidden fields via formaction.
@@ -18,13 +16,11 @@ final class TypeChildFormView
 {
     use RendersOptionsTrait;
 
-    private ParameterFieldRenderer $renderer;
-    private RawParamsEditor $rawEditor;
+    private ParameterFieldsView $fields;
 
-    public function __construct(?ParameterFieldRenderer $renderer = null, ?RawParamsEditor $rawEditor = null)
+    public function __construct(?ParameterFieldsView $fields = null)
     {
-        $this->renderer = $renderer ?? new ParameterFieldRenderer();
-        $this->rawEditor = $rawEditor ?? new RawParamsEditor();
+        $this->fields = $fields ?? new ParameterFieldsView();
     }
 
     /**
@@ -56,7 +52,7 @@ final class TypeChildFormView
                 . $row['headExtra']
                 . $this->removeButton($removeAction, $removeIdName, $row['id'], $removeConfirm)
                 . '</div><div class="wb-block-body">'
-                . $this->renderParams($row['schema'], $row['params'], $row['typedPrefix'], $row['rawPrefix'])
+                . $this->fields->render($row['schema'], $row['params'], $row['typedPrefix'], $row['rawPrefix'])
                 . '</div></div>';
         }
 
@@ -76,7 +72,7 @@ final class TypeChildFormView
             . '</div>'
             . ($rows === [] ? '<p class="wb-muted">' . $this->esc($emptyLabel) . '</p>' : '')
             . '<div class="wb-grid">' . $blocks . '</div>'
-            . $this->renderer->traitDatalist()
+            . $this->fields->traitDatalist()
             . '<div class="wb-form-actions"><button type="submit" class="btn btn-primary">Enregistrer</button></div>'
             . '</form>';
     }
@@ -87,21 +83,4 @@ final class TypeChildFormView
             . ' formaction="' . $this->esc($removeAction) . '" formnovalidate'
             . ' data-confirm="' . $this->esc($confirm) . '" title="Retirer">&times;</button>';
     }
-
-    /**
-     * @param array<string, mixed> $params
-     */
-    private function renderParams(ParameterSchema $schema, array $params, string $typedPrefix, string $rawPrefix): string
-    {
-        $out = '';
-        $reserved = [];
-        foreach ($schema->fields() as $field) {
-            $reserved[] = $field->key;
-            $out .= $this->renderer->render($field, $typedPrefix . '[' . $field->key . ']', $params[$field->key] ?? null);
-        }
-        $out .= $this->rawEditor->render($rawPrefix, $params, $reserved, $schema->isEmpty());
-
-        return $out;
-    }
-
 }
