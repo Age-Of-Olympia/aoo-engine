@@ -30,7 +30,7 @@ class BousculadeStabilityTest extends LegacyPlayerFixtureTestCase
             return;
         }
         $this->link->executeStatement(
-            "INSERT INTO action_outcomes (name, on_success, action_id, apply_to) VALUES ('test_bousculade', 1, ?, 'target')",
+            "INSERT INTO action_outcomes (name, action_id, apply_to) VALUES ('test_bousculade', ?, 'target')",
             [$actionId]
         );
         $this->sownOutcomeId = (int) $this->link->lastInsertId();

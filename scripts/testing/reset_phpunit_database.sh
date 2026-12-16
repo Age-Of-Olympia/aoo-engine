@@ -63,7 +63,7 @@ for table in \
     plans plan_z_levels weathers \
     items craft_recipes craft_recipes_ingredients craft_recipes_results \
     actions action_conditions action_outcomes outcome_instructions \
-    action_type_logs action_type_xp action_type_instructions action_type_preconditions \
+    action_type_logs action_type_xp action_type_preconditions \
     action_condition_preconditions action_passives \
     effects effect_controls \
     factions faction_roles dialogs \

@@ -84,7 +84,6 @@ INSERT IGNORE INTO race_actions SELECT * FROM $SOURCE_DB.race_actions;
 -- Element::put, which exits the request when the effect is unknown
 INSERT IGNORE INTO effects SELECT * FROM $SOURCE_DB.effects;
 INSERT IGNORE INTO effect_controls SELECT * FROM $SOURCE_DB.effect_controls;
-INSERT IGNORE INTO effect_corruption_materials SELECT * FROM $SOURCE_DB.effect_corruption_materials;
 
 -- Copy tutorial configuration
 INSERT IGNORE INTO tutorial_steps SELECT * FROM $SOURCE_DB.tutorial_steps;
