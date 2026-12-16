@@ -50,6 +50,10 @@ class ConsoleAccessKeyTest extends TestCase
         $this->assertSame('players.npcs', $player->accessKey(['create', 'Ocyrhoée', 'elfe']));
         $this->assertSame('console.player', $player->accessKey(['create', 'Orcrist', 'olympien,pj']));
         $this->assertSame('players.rank-removal', $player->accessKey(['removeupgrade', 'Orcrist', 'A']));
-        $this->assertSame('players.sheet', $player->accessKey(['addupgrade', 'Orcrist', 'A']));
+        $this->assertSame('players.progression', $player->accessKey(['addupgrade', 'Orcrist', 'A']));
+        $this->assertSame('players.progression', $player->accessKey(['addxp', 'Orcrist', '10']));
+        $this->assertSame('players.progression', $player->accessKey(['edit', 'Orcrist', 'race', 'nain']));
+        $this->assertSame('players.sheet', $player->accessKey(['edit', 'Orcrist', 'name', 'Orc']));
+        $this->assertSame('players.sheet', $player->accessKey(['additem', 'Orcrist', 'x']));
     }
 }

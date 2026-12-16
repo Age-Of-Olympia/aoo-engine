@@ -48,6 +48,7 @@ $player->get_caracs();
 $coords = $player->getCoords() ?? (object) ['x' => '', 'y' => '', 'z' => '', 'plan' => ''];
 
 $backTo = 'player-edit.php?id=' . $id;
+$canTeleport = $access->viewerAllows($access->forCharacter('players.teleport', $id));
 
 /** Vitalités éditables : libellé + carac de référence. */
 const PLAYER_EDIT_VITALS = [
@@ -87,10 +88,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['player_save'])) {
         $z = (int) ($_POST['z'] ?? 0);
         $plan = trim((string) ($_POST['plan'] ?? ''));
 
-        $moved = $x !== (int) $coords->x
+        // The position fields are disabled without the right: they would post zeros.
+        $moved = $canTeleport && (
+            $x !== (int) $coords->x
             || $y !== (int) $coords->y
             || $z !== (int) $coords->z
-            || $plan !== (string) $coords->plan;
+            || $plan !== (string) $coords->plan
+        );
 
         if ($moved) {
             $known = $db->exe('SELECT 1 FROM coords WHERE plan = ? LIMIT 1', $plan);
@@ -274,6 +278,7 @@ $piOffset = static function () use ($db, $player, $id): int {
     return min((int) $player->data->xp, SEASON_XP) - (int) $player->data->pi - $paid;
 };
 
+$canProgress = $access->viewerAllows($access->forCharacter('players.progression', $id));
 $canRemoveRank = $access->viewerAllows($access->forCharacter('players.rank-removal', $id));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
@@ -281,6 +286,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
         || isset($_POST['upgrade_add']) || isset($_POST['upgrade_remove']))) {
     try {
         $csrf->validateTokenOrFail($_POST['csrf_token'] ?? null);
+        if (!$canProgress) {
+            throw new RuntimeException('Votre niveau d\'accès ne permet pas de modifier la progression de ce personnage.');
+        }
 
         if (isset($_POST['xp_add'])) {
             $delta = (int) ($_POST['xp_delta'] ?? 0);
@@ -369,7 +377,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
 /* Animation shortcuts (the « Animation » card): what the console did,
  * from the sheet. Each form posts its own marker field. */
 $animationForms = [
-    'tp_near' => function () use ($player, $id): string {
+    'tp_near' => function () use ($player, $id, $canTeleport): string {
+        if (!$canTeleport) {
+            throw new \InvalidArgumentException('Votre niveau d\'accès ne permet pas de téléporter ce personnage.');
+        }
         $matches = (new PlayerLookupService())->resolve((string) ($_POST['near'] ?? ''), ['real', 'npc']);
         if (count($matches) !== 1) {
             throw new \InvalidArgumentException(count($matches) === 0
@@ -460,11 +471,12 @@ $identity = formCard('Identité', ''
     . ' · ' . techLabel(character_race_choices()[(string) $player->data->race] ?? (string) $player->data->race, (string) $player->data->race)
     . ' · ' . (($player->data->player_type ?? 'real') === 'npc' ? 'PNJ' : 'Joueur') . '</p>');
 
+$lockPosition = $canTeleport ? '' : ' disabled';
 $position = formCard('Position', '<div class="d-flex flex-wrap gap-2">'
-    . formField('X', formInput('x', (string) $coords->x, 'type="number"'))
-    . formField('Y', formInput('y', (string) $coords->y, 'type="number"'))
-    . formField('Z', formInput('z', (string) $coords->z, 'type="number"'))
-    . formField('Plan', formSelect('plan', plan_choices(), (string) $coords->plan))
+    . formField('X', formInput('x', (string) $coords->x, 'type="number"' . $lockPosition))
+    . formField('Y', formInput('y', (string) $coords->y, 'type="number"' . $lockPosition))
+    . formField('Z', formInput('z', (string) $coords->z, 'type="number"' . $lockPosition))
+    . formField('Plan', formSelect('plan', plan_choices(), (string) $coords->plan, null, trim($lockPosition)))
     . '</div>'
     . '<p class="text-muted mb-0">Téléportation directe : aucune règle de déplacement appliquée.</p>');
 
@@ -517,7 +529,7 @@ foreach (CARACS as $k => $short) {
         . '<td>' . $owned . '</td>'
         . '<td>' . ($paid > 0 ? $paid . ' PI' : '—') . '</td>'
         . '<td>' . $next . ' PI</td>'
-        . '<td><form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex gap-1">'
+        . '<td>' . (!$canProgress ? '' : '<form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex gap-1">'
         . $csrf->renderTokenField()
         . '<input type="hidden" name="id" value="' . (int) $id . '">'
         . '<input type="hidden" name="carac" value="' . e($k) . '">'
@@ -528,7 +540,7 @@ foreach (CARACS as $k => $short) {
                 . ' title="Retirer le rang le plus cher, coût remboursé en PI"'
                 . ' data-confirm="' . e('Retirer un rang de ' . $short . ' ?') . '">−1</button>'
             : '')
-        . '</form></td>'
+        . '</form>') . '</td>'
         . '</tr>';
 }
 
@@ -550,6 +562,8 @@ if ($isPnj) {
 } elseif ($offset === 0) {
     $coherence = '<p class="mb-2"><span class="badge badge-success">XP et PI en phase</span>'
         . ' <small class="text-muted">min(XP, plafond de saison) = PI disponibles + coût des rangs achetés</small></p>';
+} elseif (!$canProgress) {
+    $coherence = '<p class="mb-2"><span class="badge badge-warning">Écart de ' . sprintf('%+d', $offset) . ' PI</span></p>';
 } else {
     $coherence = '<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between mb-2 gap-2">'
         . '<span>Écart de <strong>' . sprintf('%+d', $offset) . ' PI</strong> — attendu :'
@@ -569,13 +583,13 @@ $progression = formCard('Progression (XP / PI)', ''
     . ' · PI disponibles <strong>' . (int) $player->data->pi . '</strong>'
     . ' · Points bonus <strong>' . (int) $player->data->bonus_points . '</strong></p>'
     . $coherence
-    . '<form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex flex-wrap align-items-end gap-2">'
+    . (!$canProgress ? '' : '<form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex flex-wrap align-items-end gap-2">'
     . $csrf->renderTokenField()
     . '<input type="hidden" name="id" value="' . (int) $id . '">'
     . formField('Écart d\'XP (±)', formInput('xp_delta', '', 'type="number" placeholder="+500" required style="max-width:8rem"'))
     . '<button type="submit" name="xp_add" value="1" class="btn btn-outline-primary mb-3">Appliquer</button>'
-    . '</form>'
-    . ($isPnj
+    . '</form>')
+    . ($isPnj && $canProgress
         ? '<form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex flex-wrap align-items-end gap-2">'
             . $csrf->renderTokenField()
             . '<input type="hidden" name="id" value="' . (int) $id . '">'
@@ -718,11 +732,11 @@ $animationForm = static fn (string $inner): string => '<form method="post" actio
     . $csrfField . '<input type="hidden" name="id" value="' . (int) $id . '">' . $inner . '</form>';
 
 $animation = formCard('Animation', ''
-    . $animationForm(formField('Téléporter à côté de', '<div class="input-group">'
+    . (!$canTeleport ? '' : $animationForm(formField('Téléporter à côté de', '<div class="input-group">'
         . formInput('near', '', 'placeholder="Nom ou matricule" required')
         . '<div class="input-group-append"><button type="submit" name="tp_near" value="1" class="btn btn-outline-primary">Téléporter</button></div></div>',
         'form-group mb-0', 'Sur la case libre la plus proche de ce personnage.'))
-    . '<hr>'
+        . '<hr>')
     . $animationForm(formField('Écrire une missive', formInput('missive_title', '', 'placeholder="Titre" required'))
         . formTextarea('missive_text', '', 4, 'placeholder="Message" required')
         . '<div class="d-flex align-items-center gap-2 mt-2"><button type="submit" name="missive_send" value="1" class="btn btn-outline-primary">Envoyer</button>'

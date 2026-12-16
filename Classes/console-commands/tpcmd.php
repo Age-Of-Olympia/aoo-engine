@@ -20,7 +20,7 @@ EOT);
 
     public function accessKey(array $argumentValues): ?string
     {
-        return $this->rightOnCharacter('players.sheet', $argumentValues[0] ?? null);
+        return $this->rightOnCharacter('players.teleport', $argumentValues[0] ?? null);
     }
 
     public function execute(array $argumentValues) : string

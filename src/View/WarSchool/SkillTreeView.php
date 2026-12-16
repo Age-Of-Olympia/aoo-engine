@@ -11,6 +11,7 @@ use App\Service\WarSchool\SkillPrerequisiteService;
 use App\Service\WarSchool\SpellPriceService;
 use App\Trait\EscapesHtmlTrait;
 use App\View\Action\ActionCostView;
+use App\View\Action\RulesTextView;
 use Classes\Player;
 use Classes\Str;
 
@@ -46,6 +47,7 @@ final class SkillTreeView
     public function __construct(
         private readonly ActionService $actions = new ActionService(),
         private readonly ActionPassiveService $passives = new ActionPassiveService(),
+        private readonly RulesTextView $rulesText = new RulesTextView(),
     ) {
     }
 
@@ -118,7 +120,13 @@ final class SkillTreeView
             . '.ws-content .ws-state{font-size:.8em;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:9px}'
             . '.ws-content .ws-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.85em}'
             . '.ws-content .ws-kind{text-transform:uppercase;letter-spacing:.05em;font-size:.8em}'
-            . '.ws-content .ws-effect{font-size:.9em}'
+            . '.ws-content .ws-effect{font-size:.9em;position:relative}'
+            /* the bubble takes the text's width, not the word's: the tree scrolls and would cut it */
+            . '.ws-content .ws-effect [tooltip]{position:static;text-decoration-color:currentColor}'
+            . '.ws-content .ws-effect [tooltip]::after{max-width:100%;box-sizing:border-box}'
+            . '.ws-content .ws-effect [tooltip]::before{content:none}'
+            /* a faded card would fade its bubble */
+            . '.ws-content .ws-card:has([tooltip]:hover){opacity:1;filter:none}'
             . '.ws-content .ws-needs{font-size:.85em}'
             . '.ws-content .ws-cost{display:flex;flex-direction:column;gap:3px;margin-top:4px;font-size:.85em}'
             . '.ws-content .ws-cost-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}'
@@ -298,7 +306,7 @@ final class SkillTreeView
             . '<div class="ws-card-body">'
             . '<strong class="' . self::colorClass($skill->getCategory()) . '">' . $this->esc($skill->getDisplayName()) . '</strong>'
             . '<div class="ws-meta"><span class="ws-state">' . $stateLabel . '</span>' . $meta . '</div>'
-            . '<i class="ws-effect">' . $this->esc($skill->getText()) . '</i>'
+            . '<i class="ws-effect">' . $this->rulesText->render($skill->getText()) . '</i>'
             . $this->needs($skill->getPrerequisites(), $prereqs, $displayNames)
             . $costCell
             . $button
