@@ -4,7 +4,6 @@ namespace App\Action\Condition;
 use App\Interface\ActorInterface;
 use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
-use App\Action\Combat\RollDetailView;
 use App\Interface\DeclaresSimulationInputsInterface;
 
 class DistanceComputeCondition extends ComputeCondition implements DeclaresSimulationInputsInterface
@@ -77,7 +76,7 @@ class DistanceComputeCondition extends ComputeCondition implements DeclaresSimul
 
         $conditionObject->setTargetRoll($total);
 
-        return array($targetRoll->roll, $total, (new RollDetailView())->renderTarget($detail));
+        return array($targetRoll->roll, $total, $detail);
     }
 
     

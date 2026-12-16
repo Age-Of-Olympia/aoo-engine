@@ -3,6 +3,7 @@
 namespace App\View;
 
 use App\Action\ActionResults;
+use App\Action\Combat\RollDetail;
 use App\Action\Condition\ConditionResult;
 use App\Action\OutcomeInstruction\OutcomeResult;
 
@@ -129,7 +130,7 @@ class ActionResultsView
                 ? $conditionResult->getConditionSuccessMessages()
                 : $conditionResult->getConditionFailureMessages();
             foreach ($messages as $message) {
-                $html .= $message . "<br>";
+                $html .= ($message instanceof RollDetail ? (new RollDetailView())->render($message) : $message) . "<br>";
             }
         }
 

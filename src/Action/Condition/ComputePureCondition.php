@@ -2,9 +2,10 @@
 namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
-use App\Action\Combat\RollDetailView;
+use App\Action\Combat\RollDetail;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
+use Classes\Dice;
 
 class ComputePureCondition extends AbstractComputeCondition implements HasParameterSchemaInterface
 {
@@ -15,26 +16,32 @@ class ComputePureCondition extends AbstractComputeCondition implements HasParame
 
     protected function computeActor($actor, $dice, $conditionObject)
     {
-        $actorRollBonus = $conditionObject->getActorRollBonus();
-        $actorRollTraitValue = $actor->caracs->{$this->actorRollTrait};
         $actorRoll = (new CombatResolver($dice))->rollDetailed(
-            (int) $actorRollTraitValue,
+            (int) $actor->caracs->{$this->actorRollTrait},
             (bool) $conditionObject->getActorAdvantage(),
             (bool) $conditionObject->getActorDisadvantage()
         );
-        $bonus = $conditionObject->getActorRollBonus();
-        $tooltipOtherTxt = !empty($actorRollBonus) ? 'Bonus de compétence : ' . $actorRollBonus . ' ' : '';
-        $actorTotal = array_sum($actorRoll->roll) + $bonus;
+        $bonus = (int) $conditionObject->getActorRollBonus();
         $distanceMalus = $this->getDistanceMalus();
-        $distanceMalusTxt = ($distanceMalus) ? ' - '. $distanceMalus .' (Distance)' : '';
-        $actorTotal = $actorTotal - $distanceMalus;
-        $actorTxt = 'Jet '. $actor->data->name .' = ' . '<span style="text-decoration: underline;" flow="up" tooltip="' . $distanceMalusTxt . (($distanceMalusTxt) ? ', ' . $tooltipOtherTxt : $tooltipOtherTxt) . RollDetailView::advantageTooltip($actorRoll) . '">' . $actorTotal . '</span> (Jet pur)';
+        $rollSum = array_sum($actorRoll->roll);
+        $total = $rollSum + $bonus - $distanceMalus;
 
-        $conditionObject->setActorRoll($actorTotal);
+        $detail = new RollDetail(
+            name: $actor->data->name,
+            rollSum: $rollSum,
+            bonus: $bonus,
+            distanceMalus: $distanceMalus,
+            total: $total,
+            advantage: $actorRoll,
+            isActor: true,
+            isPure: true,
+        );
+
+        $conditionObject->setActorRoll($total);
         $conditionObject->setIsMagical($actor->hasMagicalItemEquipped());
         $conditionObject->setAttackEffects($actor->getEquipedItemsEffects());
 
-        return array($actorRoll->roll, $actorTotal, $actorTxt);
+        return array($actorRoll->roll, $total, $detail);
     }
 
     protected function computeTarget($target, $dice, $conditionObject)
@@ -49,25 +56,34 @@ class ComputePureCondition extends AbstractComputeCondition implements HasParame
         } else {
             return array(0, 0, "Impossible de calculer, erreur de paramétrage.");
         }
-        
+
+        return $this->rollPureDefense($target->data->name, (int) $targetRollTraitValue, $dice, $conditionObject);
+    }
+
+    /** @return array{array<int, int>, int, RollDetail} rolls, total, detail */
+    protected function rollPureDefense(string $targetName, int $traitValue, Dice $dice, ConditionObject $conditionObject): array
+    {
         $targetRoll = (new CombatResolver($dice))->rollDetailed(
-            (int) $targetRollTraitValue,
+            $traitValue,
             (bool) $conditionObject->getTargetAdvantage(),
             (bool) $conditionObject->getTargetDisadvantage()
         );
-        $bonus = $conditionObject->getTargetRollBonus();
-        $targetTotal = array_sum($targetRoll->roll) + $bonus;
-        $tooltipOtherTxt = !empty($bonus) ? 'Bonus de compétence : ' . $conditionObject->getTargetRollBonus() . ' ' : '';
-        $targetOtherTxt = ($bonus != 0) ? ($bonus < 0 ? ' - '.abs($bonus) : $bonus) . ' (<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltipOtherTxt . '">Autre</span>) = ' . (array_sum($targetRoll->roll) + $bonus) . ' (Jet pur)' : ' (Jet pur)';
-        $advantage = RollDetailView::advantageTooltip($targetRoll);
-        $rollSumTxt = $advantage === ''
-            ? (string) array_sum($targetRoll->roll)
-            : '<span style="text-decoration: underline;" flow="up" tooltip="' . $advantage . '">' . array_sum($targetRoll->roll) . '</span>';
-        $targetTxt = 'Jet '. $target->data->name .' = '. $rollSumTxt . $targetOtherTxt;
+        $bonus = (int) $conditionObject->getTargetRollBonus();
+        $rollSum = array_sum($targetRoll->roll);
+        $total = $rollSum + $bonus;
 
-        $conditionObject->setTargetRoll($targetTotal);
+        $detail = new RollDetail(
+            name: $targetName,
+            rollSum: $rollSum,
+            bonus: $bonus,
+            total: $total,
+            advantage: $targetRoll,
+            isPure: true,
+        );
 
-        return array($targetRoll->roll, $targetTotal, $targetTxt);
+        $conditionObject->setTargetRoll($total);
+
+        return array($targetRoll->roll, $total, $detail);
     }
 
 }

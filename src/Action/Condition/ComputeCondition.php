@@ -3,7 +3,6 @@ namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
-use App\Action\Combat\RollDetailView;
 use App\Enum\FieldType;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
@@ -76,13 +75,14 @@ class ComputeCondition extends AbstractComputeCondition implements HasParameterS
             distanceMalus: $distanceMalus,
             total: $total,
             advantage: $actorRoll,
+            isActor: true,
         );
 
         $conditionObject->setActorRoll($total);
         $conditionObject->setIsMagical($actor->hasMagicalItemEquipped());
         $conditionObject->setAttackEffects($actor->getEquipedItemsEffects());
 
-        return array($actorRoll->roll, $total, (new RollDetailView())->renderActor($detail));
+        return array($actorRoll->roll, $total, $detail);
     }
 
     protected function computeTarget($target, $dice, $conditionObject)
@@ -124,7 +124,7 @@ class ComputeCondition extends AbstractComputeCondition implements HasParameterS
 
         $conditionObject->setTargetRoll($total);
 
-        return array($targetRoll->roll, $total, (new RollDetailView())->renderTarget($detail));
+        return array($targetRoll->roll, $total, $detail);
     }
 
 }

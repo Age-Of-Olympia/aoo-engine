@@ -1,25 +1,32 @@
 <?php
 
-namespace App\Action\Combat;
+namespace App\View;
+
+use App\Action\Combat\AdvantageRoll;
+use App\Action\Combat\RollDetail;
 
 /**
- * Renders a RollDetail to the tooltip markup shown in the action result. This is
- * the display half that used to be built inline inside the compute conditions'
- * roll math.
+ * Renders a RollDetail to the tooltip markup shown in the action result.
  */
 final class RollDetailView
 {
-    public function renderActor(RollDetail $detail): string
+    public function render(RollDetail $detail): string
+    {
+        return ($detail->isActor ? $this->renderActor($detail) : $this->renderTarget($detail))
+            . ($detail->isPure ? ' (Jet pur)' : '');
+    }
+
+    private function renderActor(RollDetail $detail): string
     {
         $other = $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect) . $this->bonusTooltip($detail->bonus);
         $distance = $detail->distanceMalus ? ' - ' . $detail->distanceMalus . ' (Distance)' : '';
-        $tooltip = $distance . ($distance ? ', ' . $other : $other) . self::advantageTooltip($detail->advantage);
+        $tooltip = $distance . ($distance ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
 
         return 'Jet ' . $detail->name . ' = '
             . '<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltip . '">' . $detail->total . '</span>';
     }
 
-    public function renderTarget(RollDetail $detail): string
+    private function renderTarget(RollDetail $detail): string
     {
         $totalOther = $detail->bonus + $detail->positiveEffect - $detail->negativeEffect + $detail->esquive;
         $tooltip = $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect)
@@ -33,9 +40,9 @@ final class RollDetailView
             : '';
 
         $malus = ($detail->malus != 0) ? ' - ' . $detail->malus . ' (Malus)' : '';
-        $totalTxt = $detail->malus ? ' = ' . $detail->total : '';
+        $totalTxt = $detail->malus || ($detail->isPure && $hasOther) ? ' = ' . $detail->total : '';
 
-        $advantage = self::advantageTooltip($detail->advantage);
+        $advantage = $this->advantageTooltip($detail->advantage);
         $rollSum = $advantage === ''
             ? (string) $detail->rollSum
             : '<span style="text-decoration: underline;" flow="up" tooltip="' . $advantage . '">' . $detail->rollSum . '</span>';
@@ -44,7 +51,7 @@ final class RollDetailView
     }
 
     /** Contenu de tooltip avantage/désavantage à concaténer, vide si rien n'a joué. */
-    public static function advantageTooltip(?AdvantageRoll $roll): string
+    private function advantageTooltip(?AdvantageRoll $roll): string
     {
         return ($roll !== null && $roll->isModified()) ? $roll->describe() : '';
     }

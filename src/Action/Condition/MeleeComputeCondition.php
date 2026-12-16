@@ -3,7 +3,6 @@ namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
-use App\Action\Combat\RollDetailView;
 use App\Interface\DeclaresSimulationInputsInterface;
 
 class MeleeComputeCondition extends ComputeCondition implements DeclaresSimulationInputsInterface
@@ -49,7 +48,7 @@ class MeleeComputeCondition extends ComputeCondition implements DeclaresSimulati
 
         $conditionObject->setTargetRoll($total);
 
-        return array($targetRoll->roll, $total, (new RollDetailView())->renderTarget($detail));
+        return array($targetRoll->roll, $total, $detail);
     }
 
     protected function getDistanceMalus(): int {

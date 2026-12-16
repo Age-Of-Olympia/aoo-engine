@@ -2,11 +2,16 @@
 
 namespace App\Action\Condition;
 
+use App\Action\Combat\RollDetail;
+
 class ConditionResult
 {
     private bool $success;
 
+    /** @var array<int, string|RollDetail> */
     private $conditionSuccessMessages = array();
+
+    /** @var array<int, string|RollDetail> */
     private $conditionFailureMessages = array();
 
     /**
