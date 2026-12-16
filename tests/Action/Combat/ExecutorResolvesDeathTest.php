@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,7 +26,7 @@ class ExecutorResolvesDeathTest extends LegacyPlayerFixtureTestCase
 
     public function testABlowThatTakesTheLastPointKillsWithoutThePage(): void
     {
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }

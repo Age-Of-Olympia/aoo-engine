@@ -1303,18 +1303,6 @@ parameters:
 			path: src/Interface/ConditionInterface.php
 
 		-
-			message: '#^Method App\\Interface\\OutcomeInstructionInterface\:\:getParameters\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Interface/OutcomeInstructionInterface.php
-
-		-
-			message: '#^Method App\\Interface\\OutcomeInstructionInterface\:\:setParameters\(\) has parameter \$parameters with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Interface/OutcomeInstructionInterface.php
-
-		-
 			message: '#^Parameter \#1 \$array \(array\{\}\|array\{''adonis'', ''cafe'', ''astral'', ''houblon'', ''lichen_sacre'', ''lotus_noir'', ''menthe'', ''pavot''\}\|array\{''bois'', ''bois_petrifie''\}\|array\{''cuir''\}\|array\{0\: ''bronze'', 1\?\: ''nickel''\}\) of array_values is already a list, call has no effect\.$#'
 			identifier: arrayValues.list
 			count: 1
@@ -3863,12 +3851,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: tests/Action/Mock/ScriptedDice.php
-
-		-
-			message: '#^Method Tests\\Action\\OutcomeInstruction\\OutcomeInstructionMetadataListenerTest\:\:loadMetadata\(\) return type with generic class Doctrine\\ORM\\Mapping\\ClassMetadata does not specify its types\: T$#'
-			identifier: missingType.generics
-			count: 1
-			path: tests/Action/OutcomeInstruction/OutcomeInstructionMetadataListenerTest.php
 
 		-
 			message: '#^Method Tests\\Action\\Schema\\ActionXpResolverTest\:\:player\(\) has parameter \$data with no value type specified in iterable type array\.$#'

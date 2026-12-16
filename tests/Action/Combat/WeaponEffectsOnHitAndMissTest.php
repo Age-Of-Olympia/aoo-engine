@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\Service\EffectService;
@@ -63,7 +63,7 @@ class WeaponEffectsOnHitAndMissTest extends LegacyPlayerFixtureTestCase
 
         $this->assertCount(2, $actor->getEquipedItemsEffects(), 'both rows travel with the equipped weapon');
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }
@@ -113,7 +113,7 @@ class WeaponEffectsOnHitAndMissTest extends LegacyPlayerFixtureTestCase
         $target = PlayerFactory::legacy($target->id);
         $actor->getCoords(); $target->getCoords(); $actor->get_caracs(); $target->get_caracs();
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }

@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\Action\ActionTargeting;
 use App\Service\ActionExecutorService;
@@ -116,7 +116,7 @@ class RepairTargetsBaselineTest extends LegacyPlayerFixtureTestCase
     /** Attacks keep the whole branch: felling a tree is intended. */
     public function testAttackingStillReachesTheWholeBranch(): void
     {
-        $attack = ActionFactory::getAction('melee');
+        $attack = (new ActionService())->getActionByName('melee');
 
         if ($attack === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
@@ -131,7 +131,7 @@ class RepairTargetsBaselineTest extends LegacyPlayerFixtureTestCase
 
     private function repairer(): \App\Entity\Action
     {
-        $action = ActionFactory::getAction('reparer');
+        $action = (new ActionService())->getActionByName('reparer');
 
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'reparer' row).");

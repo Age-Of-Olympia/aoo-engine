@@ -75,9 +75,8 @@ final class ActionTypeDiscovery
     }
 
     /**
-     * The folder scan becomes the root's discriminator map — called by the
-     * root's metadata listener (ActionMetadataListener,
-     * OutcomeInstructionMetadataListener).
+     * The folder scan becomes the root's discriminator map — called by
+     * DiscriminatorMapListener.
      *
      * @param class-string $root
      */

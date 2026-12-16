@@ -339,7 +339,7 @@ abstract class LegacyPlayerFixtureTestCase extends TestCase
 
     protected function actionOrSkip(string $name): \App\Entity\Action
     {
-        $action = \App\Factory\ActionFactory::getAction($name);
+        $action = (new \App\Service\ActionService())->getActionByName($name);
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no '{$name}' row — run migrations).");
         }
@@ -462,7 +462,7 @@ abstract class LegacyPlayerFixtureTestCase extends TestCase
      */
     protected function sowCatalogAction(string $name, string $type, array $conditions = []): void
     {
-        if (\App\Factory\ActionFactory::getAction($name) !== null) {
+        if ((new \App\Service\ActionService())->getActionByName($name) !== null) {
             return;
         }
 

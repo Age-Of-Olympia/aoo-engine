@@ -2,7 +2,7 @@
 
 namespace Tests\Various;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\Service\BuildingService;
@@ -79,7 +79,7 @@ class FabricTest extends LegacyPlayerFixtureTestCase
     public function testConstruireFillsTheWalls(): void
     {
         $this->requireBuildingsOrSkip();
-        $action = ActionFactory::getAction('construire');
+        $action = (new ActionService())->getActionByName('construire');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'construire' row).");
         }

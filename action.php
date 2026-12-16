@@ -2,7 +2,6 @@
 
 require_once('config.php');
 
-use App\Factory\ActionFactory;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
@@ -107,7 +106,7 @@ if($player->have_option('showActionDetails')){
 
 $actionResultsView = null;
 
-$action = ActionFactory::getAction($_POST["action"]);
+$action = (new ActionService())->getActionByName($_POST["action"]);
 
 /* Un nom d'action inconnu est REFUSÉ.
  *

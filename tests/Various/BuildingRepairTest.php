@@ -2,7 +2,7 @@
 
 namespace Tests\Various;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\Action\ActionTargeting;
 use App\Service\ActionExecutorService;
@@ -117,7 +117,7 @@ class BuildingRepairTest extends LegacyPlayerFixtureTestCase
 
     private function action(string $name): \App\Entity\Action
     {
-        $action = ActionFactory::getAction($name);
+        $action = (new ActionService())->getActionByName($name);
         if (!$action instanceof \App\Entity\Action) {
             $this->markTestSkipped("actions catalog not migrated (no '{$name}' row).");
         }

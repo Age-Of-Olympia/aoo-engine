@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Action\ActionResults;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\TargetTypeCondition;
@@ -64,7 +64,7 @@ class BuildingCombatBaselineTest extends LegacyPlayerFixtureTestCase
         $this->snapshotBloodAt((int) $building->data->coords_id);
         $this->snapshotBloodAt((int) $actor->data->coords_id);
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }
@@ -142,7 +142,7 @@ class BuildingCombatBaselineTest extends LegacyPlayerFixtureTestCase
         // A heal declares ['character']: the catalogue soin rotates with the
         // season balancing, so the test sows its own.
         $this->sowCatalogAction('soin_de_test', 'heal', ['TargetType' => ['allowed' => ['character']]]);
-        $action = ActionFactory::getAction('soin_de_test');
+        $action = (new ActionService())->getActionByName('soin_de_test');
 
         $results = (new ActionExecutorService($action, $actor, $building))->executeAction();
 
@@ -170,7 +170,7 @@ class BuildingCombatBaselineTest extends LegacyPlayerFixtureTestCase
         $building->get_caracs();
         $this->snapshotBloodAt((int) $building->data->coords_id);
 
-        $action = ActionFactory::getAction('reparer');
+        $action = (new ActionService())->getActionByName('reparer');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'reparer' row).");
         }

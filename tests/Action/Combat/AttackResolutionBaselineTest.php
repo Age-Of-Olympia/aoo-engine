@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Action\ActionResults;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
@@ -52,7 +52,7 @@ class AttackResolutionBaselineTest extends LegacyPlayerFixtureTestCase
         $this->snapshotBloodAt((int) $target->data->coords_id);
         $this->snapshotBloodAt((int) $actor->data->coords_id);
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }

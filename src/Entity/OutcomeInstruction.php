@@ -3,7 +3,7 @@ namespace App\Entity;
 
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\OutcomeResult;
-use App\Interface\OutcomeInstructionInterface;
+use App\Interface\HasParameterSchemaInterface;
 use Doctrine\ORM\Mapping as ORM;
 use Classes\Player;
 
@@ -12,7 +12,8 @@ use Classes\Player;
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'type', type: 'string')]
 // The discriminator map is the src/Action/OutcomeInstruction folder: see ActionTypeDiscovery.
-abstract class OutcomeInstruction implements OutcomeInstructionInterface
+/** An instruction declares its parameters, like a condition does. */
+abstract class OutcomeInstruction implements HasParameterSchemaInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

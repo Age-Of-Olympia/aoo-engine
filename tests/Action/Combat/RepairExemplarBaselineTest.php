@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use PHPUnit\Framework\Attributes\Group;
@@ -21,7 +21,7 @@ class RepairExemplarBaselineTest extends LegacyPlayerFixtureTestCase
 
     public function testRepairingAPlacedChestHealsItLikeAnyStructure(): void
     {
-        $action = ActionFactory::getAction('reparer');
+        $action = (new ActionService())->getActionByName('reparer');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'reparer' row).");
         }
@@ -65,7 +65,7 @@ class RepairExemplarBaselineTest extends LegacyPlayerFixtureTestCase
     /** Broken is terminal: at zero, a thing is not repaired any more. */
     public function testABrokenObjectIsNotRepaired(): void
     {
-        $action = ActionFactory::getAction('reparer');
+        $action = (new ActionService())->getActionByName('reparer');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'reparer' row).");
         }
@@ -112,7 +112,7 @@ class RepairExemplarBaselineTest extends LegacyPlayerFixtureTestCase
      */
     public function testADroppedObjectCannotBeTargeted(): void
     {
-        $action = ActionFactory::getAction('reparer');
+        $action = (new ActionService())->getActionByName('reparer');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'reparer' row).");
         }

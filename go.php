@@ -213,7 +213,7 @@ if($goCoords->z < 0){
          * des actions) : coût 1 A, pierre, malus sans Pioche et galerie
          * vivent dans ses conditions/instructions — go.php ne fait que
          * fournir la case visée et raconter le résultat. */
-        $digAction = \App\Factory\ActionFactory::getAction('creuser');
+        $digAction = (new \App\Service\ActionService())->getActionByName('creuser');
         if($digAction === null){
 
             exit('error creuser action missing (run migrations)');

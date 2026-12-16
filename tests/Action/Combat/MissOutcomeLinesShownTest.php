@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
@@ -110,7 +110,7 @@ class MissOutcomeLinesShownTest extends LegacyPlayerFixtureTestCase
     {
         $actor->getCoords(); $target->getCoords(); $actor->get_caracs(); $target->get_caracs();
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if ($action === null) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }

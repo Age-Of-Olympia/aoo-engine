@@ -5,7 +5,7 @@ namespace Tests\Action\Combat;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
 use App\Entity\Action;
-use App\Factory\ActionFactory;
+use App\Service\ActionService;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Service\Action\ActionEventLogger;
@@ -91,7 +91,7 @@ class PassiveJournalTest extends LegacyPlayerFixtureTestCase
         $this->snapshotBloodAt((int) $target->data->coords_id);
         $this->snapshotBloodAt((int) $actor->data->coords_id);
 
-        $action = ActionFactory::getAction('melee');
+        $action = (new ActionService())->getActionByName('melee');
         if (!$action instanceof Action) {
             $this->markTestSkipped("actions catalog not seeded (no 'melee' row).");
         }
