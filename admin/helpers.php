@@ -532,6 +532,26 @@ function formSelect(string $name, array $options, ?string $current = null, ?stri
 }
 
 /**
+ * The ground behind the page's previews (elements of class .checker): a
+ * translucent image means nothing on white. admin.js applies the choice and
+ * remembers it across pages.
+ */
+function groundPreviewSelect(): string
+{
+    $options = ['' => 'damier'];
+    $tiles = (new \App\Service\TileCatalogService())->buildCatalog(['tiles'])['images'];
+    ksort($tiles);
+    foreach ($tiles as $key => $path) {
+        $name = substr($key, strlen('tiles/'));
+        if (!str_starts_with($name, 'trans_') && !str_ends_with($path, '.svg')) {
+            $options[$path] = 'sur ' . $name;
+        }
+    }
+
+    return formSelect('', $options, null, null, 'data-ground-preview class="form-control form-control-sm" style="width:auto;" title="Sol derrière l\'aperçu"');
+}
+
+/**
  * Table Bootstrap compacte : en-têtes + lignes déjà rendues (les
  * cellules restent la responsabilité de l'appelant — échappement par
  * e() à la source).

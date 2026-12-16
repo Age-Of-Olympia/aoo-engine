@@ -74,7 +74,7 @@ foreach ($weathers->all() as $code => $weather) {
         . ($weathers->hasIcon($code) ? '' : '<span class="badge badge-warning" title="Tiled a besoin d\'une icône pour cette météo. Enregistrez-la pour la créer.">sans icône</span>');
 
     $rows[] = '<tr>'
-        . '<td><div class="weather-preview">' . WeatherView::render($weather) . '</div></td>'
+        . '<td><div class="weather-preview checker">' . WeatherView::render($weather) . '</div></td>'
         . '<td><code>' . e($code) . '</code><br>' . $problems . '</td>'
         . '<td>' . $form($weather) . '</td>'
         . '<td>' . ($used['plans'] !== [] ? '<span title="' . e(implode(', ', $used['plans'])) . '">' . count($used['plans']) . ' plan(s)</span><br>' : '')
@@ -86,8 +86,9 @@ foreach ($weathers->all() as $code => $weather) {
         . '</tr>';
 }
 
-echo admin_layout('Météo', '<style>.weather-preview{position:relative;width:150px;height:100px;overflow:hidden;background:#6b7f5e;border-radius:4px}</style>'
+echo admin_layout('Météo', '<style>.weather-preview{position:relative;width:150px;height:100px;overflow:hidden;border-radius:4px}</style>'
     . formCard('Nouvelle météo', $form(null))
+    . '<div class="d-flex align-items-center gap-2 mb-2"><span>Aperçu</span>' . groundPreviewSelect() . '</div>'
     . renderTable(['Aperçu', 'Code', 'Réglages', 'Utilisée par', ''], $rows), [
         'intro' => 'Une météo est une image qui recouvre tout le damier, sauf sous terre. Pour en donner une à un plan,'
             . ' ouvrez la fiche du plan dans la page <a href="/admin/plans.php">Plans</a>.<br>'

@@ -65,7 +65,6 @@ ob_start();
 ?>
 
 <style>
-.checker{background:repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/16px 16px;}
 .composer{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start;font-size:13px;}
 .composer .card{margin:0;}
 .composer-preview{position:sticky;top:12px;}
@@ -171,14 +170,7 @@ ob_start();
             <div class="card-body">
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <h5 class="card-title mb-0">Aperçu</h5>
-                    <select id="bg" class="form-control form-control-sm" style="width:auto;" title="Sol derrière l'aperçu">
-                        <option value="">damier</option>
-                        <?php foreach ($baseImages as $key => $path): ?>
-                            <?php if (str_starts_with($key, 'tiles/')): ?>
-                                <option value="<?= e($path) ?>">sur <?= e(substr($key, 6)) ?></option>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </select>
+                    <?= groundPreviewSelect() ?>
                 </div>
                 <div class="composer-previews">
                     <div><div id="preview-inline-big" class="checker" style="width:150px;height:150px;border:1px solid #ddd;display:grid;grid-template-columns:repeat(3,50px);"></div>
@@ -443,27 +435,19 @@ ob_start();
         document.getElementById('svg-src').textContent = svg;
     }
 
-    const bg = document.getElementById('bg');
-    /* The page remembers its controls, ground and target across refreshes. */
+    /* The page remembers its controls and target across refreshes. */
     const STORE = 'element-composer';
-    const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({p: read(), bg: bg.value, name: document.getElementById('name').value, layer: document.getElementById('layer').value})); } catch (e) {} };
+    const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({p: read(), name: document.getElementById('name').value, layer: document.getElementById('layer').value})); } catch (e) {} };
     try {
         const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
         if (saved) {
             apply(saved.p);
             document.getElementById('name').value = saved.name || '';
             document.getElementById('layer').value = saved.layer || 'elements';
-            document.getElementById('bg').value = saved.bg || '';
         }
     } catch (e) {}
     ids.forEach(id => el(id).addEventListener('input', () => { render(); remember(); }));
     ['name', 'layer'].forEach(id => document.getElementById(id).addEventListener('input', remember));
-    /* Ground behind the previews: a pale or translucent tile means nothing on white. */
-    const applyBg = () => document.querySelectorAll('.checker').forEach(box => {
-        box.style.background = bg.value ? `url(/${bg.value}) 0 0/50px 50px` : '';
-    });
-    bg.addEventListener('change', () => { applyBg(); remember(); });
-    applyBg();
     document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', () => {
         apply(PRESETS[btn.dataset.preset]);
         document.getElementById('name').value = btn.dataset.preset;
