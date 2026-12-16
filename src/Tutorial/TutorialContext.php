@@ -206,22 +206,8 @@ class TutorialContext
      */
     public function prepareForNextStep(array $preparation): void
     {
-        if (empty($preparation)) {
-            return;
-        }
-
-        $player = $this->getPlayer();
-
         if (isset($preparation['restore_mvt'])) {
             $this->setPlayerMovements((int) $preparation['restore_mvt']);
-        }
-
-        if (isset($preparation['restore_actions'])) {
-            if (!$player->data || $player->data === false) {
-                $player->get_data();
-            }
-
-            $player->data->a = (int) $preparation['restore_actions'];
         }
     }
 

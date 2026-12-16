@@ -25,11 +25,8 @@ class TutorialContextKeysTest extends TestCase
     {
         self::assertSame(
             [
-                'unlimited_mvt',
-                'unlimited_actions',
                 'consume_movements',
                 'set_mvt_limit',
-                'set_action_limit',
             ],
             TutorialContextKeys::contextChangeKeys()
         );
@@ -38,14 +35,7 @@ class TutorialContextKeysTest extends TestCase
     public function testNextPreparationKeysArePinned(): void
     {
         self::assertSame(
-            [
-                'restore_mvt',
-                'restore_actions',
-                'spawn_enemy',
-                'spawn_item',
-                'remove_enemy',
-                'remove_item',
-            ],
+            ['restore_mvt'],
             TutorialContextKeys::nextPreparationKeys()
         );
     }

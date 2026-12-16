@@ -129,7 +129,6 @@ class TutorialStepFormDataTest extends TestCase
             'pa_required' => '',
             'auto_restore' => '1',
             'consume_movements' => '1',
-            'spawn_enemy' => 'gobelin',
             'ensure_harvestable_tree_x' => '0',
             'ensure_harvestable_tree_y' => '1',
         ]);
@@ -138,9 +137,6 @@ class TutorialStepFormDataTest extends TestCase
         $this->assertNull($row['pa_required']);
         $this->assertSame(1, $row['auto_restore']);
         $this->assertSame(1, $row['consume_movements']);
-        $this->assertSame(0, $row['unlimited_mvt']);
-        $this->assertSame(0, $row['unlimited_pa']);
-        $this->assertSame('gobelin', $row['spawn_enemy']);
         $this->assertSame(0, $row['ensure_harvestable_tree_x']);
         $this->assertSame(1, $row['ensure_harvestable_tree_y']);
     }

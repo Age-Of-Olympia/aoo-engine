@@ -183,26 +183,20 @@ class TutorialStepSaveService
         $paRequired = $this->validator->validateResourceRequired($data['pa_required'] ?? null);
         $autoRestore = $this->validator->validateCheckbox($data['auto_restore'] ?? false);
         $consumeMovements = $this->validator->validateCheckbox($data['consume_movements'] ?? false);
-        $unlimitedMvt = $this->validator->validateCheckbox($data['unlimited_mvt'] ?? false);
-        $unlimitedPa = $this->validator->validateCheckbox($data['unlimited_pa'] ?? false);
-        $spawnEnemy = $this->validator->validateString($data['spawn_enemy'] ?? null, 50);
         $ensureTreeX = $this->validator->validateCoordinate($data['ensure_harvestable_tree_x'] ?? null);
         $ensureTreeY = $this->validator->validateCoordinate($data['ensure_harvestable_tree_y'] ?? null);
 
         $hasPrereq = $mvtRequired !== null || $paRequired !== null ||
-                     $consumeMovements || $unlimitedMvt || $unlimitedPa ||
-                     $spawnEnemy !== null || $ensureTreeX !== null;
+                     $consumeMovements || $ensureTreeX !== null;
 
         if ($hasPrereq) {
             $this->db->exe("
                 INSERT INTO tutorial_step_prerequisites (step_id, mvt_required, pa_required, auto_restore,
-                    consume_movements, unlimited_mvt, unlimited_pa, spawn_enemy,
-                    ensure_harvestable_tree_x, ensure_harvestable_tree_y)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    consume_movements, ensure_harvestable_tree_x, ensure_harvestable_tree_y)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             ", [
                 $stepId, $mvtRequired, $paRequired, $autoRestore ? 1 : 0,
-                $consumeMovements ? 1 : 0, $unlimitedMvt ? 1 : 0, $unlimitedPa ? 1 : 0, $spawnEnemy,
-                $ensureTreeX, $ensureTreeY
+                $consumeMovements ? 1 : 0, $ensureTreeX, $ensureTreeY
             ]);
         }
     }
@@ -256,18 +250,8 @@ class TutorialStepSaveService
 
         $autoContextChanges = [];
 
-        if (!empty($data['unlimited_mvt'])) {
-            $autoContextChanges['unlimited_mvt'] = 'true';
-        }
-
-        if (!empty($data['unlimited_pa'])) {
-            $autoContextChanges['unlimited_actions'] = 'true';
-        }
-
         if (!empty($data['consume_movements'])) {
             $autoContextChanges['consume_movements'] = 'true';
-        } elseif (!empty($data['unlimited_mvt'])) {
-            $autoContextChanges['consume_movements'] = 'false';
         }
 
         foreach ($autoContextChanges as $key => $value) {

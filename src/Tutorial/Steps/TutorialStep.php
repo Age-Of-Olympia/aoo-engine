@@ -449,11 +449,6 @@ class TutorialStep
                 'auto_restore' => true
             ]);
         }
-
-        if (isset($changes['set_action_limit'])) {
-            // Apply to player
-            $context->getPlayer()->data->a = $changes['set_action_limit'];
-        }
     }
 
     /**

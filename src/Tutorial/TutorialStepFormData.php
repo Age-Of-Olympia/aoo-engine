@@ -92,9 +92,6 @@ final class TutorialStepFormData
             'pa_required' => self::intOrNull($post, 'pa_required'),
             'auto_restore' => self::checkbox($post, 'auto_restore'),
             'consume_movements' => self::checkbox($post, 'consume_movements'),
-            'unlimited_mvt' => self::checkbox($post, 'unlimited_mvt'),
-            'unlimited_pa' => self::checkbox($post, 'unlimited_pa'),
-            'spawn_enemy' => self::str($post, 'spawn_enemy'),
             'ensure_harvestable_tree_x' => self::intOrNull($post, 'ensure_harvestable_tree_x'),
             'ensure_harvestable_tree_y' => self::intOrNull($post, 'ensure_harvestable_tree_y'),
         ];

@@ -95,9 +95,6 @@ class TutorialStepRepository
                     p.pa_required,
                     p.auto_restore,
                     p.consume_movements,
-                    p.unlimited_mvt,
-                    p.unlimited_pa,
-                    p.spawn_enemy,
                     p.ensure_harvestable_tree_x,
                     p.ensure_harvestable_tree_y,
                     -- Features
@@ -441,33 +438,17 @@ class TutorialStepRepository
             $config['prerequisites'] = $prerequisites;
         }
 
-        // Add context changes if present OR if boolean flags from prerequisites
-        $hasContextFlags = $row['consume_movements'] || $row['unlimited_mvt'] || $row['unlimited_pa'];
-
-        if (!empty($contextChanges) || $hasContextFlags) {
+        // The context changes table wins over the prerequisites table
+        if ($row['consume_movements']) {
+            $contextChanges += ['consume_movements' => true];
+        }
+        if (!empty($contextChanges)) {
             $config['context_changes'] = $contextChanges;
-
-            // Add boolean flags from prerequisites table ONLY if not already in context_changes
-            // Context changes table takes precedence over prerequisites table
-            if (!isset($config['context_changes']['consume_movements']) && $row['consume_movements']) {
-                $config['context_changes']['consume_movements'] = true;
-            }
-            if (!isset($config['context_changes']['unlimited_mvt']) && $row['unlimited_mvt']) {
-                $config['context_changes']['unlimited_mvt'] = true;
-            }
-            if (!isset($config['context_changes']['unlimited_actions']) && $row['unlimited_pa']) {
-                $config['context_changes']['unlimited_actions'] = true;
-            }
         }
 
         // Add next step preparation if present
         if (!empty($prepareNextStep)) {
             $config['prepare_next_step'] = $prepareNextStep;
-
-            // Add spawn_enemy from prerequisites if present
-            if ($row['spawn_enemy']) {
-                $config['prepare_next_step']['spawn_enemy'] = $row['spawn_enemy'];
-            }
         }
 
         // Add allowed interactions if present

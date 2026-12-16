@@ -3169,24 +3169,6 @@ parameters:
 			path: src/Tutorial/TutorialContext.php
 
 		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 1
-			path: src/Tutorial/TutorialContext.php
-
-		-
-			message: '#^Result of \|\| is always false\.$#'
-			identifier: booleanOr.alwaysFalse
-			count: 1
-			path: src/Tutorial/TutorialContext.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between object and false will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: src/Tutorial/TutorialContext.php
-
-		-
 			message: '#^Method App\\Tutorial\\TutorialFeatureFlag\:\:getSettings\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

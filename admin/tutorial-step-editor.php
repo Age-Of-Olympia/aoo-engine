@@ -615,31 +615,8 @@ ob_start();
                             </label>
                         </div>
 
-                        <div class="form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="unlimited_mvt" name="unlimited_mvt" value="1"
-                                   <?= $hasFormData && $stepPrerequisites && $stepPrerequisites['unlimited_mvt'] ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="unlimited_mvt">
-                                Mouvements illimités
-                            </label>
-                        </div>
-
-                        <div class="form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="unlimited_pa" name="unlimited_pa" value="1"
-                                   <?= $hasFormData && $stepPrerequisites && $stepPrerequisites['unlimited_pa'] ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="unlimited_pa">
-                                Points d'action illimités
-                            </label>
-                        </div>
-
                         <hr>
                         <h5>Mise en place</h5>
-
-                        <div class="form-group">
-                            <label for="spawn_enemy">Ennemi à faire apparaître</label>
-                            <input type="text" class="form-control" id="spawn_enemy" name="spawn_enemy"
-                                   value="<?= $hasFormData && $stepPrerequisites ? htmlspecialchars($stepPrerequisites['spawn_enemy'] ?? '') : '' ?>">
-                            <small class="form-text text-muted">Type d'ennemi (ex. « tutorial_dummy »)</small>
-                        </div>
 
                         <div class="row">
                             <div class="col-md-6">
@@ -1308,7 +1285,6 @@ document.getElementById('import-file-input').addEventListener('change', function
                 'dialog_id': 'dialog_id',
                 'mvt_required': 'mvt_required',
                 'pa_required': 'pa_required',
-                'spawn_enemy': 'spawn_enemy',
                 'ensure_harvestable_tree_x': 'ensure_harvestable_tree_x',
                 'ensure_harvestable_tree_y': 'ensure_harvestable_tree_y',
                 'redirect_delay': 'redirect_delay'
@@ -1331,8 +1307,6 @@ document.getElementById('import-file-input').addEventListener('change', function
                 'combat_required': 'combat_required',
                 'auto_restore': 'auto_restore',
                 'consume_movements': 'consume_movements',
-                'unlimited_mvt': 'unlimited_mvt',
-                'unlimited_pa': 'unlimited_pa',
                 'celebration': 'celebration',
                 'show_rewards': 'show_rewards'
             };

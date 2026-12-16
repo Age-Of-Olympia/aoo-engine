@@ -19,20 +19,12 @@ namespace App\Tutorial;
 final class TutorialContextKeys
 {
     public const CONTEXT_CHANGES = [
-        'unlimited_mvt'     => 'Unlimited movements (boolean)',
-        'unlimited_actions' => 'Unlimited actions (boolean)',
         'consume_movements' => 'Consume MVT on move (boolean)',
         'set_mvt_limit'     => 'Set exact MVT limit (int, -1 for race max)',
-        'set_action_limit'  => 'Set exact action limit (int)',
     ];
 
     public const NEXT_PREPARATIONS = [
-        'restore_mvt'     => 'Restore MVT for next step (int, -1 for race max)',
-        'restore_actions' => 'Restore actions for next step (int)',
-        'spawn_enemy'     => 'Spawn enemy type for next step (string)',
-        'spawn_item'      => 'Spawn item type for next step (string)',
-        'remove_enemy'    => 'Remove enemy entity after step (id/type)',
-        'remove_item'     => 'Remove item entity after step (id/type)',
+        'restore_mvt' => 'Restore MVT for next step (int, -1 for race max)',
     ];
 
     /**
