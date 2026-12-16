@@ -2,7 +2,12 @@
 
 namespace App\Service;
 
+use App\Action\Condition\ConditionObject;
+use App\Action\Condition\ConditionRegistry;
+use App\Entity\ActionCondition;
 use App\Factory\EntityManagerFactory;
+use App\Service\Action\ActionTypePreconditionResolver;
+use Classes\Player;
 use Doctrine\DBAL\Connection;
 
 /** Shared rules for deciding which plans are controlled by consecrated altars. */
@@ -51,6 +56,86 @@ final class AltarControlService
     public function seasonPlans(?int $season = null): array
     {
         return array_map('strval', array_keys((new PlanService())->forSeason($season)));
+    }
+
+    /**
+     * Divine control shown for the actor's current plan. The same Plan
+     * conditions that block `consacrer` decide whether the plan can be controlled.
+     *
+     * @return array{status: 'uncontrollable'|'uncontrolled'|'contested'|'controlled', godName: ?string}
+     */
+    public function planControlStatus(string $plan, Player $actor): array
+    {
+        $planConfig = (new PlanService())->read($plan);
+        if ($planConfig === false || $this->consecrationIsBlockedByPlan($actor)) {
+            return ['status' => 'uncontrollable', 'godName' => null];
+        }
+
+        $gods = $this->connection->fetchAllAssociative(
+            "SELECT DISTINCT a.godId, g.name
+               FROM players a
+               JOIN entity_cells ec ON ec.player_id = a.id
+               LEFT JOIN players g ON g.id = a.godId AND g.race = 'dieu'
+              WHERE a.race = 'altar' AND a.godId != 0 AND ec.plan = ?
+              ORDER BY a.godId",
+            [$plan]
+        );
+
+        if ($gods === []) {
+            return ['status' => 'uncontrolled', 'godName' => null];
+        }
+        if (count($gods) > 1) {
+            return ['status' => 'contested', 'godName' => null];
+        }
+
+        return [
+            'status' => 'controlled',
+            'godName' => $gods[0]['name'] === null ? null : (string) $gods[0]['name'],
+        ];
+    }
+
+    /** The localized status used above both the minimap and the map panel. */
+    public function planControlMessage(string $plan, Player $actor): string
+    {
+        $control = $this->planControlStatus($plan, $actor);
+
+        return match ($control['status']) {
+            'uncontrollable' => 'Ce plan ne peut pas être contrôlé par une divinité',
+            'contested' => 'Les divinités sont contestées sur ce plan',
+            'controlled' => ($control['godName'] ?? 'Une divinité') . ' contrôle ce plan',
+            default => 'Aucune divinité ne contrôle ce plan',
+        };
+    }
+
+    private function consecrationIsBlockedByPlan(Player $actor): bool
+    {
+        $action = (new ActionService())->getActionByName('consacrer');
+        if ($action === null) {
+            return true;
+        }
+
+        $conditions = array_merge(
+            (new ActionTypePreconditionResolver())->resolve($action),
+            $action->getConditions()->toArray()
+        );
+        $planCondition = (new ConditionRegistry())->getCondition('Plan');
+        if ($planCondition === null) {
+            return false;
+        }
+        $conditionObject = new ConditionObject();
+
+        foreach ($conditions as $condition) {
+            if (!$condition instanceof ActionCondition || $condition->getConditionType() !== 'Plan') {
+                continue;
+            }
+
+            $result = $planCondition->check($actor, null, $condition, $conditionObject);
+            if (!$result->isSuccess() && ($condition->isBlocking() || $result->isBlocking())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

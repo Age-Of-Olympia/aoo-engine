@@ -1,6 +1,7 @@
 <?php
 
 use App\Factory\PlayerFactory;
+use App\Service\AltarControlService;
 use App\Service\RaceService;
 use App\Service\ViewService;
 use App\Tutorial\TutorialHelper;
@@ -25,6 +26,9 @@ $coords = $player->getCoords();
 $planJson = plans()->read($coords->plan);
 $planId = $coords->plan;
 $planName = is_object($planJson) ? $planJson->name : $coords->plan;
+$planControlMessage = (new AltarControlService())->planControlMessage($planId, $player);
+$planControlHtml = '<p class="hud-map-plan-status">'
+    . htmlspecialchars($planControlMessage, ENT_QUOTES, 'UTF-8') . '</p>';
 
 $zName = '';
 if (is_object($planJson) && count($planJson->z_levels ?? []) > 1) {
@@ -69,7 +73,8 @@ if ($planId === plans()->deathPlan()) {
 }
 
 if ($notice !== null) {
-    echo $head . '<p class="hud-map-notice"><em>' . $notice . '</em></p></div>';
+    echo '<div class="hud-map-bar hud-map-bar--notice">' . $head . $planControlHtml . '</div>'
+        . '<p class="hud-map-notice"><em>' . $notice . '</em></p></div>';
     echo Str::minify(ob_get_clean());
     exit();
 }
@@ -170,7 +175,7 @@ if ($pos !== null) {
 
 /* One bar: the tabs (or the plan name), then the layers menu — a
  * native <details>, the switches drop down over the map's corner */
-echo '<div class="hud-map-bar">' . $head
+echo '<div class="hud-map-bar">' . $head . $planControlHtml
     . '<span class="hud-map-zoom"><button type="button" data-zoom="1.25" title="Zoomer" aria-label="Zoomer">+</button>'
     . '<button type="button" data-zoom="0.8" title="Dézoomer" aria-label="Dézoomer" disabled>-</button></span>'
     . '<details class="hud-map-layers"><summary>Couches</summary>'

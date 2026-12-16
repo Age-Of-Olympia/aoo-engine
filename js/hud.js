@@ -117,7 +117,8 @@
         }
 
         var boxW = $box.innerWidth() - 8;
-        var boxH = $box.innerHeight() - 8;
+        var statusH = $box.find('.hud-minimap-divine-status').outerHeight(true) || 0;
+        var boxH = $box.innerHeight() - statusH - 8;
         var w = Math.min(boxW, boxH * ratio);
 
         $map.css({ width: w + 'px', height: (w / ratio) + 'px' });

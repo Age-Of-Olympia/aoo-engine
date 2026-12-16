@@ -1742,6 +1742,7 @@ body:has(#hud) #view-landing-wrapper {
 #hud-minimap {
     grid-area: 3 / 2 / 4 / 3;
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     place-items: center;
     position: relative;
     overflow: hidden;
@@ -1750,11 +1751,25 @@ body:has(#hud) #view-landing-wrapper {
     background: var(--hud-veil);
 }
 
+.hud-minimap-divine-status {
+    grid-row: 1;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 5px 8px;
+    font-size: 80%;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+}
+
 /* Le wrapper est dimensionné par js/hud.js (fitMinimap) au ratio
  * exact de l'image : les pourcentages du marqueur tombent juste,
  * sans letterbox object-fit. */
 #hud-minimap .hud-minimap-map {
     display: block;
+    grid-row: 2;
+    place-self: center;
     position: relative;
 }
 
@@ -1807,6 +1822,7 @@ body:has(#hud) #view-landing-wrapper {
 }
 
 #hud-minimap .hud-minimap-placeholder {
+    grid-row: 2;
     display: grid;
     place-items: center;
     height: 100%;
@@ -2161,11 +2177,25 @@ body:has(#hud) #view-landing-wrapper {
 
 /* Tabs and the layers menu share one bar, the menu at its end */
 .hud-map-bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 12px;
     padding-bottom: 6px;
     border-bottom: 1px solid var(--hud-line);
+}
+
+.hud-map-plan-status {
+    grid-column: 2;
+    min-width: 0;
+    margin: 0;
+    font-size: 85%;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.hud-map-bar--notice {
+    grid-template-columns: auto minmax(0, 1fr);
 }
 
 .hud-panel-content .hud-map-bar .hud-tabs-row,
@@ -2178,12 +2208,16 @@ body:has(#hud) #view-landing-wrapper {
 
 .hud-map-layers {
     position: relative;
+    grid-column: 4;
+    justify-self: end;
 }
 
 .hud-map-zoom {
+    grid-column: 3;
     display: flex;
     gap: 4px;
-    margin-left: auto;
+    margin-left: 0;
+    justify-self: end;
 }
 
 /* The summary looks like the paper buttons (css/main.css) */
