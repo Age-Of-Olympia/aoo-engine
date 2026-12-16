@@ -1847,9 +1847,12 @@
             return; /* le message :empty::before du CSS reste en place */
         }
 
+        var weather = $('#board-weather').text();
+
         selfCompose = true;
         $('<div class="hud-sel-idle"></div>')
             .append($('<div class="hud-sel-idle-name"></div>').text(name))
+            .append(weather ? $('<div class="hud-sel-idle-weather"></div>').text('Météo : ' + weather) : '')
             .append('<div class="hud-sel-idle-hint">Cliquez sur une case pour l\'observer.</div>')
             .appendTo($d);
     }

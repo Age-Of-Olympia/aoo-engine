@@ -57,6 +57,7 @@ function admin_nav_tree(): array
                 ['Couleurs', '/admin/tile-colors.php'],
                 ['Ombres', '/admin/tile-shade.php'],
             ]],
+            ['Météo', '/admin/weather.php'],
             ['Tuiles & images', '/admin/tile-assets.php'],
             ['Transitions de terrain', '/admin/terrain-transitions.php'],
             ['Formes', '/admin/footprints.php'],

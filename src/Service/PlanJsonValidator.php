@@ -11,13 +11,11 @@ namespace App\Service;
  * If a DB instance is provided, also checks for z-levels that exist in the
  * coords table but are not declared in the JSON at all.
  *
- * The background and mask images must exist: the game skips a missing one
- * without a word.
+ * The background image must exist: the game skips a missing one without a
+ * word.
  */
 class PlanJsonValidator
 {
-    private const IMAGE_LABELS = ['bg' => 'Image de fond', 'mask' => 'Masque'];
-
     /**
      * @param object        $planData        Raw decoded JSON of the plan
      * @param string        $planId          Plan identifier (used for DB query)
@@ -106,24 +104,19 @@ class PlanJsonValidator
 
         return [
             'errors'   => $zErrors,
-            'warnings' => array_merge(self::missingImages($planData), $zWarnings),
+            'warnings' => array_merge(self::missingBackground($planData), $zWarnings),
             'ok'       => $zOk,
         ];
     }
 
     /** @return list<string> */
-    private static function missingImages(object $planData): array
+    private static function missingBackground(object $planData): array
     {
-        $root = dirname(__DIR__, 2) . '/';
-        $messages = [];
-        foreach (self::IMAGE_LABELS as $key => $label) {
-            $path = $planData->$key ?? '';
-            if ($path !== '' && !is_file($root . $path)) {
-                $messages[] = "{$label} introuvable : <code>" . self::esc($path) . '</code>';
-            }
-        }
+        $path = $planData->bg ?? '';
 
-        return $messages;
+        return $path === '' || is_file(dirname(__DIR__, 2) . '/' . $path)
+            ? []
+            : ['Image de fond introuvable : <code>' . self::esc($path) . '</code>'];
     }
 
     /**

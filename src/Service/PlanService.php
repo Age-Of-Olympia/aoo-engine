@@ -193,7 +193,6 @@ class PlanService
             'name'              => (string) $row['name'],
             'player_visibility' => (bool) $row['player_visibility'],
             'visibleByDefault'  => (bool) $row['visible_by_default'],
-            'verticalScrolling' => (bool) $row['vertical_scrolling'],
         ];
 
         foreach ([
@@ -204,8 +203,7 @@ class PlanService
             'pnj'           => ['pnj', 'int'],
             'size'          => ['size', 'int'],
             'bg'            => ['bg', 'string'],
-            'mask'          => ['mask', 'string'],
-            'scrollingMask' => ['scrolling_mask', 'float'],
+            'weather'       => ['weather', 'string'],
             'shade_step'    => ['shade_step', 'float'],
             'shade_max'     => ['shade_max', 'int'],
             'shade_color'   => ['shade_color', 'string'],

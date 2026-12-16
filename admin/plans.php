@@ -257,7 +257,7 @@ function plans_render_list(array $inventory, Db $db, string $csrfToken): string
 
         . '<table class="table table-striped table-sm" data-admin-list data-page-size="30"><thead><tr>'
         . '<th>Code</th><th>Nom</th><th>Saison</th><th>Statut</th><th>Coords</th>'
-        . '<th title="Niveaux Z, image de fond et masque">Validation</th>'
+        . '<th title="Niveaux Z et image de fond">Validation</th>'
         . '<th title="Carte telle que le jeu la compose ; survol pour l\'agrandir">Carte</th><th></th>'
         . '</tr></thead><tbody>' . $rows . '</tbody></table>'
         . '<style>'
@@ -400,21 +400,24 @@ function plans_render_edit_form(object $plan, string $csrfToken, Db $db): string
         'pnj'               => ['PNJ', 'Nombre de PNJ du plan (peuplement).'],
         'size'              => ['Taille', 'Taille de rendu des tuiles.'],
         'bg'                => ['Image de fond', 'Sol dessiné sous les cases sans tuile, au niveau 0 (repli : img/tiles/&lt;plan&gt;.webp).'],
-        'mask'              => ['Masque', 'Superposition (brume, tempête…), niveaux z ≥ 0 uniquement.'],
-        'scrollingMask'     => ['Défilement du masque', 'Durée d\'animation du masque (0/vide = statique).'],
-        'verticalScrolling' => ['Défilement vertical', 'Direction du défilement du masque.'],
+        'weather'           => ['Météo', 'Image qui recouvre tout le damier, sauf sous terre. Pour modifier la liste : page <a href="/admin/weather.php">Météo</a>.'],
         'comment'           => ['Commentaire', 'Note pour les admins, jamais affichée en jeu.'],
     ];
 
-    // bg: any ground image, palette tile or large background; mask: the large ones
+    // bg: any ground image, palette tile or large background
     $tileCatalog = new TileCatalogService();
     $byName = static fn(array $paths): array => array_combine($paths, array_map(
         static fn(string $path): string => pathinfo($path, PATHINFO_FILENAME), $paths)) ?: [];
-    $backgrounds = $byName($tileCatalog->backgroundChoices());
-    $imageChoices = ['bg' => $byName(array_values($tileCatalog->buildCatalog(['tiles'])['images'])) + $backgrounds, 'mask' => $backgrounds];
-    asort($imageChoices['bg']);
+    $groundChoices = $byName(array_values($tileCatalog->buildCatalog(['tiles'])['images'])) + $byName($tileCatalog->backgroundChoices());
+    asort($groundChoices);
 
-    $renderField = function (string $key, string $type) use ($values, $fieldHelp, $imageChoices): string {
+    // The code tells apart the weathers of one name (two speeds of a storm)
+    $weatherChoices = array_map(
+        static fn(array $weather): string => $weather['label'] . ' (' . $weather['code'] . ')',
+        (new \App\Service\Map\WeatherService())->all()
+    );
+
+    $renderField = function (string $key, string $type) use ($values, $fieldHelp, $groundChoices, $weatherChoices): string {
         [$label, $help] = $fieldHelp[$key];
         $value = $values[$key];
         $hint = '<small class="form-text text-muted">' . $help . ' <em>Vide = clé retirée du JSON.</em></small>';
@@ -425,8 +428,9 @@ function plans_render_edit_form(object $plan, string $csrfToken, Db $db): string
                 $value !== '' ? $value : null, '(défaut : clé absente)'),
             // A saved value outside the list stays selectable, flagged
             'image' => formSelect('config[' . $key . ']',
-                $imageChoices[$key] + ($value !== '' && !isset($imageChoices[$key][$value]) ? [$value => $value . ' (introuvable)'] : []),
-                $value !== '' ? $value : null, $key === 'bg' ? '(aucune : img/tiles/<plan>.webp)' : '(aucun)'),
+                $groundChoices + ($value !== '' && !isset($groundChoices[$value]) ? [$value => $value . ' (introuvable)'] : []),
+                $value !== '' ? $value : null, '(aucune : img/tiles/<plan>.webp)'),
+            'weather' => formSelect('config[' . $key . ']', $weatherChoices, $value !== '' ? $value : null, '(aucune)'),
             'text' => '<textarea class="form-control" name="config[' . e($key) . ']" rows="3">' . e($value) . '</textarea>',
             default => '<input type="text" class="form-control" name="config[' . e($key) . ']" value="' . e($value) . '">',
         };
@@ -440,7 +444,7 @@ function plans_render_edit_form(object $plan, string $csrfToken, Db $db): string
 
     // Cartes de champs par thème (l'ordre suit l'usage, pas PLAN_CONFIG_KEYS)
     $identityKeys = ['name', 'shortName', 'season', 'x', 'y', 'size', 'pnj', 'comment'];
-    $displayKeys = ['player_visibility', 'bg', 'mask', 'scrollingMask', 'verticalScrolling'];
+    $displayKeys = ['player_visibility', 'bg', 'weather'];
 
     $identityFields = '';
     foreach ($identityKeys as $key) {

@@ -25,6 +25,7 @@ final class BoardRenderStamp
         'Classes/View.php',
         'src/View/MainView.php',
         'src/View/AnimatedLayersView.php',
+        'src/View/WeatherView.php',
         'src/Service/Map/*.php',
     ];
 

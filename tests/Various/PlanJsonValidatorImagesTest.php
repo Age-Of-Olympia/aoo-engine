@@ -5,25 +5,24 @@ namespace Tests\Various;
 use App\Service\PlanJsonValidator;
 use PHPUnit\Framework\TestCase;
 
-/** The game skips a missing background or mask: only the admin can tell. */
+/** The game skips a missing background: only the admin can tell. */
 class PlanJsonValidatorImagesTest extends TestCase
 {
     /** Any file of the repository will do, game images are not in git. */
     private const EXISTING = 'css/shikashi-icons/sun.png';
 
-    public function testMissingImagesAreReported(): void
+    public function testAMissingBackgroundIsReported(): void
     {
-        $warnings = $this->warnings(['bg' => 'img/tiles/<absent>.png', 'mask' => 'img/tiles/absent.webp']);
+        $warnings = $this->warnings(['bg' => 'img/tiles/<absent>.png']);
 
         self::assertSame([
             'Image de fond introuvable : <code>img/tiles/&lt;absent&gt;.png</code>',
-            'Masque introuvable : <code>img/tiles/absent.webp</code>',
         ], $warnings);
     }
 
-    public function testExistingOrUnsetImagesAreFine(): void
+    public function testAnExistingOrUnsetBackgroundIsFine(): void
     {
-        self::assertSame([], $this->warnings(['bg' => self::EXISTING, 'mask' => null]));
+        self::assertSame([], $this->warnings(['bg' => self::EXISTING]));
         self::assertSame([], $this->warnings(['bg' => '']));
         self::assertSame([], $this->warnings([]));
     }

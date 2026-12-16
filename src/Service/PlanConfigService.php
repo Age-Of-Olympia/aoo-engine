@@ -37,10 +37,7 @@ class PlanConfigService
         'pnj'               => 'int',
         'size'              => 'int',
         'bg'                => 'image',
-        'mask'              => 'image',
-        /* Fractionnaire dans les données réelles (0.2 s) : float, pas int. */
-        'scrollingMask'     => 'float',
-        'verticalScrolling' => 'bool',
+        'weather'           => 'weather',
 
         /* Ombres du plan — une grotte se veut plus sombre qu'une plaine, et
          * un plan de glace plus bleu. Absentes, les valeurs du tableau de
@@ -53,6 +50,9 @@ class PlanConfigService
         /* Admin-only note, never shown in game. */
         'comment'           => 'text',
     ];
+
+    /** Still sent by maps pulled and bundles exported before their removal */
+    private const REMOVED_KEYS = ['biomes', 'mask', 'scrollingMask', 'verticalScrolling'];
 
     /** Sentinelle interne de parse() : remettre la clé à son défaut */
     private const REMOVE = "\0remove";
@@ -140,8 +140,7 @@ class PlanConfigService
         $parsed = [];
 
         foreach ($config as $key => $raw) {
-            // Still sent by maps pulled and bundles exported before its removal
-            if ($key === 'biomes') {
+            if (in_array($key, self::REMOVED_KEYS, true)) {
                 continue;
             }
             $type = self::PLAN_CONFIG_KEYS[$key] ?? null;
@@ -515,9 +514,7 @@ class PlanConfigService
             'pnj'               => $entity->getPnj(),
             'size'              => $entity->getSize(),
             'bg'                => $entity->getBg(),
-            'mask'              => $entity->getMask(),
-            'scrollingMask'     => $entity->getScrollingMask(),
-            'verticalScrolling' => $entity->isVerticalScrolling(),
+            'weather'           => $entity->getWeather(),
             'shade_step'        => $entity->getShadeStep(),
             'shade_max'         => $entity->getShadeMax(),
             'shade_color'       => $entity->getShadeColor(),
@@ -558,14 +555,8 @@ class PlanConfigService
             case 'bg':
                 $entity->setBg($value === null ? null : (string) $value);
                 break;
-            case 'mask':
-                $entity->setMask($value === null ? null : (string) $value);
-                break;
-            case 'scrollingMask':
-                $entity->setScrollingMask($value === null ? null : (float) $value);
-                break;
-            case 'verticalScrolling':
-                $entity->setVerticalScrolling((bool) $value);
+            case 'weather':
+                $entity->setWeather($value === null ? null : (string) $value);
                 break;
             case 'shade_step':
                 $entity->setShadeStep($value === null ? null : (float) $value);
@@ -612,6 +603,12 @@ class PlanConfigService
                     || !file_exists($_SERVER['DOCUMENT_ROOT'] . '/' . $raw)
                 ) {
                     throw new RuntimeException($key . ' : image introuvable : ' . $raw, 400);
+                }
+                return $raw;
+
+            case 'weather':
+                if ((new \App\Service\Map\WeatherService())->byCode($raw) === null) {
+                    throw new RuntimeException('Météo inconnue : ' . $raw, 400);
                 }
                 return $raw;
 
