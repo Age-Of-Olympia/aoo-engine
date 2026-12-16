@@ -1035,18 +1035,18 @@ class ItemInstanceService
     }
 
     /**
-     * Libellé d'affichage d'une instance pour les journaux et récaps :
-     * le nom personnalisé prime (échappé — il vient d'une saisie), sinon
-     * le nom catalogue capitalisé. Source unique de la règle, partagée
-     * avec WearService.
+     * An instance's display name, for HTML: the custom name is escaped, it
+     * comes from a player. {@see plainLabel} for the rule.
      */
     public static function label(?string $customName, string $catalogName): string
     {
-        $customName = (string) $customName;
+        return self::plainLabel(htmlspecialchars((string) $customName, ENT_QUOTES, 'UTF-8'), $catalogName);
+    }
 
-        return $customName !== ''
-            ? '« ' . htmlspecialchars($customName, ENT_QUOTES, 'UTF-8') . ' »'
-            : ucfirst($catalogName);
+    /** The custom name when there is one, otherwise the catalogue name capitalised. */
+    public static function plainLabel(?string $customName, string $catalogName): string
+    {
+        return (string) $customName !== '' ? '« ' . $customName . ' »' : ucfirst($catalogName);
     }
 
     /**

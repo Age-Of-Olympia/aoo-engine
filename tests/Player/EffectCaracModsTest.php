@@ -3,6 +3,7 @@
 namespace Tests\Player;
 
 use App\Service\EffectService;
+use App\View\RuleMessageView;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
@@ -53,7 +54,7 @@ class EffectCaracModsTest extends LegacyPlayerFixtureTestCase
         $service = new EffectService();
         $this->assertSame(
             'Dorna prend feu par Cradek &lt;b&gt; (x3, pour 2 tours, E −3, F +6, PV −30)',
-            $service->landingMessage('flamme_test', 'Dorna', 'Cradek', 2, 3),
+            (new RuleMessageView())->render($service->landingMessage('flamme_test', 'Dorna', 'Cradek', 2, 3)),
             'placeholders filled, template escaped, caracs and losses × intensity'
         );
     }
@@ -69,7 +70,7 @@ class EffectCaracModsTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame(
             'L\'effet <span flow="up" tooltip="Brûle l&#039;air.">Braisé</span> (x2) est appliqué pour 1 tour à Dorna, jet de défense −2',
-            $service->landingMessage('braise_test', 'Dorna', 'Cradek', 1, 2),
+            (new RuleMessageView())->render($service->landingMessage('braise_test', 'Dorna', 'Cradek', 1, 2)),
             'an effect without its own sentence'
         );
         $this->assertSame('Braisé (2) : Brûle l\'air · jet de défense −2', $service->summary('braise_test', 2));

@@ -2,6 +2,8 @@
 
 namespace App\Service\Map;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use Classes\Db;
 use Classes\View;
 
@@ -80,7 +82,7 @@ final class GroundLayerService
      * owner and its cells — rather than a table row. The rest still write
      * `map_<layer>`.
      *
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string|RuleMessage}
      */
     public function lay(string $layer, string $name, object $goCoords, int $actorId, bool $byPlayer = false): array
     {
@@ -123,8 +125,11 @@ final class GroundLayerService
 
         return [
             'ok' => true,
-            'message' => 'Vous aménagez ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
-                . ' <span class="ra ra-implosion"></span> en (' . $goCoords->x . ', ' . $goCoords->y . ').',
+            'message' => new RuleMessage('Vous aménagez {amenagement} en ({x}, {y}).', [
+                'amenagement' => new MessagePart($name, icon: 'ra-implosion'),
+                'x' => $goCoords->x,
+                'y' => $goCoords->y,
+            ]),
         ];
     }
 

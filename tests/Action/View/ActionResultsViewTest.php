@@ -68,6 +68,13 @@ class ActionResultsViewTest extends TestCase
         $this->assertStringContainsString("L'arme reste entre ses mains", $html);
     }
 
+    public function testAPlainMessageIsEscaped(): void
+    {
+        $html = $this->render(true, false, [new OutcomeResult(true, ['Vous consommez <script>.'], [])]);
+
+        $this->assertStringContainsString('Vous consommez &lt;script&gt;.', $html);
+    }
+
     public function testBlockedRendersActionImpossible(): void
     {
         $html = $this->render(false, true, []);

@@ -1,6 +1,7 @@
 <?php
 namespace App\Action\Condition;
 
+use App\Action\RuleMessage;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
@@ -21,10 +22,11 @@ class NoBerserkCondition extends BaseCondition implements HasParameterSchemaInte
         if($actor->data->antiBerserkTime > time()) {
             $timeLeft = intval(($actor->data->antiBerserkTime - time()) / 60);
 
-            $errorMessage[0] = '
-            <font color="red">Mesure anti-Berserk!</font><br />
-            Prochaine Action possible dans :<br />
-            '.$this->convertToHoursMins($timeLeft, '%02d heures et %02d minutes.');
+            $errorMessage = [
+                new RuleMessage('Mesure anti-Berserk!', isAlert: true),
+                'Prochaine Action possible dans :',
+                $this->convertToHoursMins($timeLeft, '%02d heures et %02d minutes.'),
+            ];
             // Refusal: its config row is blocking, so nothing is paid.
             $result = new ConditionResult(false, array(), $errorMessage);
         }

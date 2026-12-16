@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Factory\EntityManagerFactory;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -181,7 +183,7 @@ class WearService
      *
      * @param array<string, mixed> $row
      */
-    private function spend(array $row, int $points): ?string
+    private function spend(array $row, int $points): ?RuleMessage
     {
         $before = (int) $row['durability'];
         $after = max(0, $before - $points * (int) $row['wear_rate']);
@@ -198,13 +200,17 @@ class WearService
             [(int) $row['entity_id'], $after - (int) $row['durability_max']]
         );
 
-        $label = ItemInstanceService::label($row['custom_name'], (string) $row['catalog_name']);
+        return self::wearLine($row, $before - $after, isBroken: $after === 0);
+    }
 
-        if ($after === 0) {
-            return $label . ' <span class="ra ra-broken-shield"></span> s\'est <b>brisé</b> !';
-        }
+    /** @param array<string, mixed> $row */
+    private static function wearLine(array $row, int $loss, bool $isBroken): RuleMessage
+    {
+        $label = ItemInstanceService::plainLabel($row['custom_name'], (string) $row['catalog_name']);
 
-        return $label . ' s\'use (−' . ($before - $after) . ').';
+        return $isBroken
+            ? new RuleMessage('{objet} s\'est brisé !', ['objet' => new MessagePart($label, icon: 'ra-broken-shield')])
+            : new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
     }
 
     /**
@@ -212,7 +218,7 @@ class WearService
      * the blows landed, not that of the turns: this is what tells a
      * swordsman from an armed stroller.
      *
-     * @return string[] narrative lines
+     * @return list<RuleMessage> narrative lines
      */
     public function wearWeaponOnAttack(int $playerId): array
     {
@@ -237,7 +243,7 @@ class WearService
      * and what makes a full harness protective: three points over six
      * pieces dilute, the same three on a bare chest go through.
      *
-     * @return string[] narrative lines
+     * @return list<RuleMessage> narrative lines
      */
     public function wearProtectionOnHit(int $playerId): array
     {
@@ -282,7 +288,7 @@ class WearService
      * To be called AFTER the loot has fallen: the rule speaks of what is
      * left, and what lies on the ground is no longer the dead player's.
      *
-     * @return string[] narrative lines
+     * @return list<RuleMessage> narrative lines
      */
     public function wearEverythingOnDeath(int $playerId): array
     {
@@ -309,7 +315,7 @@ class WearService
      * New-turn pass: apply the pending wear of every armed instance the
      * player owns, floor at 0 (brisé), clear the flags.
      *
-     * @return string[] recap lines for the new-turn screen / log
+     * @return list<RuleMessage> recap lines for the new-turn screen / log
      */
     public function applyNewTurnWear(int $playerId): array
     {
@@ -343,13 +349,7 @@ class WearService
                 [(int) $row['id']]
             );
 
-            $label = ItemInstanceService::label($row['custom_name'], (string) $row['catalog_name']);
-
-            if ($after === 0 && $before > 0) {
-                $recap[] = $label . ' <span class="ra ra-broken-shield"></span> s\'est <b>brisé</b> !';
-            } else {
-                $recap[] = $label . ' s\'use (−' . ($before - $after) . ').';
-            }
+            $recap[] = self::wearLine($row, $before - $after, isBroken: $after === 0 && $before > 0);
         }
 
         return $recap;

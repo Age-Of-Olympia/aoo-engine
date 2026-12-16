@@ -3,6 +3,7 @@
 namespace App\Action\OutcomeInstruction;
 
 use App\Action\Condition\ConditionObject;
+use App\Action\RuleMessage;
 use App\Entity\OutcomeInstruction;
 use App\Enum\FieldType;
 use App\Interface\HasParameterSchemaInterface;
@@ -104,7 +105,11 @@ class SetGodOutcomeInstruction extends OutcomeInstruction implements HasParamete
         // the HUD reloads the page when this result is closed.
         return new OutcomeResult(
             true,
-            outcomeSuccessMessages: [$to->data->name . ' est désormais sous la protection de ' . $god->data->name . '.<span class="hud-reload-on-close"></span>'],
+            outcomeSuccessMessages: [new RuleMessage(
+                '{receveur} est désormais sous la protection de {dieu}.',
+                ['receveur' => $to->data->name, 'dieu' => $god->data->name],
+                reloadsOnClose: true
+            )],
             outcomeFailureMessages: array()
         );
     }

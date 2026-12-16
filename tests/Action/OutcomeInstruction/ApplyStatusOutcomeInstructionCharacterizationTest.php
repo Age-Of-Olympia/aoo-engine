@@ -93,7 +93,7 @@ class ApplyStatusOutcomeInstructionCharacterizationTest extends TestCase
         // An unknown effect name gets the catalog's fallback icon (orthogonal to
         // the escaping); the point is that the name itself must not reach the
         // HTML unescaped.
-        $message = $instruction->execute($actor, $target, new ConditionObject())->getOutcomeSuccessMessages()[0];
+        $message = (new \App\View\RuleMessageView())->render($instruction->execute($actor, $target, new ConditionObject())->getOutcomeSuccessMessages()[0]);
 
         $this->assertStringNotContainsString('<img', $message);
         $this->assertStringContainsString('&lt;img', $message);
