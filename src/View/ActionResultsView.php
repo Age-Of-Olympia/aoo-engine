@@ -6,6 +6,7 @@ use App\Action\ActionResults;
 use App\Action\Combat\RollDetail;
 use App\Action\Condition\ConditionResult;
 use App\Action\OutcomeInstruction\OutcomeResult;
+use App\Action\RuleMessage;
 
 class ActionResultsView
 {
@@ -115,7 +116,7 @@ class ActionResultsView
                 ? $effectResult->getOutcomeSuccessMessages()
                 : $effectResult->getOutcomeFailureMessages();
             foreach ($messages as $message) {
-                $html .= $message . "<br>";
+                $html .= $this->renderMessage($message) . "<br>";
             }
         }
 
@@ -130,11 +131,20 @@ class ActionResultsView
                 ? $conditionResult->getConditionSuccessMessages()
                 : $conditionResult->getConditionFailureMessages();
             foreach ($messages as $message) {
-                $html .= ($message instanceof RollDetail ? (new RollDetailView())->render($message) : $message) . "<br>";
+                $html .= $this->renderMessage($message) . "<br>";
             }
         }
 
         return $html;
+    }
+
+    private function renderMessage(string|RollDetail|RuleMessage $message): string
+    {
+        return match (true) {
+            $message instanceof RollDetail => (new RollDetailView())->render($message),
+            $message instanceof RuleMessage => (new RuleMessageView())->render($message),
+            default => $message,
+        };
     }
 
     private function renderCostMessages(): string

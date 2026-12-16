@@ -3,15 +3,16 @@
 namespace App\Action\Condition;
 
 use App\Action\Combat\RollDetail;
+use App\Action\RuleMessage;
 
 class ConditionResult
 {
     private bool $success;
 
-    /** @var array<int, string|RollDetail> */
+    /** @var array<int, string|RollDetail|RuleMessage> */
     private $conditionSuccessMessages = array();
 
-    /** @var array<int, string|RollDetail> */
+    /** @var array<int, string|RollDetail|RuleMessage> */
     private $conditionFailureMessages = array();
 
     /**

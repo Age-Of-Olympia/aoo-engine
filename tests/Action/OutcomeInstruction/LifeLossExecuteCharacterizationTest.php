@@ -99,8 +99,8 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $this->assertContains(['pv' => -9], $targetBonus);
         $this->assertSame(9, $result->getTotalDamages());
         $message = $result->getOutcomeSuccessMessages()[1];
-        $this->assertStringContainsString('>9</span> dégâts à Target.', $message);
-        $this->assertStringContainsString('F vs E : 10', $message);
+        $this->assertSame('Vous infligez 9 dégâts à Target.', (string) $message);
+        $this->assertStringContainsString('F vs E : 10', $message->values['degats']->tooltip);
     }
 
     public function testActorAttackPassiveAddsToDamage(): void
@@ -171,6 +171,6 @@ class LifeLossExecuteCharacterizationTest extends TestCase
 
         // Optionnel : On s'assure que le tooltip de log affiche bien la caractéristique 'Pui'
         $message = $result->getOutcomeSuccessMessages()[1];
-        $this->assertStringContainsString('Pui vs E :', $message);
+        $this->assertStringContainsString('Pui vs E :', $message->values['degats']->tooltip);
     }
 }

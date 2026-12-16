@@ -5,6 +5,8 @@ namespace App\Action\OutcomeInstruction;
 use App\Action\Combat\DamageCalculator;
 use App\Action\Combat\DamageModifiers;
 use App\Action\Condition\ConditionObject;
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Enum\FieldType;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
@@ -138,7 +140,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             if(random_int(1,100) <= DMG_CRIT || $autoCrit){ 
                     $critAdd = 3;
                     $totalDamages += $critAdd;
-                    $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = '<font color="red">Critique ! Dégâts augmentés ! +3 !</font>';
+                    $outcomeSuccessMessages[] = new RuleMessage('Critique ! Dégâts augmentés ! +{ajout} !', ['ajout' => $critAdd], isAlert: true);
             }
     
             //TANK ? (facteur sur les dégâts subis — catalogue, ex-encaisse ;
@@ -227,7 +229,17 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                 $distanceText = ' + '. floor(0.5 * $cellCount) . ' (Distance)';
             }
 
-            $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = 'Vous infligez <span style="text-decoration: underline;" flow="up" tooltip="' . CARACS[$actorTraitDamages] .' vs '. CARACS[$targetTraitDamagesTaken] . ' : ' . $actorDamages . $bonusDamagesText . $agresssiviteDamagesText . $fragiliteDamagesText . $othersDamagesText .' - ' . $targetDefense . $bonusDefenseText . $faiblesseDamagesText . $armureDamagesText . $distanceText . (($encaisse) ? ' = ' . $beforeEncaisseDmg . ' - ' . ($beforeEncaisseDmg - $totalDamages + $demolition) . ' (Encaisse)': '') . (($demolition > 0) ? ' + ' . $demolition . ' (Démolition)' : '') . '">' . $totalDamages . '</span>' .' dégâts à '. $target->data->name.'.';
+            $encaisseText = $encaisse ? ' = ' . $beforeEncaisseDmg . ' - ' . ($beforeEncaisseDmg - $totalDamages + $demolition) . ' (Encaisse)' : '';
+            $demolitionText = $demolition > 0 ? ' + ' . $demolition . ' (Démolition)' : '';
+            $breakdown = CARACS[$actorTraitDamages] . ' vs ' . CARACS[$targetTraitDamagesTaken] . ' : '
+                . $actorDamages . $bonusDamagesText . $agresssiviteDamagesText . $fragiliteDamagesText . $othersDamagesText
+                . ' - ' . $targetDefense . $bonusDefenseText . $faiblesseDamagesText . $armureDamagesText
+                . $distanceText . $encaisseText . $demolitionText;
+
+            $outcomeSuccessMessages[] = new RuleMessage('Vous infligez {degats} dégâts à {cible}.', [
+                'degats' => new MessagePart((string) $totalDamages, $breakdown),
+                'cible' => $target->data->name,
+            ]);
 
             // Une structure n'a pas de malus (elle n'esquive jamais) :
             // ni écriture, ni ligne « subit/récupère X malus » au récap.
@@ -238,9 +250,13 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                     $malusBonus--;
                 }
 
-                $target->put_malus($malus-$recoverMalus+$malusBonus);
-                $malusText = ($malus - $recoverMalus + $malusBonus> 0) ? 'subit ' : ' récupère ';
-                $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = $target->data->name . ' ' . $malusText . abs($malus-$recoverMalus+$malusBonus) . ' <span style="text-decoration: underline;" flow="up" tooltip="Attaque : ' . $malus . ', Dégâts : -' . $recoverMalus . ', Bonus : ' . $malusBonus . '">malus</span>.';
+                $malusChange = $malus - $recoverMalus + $malusBonus;
+                $target->put_malus($malusChange);
+                $outcomeSuccessMessages[] = new RuleMessage($malusChange > 0 ? '{cible} subit {nombre} {malus}.' : '{cible} récupère {nombre} {malus}.', [
+                    'cible' => $target->data->name,
+                    'nombre' => abs($malusChange),
+                    'malus' => new MessagePart('malus', 'Attaque : ' . $malus . ', Dégâts : -' . $recoverMalus . ', Bonus : ' . $malusBonus),
+                ]);
             }
 
             $conditionObject->setLifeloss($totalDamages);
@@ -248,13 +264,13 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             if($isDrain){
                 $drain = $this->computeLeech((int) $totalDamages);
                 $actor->putBonus(array('pv'=>$drain));
-                $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = $actor->data->name . ' draine ' . $drain . ' PV.';
+                $outcomeSuccessMessages[] = $actor->data->name . ' draine ' . $drain . ' PV.';
             }
 
             if($isSiphon){
                 $siphon = $this->computeLeech((int) $totalDamages);
                 $actor->putBonus(array('pm'=>$siphon));
-                $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = $actor->data->name . ' siphone ' . $siphon . ' PM.';
+                $outcomeSuccessMessages[] = $actor->data->name . ' siphone ' . $siphon . ' PM.';
             }
 
             // put assist

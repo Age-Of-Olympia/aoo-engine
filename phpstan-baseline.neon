@@ -817,18 +817,6 @@ parameters:
 			path: src/Action/OutcomeInstruction/OutcomeResult.php
 
 		-
-			message: '#^Property App\\Action\\OutcomeInstruction\\OutcomeResult\:\:\$outcomeFailureMessages has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Action/OutcomeInstruction/OutcomeResult.php
-
-		-
-			message: '#^Property App\\Action\\OutcomeInstruction\\OutcomeResult\:\:\$outcomeSuccessMessages has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Action/OutcomeInstruction/OutcomeResult.php
-
-		-
 			message: '#^Method App\\Action\\OutcomeInstruction\\TeleportOutcomeInstruction\:\:push\(\) has parameter \$delta with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
