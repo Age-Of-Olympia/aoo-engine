@@ -3,7 +3,10 @@
 namespace App\Action\OutcomeInstruction;
 
 use App\Action\Condition\ConditionObject;
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
 use App\Entity\OutcomeInstruction;
+use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\InventoryService;
@@ -42,8 +45,10 @@ class ApplyConsumableOutcomeInstruction extends OutcomeInstruction implements Ha
 
         $details = InventoryService::applyConsumablePayload($actor, $item);
 
-        $message = 'Vous consommez ' . $item->data->name . '.'
-            . ($details !== [] ? ' ' . implode(', ', $details) : '');
+        $message = new RuleMessage('Vous consommez {objet}.' . ($details !== [] ? ' {details}' : ''), [
+            'objet' => $item->data->name,
+            'details' => new MessagePart(implode(', ', $details), style: TextStyle::Italic),
+        ]);
 
         return new OutcomeResult(true, outcomeSuccessMessages: [$message], outcomeFailureMessages: array());
     }

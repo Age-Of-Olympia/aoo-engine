@@ -4,6 +4,7 @@ namespace Tests\Action\View;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Enum\TextStyle;
 use App\View\RuleMessageView;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +14,7 @@ class RuleMessageViewTest extends TestCase
 {
     public function testAValueCarriesItsDetailOnHover(): void
     {
-        $message = new RuleMessage('{cible} perd {degats} PV.', ['cible' => 'Dorna', 'degats' => new MessagePart('9', 'F vs E : 10 - 1')]);
+        $message = new RuleMessage('{cible} perd {degats} PV.', ['cible' => 'Dorna', 'degats' => new MessagePart('9', 'F vs E : 10 - 1', style: TextStyle::Underlined)]);
 
         $this->assertSame(
             'Dorna perd <span style="text-decoration: underline;" flow="up" tooltip="F vs E : 10 - 1">9</span> PV.',
@@ -39,6 +40,16 @@ class RuleMessageViewTest extends TestCase
         $this->assertSame('Épée <span class="ra ra-broken-shield"></span> cède.', (new RuleMessageView())->render($message));
     }
 
+    public function testAValueCanBeBoldOrItalic(): void
+    {
+        $message = new RuleMessage('{etat} {details}', [
+            'etat' => new MessagePart('<brisé>', style: TextStyle::Bold),
+            'details' => new MessagePart('+3 PV', style: TextStyle::Italic),
+        ]);
+
+        $this->assertSame('<b>&lt;brisé&gt;</b> <i>+3 PV</i>', (new RuleMessageView())->render($message));
+    }
+
     public function testTheHudIsToldToReload(): void
     {
         $this->assertStringContainsString('hud-reload-on-close', (new RuleMessageView())->render(new RuleMessage('Autel', reloadsOnClose: true)));
@@ -46,7 +57,7 @@ class RuleMessageViewTest extends TestCase
 
     public function testValuesAreEscaped(): void
     {
-        $message = new RuleMessage('{nom} {detail}', ['nom' => '<b>', 'detail' => new MessagePart('<i>', '"><script>')]);
+        $message = new RuleMessage('{nom} {detail}', ['nom' => '<b>', 'detail' => new MessagePart('<i>', '"><script>', style: TextStyle::Underlined)]);
 
         $this->assertSame(
             '&lt;b&gt; <span style="text-decoration: underline;" flow="up" tooltip="&quot;&gt;&lt;script&gt;">&lt;i&gt;</span>',

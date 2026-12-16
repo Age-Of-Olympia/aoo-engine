@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Enum\TextStyle;
 use App\Factory\EntityManagerFactory;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -209,7 +210,10 @@ class WearService
         $label = ItemInstanceService::plainLabel($row['custom_name'], (string) $row['catalog_name']);
 
         return $isBroken
-            ? new RuleMessage('{objet} s\'est brisé !', ['objet' => new MessagePart($label, icon: 'ra-broken-shield')])
+            ? new RuleMessage('{objet} s\'est {etat} !', [
+                'objet' => new MessagePart($label, icon: 'ra-broken-shield'),
+                'etat' => new MessagePart('brisé', style: TextStyle::Bold),
+            ])
             : new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
     }
 

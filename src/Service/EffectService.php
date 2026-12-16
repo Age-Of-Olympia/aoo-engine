@@ -148,7 +148,7 @@ class EffectService
         $values = [
             'cible' => $receiverName,
             'acteur' => $actorName,
-            'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? '', isUnderlined: false),
+            'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? ''),
             'intensite' => ($stackable ? '+' : 'x') . $value,
             'duree' => PlayerEffectService::isInfinite($duration)
                 ? 'sans limite de durée'

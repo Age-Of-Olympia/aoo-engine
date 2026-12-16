@@ -11,6 +11,7 @@ use App\Action\CurseSpellAction;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Enum\FieldType;
+use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
@@ -254,7 +255,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                 . $distanceText . $encaisseText . $demolitionText;
 
             $outcomeSuccessMessages[] = new RuleMessage('Vous infligez {degats} dégâts à {cible}.', [
-                'degats' => new MessagePart((string) $totalDamages, $breakdown),
+                'degats' => new MessagePart((string) $totalDamages, $breakdown, style: TextStyle::Underlined),
                 'cible' => $target->data->name,
             ]);
 
@@ -272,7 +273,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                 $outcomeSuccessMessages[] = new RuleMessage($malusChange > 0 ? '{cible} subit {nombre} {malus}.' : '{cible} récupère {nombre} {malus}.', [
                     'cible' => $target->data->name,
                     'nombre' => abs($malusChange),
-                    'malus' => new MessagePart('malus', 'Attaque : ' . $malus . ', Dégâts : -' . $recoverMalus . ', Bonus : ' . $malusBonus),
+                    'malus' => new MessagePart('malus', 'Attaque : ' . $malus . ', Dégâts : -' . $recoverMalus . ', Bonus : ' . $malusBonus, style: TextStyle::Underlined),
                 ]);
             }
 

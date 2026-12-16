@@ -4,6 +4,7 @@ namespace App\View;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Enum\TextStyle;
 use App\Trait\EscapesHtmlTrait;
 
 /**
@@ -35,10 +36,16 @@ final class RuleMessageView
             return $this->text((string) $part);
         }
 
-        $html = $this->text($part->text);
-        if ($part->tooltip !== '') {
-            $html = '<span' . ($part->isUnderlined ? ' style="text-decoration: underline;"' : '')
-                . ' flow="up" tooltip="' . $this->esc($part->tooltip) . '">' . $html . '</span>';
+        $text = $this->text($part->text);
+        $html = match ($part->style) {
+            TextStyle::Bold => '<b>' . $text . '</b>',
+            TextStyle::Italic => '<i>' . $text . '</i>',
+            default => $text,
+        };
+        $attributes = ($part->style === TextStyle::Underlined ? ' style="text-decoration: underline;"' : '')
+            . ($part->tooltip === '' ? '' : ' flow="up" tooltip="' . $this->esc($part->tooltip) . '"');
+        if ($attributes !== '') {
+            $html = '<span' . $attributes . '>' . $html . '</span>';
         }
 
         return $html . ($part->icon === '' ? '' : ' <span class="ra ' . $this->esc($part->icon) . '"></span>');
