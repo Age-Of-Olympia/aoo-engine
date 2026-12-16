@@ -55,12 +55,6 @@ class RewardView
             if (!empty($_POST['img'])) {
 
 
-                if (!file_exists($_POST['img'])) {
-
-                    exit('error img');
-                }
-
-
                 $sql = '
         SELECT
         img, pr
