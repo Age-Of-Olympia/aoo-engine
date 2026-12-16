@@ -13,7 +13,6 @@ final class RulesTextView
 {
     use EscapesHtmlTrait;
 
-    private const MENTAL_DAMAGE = 'La cible perd des PM. S\'il ne lui en reste pas assez, elle perd en PV la moitié de ce qui manque.';
     private const PURE_ROLL = 'Un jet de dés seul, sans les Malus ni les effets en cours, pour vous comme pour la cible.';
 
     /** Terms that are not effects, as the texts spell them. */
@@ -24,8 +23,7 @@ final class RulesTextView
         'Essoufflement' => 'Inflige à la cible 1 à 3 Malus, plus la valeur entre parenthèses. Chaque Malus réduit son jet de défense de 1.',
         'Drain' => 'Vous récupérez en PV un tiers des dégâts infligés.',
         'Siphon' => 'Vous récupérez en PM un tiers des dégâts infligés.',
-        'Dommages mentaux' => self::MENTAL_DAMAGE,
-        'Dommages Mentaux' => self::MENTAL_DAMAGE,
+        'Dommages mentaux' => 'La cible perd des PM. S\'il ne lui en reste pas assez, elle perd en PV la moitié de ce qui manque.',
         'Soin' => 'Rend des PV à la cible.',
         'Restauration' => 'Retire des Malus à la cible.',
         'Poussée' => 'Réussit si votre F atteint la résistance de la cible : E + 4 ou Agi (la meilleure des deux), plus 1 par tranche de 10 PV restants. La case d\'arrivée doit être libre.',

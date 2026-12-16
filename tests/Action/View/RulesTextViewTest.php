@@ -47,7 +47,7 @@ class RulesTextViewTest extends SuiteDbTransactionTestCase
 
     public function testATermThatIsNotAnEffectNeedsNoValue(): void
     {
-        foreach (['Avantage', 'Jet pur', 'Jet de FM pur', 'Dommages Mentaux', 'Poussée'] as $term) {
+        foreach (['Avantage', 'Jet pur', 'Jet de FM pur', 'Dommages mentaux', 'Poussée'] as $term) {
             self::assertMatchesRegularExpression(
                 '/^<span flow="up" tooltip="[^"]+">' . $term . '<\/span>\. Suite$/u',
                 $this->render($term . '. Suite')

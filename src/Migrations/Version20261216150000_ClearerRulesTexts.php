@@ -7,8 +7,12 @@ namespace App\Migrations;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/** Three effect descriptions, shown on hover in the skill trees. A text edited in the admin since is left alone. */
-final class Version20261216150000_ClearerEffectDescriptions extends AbstractMigration
+/**
+ * Texts of the skill trees: three effect descriptions, shown on hover, and one
+ * action that spelt "Dommages mentaux" its own way. A text edited in the admin
+ * since is left alone.
+ */
+final class Version20261216150000_ClearerRulesTexts extends AbstractMigration
 {
     /** effect name => [old text, new text] */
     private const DESCRIPTIONS = [
@@ -28,7 +32,7 @@ final class Version20261216150000_ClearerEffectDescriptions extends AbstractMigr
 
     public function getDescription(): string
     {
-        return 'Descriptions plus précises de Ralentissement, Encaisse et Imposture';
+        return 'Descriptions plus précises de Ralentissement, Encaisse et Imposture, texte de Frappe à la tempe';
     }
 
     public function up(Schema $schema): void
@@ -36,6 +40,7 @@ final class Version20261216150000_ClearerEffectDescriptions extends AbstractMigr
         foreach (self::DESCRIPTIONS as $name => [$old, $new]) {
             $this->replaceDescription($name, $old, $new);
         }
+        $this->replaceActionText('frappe_tempe', 'Dommages Mentaux(6)', 'Dommages mentaux(6)');
     }
 
     public function down(Schema $schema): void
@@ -43,10 +48,16 @@ final class Version20261216150000_ClearerEffectDescriptions extends AbstractMigr
         foreach (self::DESCRIPTIONS as $name => [$old, $new]) {
             $this->replaceDescription($name, $new, $old);
         }
+        $this->replaceActionText('frappe_tempe', 'Dommages mentaux(6)', 'Dommages Mentaux(6)');
     }
 
     private function replaceDescription(string $name, string $from, string $to): void
     {
         $this->addSql('UPDATE effects SET description = ? WHERE name = ? AND description = ?', [$to, $name, $from]);
+    }
+
+    private function replaceActionText(string $name, string $from, string $to): void
+    {
+        $this->addSql('UPDATE actions SET text = ? WHERE name = ? AND text = ?', [$to, $name, $from]);
     }
 }
