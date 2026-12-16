@@ -589,18 +589,6 @@ parameters:
 			path: src/Action/Condition/ConditionResult.php
 
 		-
-			message: '#^Property App\\Action\\Condition\\ConditionResult\:\:\$conditionFailureMessages has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Action/Condition/ConditionResult.php
-
-		-
-			message: '#^Property App\\Action\\Condition\\ConditionResult\:\:\$conditionSuccessMessages has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Action/Condition/ConditionResult.php
-
-		-
 			message: '#^Method App\\Action\\Condition\\DistanceComputeCondition\:\:computeTarget\(\) has parameter \$conditionObject with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1

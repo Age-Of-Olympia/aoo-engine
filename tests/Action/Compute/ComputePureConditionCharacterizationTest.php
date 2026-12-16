@@ -2,6 +2,7 @@
 
 namespace Tests\Action\Compute;
 
+use App\Action\Combat\RollDetail;
 use App\Action\Condition\ComputePureCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
@@ -119,18 +120,16 @@ class ComputePureConditionCharacterizationTest extends TestCase
         $this->assertFalse($result->isSuccess());
     }
 
-    public function testTargetRollBonusRendersWithoutCrashing(): void
+    public function testTargetRollBonusIsInTheDetail(): void
     {
-        // A non-zero target bonus exercises the "Autre" tooltip branch, which
-        // raised a TypeError (string + int) before the precedence fix.
         $condition = $this->pureAttackCondition(['targetRollBonus' => 3]);
 
         $result = $this->check(new ScriptedDice([[10], [5]]), $condition);
 
         $this->assertTrue($result->isSuccess());
-        $targetTxt = $result->getConditionSuccessMessages()[1] ?? '';
-        $this->assertStringContainsString('Bonus de compétence : 3', $targetTxt);
-        $this->assertStringContainsString('= 8 (Jet pur)', $targetTxt);
+        $detail = $result->getConditionSuccessMessages()[1] ?? null;
+        $this->assertInstanceOf(RollDetail::class, $detail);
+        $this->assertSame([5, 3, 8, true], [$detail->rollSum, $detail->bonus, $detail->total, $detail->isPure]);
     }
 
     public function testTargetDefensivePassiveBonusIsApplied(): void

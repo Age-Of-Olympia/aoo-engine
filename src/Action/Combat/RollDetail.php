@@ -4,11 +4,11 @@ namespace App\Action\Combat;
 
 /**
  * The structured breakdown of one side's opposed roll: the dice sum plus every
- * modifier that fed the total. Produced by the compute conditions (the math)
- * and rendered to a tooltip by RollDetailView (the display) — keeping the two
- * concerns out of the same method.
+ * modifier that fed the total. A compute condition returns it among its
+ * messages, and RollDetailView writes its HTML; read as a string, it gives the
+ * total alone.
  */
-final class RollDetail
+final class RollDetail implements \Stringable
 {
     public function __construct(
         public readonly string $name,
@@ -21,6 +21,13 @@ final class RollDetail
         public readonly int $esquive = 0,
         public readonly int $total = 0,
         public readonly ?AdvantageRoll $advantage = null,
+        public readonly bool $isActor = false,
+        public readonly bool $isPure = false,
     ) {
+    }
+
+    public function __toString(): string
+    {
+        return 'Jet ' . $this->name . ' = ' . $this->total;
     }
 }

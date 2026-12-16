@@ -65,8 +65,8 @@ class BuffComputeCondition extends ComputeCondition implements DeclaresSimulatio
         $success = false;
         $dice = new Dice(3);
 
-        list($actorRoll, $actorTotal, $actorTxt) = $this->computeActor($actor, $dice, $conditionObject);
-        $conditionDetailsSuccess = [$actorTxt];
+        list($actorRoll, $actorTotal, $actorDetail) = $this->computeActor($actor, $dice, $conditionObject);
+        $conditionDetailsSuccess = [$actorDetail];
 
         $threshold = $this->getLevelTreshold($condition);
         $checkBuffThreshold = $actorTotal >= $threshold;

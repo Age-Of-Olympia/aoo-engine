@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\Action\Combat;
+namespace Tests\Action\View;
 
 use App\Action\Combat\AdvantageRoll;
 use App\Action\Combat\RollDetail;
-use App\Action\Combat\RollDetailView;
+use App\View\RollDetailView;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -20,31 +20,31 @@ class RollDetailViewTest extends TestCase
 
     public function testRenderActorWithEffectsAndBonus(): void
     {
-        $detail = new RollDetail(name: 'Actor', rollSum: 10, bonus: 2, positiveEffect: 3, negativeEffect: 1, total: 14);
+        $detail = new RollDetail(name: 'Actor', rollSum: 10, bonus: 2, positiveEffect: 3, negativeEffect: 1, total: 14, isActor: true);
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Effets : 3 - 1 Bonus de compétence : 2 ">14</span>',
-            $this->view->renderActor($detail)
+            $this->view->render($detail)
         );
     }
 
     public function testRenderActorWithNoModifiers(): void
     {
-        $detail = new RollDetail(name: 'Actor', rollSum: 10, total: 10);
+        $detail = new RollDetail(name: 'Actor', rollSum: 10, total: 10, isActor: true);
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="">10</span>',
-            $this->view->renderActor($detail)
+            $this->view->render($detail)
         );
     }
 
     public function testRenderActorWithDistanceMalus(): void
     {
-        $detail = new RollDetail(name: 'Actor', rollSum: 10, distanceMalus: 3, total: 7);
+        $detail = new RollDetail(name: 'Actor', rollSum: 10, distanceMalus: 3, total: 7, isActor: true);
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip=" - 3 (Distance), ">7</span>',
-            $this->view->renderActor($detail)
+            $this->view->render($detail)
         );
     }
 
@@ -54,7 +54,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = 6 + 4 (<span style="text-decoration: underline;" flow="up" tooltip="Effets : 3 - 1 Bonus de compétence : 2 ">Autre</span>) - 2 (Malus) = 8',
-            $this->view->renderTarget($detail)
+            $this->view->render($detail)
         );
     }
 
@@ -62,28 +62,28 @@ class RollDetailViewTest extends TestCase
     {
         $detail = new RollDetail(name: 'Target', rollSum: 6, total: 6);
 
-        $this->assertSame('Jet Target = 6', $this->view->renderTarget($detail));
+        $this->assertSame('Jet Target = 6', $this->view->render($detail));
     }
 
     public function testRenderActorPutsAdvantageInTotalTooltip(): void
     {
         $advantage = new AdvantageRoll([12], AdvantageRoll::MODE_ADVANTAGE, 12, 7);
-        $detail = new RollDetail(name: 'Actor', rollSum: 12, total: 12, advantage: $advantage);
+        $detail = new RollDetail(name: 'Actor', rollSum: 12, total: 12, advantage: $advantage, isActor: true);
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Avantage : jets 12 et 7, 12 retenu">12</span>',
-            $this->view->renderActor($detail)
+            $this->view->render($detail)
         );
     }
 
     public function testRenderActorAppendsAdvantageAfterModifiers(): void
     {
         $advantage = new AdvantageRoll([10], AdvantageRoll::MODE_ADVANTAGE, 10, 4);
-        $detail = new RollDetail(name: 'Actor', rollSum: 10, bonus: 2, total: 12, advantage: $advantage);
+        $detail = new RollDetail(name: 'Actor', rollSum: 10, bonus: 2, total: 12, advantage: $advantage, isActor: true);
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Bonus de compétence : 2 Avantage : jets 10 et 4, 10 retenu">12</span>',
-            $this->view->renderActor($detail)
+            $this->view->render($detail)
         );
     }
 
@@ -94,7 +94,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = <span style="text-decoration: underline;" flow="up" tooltip="Désavantage : jets 4 et 15, 4 retenu">4</span>',
-            $this->view->renderTarget($detail)
+            $this->view->render($detail)
         );
     }
 
@@ -103,7 +103,7 @@ class RollDetailViewTest extends TestCase
         $unmodified = new AdvantageRoll([6], null, 6, null);
         $detail = new RollDetail(name: 'Target', rollSum: 6, total: 6, advantage: $unmodified);
 
-        $this->assertSame('Jet Target = 6', $this->view->renderTarget($detail));
+        $this->assertSame('Jet Target = 6', $this->view->render($detail));
     }
 
     public function testRenderTargetWithEsquiveAndMalus(): void
@@ -112,7 +112,29 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = 6 + 4 (<span style="text-decoration: underline;" flow="up" tooltip="Esquive : 4 ">Autre</span>) - 1 (Malus) = 9',
-            $this->view->renderTarget($detail)
+            $this->view->render($detail)
         );
+    }
+
+    public function testAPureTargetRollShowsItsBonusAndTotal(): void
+    {
+        $detail = new RollDetail(name: 'Target', rollSum: 21, bonus: 3, total: 24, isPure: true);
+
+        $this->assertSame(
+            'Jet Target = 21 + 3 (<span style="text-decoration: underline;" flow="up" tooltip="Bonus de compétence : 3 ">Autre</span>) = 24 (Jet pur)',
+            $this->view->render($detail)
+        );
+    }
+
+    public function testAPureRollWithoutModifiers(): void
+    {
+        $detail = new RollDetail(name: 'Target', rollSum: 21, total: 21, isPure: true);
+
+        $this->assertSame('Jet Target = 21 (Jet pur)', $this->view->render($detail));
+    }
+
+    public function testReadAsTextARollGivesItsTotal(): void
+    {
+        $this->assertSame('Jet Actor = 14', (string) new RollDetail(name: 'Actor', rollSum: 10, total: 14, isActor: true));
     }
 }

@@ -11,11 +11,11 @@ use Classes\View;
 
 /**
  * Shared engine for the opposed-roll "compute" conditions. It owns the parts
- * that were duplicated verbatim between ComputeCondition (RollDetailView output)
- * and ComputePureCondition ("Jet pur" output): parameter unpacking, passive
+ * that were duplicated verbatim between ComputeCondition and
+ * ComputePureCondition ("Jet pur"): parameter unpacking, passive
  * modifiers, distance, the opposed-roll resolution and the malus-on-miss.
  *
- * Subclasses provide only the roll math + tooltip via computeActor()/
+ * Subclasses provide only the roll math + its detail via computeActor()/
  * computeTarget(); distance behaviour is overridable for ranged variants.
  */
 abstract class AbstractComputeCondition extends BaseCondition
@@ -100,14 +100,14 @@ abstract class AbstractComputeCondition extends BaseCondition
     {
         $dice = $this->dice ?? new Dice(3);
 
-        list($actorRoll, $actorTotal, $actorTxt) = $this->computeActor($actor, $dice, $conditionObject);
-        $conditionDetailsSuccess[0] = $actorTxt;
-        list($targetRoll, $targetTotal, $targetTxt) = $this->computeTarget($target, $dice, $conditionObject);
+        list($actorRoll, $actorTotal, $actorDetail) = $this->computeActor($actor, $dice, $conditionObject);
+        $conditionDetailsSuccess[0] = $actorDetail;
+        list($targetRoll, $targetTotal, $targetDetail) = $this->computeTarget($target, $dice, $conditionObject);
         // Le jet adverse existe mécaniquement même contre une structure,
         // mais un bâtiment « n'esquive » pas aux yeux du joueur : sa
         // ligne « Jet … » n'est pas affichée.
         if (\App\Enum\EntityCategory::fromPlayerType($target->data->player_type ?? 'real') !== \App\Enum\EntityCategory::Structure) {
-            $conditionDetailsSuccess[1] = $targetTxt;
+            $conditionDetailsSuccess[1] = $targetDetail;
         }
 
         $checkAboveDistance = $this->checkDistanceCondition($actorTotal, $actor);
@@ -126,10 +126,10 @@ abstract class AbstractComputeCondition extends BaseCondition
         return new ConditionResult($success, $conditionDetailsSuccess, $conditionDetailsFailure);
     }
 
-    /** @return array [rolls, total, tooltip html] */
+    /** @return array [rolls, total, RollDetail, or the error text] */
     abstract protected function computeActor($actor, $dice, $conditionObject);
 
-    /** @return array [rolls, total, tooltip html] */
+    /** @return array [rolls, total, RollDetail, or the error text] */
     abstract protected function computeTarget($target, $dice, $conditionObject);
 
     /**
