@@ -2,11 +2,16 @@
 
 namespace App\Action\OutcomeInstruction;
 
+use App\Action\RuleMessage;
+
 class OutcomeResult
 {
     private bool $success;
 
+    /** @var array<int, string|RuleMessage> */
     private $outcomeSuccessMessages;
+
+    /** @var array<int, string|RuleMessage> */
     private $outcomeFailureMessages;
 
     private ?int $totalDamages;

@@ -1,0 +1,39 @@
+<?php
+
+namespace Tests\Action\View;
+
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
+use App\View\RuleMessageView;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+
+#[Group('action')]
+class RuleMessageViewTest extends TestCase
+{
+    public function testAValueCarriesItsDetailOnHover(): void
+    {
+        $message = new RuleMessage('{cible} perd {degats} PV.', ['cible' => 'Dorna', 'degats' => new MessagePart('9', 'F vs E : 10 - 1')]);
+
+        $this->assertSame(
+            'Dorna perd <span style="text-decoration: underline;" flow="up" tooltip="F vs E : 10 - 1">9</span> PV.',
+            (new RuleMessageView())->render($message)
+        );
+        $this->assertSame('Dorna perd 9 PV.', (string) $message);
+    }
+
+    public function testAnAlertIsRed(): void
+    {
+        $this->assertSame('<font color="red">Critique ! +3</font>', (new RuleMessageView())->render(new RuleMessage('Critique ! +{n}', ['n' => 3], isAlert: true)));
+    }
+
+    public function testValuesAreEscaped(): void
+    {
+        $message = new RuleMessage('{nom} {detail}', ['nom' => '<b>', 'detail' => new MessagePart('<i>', '"><script>')]);
+
+        $this->assertSame(
+            '&lt;b&gt; <span style="text-decoration: underline;" flow="up" tooltip="&quot;&gt;&lt;script&gt;">&lt;i&gt;</span>',
+            (new RuleMessageView())->render($message)
+        );
+    }
+}
