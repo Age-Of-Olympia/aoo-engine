@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Service\Map\BiomeBundleService;
 use App\Service\Map\BiomeCellService;
 use Classes\Db;
 use RuntimeException;
@@ -156,28 +157,15 @@ class PlanAdminService
         return $report;
     }
 
-    /** @return int biomes copied, their cells recomputed */
+    /** @return int biomes copied, with what grows in them, their cells recomputed */
     private function copyBiomes(string $sourcePlan, string $targetPlan): int
     {
-        $targetId = $this->db->exe('SELECT id FROM plans WHERE slug = ?', $targetPlan)->fetch_object()->id ?? null;
-        if ($targetId === null) {
-            return 0;
-        }
+        $bundle = new BiomeBundleService();
+        $biomes = $bundle->export($sourcePlan);
+        $bundle->replace($targetPlan, $biomes);
+        (new BiomeCellService())->rebuildPlan($targetPlan);
 
-        $crossing = implode(', ', \App\Service\Map\BiomeAdminService::CROSSING_COLUMNS);
-        $n = (int) $this->db->exe(
-            'INSERT INTO biomes (plan_id, biome_type_id, name, zone, stack_order, nothing_grows, ' . $crossing . ')
-             SELECT ?, b.biome_type_id, b.name, b.zone, b.stack_order, b.nothing_grows, b.' . str_replace(', ', ', b.', $crossing) . '
-             FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ?',
-            array($targetId, $sourcePlan),
-            false,
-            true
-        );
-        if ($n > 0) {
-            (new BiomeCellService())->rebuild((int) $targetId);
-        }
-
-        return $n;
+        return count($biomes);
     }
 
     /**

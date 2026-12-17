@@ -145,8 +145,13 @@ class PlanAdminServiceTest extends TestCase
             'biome_type_id' => (int) $this->link->lastInsertId(),
             'name' => 'Forêt du test',
             'zone' => json_encode([[0, 0], [2, 0], [2, 2], [0, 2]]),
+            'seed' => 421,
             'enter_message' => 'Vous entrez dans la forêt du test.',
         ]);
+        $this->link->executeStatement(
+            "INSERT INTO biome_populations (biome_id, race_id, chance, density) SELECT ?, id, 20, 5.5 FROM races WHERE type_kind = 'plant' ORDER BY id LIMIT 1",
+            [(int) $this->link->lastInsertId()]
+        );
 
         $report = (new PlanAdminService())->clonePlan(self::SRC, self::CLONE);
 
@@ -155,6 +160,11 @@ class PlanAdminServiceTest extends TestCase
             'SELECT b.name, b.enter_message FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ?',
             [self::CLONE]
         ));
+        $this->assertEquals([['seed' => 421, 'chance' => 20, 'density' => 5.5]], $this->link->fetchAllAssociative(
+            'SELECT b.seed, bp.chance, bp.density FROM biomes b JOIN plans p ON p.id = b.plan_id
+             JOIN biome_populations bp ON bp.biome_id = b.id WHERE p.slug = ?',
+            [self::CLONE]
+        ), 'the brush draws the same ground, and the same plants grow');
         $this->assertSame(4, (int) $this->link->fetchOne(
             'SELECT COUNT(*) FROM biome_cells bc JOIN plans p ON p.id = bc.plan_id WHERE p.slug = ?',
             [self::CLONE]
