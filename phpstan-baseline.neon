@@ -145,20 +145,8 @@ parameters:
 			path: api/tutorial/jump-to-step.php
 
 		-
-			message: '#^Function ExitError\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: config/functions.php
-
-		-
 			message: '#^Function ExitError\(\) has parameter \$error with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: config/functions.php
-
-		-
-			message: '#^Function ExitSuccess\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: config/functions.php
 
@@ -1352,30 +1340,6 @@ parameters:
 
 		-
 			message: '#^Method App\\Service\\BidsAsksService\:\:Create\(\) has parameter \$player with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Service/BidsAsksService.php
-
-		-
-			message: '#^Method App\\Service\\BidsAsksService\:\:get_bid_ask_db_dataById\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Service/BidsAsksService.php
-
-		-
-			message: '#^Method App\\Service\\BidsAsksService\:\:get_bid_ask_db_dataById\(\) has parameter \$id with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Service/BidsAsksService.php
-
-		-
-			message: '#^Method App\\Service\\BidsAsksService\:\:get_bid_ask_db_dataById\(\) has parameter \$player with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Service/BidsAsksService.php
-
-		-
-			message: '#^Method App\\Service\\BidsAsksService\:\:get_bid_ask_db_dataById\(\) has parameter \$type with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
 			path: src/Service/BidsAsksService.php
