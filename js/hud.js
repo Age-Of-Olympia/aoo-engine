@@ -284,7 +284,9 @@
      * fitDamier : après chaque redimensionnement du damier (fit, zoom,
      * re-rendu), on les redessine aux nouvelles positions. */
     function redrawBlockedMarkers() {
-        if (window.showBlockedTiles
+        /* Mid-slide they move with their cells; the slide's end redraws them */
+        if (!boardSlide
+            && window.showBlockedTiles
             && typeof window.drawBlockedTileMarkers === 'function'
             && sessionStorage.getItem('tutorial_active') !== 'true') {
             window.drawBlockedTileMarkers(null, 'blocked-tile-marker', $('#svg-container'));
@@ -805,6 +807,22 @@
         return sprites;
     }
 
+    /* What is drawn over the board and belongs to one of its cells: the ⛔
+     * signs and the tutorial's frames, which slide with the board. Those
+     * around the player stay at the centre. */
+    function cellOverlays(svg, avatar) {
+        var board = svg.getBoundingClientRect();
+        var own = avatar.getBoundingClientRect();
+        var holds = function (r, x, y) {
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        };
+        return $('.blocked-tile-marker, .tutorial-highlight, #tutorial-spotlight-mask rect[rx]').get().filter(function (el) {
+            var r = el.getBoundingClientRect();
+            return holds(board, r.left + r.width / 2, r.top + r.height / 2)
+                && !holds(r, own.left + own.width / 2, own.top + own.height / 2);
+        });
+    }
+
     window.hudSlideBoard = function (target) {
         var svg = document.getElementById('svg-view');
         var avatar = document.getElementById('current-player-avatar');
@@ -833,6 +851,11 @@
         var moving = [[g, dx, dy]];
         ownSprites(avatar).forEach(function (sprite) {
             moving.push([sprite, -dx, -dy]);
+        });
+        /* Out of the SVG: in screen pixels, not in the board's units */
+        var scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        cellOverlays(svg, avatar).forEach(function (el) {
+            moving.push([el, dx * scale, dy * scale]);
         });
         var anims = moving.map(function (m) {
             return m[0].animate(
@@ -895,6 +918,7 @@
             if (slide.group.isConnected) {
                 slide.group.replaceWith.apply(slide.group, Array.prototype.slice.call(slide.group.childNodes));
             }
+            redrawBlockedMarkers();
         };
         /* Not started yet: reverse() would play it from its end */
         if (!slide.anims[0].currentTime) {
@@ -1078,6 +1102,11 @@
 
         /* Already slid on the click: the response's board lands in place */
         var from = boardSlide ? null : $('#current-player-avatar').attr('data-coords');
+        if (boardSlide) {
+            boardSlide.anims.forEach(function (a) {
+                a.cancel();
+            });
+        }
         boardSlide = null;
         var layers = $(current).find('.anim-layers').detach().get();
         var before = Array.prototype.slice.call(current.getElementsByTagName('image'));
@@ -1118,8 +1147,9 @@
         fitDamier();
         buildMapRulers();
         centerMap();
-        slideIn(from && from.split(','), before, layers);
+        /* Before the slide: the signs are placed from the cells' positions */
         redrawBlockedMarkers();
+        slideIn(from && from.split(','), before, layers);
         renderIdleSelection();
 
         return true;
