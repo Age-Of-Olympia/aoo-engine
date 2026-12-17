@@ -344,6 +344,36 @@ final class BiomeAdminService
         ];
     }
 
+    /** The levels a biome holds on; null: no limit on that side. Its cells do not depend on them. */
+    public function saveBiomeLevels(int $id, ?int $zMin, ?int $zMax): void
+    {
+        self::checkLevels($zMin, $zMax);
+        $this->db->update('biomes', ['z_min' => $zMin, 'z_max' => $zMax], ['id' => $id]);
+    }
+
+    /**
+     * The levels of every biome of a plan, for the admin Tiled.
+     *
+     * @return array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}> by BiomeCellService::biomeKey()
+     */
+    public function levelsOnPlan(string $plan): array
+    {
+        $levels = [];
+        foreach ($this->db->fetchAllAssociative(
+            'SELECT b.id, b.name, b.z_min, b.z_max FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? ORDER BY b.name',
+            [$plan]
+        ) as $row) {
+            $levels[BiomeCellService::biomeKey((int) $row['id'])] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'z_min' => self::level($row['z_min']),
+                'z_max' => self::level($row['z_max']),
+            ];
+        }
+
+        return $levels;
+    }
+
     /**
      * What entering and leaving does, as stored, for a type ('biome_types') or one biome ('biomes').
      *

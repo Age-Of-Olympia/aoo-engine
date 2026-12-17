@@ -3,6 +3,7 @@ use App\Factory\PlayerFactory;
 use Classes\Ui;
 use Classes\View;
 use App\Service\AdminAuthorizationService;
+use App\Service\Map\BiomeAdminService;
 use App\Service\Map\SceneryObjectService;
 require_once('config.php');
 
@@ -10,6 +11,20 @@ $player = PlayerFactory::legacy($_SESSION['playerId']);
 $player->getCoords();
 
 AdminAuthorizationService::DoAdminCheck();
+
+/* The biome legend's « Niveaux » button; an empty answer: saved */
+if(!empty($_POST['biome_levels'])){
+    try {
+        (new BiomeAdminService())->saveBiomeLevels(
+            (int) $_POST['biome_levels'],
+            BiomeAdminService::level($_POST['z_min'] ?? null),
+            BiomeAdminService::level($_POST['z_max'] ?? null)
+        );
+    } catch (InvalidArgumentException $e) {
+        echo $e->getMessage();
+    }
+    exit();
+}
 
 if(!empty($_POST['delete'])){
     $coordsId = $_POST['coord-id'];
@@ -123,7 +138,11 @@ $biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $p
     'xMin' => (int) $player->coords->x - $biomeReach, 'xMax' => (int) $player->coords->x + $biomeReach,
     'yMin' => (int) $player->coords->y - $biomeReach, 'yMax' => (int) $player->coords->y + $biomeReach,
 ]);
+$biomeLevels = \App\Module\Modules::on(\App\Module\Module::Biomes)
+    ? (new BiomeAdminService())->levelsOnPlan((string) $player->coords->plan)
+    : [];
 $data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_TAG | JSON_HEX_APOS)
+    . '; window.tiledBiomeLevels = ' . json_encode($biomeLevels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_FORCE_OBJECT)
     . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
 
 // View-only mode: return just the map view HTML for AJAX refresh
@@ -863,14 +882,67 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     function fillLegend(shownIds, biomes) {
+        const levels = window.tiledBiomeLevels || {};
         legend.replaceChildren(...[...shownIds].map(function(id) {
             const chip = document.createElement("span");
             chip.className = "biome-chip";
             chip.style.setProperty("--biome-color", biomes[id].color);
             chip.textContent = biomes[id].name;
+            /* A type found by default on this level has no levels of its own */
+            if (levels[id]) addLevels(chip, levels[id]);
             return chip;
         }));
-        legend.hidden = !on || shownIds.size === 0;
+        const elsewhere = Object.entries(levels).filter(([id, biome]) =>
+            !shownIds.has(id) && (biome.z_min !== null || biome.z_max !== null));
+        if (elsewhere.length > 0) {
+            const group = document.createElement("span");
+            group.textContent = "Limités à certains niveaux, hors de cette vue : ";
+            elsewhere.forEach(function([, biome]) {
+                const chip = document.createElement("span");
+                chip.className = "biome-chip";
+                chip.textContent = biome.name;
+                addLevels(chip, biome);
+                group.appendChild(chip);
+            });
+            legend.appendChild(group);
+        }
+        legend.hidden = !on || legend.childElementCount === 0;
+    }
+
+    function levelsText(biome) {
+        if (biome.z_min === null && biome.z_max === null) return "tous niveaux";
+        if (biome.z_min === biome.z_max) return "z " + biome.z_min;
+        if (biome.z_min === null) return "z " + biome.z_max + " et moins";
+        if (biome.z_max === null) return "z " + biome.z_min + " et plus";
+        return "z " + biome.z_min + " à " + biome.z_max;
+    }
+
+    function addLevels(chip, biome) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "biome-levels";
+        button.title = "Changer les niveaux de ce biome";
+        button.textContent = levelsText(biome);
+        button.addEventListener("click", () => askLevels(biome));
+        chip.appendChild(button);
+    }
+
+    async function askLevels(biome) {
+        const ask = (which, value) => aooPrompt(which + " niveau z de « " + biome.name + " » (vide : sans limite)", value === null ? "" : value);
+        const zMin = await ask("Premier", biome.z_min);
+        if (zMin === null) return;
+        const zMax = await ask("Dernier", biome.z_max);
+        if (zMax === null) return;
+        if (![zMin, zMax].every(z => /^\s*(-?\d+)?\s*$/.test(z))) {
+            aooAlert("Un niveau z est un nombre entier.");
+            return;
+        }
+        const refusal = await $.post("tiled.php", {biome_levels: biome.id, z_min: zMin, z_max: zMax});
+        if (refusal) {
+            aooAlert(refusal);
+            return;
+        }
+        $.get("tiled.php", {view_only: 1}, replaceBoard);
     }
 
     window.paintBiomes = function() {
@@ -906,6 +978,12 @@ document.addEventListener("DOMContentLoaded", function() {
     gap: 4px;
     margin-left: 6px;
     vertical-align: middle;
+}
+.biome-levels {
+    margin-left: 6px;
+    padding: 0 4px;
+    font-size: 11px;
+    cursor: pointer;
 }
 .biome-chip {
     border-left: 12px solid var(--biome-color);

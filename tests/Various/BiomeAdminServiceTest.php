@@ -111,6 +111,10 @@ class BiomeAdminServiceTest extends TestCase
 
         $this->service->pushZones(self::PLAN, [['z_min' => -2, 'z_max' => null] + $old], $report['version']);
         $this->assertSame([['Lac', -2, null]], $levels());
+
+        $lake = (int) $pulled['zones'][0]['id'];
+        $this->service->saveBiomeLevels($lake, null, 1);
+        $this->assertSame(['biome-' . $lake => ['id' => $lake, 'name' => 'Lac', 'z_min' => null, 'z_max' => 1]], $this->service->levelsOnPlan(self::PLAN));
     }
 
     public function testATypeHasOneOtherTypePerLevelAtMost(): void
