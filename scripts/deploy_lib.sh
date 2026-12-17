@@ -71,3 +71,14 @@ aoo_assert_branch() {
     [ "$actual" = "$EXPECT_BRANCH" ] || \
         aoo_die "branch mismatch: checkout on '$actual', this env expects '$EXPECT_BRANCH'"
 }
+
+# cp never deletes: a class removed from the code stays in the docroot, and the
+# folders scanned for action types still load it. Only src/ and Classes/, which
+# hold nothing but code. Run it AFTER the copy: until then the old code may
+# still need these files.
+aoo_remove_deleted_classes() {
+    local file
+    (cd "$DOCROOT" && find src Classes -type f -name '*.php') | while IFS= read -r file; do
+        [ -e "$SRC/aoo-engine/$file" ] || { echo "suppression de $file"; rm -- "$DOCROOT/$file"; }
+    done
+}
