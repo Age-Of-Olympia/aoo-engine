@@ -18,6 +18,7 @@ enum Module: string
     case BiomesCrossing = 'biomes_crossing';
     case BiomesGrowth = 'biomes_growth';
     case BiomesWeather = 'biomes_weather';
+    case SolidGround = 'solid_ground';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
 
@@ -30,6 +31,7 @@ enum Module: string
             self::BiomesCrossing => 'Biomes : entrée et sortie',
             self::BiomesGrowth => 'Biomes : pousse',
             self::BiomesWeather => 'Biomes : météo',
+            self::SolidGround => 'Sous-sol plein',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -49,6 +51,8 @@ enum Module: string
                 . ' Désactivé : seuls les déclencheurs grow et les graines font pousser.',
             self::BiomesWeather => 'La météo du biome à la place de celle du plan. Une marque meteo_ posée sur la case'
                 . ' reste prioritaire.',
+            self::SolidGround => 'Sous terre, une case sans sol est un obstacle : elle arrête les tirs et les poussées, et on ne peut rien'
+                . ' y construire avant de la creuser. Désactivé : les tirs la traversent.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
@@ -65,9 +69,9 @@ enum Module: string
         };
     }
 
-    /** Whether it can be on for a few players only. The map and the night belong to everyone. */
+    /** Whether it can be on for a few players only. The map, the night and combat rules belong to everyone. */
     public function hasTesters(): bool
     {
-        return !in_array($this, [self::Biomes, self::BiomesGrowth], true);
+        return !in_array($this, [self::Biomes, self::BiomesGrowth, self::SolidGround], true);
     }
 }

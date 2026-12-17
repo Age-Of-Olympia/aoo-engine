@@ -90,6 +90,10 @@ final class GroundLayerService
             return ['ok' => false, 'message' => 'Couche ou nom manquant.'];
         }
 
+        if ($byPlayer && (new SolidGroundService())->isSolid($goCoords)) {
+            return ['ok' => false, 'message' => SolidGroundService::REFUSAL];
+        }
+
         $coordsId = (int) View::get_coords_id($goCoords);
 
         if ($this->hasAt($layer, $coordsId)) {

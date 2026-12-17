@@ -2258,6 +2258,11 @@ class View{
      */
     public static function is_free($coords): bool {
 
+        if((new \App\Service\Map\SolidGroundService())->isSolid($coords)){
+
+            return false;
+        }
+
         /* Lecture SEULE : surtout pas get_coords_id(), qui CRÉE la case
          * absente — un prédicat de lecture ne doit rien écrire. */
         $res = (new Db())->exe(

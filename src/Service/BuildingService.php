@@ -168,6 +168,10 @@ class BuildingService
             }
         }
 
+        foreach (array_keys((new \App\Service\Map\SolidGroundService($conn))->solidAmong((string) $from->plan, (int) ($from->z ?? 0), $tiles)) as $key) {
+            $blockersByTile[$key] ??= \App\Service\Map\SolidGroundService::MATERIAL;
+        }
+
         /* A shot passes if some traversal is CLEAR — the shooter threads
          * through. Asking it per CELL ("is this one on both traversals?")
          * does not compose: each cell of a three-wide base is individually
@@ -409,6 +413,7 @@ class BuildingService
         ?\App\Service\Map\EntityTypeFootprintService $footprints = null
     ): ?string {
         $occupancy = new \App\Service\Map\TileOccupancyService($conn);
+        $solidGround = new \App\Service\Map\SolidGroundService($conn);
 
         /* Every cell of the type's cut-out, from the same source syncCells
          * lays them from: a 2×2 édifice claims four cells, not just the origin. */
@@ -423,7 +428,10 @@ class BuildingService
             ]);
             $conn->fetchOne('SELECT id FROM players WHERE coords_id = ? FOR UPDATE', [$cellCoordsId]);
 
-            $refusal = $occupancy->buildRefusal($cellCoordsId, $overScenery);
+            // An animator composes the map: only a player has to dig first
+            $refusal = !$overScenery && $solidGround->isSolid((object) ['x' => $cellX, 'y' => $cellY, 'z' => $origin->z, 'plan' => $origin->plan])
+                ? \App\Service\Map\SolidGroundService::REFUSAL
+                : $occupancy->buildRefusal($cellCoordsId, $overScenery);
             if ($refusal !== null) {
                 return "Case ({$cellX}, {$cellY}, {$origin->plan}) : " . lcfirst($refusal);
             }
