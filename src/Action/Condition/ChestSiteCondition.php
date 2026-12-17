@@ -5,6 +5,7 @@ namespace App\Action\Condition;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\FactionChestService;
 
@@ -24,7 +25,7 @@ use App\Service\FactionChestService;
  *   ConditionObject; PlaceStructure consumes THAT result, never a
  *   re-read of the POST (BuildSitePick pattern).
  */
-class ChestSiteCondition extends BaseCondition implements HasParameterSchemaInterface
+class ChestSiteCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public const FOR_SELF = 'self';
     public const FOR_FACTION = 'faction';
@@ -37,11 +38,6 @@ class ChestSiteCondition extends BaseCondition implements HasParameterSchemaInte
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
         if (empty($conditionObject->getPickedItem()?->row->lockable)) {
-            return new ConditionResult(true, array(), array());
-        }
-
-        // The workbench simulation stands on no board.
-        if ($actor->isSimulated()) {
             return new ConditionResult(true, array(), array());
         }
 

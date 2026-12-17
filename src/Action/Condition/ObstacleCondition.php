@@ -6,6 +6,7 @@ use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\BuildingService;
 
@@ -53,7 +54,7 @@ use App\Service\BuildingService;
  * pointillés du tireur à la cible, un point sur chaque obstacle. Il est
  * transitoire, là où l'ancien clignotement durait jusqu'au rechargement.
  */
-class ObstacleCondition extends BaseCondition implements HasParameterSchemaInterface
+class ObstacleCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public static function parameterSchema(): ParameterSchema
     {
@@ -62,7 +63,7 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
 
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
-        if ($target === null || $actor->isSimulated() || $target->isSimulated()) {
+        if ($target === null) {
             return new ConditionResult(true, array(), array());
         }
 

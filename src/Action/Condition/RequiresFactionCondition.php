@@ -6,6 +6,7 @@ use App\Entity\ActionCondition;
 use App\Enum\FieldType;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Service\RaceService;
@@ -19,7 +20,7 @@ use App\Service\RaceService;
  * and walls, but not a bank or a tower. Scope 'always' is the plain
  * rule, for any action reserved to faction members.
  */
-class RequiresFactionCondition extends BaseCondition implements HasParameterSchemaInterface
+class RequiresFactionCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public const SCOPE_ALWAYS = 'always';
     public const SCOPE_EDIFICE = 'edifice';
@@ -50,11 +51,6 @@ class RequiresFactionCondition extends BaseCondition implements HasParameterSche
             if ($race === null || !$race->isEdifice()) {
                 return new ConditionResult(true, array(), array());
             }
-        }
-
-        // The workbench simulation has no memberships to check.
-        if ($actor->isSimulated()) {
-            return new ConditionResult(true, array(), array());
         }
 
         if ((string) ($actor->data->faction ?? '') !== '') {

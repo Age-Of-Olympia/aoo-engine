@@ -5,6 +5,7 @@ namespace App\Action\Condition;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\ConstructionSiteService;
 use App\Service\LockService;
@@ -19,7 +20,7 @@ use App\Service\LockService;
  * Declared `display_context` so the hammer only shows on a site the
  * actor may advance.
  */
-class RequiresConstructionSiteCondition extends BaseCondition implements HasParameterSchemaInterface
+class RequiresConstructionSiteCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public static function parameterSchema(): ParameterSchema
     {
@@ -34,11 +35,6 @@ class RequiresConstructionSiteCondition extends BaseCondition implements HasPara
     ): ConditionResult {
         if ($target === null) {
             return new ConditionResult(false, array(), ["Il n'y a pas de chantier ici."]);
-        }
-
-        // The workbench simulation has no board and no sites.
-        if ($actor->isSimulated() || $target->isSimulated()) {
-            return new ConditionResult(true, array(), array());
         }
 
         if (!(new ConstructionSiteService())->isUnderConstruction((int) $target->getId())) {

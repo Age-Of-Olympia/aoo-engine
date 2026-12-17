@@ -5,6 +5,7 @@ namespace App\Action\Condition;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\BuildingService;
 use App\Service\RaceService;
@@ -20,7 +21,7 @@ use App\Service\RaceService;
  * Only a finished building counts: neither a construction site nor a
  * ruin does.
  */
-class RequiresPlanBuildingCondition extends BaseCondition implements HasParameterSchemaInterface
+class RequiresPlanBuildingCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public static function parameterSchema(): ParameterSchema
     {
@@ -31,11 +32,6 @@ class RequiresPlanBuildingCondition extends BaseCondition implements HasParamete
     {
         $required = trim((string) ($conditionObject->getPickedItem()?->row->requires_building ?? ''));
         if ($required === '') {
-            return new ConditionResult(true, array(), array());
-        }
-
-        // The workbench simulation stands on no board.
-        if ($actor->isSimulated()) {
             return new ConditionResult(true, array(), array());
         }
 
