@@ -25,6 +25,37 @@ final class RuleMessage implements \Stringable
     ) {
     }
 
+    /**
+     * One message out of several, a space between them; the empty ones are
+     * left out. Each keeps its own values, even under the same placeholder.
+     *
+     * @param list<self> $messages
+     */
+    public static function join(array $messages): self
+    {
+        $sentences = [];
+        $values = [];
+        foreach ($messages as $i => $message) {
+            if ($message->sentence === '') {
+                continue;
+            }
+            $renamed = [];
+            foreach ($message->values as $placeholder => $value) {
+                $renamed['{' . $placeholder . '}'] = '{' . $i . '.' . $placeholder . '}';
+                $values[$i . '.' . $placeholder] = $value;
+            }
+            $sentences[] = strtr($message->sentence, $renamed);
+        }
+
+        return new self(implode(' ', $sentences), $values);
+    }
+
+    /** "Lave : vous avez perdu 30 PV." — the message under the name of where it happened. */
+    public function under(string|MessagePart $where): self
+    {
+        return new self('{lieu} : ' . $this->sentence, ['lieu' => $where] + $this->values);
+    }
+
     public function __toString(): string
     {
         return $this->fill(static fn (string|int|float|MessagePart $value): string => (string) $value);

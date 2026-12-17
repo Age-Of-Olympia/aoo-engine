@@ -2,11 +2,15 @@
 
 namespace App\Service\Map;
 
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
+use App\Enum\TextStyle;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\PlayerEffectService;
+use App\View\RuleMessageView;
 use Classes\Log;
 use Classes\Player;
 use Doctrine\DBAL\ArrayParameterType;
@@ -24,8 +28,8 @@ use Doctrine\DBAL\Connection;
  *
  * Called by {@see CharacterMoveService} only: every move goes through it.
  *
- * Each biome crossed says one HTML line, its name first and coloured by
- * the way: the character reads it after the move, and its log keeps it.
+ * Each biome crossed says one message, its name first and styled by the
+ * way: the character reads it after the move, and its log keeps it.
  *
  * @phpstan-type Biome array{key: string, name: string, enter_message: string, exit_message: string, enter_effect: ?string, turns: ?int, value: int, ends_on_exit: bool}
  */
@@ -44,7 +48,7 @@ final class BiomeCrossingService
     /**
      * @param ?int $left coords id of the cell left (null: the character appears)
      * @param ?int $reached coords id of the cell reached (null: off the board)
-     * @return list<string> what the character reads after the move, as HTML lines
+     * @return list<RuleMessage> what the character reads after the move
      */
     public function cross(int $characterId, ?int $left, ?int $reached): array
     {
@@ -67,14 +71,15 @@ final class BiomeCrossingService
         // Out from the innermost biome, then in from the outermost
         $lines = [];
         foreach ($exited as $key => $biome) {
-            $lines[] = self::line(false, $biome['name'], [self::text($biome['exit_message']), ...$effectSaid[$key] ?? []]);
+            $lines[] = self::line(new MessagePart($biome['name'], style: TextStyle::BiomeLeft), $biome['exit_message'], $effectSaid[$key] ?? []);
         }
         foreach (array_reverse($entered, true) as $key => $biome) {
-            $lines[] = self::line(true, $biome['name'], [self::text($biome['enter_message']), ...$effectSaid[$key] ?? []]);
+            $lines[] = self::line(new MessagePart($biome['name'], style: TextStyle::BiomeEntered), $biome['enter_message'], $effectSaid[$key] ?? []);
         }
         $lines = array_values(array_filter($lines));
+        $view = new RuleMessageView();
         foreach ($lines as $line) {
-            Log::put($character, $character, $line, 'biome');
+            Log::put($character, $character, $view->render($line), 'biome');
         }
 
         return $lines;
@@ -111,7 +116,7 @@ final class BiomeCrossingService
      *
      * @param array<string, Biome> $before the biomes of the cell left, the top one first
      * @param array<string, Biome> $after the same for the cell reached
-     * @return array<string, list<string>> what each biome crossed adds to its line, as HTML sentences
+     * @return array<string, list<RuleMessage>> what each biome crossed adds to its line
      */
     private function changeEffect(Player $character, array $before, array $after): array
     {
@@ -131,7 +136,7 @@ final class BiomeCrossingService
                 // Still inside it: the biome entered above it tells the end
                 $ended[] = $oldEffect;
             } else {
-                $said[$old['key']][] = $effects->endHtml([$oldEffect]);
+                $said[$old['key']][] = $effects->endNotice([$oldEffect]);
             }
         }
         if ($new === null) {
@@ -150,7 +155,7 @@ final class BiomeCrossingService
             $until = $new['turns'] === null && $new['ends_on_exit'] ? $untilExit : '';
             $said[$speaker][] = $effects->landingNotice($effect, $duration, $new['value'], $ended, $until);
         } else {
-            $said[$speaker][] = $effects->endHtml($ended);
+            $said[$speaker][] = $effects->endNotice($ended);
         }
 
         return $said;
@@ -174,26 +179,17 @@ final class BiomeCrossingService
     }
 
     /**
-     * One HTML line per biome crossed: its name first, with the way's icon
-     * and colour (css/modal.css), then what it says; null when it says nothing.
+     * One line per biome crossed: its name, the admin's message, what
+     * happens to the effects; null when it says nothing.
      *
-     * @param list<string> $said HTML sentences, escaped where they were written
+     * @param list<RuleMessage> $effects
      */
-    private static function line(bool $entering, string $biome, array $said): ?string
+    private static function line(MessagePart $biome, string $message, array $effects): ?RuleMessage
     {
-        $said = array_filter($said, static fn (string $text): bool => $text !== '');
-        if ($said === []) {
-            return null;
-        }
+        // The admin's text is a value: braces in it are no placeholder
+        $said = RuleMessage::join([new RuleMessage($message === '' ? '' : '{texte}', ['texte' => $message]), ...$effects]);
 
-        return '<strong class="' . ($entering ? 'biome-in" title="Entrée"><span class="ra ra-footprint"></span> ' : 'biome-out" title="Sortie"><span class="ra ra-trail"></span> ')
-            . self::text($biome) . '</strong> : ' . implode(' ', $said);
-    }
-
-    /** Plain text made safe inside the HTML line */
-    private static function text(string $text): string
-    {
-        return htmlspecialchars($text, ENT_NOQUOTES, 'UTF-8');
+        return $said->sentence === '' ? null : $said->under($biome);
     }
 
     /**

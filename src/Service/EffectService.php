@@ -189,95 +189,72 @@ class EffectService
     }
 
     /**
-     * "Effet [icon] Brûlure, pour 2 tours. Vous avez perdu 30 PV. L'effet
-     * [icon] Colle prend fin." — an effect a step put on (ground element,
-     * biome), as the player reads it after the step: escaped HTML. A hidden
-     * effect says only what it takes and what it cancels; '' when nothing.
+     * "Effet Brûlure, pour 2 tours. Vous avez perdu 30 PV. L'effet Colle
+     * prend fin." — an effect a step put on (ground element, biome), as the
+     * player reads it after the step. A hidden effect says only what it
+     * takes and what it cancels; an empty message when nothing.
      *
      * @param list<string> $ended the effects it cancelled (Player::add_effect)
      * @param string $until how long it lasts when not its duration ("jusqu'à la sortie du biome")
      */
-    public function landingNotice(string $name, int $duration, int $value, array $ended, string $until = ''): string
+    public function landingNotice(string $name, int $duration, int $value, array $ended, string $until = ''): RuleMessage
     {
-        $said = [];
-        if (!$this->isHidden($name)) {
-            $said[] = 'Effet ' . $this->nameHtml($name) . ', ' . self::html($until !== '' ? $until : self::durationText($duration)) . '.';
-        }
-        $took = $this->tookText($name, $value);
-        if ($took !== '') {
-            $said[] = self::html(ucfirst($took)) . '.';
-        }
-        $said[] = $this->endHtml($ended);
-
-        return implode(' ', array_filter($said, static fn (string $sentence): bool => $sentence !== ''));
-    }
-
-    /**
-     * "L'effet [icon] Brûlure prend fin.", "Les effets [icon] A et [icon] B
-     * prennent fin.": escaped HTML, hidden effects left out; '' when none.
-     *
-     * @param list<string> $ended
-     */
-    public function endHtml(array $ended): string
-    {
-        return $this->endSentence($ended, $this->nameHtml(...));
+        return RuleMessage::join([
+            new RuleMessage($this->isHidden($name) ? '' : 'Effet {effet}, {duree}.', [
+                'effet' => new MessagePart($this->getLabel($name), icon: $this->getIcon($name)),
+                'duree' => $until !== '' ? $until : self::durationText($duration),
+            ]),
+            new RuleMessage(ucfirst($this->tookText($name, $value))),
+            $this->endNotice($ended),
+        ]);
     }
 
     /**
      * "Lave : vous avez perdu 30 PV.", "Eau : l'effet Brûlure prend fin.":
      * what a step on $where took, then what it cancelled, without the effect
-     * itself (module GroundNotices off), as escaped HTML.
+     * itself (module GroundNotices off).
      *
      * @param list<string> $ended the effects it cancelled (Player::add_effect)
-     * @return list<string>
+     * @return list<RuleMessage>
      */
     public function shortNotices(string $name, int $value, array $ended, string $where): array
     {
-        $took = $this->tookText($name, $value);
-        $sentences = [
-            $took === '' ? '' : $took . '.',
-            lcfirst($this->endSentence($ended, $this->getLabel(...))),
-        ];
-
-        return array_values(array_map(
-            static fn (string $sentence): string => self::html($where . ' : ' . $sentence),
-            array_filter($sentences, static fn (string $sentence): bool => $sentence !== '')
-        ));
-    }
-
-    /**
-     * @param list<string> $ended
-     * @param callable(string): string $write an effect's name as the sentence shows it
-     */
-    private function endSentence(array $ended, callable $write): string
-    {
-        $names = [];
-        foreach (array_unique($ended) as $name) {
-            if (!$this->isHidden($name)) {
-                $names[] = $write($name);
+        $end = $this->endNotice($ended, withIcons: false);
+        $notices = [];
+        foreach ([new RuleMessage($this->tookText($name, $value)), new RuleMessage(lcfirst($end->sentence), $end->values)] as $message) {
+            if ($message->sentence !== '') {
+                $notices[] = $message->under($where);
             }
         }
 
-        if ($names === []) {
-            return '';
+        return $notices;
+    }
+
+    /**
+     * "L'effet Brûlure prend fin.", "Les effets A et B prennent fin.":
+     * hidden effects left out; an empty message when none.
+     *
+     * @param list<string> $ended
+     */
+    public function endNotice(array $ended, bool $withIcons = true): RuleMessage
+    {
+        $parts = [];
+        foreach (array_unique($ended) as $name) {
+            if (!$this->isHidden($name)) {
+                $parts['effet' . count($parts)] = new MessagePart($this->getLabel($name), icon: $withIcons ? $this->getIcon($name) : '');
+            }
         }
-        if (count($names) === 1) {
-            return 'L\'effet ' . $names[0] . ' prend fin.';
-        }
+        $names = array_map(static fn (string $placeholder): string => '{' . $placeholder . '}', array_keys($parts));
         $last = array_pop($names);
 
-        return 'Les effets ' . implode(', ', $names) . ' et ' . $last . ' prennent fin.';
+        return new RuleMessage(match (count($parts)) {
+            0 => '',
+            1 => 'L\'effet ' . $last . ' prend fin.',
+            default => 'Les effets ' . implode(', ', $names) . ' et ' . $last . ' prennent fin.',
+        }, $parts);
     }
 
-    /** An effect as the player reads it: its catalog icon, then its label, as escaped HTML */
-    public function nameHtml(string $name): string
-    {
-        $icon = $this->getIcon($name);
-
-        return ($icon === '' ? '' : '<span class="ra ' . htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') . '"></span> ') . self::html($this->getLabel($name));
-    }
-
-    /** "vous avez perdu 30 PV et 2 Mvt": what the effect takes or gives as it lands, '' when nothing */
+    /** "vous avez perdu 30 PV et 2 Mvt.": what the effect takes or gives as it lands, '' when nothing */
     private function tookText(string $name, int $value): string
     {
         $moved = ['perdu' => [], 'gagné' => []];
@@ -295,13 +272,7 @@ class EffectService
             }
         }
 
-        return $clauses === [] ? '' : 'vous avez ' . implode(' et ', $clauses);
-    }
-
-    /** Plain text made safe inside an HTML line */
-    private static function html(string $text): string
-    {
-        return htmlspecialchars($text, ENT_NOQUOTES, 'UTF-8');
+        return $clauses === [] ? '' : 'vous avez ' . implode(' et ', $clauses) . '.';
     }
 
     /** Combat modifier getters (each × the carried value), as the player reads them. */

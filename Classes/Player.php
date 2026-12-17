@@ -5,6 +5,8 @@ use App\Enum\EquipResult;
 use App\Interface\ActorInterface;
 use App\Interface\HasMatriculeInterface;
 use App\Action\Condition\ConditionObject;
+use App\Action\MessagePart;
+use App\Enum\TextStyle;
 use App\Service\ActionPassiveService;
 use App\Service\PlayerActionsService;
 use App\Service\PlayerOptionsService;
@@ -881,13 +883,13 @@ class Player implements ActorInterface, HasMatriculeInterface {
                     continue;
                 }
 
-                // "Lave : Effet [icon] Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
+                // "Lave : Effet Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
                 // through the same water says nothing again, unless the step takes or ends something.
                 $takes = array_filter($this->effectService->lossesOf($effect, $value)) !== array();
-                $notice = $alreadyOn && !$takes && $ended === array() ? '' : $this->effectService->landingNotice($effect, $duration, $value, $ended);
-                if($notice !== ''){
+                $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended);
+                if($notice->sentence !== '' && (!$alreadyOn || $takes || $ended !== array())){
 
-                    $notices[] = '<strong>' . htmlspecialchars($elements->labelOf($row->name), ENT_NOQUOTES, 'UTF-8') . '</strong> : ' . $notice;
+                    $notices[] = $notice->under(new MessagePart($elements->labelOf($row->name), style: TextStyle::Bold));
                 }
             }
         }
@@ -932,7 +934,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
        // delete empty coords will be cron managed for easier debugging
 
-        return $notices;
+        return array_map((new RuleMessageView())->render(...), $notices);
     }
 
     public static function CapPI($playerXp,$xpGained,$xpCap): int{

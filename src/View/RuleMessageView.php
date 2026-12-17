@@ -40,6 +40,9 @@ final class RuleMessageView
         $html = match ($part->style) {
             TextStyle::Bold => '<b>' . $text . '</b>',
             TextStyle::Italic => '<i>' . $text . '</i>',
+            // Coloured by css/modal.css
+            TextStyle::BiomeEntered => '<strong class="biome-in" title="Entrée"><span class="ra ra-footprint"></span> ' . $text . '</strong>',
+            TextStyle::BiomeLeft => '<strong class="biome-out" title="Sortie"><span class="ra ra-trail"></span> ' . $text . '</strong>',
             default => $text,
         };
         $attributes = ($part->style === TextStyle::Underlined ? ' style="text-decoration: underline;"' : '')

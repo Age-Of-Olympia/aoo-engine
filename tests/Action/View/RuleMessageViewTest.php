@@ -64,4 +64,14 @@ class RuleMessageViewTest extends TestCase
             (new RuleMessageView())->render($message)
         );
     }
+
+    public function testJoinedMessagesKeepTheirOwnValues(): void
+    {
+        $end = static fn (string $effect): RuleMessage => new RuleMessage('{effet} prend fin.', ['effet' => new MessagePart($effect)]);
+
+        $this->assertSame(
+            'Lac : Brume prend fin. Glu prend fin.',
+            (string) RuleMessage::join([$end('Brume'), new RuleMessage(''), $end('Glu')])->under('Lac')
+        );
+    }
 }

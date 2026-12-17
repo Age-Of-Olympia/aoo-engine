@@ -9,4 +9,7 @@ enum TextStyle
     case Bold;
     case Italic;
     case Underlined;
+    /** The name of a biome the character enters, or leaves */
+    case BiomeEntered;
+    case BiomeLeft;
 }

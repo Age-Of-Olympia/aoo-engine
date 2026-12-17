@@ -28,7 +28,7 @@ final class CharacterMoveService
 
     /**
      * @param int|null $coordsId null takes the character off the board, as the callers' unchecked lookups always did
-     * @return array{from: ?int, to: ?int, messages: list<string>} coords ids of the cell left and the cell reached
+     * @return array{from: ?int, to: ?int, messages: list<\App\Action\RuleMessage>} coords ids of the cell left and the cell reached
      *     (null: off the board), and what the biomes crossed told the character
      */
     public function move(int $characterId, ?int $coordsId, BiomeEvents $biomeEvents = BiomeEvents::Cross): array
