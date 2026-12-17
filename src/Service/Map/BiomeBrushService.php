@@ -116,7 +116,7 @@ final class BiomeBrushService
     /**
      * Paint the whole biome on top at this cell, on the cell's level: every
      * cell where that biome is on top gets its ground tile, in one batch,
-     * then the biomes' cells and the boards around are refreshed once.
+     * then the boards around are refreshed once.
      *
      * At the biome's edge, the corners it shares with the ground already
      * laid next to it keep that ground's terrains: the edge cells take a
@@ -225,8 +225,6 @@ final class BiomeBrushService
             }
         });
 
-        // Transitions just painted can make cells belong to several biomes
-        (new BiomeCellService($this->db))->rebuild((int) $biome['plan_id'], $area);
         BoardChanges::cells($plan, $z, $area['xMin'], $area['xMax'], $area['yMin'], $area['yMax']);
 
         return [
@@ -379,7 +377,7 @@ final class BiomeBrushService
              WHERE bc.biome_id = ? AND NOT EXISTS (
                  SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
                  WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y
-                   AND (ob.stack_order > b.stack_order OR (ob.stack_order = b.stack_order AND ob.id > b.id)))',
+                   AND ' . BiomeCellService::aboveSql('ob', 'b') . ')',
             [$biomeId]
         ));
     }

@@ -18,7 +18,9 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
 {
     private const PLAN = 'test_crossing';
     private const TYPE = 'test_crossing_foret';
+    private const POND_TYPE = 'test_crossing_mare';
     private const EFFECT = 'test_crossing_brume';
+    private const WET = 'test_crossing_mouille';
 
     /** Cells 0..2 on both axes; the walker waits outside, at (-1, 0) */
     private const ZONE = '0,0 3,0 3,3 0,3';
@@ -32,7 +34,7 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         parent::setUp();
         $this->removeFixtures();
         $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
-        $this->link->executeStatement("INSERT INTO effects (name, label) VALUES (?, 'Brume')", [self::EFFECT]);
+        $this->link->executeStatement("INSERT INTO effects (name, label) VALUES (?, 'Brume'), (?, 'Mouillé')", [self::EFFECT, self::WET]);
         EffectService::clearCache();
         Modules::force(Module::Biomes, true);
 
@@ -59,8 +61,8 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         );
         $this->link->executeStatement('DELETE l FROM players_logs l JOIN coords c ON c.id = l.coords_id WHERE c.plan = ?', [self::PLAN]);
         $this->purgePlan($this->link, self::PLAN);
-        $this->link->executeStatement('DELETE FROM biome_types WHERE name = ?', [self::TYPE]);
-        $this->link->executeStatement('DELETE FROM effects WHERE name = ?', [self::EFFECT]);
+        $this->link->executeStatement('DELETE FROM biome_types WHERE name IN (?, ?)', [self::TYPE, self::POND_TYPE]);
+        $this->link->executeStatement('DELETE FROM effects WHERE name IN (?, ?)', [self::EFFECT, self::WET]);
         EffectService::clearCache();
     }
 
@@ -98,6 +100,84 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
             '<strong class="biome-out" title="Sortie"><span class="ra ra-trail"></span> Bois de test</strong> : Vous sortez du bois. L\'effet <span class="ra ra-fairy-wand"></span> Brume prend fin.',
             '<strong class="biome-in" title="Entrée"><span class="ra ra-footprint"></span> Clairière</strong> : Vous entrez dans le bois. Effet <span class="ra ra-fairy-wand"></span> Brume, jusqu\'à la sortie du biome.',
         ], $walker->go($this->tile(-1, 0, self::PLAN)));
+    }
+
+    public function testEnteringANestedBiomeDoesNotLeaveTheOneAroundIt(): void
+    {
+        // No effect of its own: the wood's stays on
+        $this->pond(null);
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+
+        $this->assertSame(['Mare : Plouf.'], $this->told($walker->go($this->tile(1, 1, self::PLAN))));
+        $this->assertNotEmpty($walker->have_effect(self::EFFECT));
+        $this->assertSame(['Mare : Vous sortez de l\'eau.'], $this->told($walker->go($this->tile(0, 0, self::PLAN))));
+        $this->assertNotEmpty($walker->have_effect(self::EFFECT));
+    }
+
+    public function testTheNestedBiomesEffectReplacesTheOtherUntilItsExit(): void
+    {
+        $this->pond(self::WET);
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+
+        $this->assertSame(
+            ['Mare : Plouf. Effet  Mouillé, jusqu\'à la sortie du biome. L\'effet  Brume prend fin.'],
+            $this->told($walker->go($this->tile(1, 1, self::PLAN)))
+        );
+        $this->assertNotEmpty($walker->have_effect(self::WET));
+        $this->assertEmpty($walker->have_effect(self::EFFECT), 'effects do not add up');
+
+        $this->assertSame(
+            ['Mare : Vous sortez de l\'eau. L\'effet  Mouillé prend fin. Effet  Brume, jusqu\'à la sortie du biome Bois de test.'],
+            $this->told($walker->go($this->tile(0, 0, self::PLAN)))
+        );
+        $this->assertEmpty($walker->have_effect(self::WET));
+        $this->assertNotEmpty($walker->have_effect(self::EFFECT), 'the wood decides again');
+    }
+
+    public function testNoEffectOnTheNestedBiomeBlocksTheOneAroundIt(): void
+    {
+        $this->pond('');
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+
+        $this->assertSame(['Mare : Plouf. L\'effet  Brume prend fin.'], $this->told($walker->go($this->tile(1, 1, self::PLAN))));
+        $this->assertEmpty($walker->have_effect(self::EFFECT));
+    }
+
+    public function testAnEffectLeftToRunOutIsNotPutBackByLeavingTheNestedBiome(): void
+    {
+        $this->admin->saveCrossing('biome_types', $this->typeId, $this->settings([
+            'enter_effect' => self::EFFECT, 'enter_effect_turns' => 3, 'enter_effect_ends_on_exit' => false,
+        ]));
+        $this->pond(self::WET);
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+        $walker->go($this->tile(1, 1, self::PLAN));
+        $this->assertNotEmpty($walker->have_effect(self::EFFECT), 'it runs out on its own');
+
+        $this->assertSame(
+            ['Mare : Vous sortez de l\'eau. L\'effet  Mouillé prend fin.'],
+            $this->told($walker->go($this->tile(0, 0, self::PLAN)))
+        );
+    }
+
+    public function testOutsideStraightIntoTheNestedBiomeEntersBoth(): void
+    {
+        $this->pond(self::WET);
+        $walker = $this->walkerOutside();
+
+        $this->assertSame(
+            ['Bois de test : Vous entrez dans le bois.', 'Mare : Plouf. Effet  Mouillé, jusqu\'à la sortie du biome.'],
+            $this->told($walker->go($this->tile(1, 1, self::PLAN))),
+            'the outer one first; only the pond\'s effect'
+        );
+        $this->assertSame(
+            ['Mare : Vous sortez de l\'eau. L\'effet  Mouillé prend fin.', 'Bois de test : Vous sortez du bois.'],
+            $this->told($walker->go($this->tile(-1, 0, self::PLAN)))
+        );
+        $this->assertEmpty($walker->have_effect(self::EFFECT));
     }
 
     public function testAnEffectLeftToRunOutStaysAfterTheExit(): void
@@ -176,6 +256,25 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
             'enter_effect_value' => 1,
             'enter_effect_ends_on_exit' => true,
         ];
+    }
+
+    /** A pond on the middle cell of the wood, over it; $effect null: not set, '': none */
+    private function pond(?string $effect): void
+    {
+        $type = $this->admin->saveType(0, self::POND_TYPE, 'Mare de test', '#3366cc');
+        $this->admin->saveCrossing('biome_types', $type, $this->settings([
+            'enter_message' => 'Plouf.', 'exit_message' => 'Vous sortez de l\'eau.', 'enter_effect' => $effect,
+        ]));
+        $this->admin->saveBiome(0, self::PLAN, $type, 'Mare', '1,1 2,1 2,2 1,2', 1);
+    }
+
+    /**
+     * @param list<string> $lines
+     * @return list<string> their text, without the markup
+     */
+    private function told(array $lines): array
+    {
+        return array_map(static fn (string $line): string => trim(strip_tags($line)), $lines);
     }
 
     private function walkerOutside(): \Classes\Player

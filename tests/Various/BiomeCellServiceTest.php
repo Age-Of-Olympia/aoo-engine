@@ -74,59 +74,14 @@ class BiomeCellServiceTest extends TestCase
         $this->assertSame([], BiomeCellService::cellsInside(['oops', [0, 0], [2, 2]]));
     }
 
-    public function testTopZoneWinsWhereZonesOverlap(): void
+    public function testACellBelongsToEveryZoneCoveringIt(): void
     {
         $forest = $this->biome('Forêt', [[0, 0], [3, 0], [3, 3], [0, 3]], 0);
         $lake = $this->biome('Lac', [[1, 1], [2, 1], [2, 2], [1, 2]], 1);
 
-        $this->assertSame(9, (new BiomeCellService($this->db))->rebuild($this->planId));
-        $this->assertSame([$lake], $this->biomesAt(1, 1));
+        $this->assertSame(10, (new BiomeCellService($this->db))->rebuild($this->planId));
+        $this->assertSame([$forest, $lake], $this->biomesAt(1, 1));
         $this->assertSame([$forest], $this->biomesAt(0, 0));
-    }
-
-    public function testTransitionTileBelongsToBothZones(): void
-    {
-        $this->db->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::WANG_TILE, 'wang_id' => '1,0,1,0,2,0,2,0']);
-        $this->db->insert('map_tiles', ['name' => self::WANG_TILE, 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0)]);
-        $grass = $this->biome('Prairie', [[0, 0], [2, 0], [2, 1], [0, 1]], 0);
-        $sand = $this->biome('Désert', [[1, 0], [3, 0], [3, 1], [1, 1]], 1);
-
-        $this->assertSame(4, (new BiomeCellService($this->db))->rebuild($this->planId));
-        $this->assertSame([$grass, $sand], $this->biomesAt(1, 0));
-        $this->assertSame([$grass], $this->biomesAt(0, 0));
-    }
-
-    public function testATransitionInsideABiomeBordersNothing(): void
-    {
-        $this->db->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::WANG_TILE, 'wang_id' => '1,0,1,0,2,0,2,0']);
-        foreach ([[2, 2], [1, 2]] as [$x, $y]) {
-            $this->db->insert('map_tiles', ['name' => self::WANG_TILE, 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y)]);
-        }
-        $grass = $this->biome('Prairie', [[0, 0], [5, 0], [5, 5], [0, 5]], 0);
-        $sand = $this->biome('Désert', [[1, 1], [4, 1], [4, 4], [1, 4]], 1);
-
-        (new BiomeCellService($this->db))->rebuild($this->planId);
-
-        $this->assertSame([$sand], $this->biomesAt(2, 2), 'in the middle of the desert: its own grounds meet');
-        $this->assertSame([$grass, $sand], $this->biomesAt(1, 2), 'on its edge, next to the grassland');
-    }
-
-    public function testPaintingOrErasingATransitionTileUpdatesItsCell(): void
-    {
-        $this->db->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::WANG_TILE, 'wang_id' => '1,0,1,0,2,0,2,0']);
-        $grass = $this->biome('Prairie', [[0, 0], [2, 0], [2, 1], [0, 1]], 0);
-        $sand = $this->biome('Désert', [[1, 0], [3, 0], [3, 1], [1, 1]], 1);
-        $cells = new BiomeCellService($this->db);
-        $cells->rebuild($this->planId);
-        $coordsId = $this->coordsIdOn(self::PLAN, 1, 0);
-
-        $this->db->insert('map_tiles', ['name' => self::WANG_TILE, 'coords_id' => $coordsId]);
-        $cells->groundChanged($coordsId);
-        $this->assertSame([$grass, $sand], $this->biomesAt(1, 0), 'painted: the cell joins both biomes');
-
-        $this->db->delete('map_tiles', ['coords_id' => $coordsId]);
-        $cells->groundChanged($coordsId);
-        $this->assertSame([$sand], $this->biomesAt(1, 0), 'erased: back to the top biome');
     }
 
     public function testRebuildReplacesTheOldCells(): void
@@ -141,7 +96,7 @@ class BiomeCellServiceTest extends TestCase
         $this->assertSame([$id], $this->biomesAt(5, 5));
     }
 
-    public function testRebuildOfAnAreaGivesBackWhatTheMovedZoneHid(): void
+    public function testRebuildOfAnAreaMovesOnlyTheMovedZone(): void
     {
         $forest = $this->biome('Forêt', [[0, 0], [10, 0], [10, 10], [0, 10]], 0);
         $old = [[1, 1], [2, 1], [2, 2], [1, 2]];
@@ -152,17 +107,15 @@ class BiomeCellServiceTest extends TestCase
         $new = [[5, 5], [6, 5], [6, 6], [5, 6]];
         $this->db->update('biomes', ['zone' => json_encode($new)], ['id' => $lake]);
 
-        $this->assertSame(25, $cells->rebuild($this->planId, BiomeCellService::areaOf($new, $old)), 'x 1..5 × y 1..5');
+        $this->assertSame(26, $cells->rebuild($this->planId, BiomeCellService::areaOf($new, $old)), 'the forest on x 1..5 × y 1..5, and the lake');
         $this->assertSame([$forest], $this->biomesAt(1, 1));
-        $this->assertSame([$lake], $this->biomesAt(5, 5));
+        $this->assertSame([$forest, $lake], $this->biomesAt(5, 5));
         $this->assertSame([$forest], $this->biomesAt(9, 9));
-        $this->assertSame(100, (int) $this->db->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE plan_id = ?', [$this->planId]));
+        $this->assertSame(101, (int) $this->db->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE plan_id = ?', [$this->planId]));
     }
 
     public function testNamesAtListsTheTopBiomeFirstAndNothingWhileTheModuleIsOff(): void
     {
-        $this->db->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::WANG_TILE, 'wang_id' => '1,0,1,0,2,0,2,0']);
-        $this->db->insert('map_tiles', ['name' => self::WANG_TILE, 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0)]);
         $this->biome('Prairie', [[0, 0], [2, 0], [2, 1], [0, 1]], 0);
         $this->biome('Désert', [[1, 0], [3, 0], [3, 1], [1, 1]], 1);
         $cells = new BiomeCellService($this->db);
@@ -194,8 +147,6 @@ class BiomeCellServiceTest extends TestCase
 
     public function testCoverageListsEachCellsBiomesTopFirstWithTheirColour(): void
     {
-        $this->db->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::WANG_TILE, 'wang_id' => '1,0,1,0,2,0,2,0']);
-        $this->db->insert('map_tiles', ['name' => self::WANG_TILE, 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0)]);
         $grass = $this->biome('Prairie', [[0, 0], [2, 0], [2, 1], [0, 1]], 0);
         $sand = $this->biome('Désert', [[1, 0], [3, 0], [3, 1], [1, 1]], 1);
         $cells = new BiomeCellService($this->db);

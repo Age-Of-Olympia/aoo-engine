@@ -60,9 +60,9 @@ class BiomeAdminServiceTest extends TestCase
         $forest = $this->service->saveBiome(0, self::PLAN, $type, 'Forêt', '0,0 4,0 4,4 0,4', 0);
         $glade = $this->service->saveBiome(0, self::PLAN, $type, 'Clairière', '1,1 3,1 3,3 1,3', 1);
 
-        $this->assertSame(['id' => $forest['id'], 'cells' => 12], $this->service->saveBiome(
+        $this->assertSame(['id' => $forest['id'], 'cells' => 16], $this->service->saveBiome(
             $forest['id'], self::PLAN, $type, 'Forêt', '0,0 4,0 4,4 0,4', 0
-        ), 'the glade on top takes 4 of the 16 cells');
+        ), 'the glade on top takes none of its cells');
         $this->assertSame(4, $glade['cells']);
 
         $this->service->deleteBiome($glade['id']);

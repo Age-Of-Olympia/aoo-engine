@@ -534,7 +534,7 @@ echo '
         <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
         <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
         '. (\App\Module\Modules::on(\App\Module\Module::Biomes)
-            ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon son biome (celui du dessus là où plusieurs se chevauchent ; une case de transition, rayée, appartient à chacun de ses biomes)">🗺️ Biomes</button>'
+            ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon son biome (celui du dessus là où plusieurs se chevauchent ; une case rayée appartient à chacun de ses biomes)">🗺️ Biomes</button>'
                 . '<span id="biome-legend" class="biome-legend" hidden></span>'
             : '') .'
     </div>
@@ -735,7 +735,7 @@ document.addEventListener("DOMContentLoaded", function() {
 <script>
 /* Tiled editor: tint each cell with the colour of its top biome, draw the
    borders where the top biome changes, stripe the cells under several
-   biomes (transition tiles) and list the biomes on screen. The data comes with the view (window.tiledBiomes); the view
+   biomes and list the biomes on screen. The data comes with the view (window.tiledBiomes); the view
    calls paintBiomes again after each AJAX refresh of the board. */
 document.addEventListener("DOMContentLoaded", function() {
     const button = document.getElementById("toggle-biomes");
@@ -759,7 +759,7 @@ document.addEventListener("DOMContentLoaded", function() {
         rect.setAttribute("fill-opacity", "0.45");
     }
 
-    /* A cell under several biomes (a transition tile) belongs to each of
+    /* A cell under several biomes belongs to each of
        them: diagonal stripes of their colours, one pattern per set of biomes */
     function stripes(svg, biomeIds, biomes) {
         const id = "biome-stripes-" + biomeIds.join("-");
@@ -785,7 +785,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     /* Where the top biome changes between two cells, a line on their shared
        side: the border follows the zone's outline, whatever the ground. A cell
-       under several biomes (a transition tile) is striped in all their colours. */
+       under several biomes is striped in all their colours. */
     function drawBorders(rects, cells, biomes) {
         const axes = screenAxes(rects);
         rects.forEach(function(rect, key) {

@@ -126,10 +126,13 @@ class PlanImportExportTest extends TestCase
             'enter_effect_turns' => null, 'enter_effect_value' => 1, 'enter_effect_ends_on_exit' => true,
         ]);
 
+        $admin->saveNothingGrows($wood['id'], true);
+
         $payload = (new PlanExporter())->exportOne(self::SRC);
         $payload['plan'] = self::IMPORTED;
         (new PlanImporter())->import([$payload]);
 
+        $this->assertTrue($payload['biomes'][0]['nothing_grows']);
         $this->assertEquals($payload['biomes'], (new PlanExporter())->exportOne(self::IMPORTED)['biomes']);
         $this->assertSame('test_ie_bois', $payload['biomes'][0]['type']['name']);
         $this->assertSame('Bienvenue au bois.', $payload['biomes'][0]['crossing']['enter_message'], 'what entering does travels too');

@@ -23,7 +23,9 @@ foreach ((new \App\Service\EffectService())->getAllEffects() as $catalogEffect) 
 }
 asort($effects);
 $crossingHelp = '<p class="text-muted small">Le message s\'affiche au joueur après son pas, et reste dans ses évènements.'
-    . ' L\'effet se pose à l\'entrée ; à la sortie, la page le retire, ou le laisse courir jusqu\'au bout de sa durée.</p>';
+    . ' L\'effet se pose à l\'entrée ; à la sortie, le jeu le retire, ou le laisse jusqu\'au bout de sa durée.'
+    . ' Là où des biomes se chevauchent, le joueur n\'a que l\'effet du biome le plus haut parmi ceux qui en règlent un ;'
+    . ' "Aucun effet" bloque aussi ceux des biomes en dessous.</p>';
 
 /**
  * A POST form to biomes-save.php with its action and hidden fields.
@@ -41,9 +43,6 @@ function biome_form(string $token, string $action, string $body, array $hidden =
         . $token . $fields . $body . '</form>';
 }
 
-/** The effect choice of a biome that keeps its type's effect */
-const CROSSING_TYPE_EFFECT = '__type__';
-
 /**
  * The fields of what entering and leaving does, for a type or one biome.
  *
@@ -53,14 +52,14 @@ const CROSSING_TYPE_EFFECT = '__type__';
 function crossing_fields(array $values, array $effects, bool $forBiome): string
 {
     $effect = $values['enter_effect'] ?? null;
-    $effectChoices = ($forBiome ? [CROSSING_TYPE_EFFECT => 'Comme le type'] : []) + ['' => 'Aucun'] + $effects;
+    $effectChoices = [BiomeAdminService::EFFECT_NOT_SET => $forBiome ? 'Comme le type' : 'Non réglé (celui du biome en dessous)', '' => 'Aucun effet'] + $effects;
     $inherited = $forBiome ? 'placeholder="Vide : celui du type"' : 'placeholder="Vide : aucun message"';
 
     return '<div class="form-row">'
         . formField('Message à l\'entrée', formTextarea('enter_message', (string) ($values['enter_message'] ?? ''), 2, $inherited), 'form-group col-md-6')
         . formField('Message à la sortie', formTextarea('exit_message', (string) ($values['exit_message'] ?? ''), 2, $inherited), 'form-group col-md-6')
         . '</div><div class="form-row align-items-end">'
-        . formField('Effet à l\'entrée', formSelect('enter_effect', $effectChoices, $effect === null && $forBiome ? CROSSING_TYPE_EFFECT : (string) $effect), 'form-group col-md-4')
+        . formField('Effet à l\'entrée', formSelect('enter_effect', $effectChoices, $effect ?? BiomeAdminService::EFFECT_NOT_SET), 'form-group col-md-4')
         . formField('Durée (tours)', formInput('enter_effect_turns', isset($values['enter_effect_turns']) ? (string) $values['enter_effect_turns'] : '', 'type="number" min="0" placeholder="sans fin"'), 'form-group col-md-2')
         . formField('Intensité', formInput('enter_effect_value', (string) ($values['enter_effect_value'] ?? 1), 'type="number" min="1"'), 'form-group col-md-2')
         . '<div class="form-group col-md-4">' . formCheckbox('enter_effect_ends_on_exit', (bool) ($values['enter_effect_ends_on_exit'] ?? true), 'Effet retiré à la sortie') . '</div>'
@@ -241,8 +240,8 @@ $form = $types === []
         . formField('Type', formSelect('type_id', $typeChoices, isset($edited) ? (string) array_search($edited['type'], $typeChoices, true) : null), 'form-group col-md-3')
         . formField('Plan', formSelect('plan', plan_choices(), $edited['plan'] ?? ($plan !== '' ? $plan : null)), 'form-group col-md-3')
         . formField('Empilement', formInput('stack_order', (string) ($edited['stack_order'] ?? 0), 'type="number"'), 'form-group col-md-2',
-            'Là où des biomes se chevauchent, celui qui a l\'empilement le plus grand l\'emporte.'
-            . ' Sur une tuile de transition, la case appartient à chacun d\'eux.')
+            'Là où des biomes se chevauchent, la case est dans chacun d\'eux. Pour chaque réglage (effet, pousse),'
+            . ' le jeu prend le biome le plus haut parmi ceux qui le définissent.')
         . '</div>'
         . formField('Graine du pinceau', formInput('seed', isset($edited) ? (string) $edited['seed'] : '', 'type="number" min="1" placeholder="tirée au hasard"'), 'form-group',
             'Le pinceau de biome tire ses plaques de sol à partir de cette graine : une autre graine donne un autre tirage.')
@@ -285,7 +284,12 @@ if ($edited) {
     $populationsCard = '<div id="populations">' . formCard('Ce qui pousse dans ' . $edited['name'],
         '<p class="text-muted">Chaque nuit, chaque case libre du biome (sol posé, rien dessus) a une chance sur N'
         . ' de voir pousser ce type, tant que le biome en compte moins que sa densité :'
-        . ' 5 pour 100 cases, sur un biome de 300 cases avec du sol, arrête la pousse à 15, plantations des joueurs comprises.</p>'
+        . ' 5 pour 100 cases, sur un biome de 300 cases avec du sol, arrête la pousse à 15, plantations des joueurs comprises.'
+        . ' Les cases sous une route ou un bâtiment ne comptent pas.</p>'
+        . '<p class="text-muted">Là où des biomes se chevauchent, seul pousse ce que règle le biome le plus haut.'
+        . ' Un biome sans aucun type dans cette liste laisse pousser ceux du biome en dessous, sauf si on coche la case.</p>'
+        . biome_form($token, 'save_nothing_grows', formCheckbox('nothing_grows', $edited['nothing_grows'], 'Rien ne pousse dans ce biome')
+            . '<button class="btn btn-sm btn-primary mb-3" type="submit">Enregistrer</button>', $hidden)
         . ($populationRows === [] ? '<p class="text-muted">Rien ne pousse encore ici.</p>' : renderTable(['Type', 'Réglages', ''], $populationRows))
         . '<hr>' . biome_form($token, 'save_population', '<div class="form-row align-items-end">'
             . formField('Type', formSelect('race_id', $service->growableTypes(), null, '— Choisir —', 'required'), 'form-group col-md-4 mb-0')

@@ -73,7 +73,7 @@ handleAdminPost($redirect, static function (): string {
             $service->saveCrossing($_POST['action'] === 'save_type_crossing' ? 'biome_types' : 'biomes', $id, [
                 'enter_message' => (string) ($_POST['enter_message'] ?? ''),
                 'exit_message' => (string) ($_POST['exit_message'] ?? ''),
-                'enter_effect' => $effect === '__type__' ? null : $effect,
+                'enter_effect' => $effect === BiomeAdminService::EFFECT_NOT_SET ? null : $effect,
                 'enter_effect_turns' => $turns === '' ? null : (int) $turns,
                 'enter_effect_value' => (int) ($_POST['enter_effect_value'] ?? 1),
                 'enter_effect_ends_on_exit' => !empty($_POST['enter_effect_ends_on_exit']),
@@ -103,6 +103,9 @@ handleAdminPost($redirect, static function (): string {
                 (int) ($_POST['z_max'] ?? 0)
             );
             return 'Pousse enregistrée.';
+        case 'save_nothing_grows':
+            $service->saveNothingGrows($id, !empty($_POST['nothing_grows']));
+            return 'Réglage enregistré.';
         case 'delete_population':
             $service->deletePopulation((int) ($_POST['population_id'] ?? 0));
             return 'Pousse retirée.';

@@ -31,7 +31,7 @@ final class BiomeBundleService
             BiomeAdminService::CROSSING_COLUMNS
         ));
         $biomes = $this->db->fetchAllAssociative(
-            'SELECT b.id, b.name, b.zone, b.stack_order, b.seed, t.id AS type_id, t.name AS type, t.label, t.color, t.patch_scale, t.edge_width, '
+            'SELECT b.id, b.name, b.zone, b.stack_order, b.seed, b.nothing_grows, t.id AS type_id, t.name AS type, t.label, t.color, t.patch_scale, t.edge_width, '
             . $crossing . '
              FROM biomes b JOIN plans p ON p.id = b.plan_id JOIN biome_types t ON t.id = b.biome_type_id
              WHERE p.slug = ? ORDER BY b.stack_order, b.id',
@@ -81,6 +81,7 @@ final class BiomeBundleService
             'zone' => json_decode((string) $biome['zone'], true),
             'stack_order' => (int) $biome['stack_order'],
             'seed' => (int) $biome['seed'],
+            'nothing_grows' => (bool) $biome['nothing_grows'],
             'populations' => $populations[(int) $biome['id']] ?? [],
             'crossing' => self::crossingOf($biome, 'biome_'),
         ], $biomes);
@@ -149,7 +150,7 @@ final class BiomeBundleService
 
     /**
      * Replace the plan's biomes with the bundle's. Cells are not computed
-     * here: the import recomputes them once the ground is in place.
+     * here: the import recomputes them afterwards.
      *
      * @param list<array<string, mixed>> $biomes
      * @return list<string> what could not be imported, for the report
@@ -174,6 +175,7 @@ final class BiomeBundleService
                     'stack_order' => (int) ($biome['stack_order'] ?? 0),
                     // A bundle without a seed: the biome draws its own, as a new one does
                     'seed' => (int) ($biome['seed'] ?? 0) ?: random_int(1, PHP_INT_MAX >> 32),
+                    'nothing_grows' => (int) !empty($biome['nothing_grows']),
                 ] + self::crossingFrom($biome));
                 $biomeId = (int) $db->lastInsertId();
                 foreach ($biome['populations'] ?? [] as $population) {

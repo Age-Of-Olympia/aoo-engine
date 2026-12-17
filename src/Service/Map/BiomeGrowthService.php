@@ -15,8 +15,11 @@ use Doctrine\DBAL\Connection;
  *
  * Each free cell of the biome, on the population's levels, gets a chance
  * of 1 in `chance`, until the biome holds `density` of that type per 100
- * cells with ground, players' plantings included. A free cell has a ground
- * tile, no plant, element, road or other entity on it.
+ * uncovered cells with ground, players' plantings included. A free cell has
+ * a ground tile, no plant, element, road or other entity on it.
+ *
+ * Where biomes overlap, only the topmost one that sets the growth of that
+ * level (populations there, or "nothing grows") grows and counts.
  */
 final class BiomeGrowthService
 {
@@ -89,6 +92,19 @@ final class BiomeGrowthService
         return (int) floor((float) $population['density'] * $groundCells / self::DENSITY_CELLS);
     }
 
+    /**
+     * SQL condition: the biome b decides what grows on its cell bc at level
+     * c.z — it lets things grow, and no biome above it sets that level.
+     */
+    private static function decidesGrowthSql(): string
+    {
+        return 'b.nothing_grows = 0 AND NOT EXISTS (
+            SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
+            WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y AND ' . BiomeCellService::aboveSql('ob', 'b') . '
+              AND (ob.nothing_grows = 1 OR EXISTS (
+                  SELECT 1 FROM biome_populations op WHERE op.biome_id = ob.id AND c.z BETWEEN op.z_min AND op.z_max)))';
+    }
+
     /** @param array<string, mixed> $population */
     private function count(array $population): int
     {
@@ -97,13 +113,15 @@ final class BiomeGrowthService
              JOIN coords c ON c.id = p.coords_id
              JOIN plans pl ON pl.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = pl.id AND bc.x = c.x AND bc.y = c.y
-             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ?',
+             JOIN biomes b ON b.id = bc.biome_id
+             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(),
             [$population['biome_id'], $population['race'], $population['z_min'], $population['z_max']]
         );
     }
 
     /**
-     * The biome's cells with ground on the population's levels: they set the cap, the free ones get the rolls.
+     * The cells with ground whose growth the biome decides, on the population's levels, except under a
+     * road or a building: they set the cap, the free ones get the rolls.
      * A type with a ground palette counts only the cells whose ground belongs to it.
      *
      * @param array<string, mixed> $population
@@ -124,7 +142,10 @@ final class BiomeGrowthService
              FROM biome_cells bc
              JOIN plans pl ON pl.id = bc.plan_id
              JOIN coords c ON c.plan = pl.slug AND c.x = bc.x AND c.y = bc.y
-             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ?
+             JOIN biomes b ON b.id = bc.biome_id
+             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql() . '
+               AND NOT EXISTS (SELECT 1 FROM entity_cells cov JOIN players cp ON cp.id = cov.player_id
+                                WHERE cov.coords_id = c.id AND cp.player_type IN (\'route\', \'building\'))
                AND EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0'
                 . ($tiles === null ? '' : ' AND t.name IN (?)') . ')',
             $tiles === null ? $params : [...$params, $tiles],

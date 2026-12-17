@@ -5,7 +5,6 @@ namespace App\Service;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Map\BiomeAdminService;
-use App\Service\Map\BiomeCellService;
 use Classes\Db;
 use Classes\View;
 use RuntimeException;
@@ -597,10 +596,6 @@ class TiledMapService
             // Unlike map_*, the final state may differ from the rows received
             // (refused placements): re-read the actual entities
             $postLayers[self::BUILDINGS_LAYER] = $this->fetchBuildingRows($plan, $z);
-        }
-
-        if ($z === 0 && array_key_exists('tiles', $incomingLayers)) {
-            (new BiomeCellService())->planGroundChanged($plan);
         }
 
         return [

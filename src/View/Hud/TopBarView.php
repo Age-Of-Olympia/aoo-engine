@@ -271,14 +271,14 @@ final class TopBarView
         return '<span id="hud-effects">' . $chips . '</span>';
     }
 
-    /** The biome the player stands in, after the coordinates; both of them on a transition. */
+    /** The top biome of the player's cell, after the coordinates; the cell panel lists them all. */
     private static function biomes(object $coords): string
     {
         $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y);
 
         return $names === []
             ? ''
-            : '<span class="hud-biome"> · ' . htmlspecialchars(implode(' / ', $names), ENT_QUOTES, 'UTF-8') . '</span>';
+            : '<span class="hud-biome"> · ' . htmlspecialchars($names[0], ENT_QUOTES, 'UTF-8') . '</span>';
     }
 
     /**

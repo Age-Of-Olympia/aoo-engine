@@ -15,12 +15,9 @@ use Doctrine\DBAL\ParameterType;
  * An outline is a list of [x, y] vertices on cell corners: cell (x, y)
  * spans the corners x..x+1 and y..y+1, its centre is (x + .5, y + .5). A
  * cell is in a biome when its centre is inside the outline or on its edge.
- * Where outlines overlap, the highest stack_order wins (then the highest
- * id), except on a transition tile of the surface ground at the meeting of
- * two biomes: the cell also belongs to each covering biome that is on top
- * of one of its four neighbours. A transition inside a biome, between two
- * grounds of its own palette, borders nothing and leaves the cell to its
- * top biome.
+ * Where outlines overlap, the cell belongs to every biome covering it; the
+ * highest stack_order (then the highest id) is on top. Who uses a setting
+ * reads the topmost biome that defines it.
  */
 final class BiomeCellService
 {
@@ -54,34 +51,19 @@ final class BiomeCellService
     public function rebuild(int $planId, ?array $area = null): int
     {
         $area ??= self::WHOLE_PLAN;
-        // One cell wider: the cells on the area's edge see their neighbours' top biome
-        [$top, $hidden] = $this->stack($planId, [
-            'xMin' => $area['xMin'] - 1, 'xMax' => $area['xMax'] + 1,
-            'yMin' => $area['yMin'] - 1, 'yMax' => $area['yMax'] + 1,
-        ]);
-        $transitions = $hidden === [] ? [] : $this->transitionCells($planId, $area, $hidden);
-
-        // One row per cell for its top biome; a transition cell gets one more per covered
-        // biome it borders. Rows go out x then y, the primary key's order, so the inserts
-        // append to the index
-        $rows = [];
-        ksort($top);
-        foreach ($top as $x => $column) {
-            if ($x < $area['xMin'] || $x > $area['xMax']) {
-                continue;
-            }
-            ksort($column);
-            foreach ($column as $y => $topId) {
-                if ($y < $area['yMin'] || $y > $area['yMax']) {
-                    continue;
-                }
-                $biomeIds = isset($transitions[$x][$y]) ? [...self::bordered($top, $hidden[$x][$y], $x, $y), $topId] : [$topId];
-                foreach ($biomeIds as $biomeId) {
+        $biomes = $this->db->fetchAllAssociative('SELECT id, zone FROM biomes WHERE plan_id = ?', [$planId]);
+        $columns = [];
+        foreach ($biomes as $biome) {
+            foreach (self::runs((array) json_decode((string) $biome['zone'], true), $area) as [$y, $from, $to]) {
+                for ($x = $from; $x <= $to; $x++) {
                     // All ints built here, so inlined instead of thousands of bound parameters
-                    $rows[] = '(' . $planId . ',' . $x . ',' . $y . ',' . $biomeId . ')';
+                    $columns[$x][] = '(' . $planId . ',' . $x . ',' . $y . ',' . (int) $biome['id'] . ')';
                 }
             }
         }
+        // Column by column, as the primary key starts, so the inserts append to the index
+        ksort($columns);
+        $rows = array_merge(...$columns);
 
         $this->db->transactional(function (Connection $db) use ($planId, $area, $rows): void {
             $db->executeStatement(
@@ -96,27 +78,8 @@ final class BiomeCellService
         return count($rows);
     }
 
-    /**
-     * The surface ground of this cell was painted or erased: a transition
-     * tile decides whether the cell belongs to its top biome or to every
-     * biome covering it. Nothing to do on a plan without biomes.
-     */
-    public function groundChanged(int $coordsId): void
-    {
-        $cell = $this->db->fetchAssociative(
-            'SELECT p.id AS plan_id, c.x, c.y FROM coords c
-             JOIN plans p ON p.slug = c.plan
-             WHERE c.id = ? AND c.z = 0 AND EXISTS (SELECT 1 FROM biomes b WHERE b.plan_id = p.id)',
-            [$coordsId]
-        );
-        if ($cell !== false) {
-            [$x, $y] = [(int) $cell['x'], (int) $cell['y']];
-            $this->rebuild((int) $cell['plan_id'], ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
-        }
-    }
-
-    /** The surface ground of a whole plan was rewritten (Tiled push, import, deleted level). */
-    public function planGroundChanged(string $plan): void
+    /** Same as rebuild(), for a whole plan known by its slug; nothing to do on a plan without biomes. */
+    public function rebuildPlan(string $plan): void
     {
         $planId = $this->db->fetchOne(
             'SELECT p.id FROM plans p WHERE p.slug = ? AND EXISTS (SELECT 1 FROM biomes b WHERE b.plan_id = p.id)',
@@ -125,6 +88,12 @@ final class BiomeCellService
         if ($planId !== false) {
             $this->rebuild((int) $planId);
         }
+    }
+
+    /** SQL condition: the biome aliased $other is above the one aliased $biome where both cover a cell. */
+    public static function aboveSql(string $other, string $biome): string
+    {
+        return "({$other}.stack_order > {$biome}.stack_order OR ({$other}.stack_order = {$biome}.stack_order AND {$other}.id > {$biome}.id))";
     }
 
     /**
@@ -210,7 +179,7 @@ final class BiomeCellService
         }
 
         $planId = (int) $this->db->fetchOne('SELECT id FROM plans WHERE slug = ?', [$plan]);
-        [$top] = $this->stack($planId, [
+        $top = $this->topBiomes($planId, [
             'xMin' => min(array_column($lone, 0)) - 1, 'xMax' => max(array_column($lone, 0)) + 1,
             'yMin' => min(array_column($lone, 1)) - 1, 'yMax' => max(array_column($lone, 1)) + 1,
         ]);
@@ -225,20 +194,6 @@ final class BiomeCellService
 
             return false;
         }));
-    }
-
-    /**
-     * The covered biomes a transition cell borders: those on top of one of its four neighbours.
-     *
-     * @param array<int, array<int, int>> $top [x][y] top biome
-     * @param list<int> $covered the biomes under the cell's top one
-     * @return list<int>
-     */
-    private static function bordered(array $top, array $covered, int $x, int $y): array
-    {
-        $around = [$top[$x - 1][$y] ?? null, $top[$x + 1][$y] ?? null, $top[$x][$y - 1] ?? null, $top[$x][$y + 1] ?? null];
-
-        return array_values(array_filter($covered, static fn (int $id): bool => in_array($id, $around, true)));
     }
 
     /**
@@ -295,35 +250,28 @@ final class BiomeCellService
     }
 
     /**
-     * Which biome is on top of each cell of the area, and which ones it
-     * hides. Two maps rather than one list per cell: overlaps are rare, and
-     * an array per cell triples the memory.
+     * Which biome is on top of each cell of the area.
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
-     * @return array{array<int, array<int, int>>, array<int, array<int, list<int>>>} [top, hidden], both [x][y]
+     * @return array<int, array<int, int>> [x][y] biome id
      */
-    private function stack(int $planId, array $area): array
+    private function topBiomes(int $planId, array $area): array
     {
         $top = [];
-        $hidden = [];
         $biomes = $this->db->fetchAllAssociative(
             'SELECT id, zone FROM biomes WHERE plan_id = ? ORDER BY stack_order, id',
             [$planId]
         );
         // Bottom first: each biome covers what was laid before it
         foreach ($biomes as $biome) {
-            $id = (int) $biome['id'];
             foreach (self::runs((array) json_decode((string) $biome['zone'], true), $area) as [$y, $from, $to]) {
                 for ($x = $from; $x <= $to; $x++) {
-                    if (isset($top[$x][$y])) {
-                        $hidden[$x][$y][] = $top[$x][$y];
-                    }
-                    $top[$x][$y] = $id;
+                    $top[$x][$y] = (int) $biome['id'];
                 }
             }
         }
 
-        return [$top, $hidden];
+        return $top;
     }
 
     /**
@@ -413,41 +361,6 @@ final class BiomeCellService
     private static function bounds(array $area): array
     {
         return [$area['xMin'], $area['xMax'], $area['yMin'], $area['yMax']];
-    }
-
-    /**
-     * Cells of the area under several biomes whose surface tile is a
-     * transition (a wangId in terrain_tiles).
-     *
-     * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
-     * @param array<int, array<int, mixed>> $overlaps [x][y]
-     * @return array<int, array<int, true>> [x][y]
-     */
-    private function transitionCells(int $planId, array $area, array $overlaps): array
-    {
-        $transitionTiles = array_flip($this->transitionTileNames());
-        if ($transitionTiles === []) {
-            return [];
-        }
-
-        // Names compared in PHP: map_tiles and terrain_tiles differ in collation
-        $tiles = $this->db->fetchAllAssociative(
-            'SELECT c.x, c.y, t.name FROM map_tiles t
-             JOIN coords c ON c.id = t.coords_id
-             WHERE c.plan = (SELECT slug FROM plans WHERE id = ?) AND c.z = 0 AND t.foreground = 0
-               AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?',
-            [$planId, ...self::bounds($area)]
-        );
-        $found = [];
-        foreach ($tiles as $tile) {
-            $x = (int) $tile['x'];
-            $y = (int) $tile['y'];
-            if (isset($overlaps[$x][$y], $transitionTiles[$tile['name']])) {
-                $found[$x][$y] = true;
-            }
-        }
-
-        return $found;
     }
 
     /** @return list<string> */

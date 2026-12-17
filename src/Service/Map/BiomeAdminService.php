@@ -31,6 +31,9 @@ final class BiomeAdminService
     /** What entering and leaving does, on biome_types and on biomes (where NULL keeps the type's value) */
     public const CROSSING_COLUMNS = ['enter_message', 'exit_message', 'enter_effect', 'enter_effect_turns', 'enter_effect_value', 'enter_effect_ends_on_exit'];
 
+    /** The form's choice for an effect left to the type, or to the biome below */
+    public const EFFECT_NOT_SET = '__unset__';
+
     /** A palette's shares, in percent, add up to this */
     public const FULL_PALETTE = 100;
 
@@ -159,12 +162,12 @@ final class BiomeAdminService
 
     /**
      * @return list<array{id: int, plan: string, type: string, color: string, name: string,
-     *     zone: string, stack_order: int, seed: int, cells: int}>
+     *     zone: string, stack_order: int, seed: int, nothing_grows: bool, cells: int}>
      */
     public function biomes(string $plan = ''): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.seed,
+            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.seed, b.nothing_grows,
                     (SELECT COUNT(*) FROM biome_cells c WHERE c.biome_id = b.id) AS cells
              FROM biomes b
              JOIN plans p ON p.id = b.plan_id
@@ -183,6 +186,7 @@ final class BiomeAdminService
             'zone' => self::zoneText((array) json_decode((string) $row['zone'], true)),
             'stack_order' => (int) $row['stack_order'],
             'seed' => (int) $row['seed'],
+            'nothing_grows' => (bool) $row['nothing_grows'],
             'cells' => (int) $row['cells'],
         ], $rows);
     }
@@ -271,19 +275,16 @@ final class BiomeAdminService
 
     /**
      * Save what entering and leaving does. An empty message is none on a
-     * type, the type's on a biome; a biome's effect null keeps the type's
-     * effect with its turns, intensity and ending.
+     * type, the type's on a biome. An effect null is not set: the type's on
+     * a biome, the one of the biome below on a type.
      *
      * @param array{enter_message: string, exit_message: string, enter_effect: ?string, enter_effect_turns: ?int, enter_effect_value: int, enter_effect_ends_on_exit: bool} $settings
-     *     enter_effect '' = none; enter_effect_turns null = no end
+     *     enter_effect '' = none, whatever the biomes below set; enter_effect_turns null = no end
      */
     public function saveCrossing(string $table, int $id, array $settings): void
     {
         $table = self::crossingTable($table);
         $effect = $settings['enter_effect'];
-        if ($effect === null && $table === 'biome_types') {
-            $effect = '';
-        }
         if ($effect !== null && $effect !== '' && !(new EffectService())->exists($effect)) {
             throw new InvalidArgumentException('Effet inconnu : ' . $effect . '.');
         }
@@ -291,7 +292,8 @@ final class BiomeAdminService
             throw new InvalidArgumentException('La durée de l\'effet se compte en tours, à partir de 0.');
         }
         $message = static fn (string $text): ?string => trim($text) === '' ? null : trim($text);
-        $ownEffect = $effect !== null;
+        // Only a biome has an effect to inherit; a type's columns take no NULL
+        $ownEffect = $effect !== null || $table === 'biome_types';
 
         $this->db->update($table, [
             'enter_message' => $message($settings['enter_message']),
@@ -314,16 +316,8 @@ final class BiomeAdminService
 
     public function deleteBiome(int $id): void
     {
-        $biome = $this->db->fetchAssociative('SELECT plan_id, zone FROM biomes WHERE id = ?', [$id]);
-        if ($biome === false) {
-            return;
-        }
-        // Its own cells go by cascade; the ones it hid come back with the rebuild
+        // Its cells and what grows in it go by cascade
         $this->db->delete('biomes', ['id' => $id]);
-        (new BiomeCellService($this->db))->rebuild(
-            (int) $biome['plan_id'],
-            BiomeCellService::areaOf((array) json_decode((string) $biome['zone'], true))
-        );
     }
 
     /**
@@ -484,6 +478,12 @@ final class BiomeAdminService
                  z_min = VALUES(z_min), z_max = VALUES(z_max)',
             [$biomeId, $raceId, $chance, $density, $zMin, $zMax]
         );
+    }
+
+    /** Whether nothing grows in the biome, whatever it or the biomes below set. */
+    public function saveNothingGrows(int $biomeId, bool $nothingGrows): void
+    {
+        $this->db->update('biomes', ['nothing_grows' => (int) $nothingGrows], ['id' => $biomeId]);
     }
 
     public function deletePopulation(int $id): void

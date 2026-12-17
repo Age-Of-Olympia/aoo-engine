@@ -13,18 +13,21 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
- * Leaving and entering a biome, when a character changes cell: the biome
- * on top of each cell, compared. A different one (or none) on either side
- * is an exit from the first and an entry into the second; each says its
- * message and the entry puts its effect on, which the exit ends unless it
- * is left to run out. Moving within one biome does nothing.
+ * Leaving and entering biomes, when a character changes cell. It stands in
+ * every biome covering its cell: those gone from the new cell are left,
+ * those new to it are entered, each saying its message. Diving into a lake
+ * enters the lake without leaving the cave around it.
+ *
+ * Effects do not add up: the topmost biome that sets one decides, "none"
+ * included. When another biome starts deciding, its effect replaces the
+ * former one, unless that one is left to run out.
  *
  * Called by {@see CharacterMoveService} only: every move goes through it.
  *
  * Each biome crossed says one HTML line, its name first and coloured by
  * the way: the character reads it after the move, and its log keeps it.
  *
- * @phpstan-type Biome array{id: int, name: string, enter_message: string, exit_message: string, enter_effect: string, turns: ?int, value: int, ends_on_exit: bool}
+ * @phpstan-type Biome array{id: int, name: string, enter_message: string, exit_message: string, enter_effect: ?string, turns: ?int, value: int, ends_on_exit: bool}
  */
 final class BiomeCrossingService
 {
@@ -45,19 +48,28 @@ final class BiomeCrossingService
         if (!Modules::on(Module::Biomes) || $left === $reached) {
             return [];
         }
-        $biomes = $this->topBiomes(array_values(array_filter([$left, $reached], static fn (?int $id): bool => $id !== null)));
-        $exited = $left === null ? null : ($biomes[$left] ?? null);
-        $entered = $reached === null ? null : ($biomes[$reached] ?? null);
-        if (($exited['id'] ?? null) === ($entered['id'] ?? null)) {
+        $biomes = $this->biomesAt(array_values(array_filter([$left, $reached], static fn (?int $id): bool => $id !== null)));
+        $before = $biomes[$left] ?? [];
+        $after = $biomes[$reached] ?? [];
+        $exited = array_diff_key($before, $after);
+        $entered = array_diff_key($after, $before);
+        if ($exited === [] && $entered === []) {
             return [];
         }
 
         $character = PlayerFactory::legacy($characterId);
         $character->get_data();
-        $lines = array_values(array_filter([
-            $exited === null ? null : $this->leave($character, $exited),
-            $entered === null ? null : $this->enter($character, $entered),
-        ]));
+        $effectSaid = $this->changeEffect($character, $before, $after);
+
+        // Out from the innermost biome, then in from the outermost
+        $lines = [];
+        foreach ($exited as $id => $biome) {
+            $lines[] = self::line(false, $biome['name'], [self::text($biome['exit_message']), ...$effectSaid[$id] ?? []]);
+        }
+        foreach (array_reverse($entered, true) as $id => $biome) {
+            $lines[] = self::line(true, $biome['name'], [self::text($biome['enter_message']), ...$effectSaid[$id] ?? []]);
+        }
+        $lines = array_values(array_filter($lines));
         foreach ($lines as $line) {
             Log::put($character, $character, $line, 'biome');
         }
@@ -66,45 +78,73 @@ final class BiomeCrossingService
     }
 
     /**
-     * "Micro-désert : L'effet [icon] Brûlure prend fin." — the exit
-     * message, and the end of the entry effect when the exit ends it.
+     * End the effect of the biome that decided, put on the one of the biome
+     * that now decides. A biome uncovered by the exit of the one above puts
+     * its effect back only if its own exit would end it: one left to run
+     * out started on entry and is still running.
      *
-     * @param Biome $biome
+     * @param array<int, Biome> $before the biomes of the cell left, the top one first
+     * @param array<int, Biome> $after the same for the cell reached
+     * @return array<int, list<string>> what each biome crossed adds to its line, as HTML sentences
      */
-    private function leave(Player $character, array $biome): ?string
+    private function changeEffect(Player $character, array $before, array $after): array
     {
-        $said = [self::text($biome['exit_message'])];
-        $effects = $character->effectService;
-        $effect = $biome['enter_effect'];
-        if ($effect !== '' && $biome['ends_on_exit'] && $character->have_effect($effect)) {
-            $character->end_effect($effect);
-            $said[] = $effects->endHtml([$effect]);
+        $old = self::effectSource($before);
+        $new = self::effectSource($after);
+        if (($old['id'] ?? null) === ($new['id'] ?? null)) {
+            return [];
         }
 
-        return self::line(false, $biome['name'], $said);
+        $effects = $character->effectService;
+        $said = [];
+        $ended = [];
+        $oldEffect = (string) ($old['enter_effect'] ?? '');
+        if ($old !== null && $oldEffect !== '' && $old['ends_on_exit'] && $character->have_effect($oldEffect)) {
+            $character->end_effect($oldEffect);
+            if (isset($after[$old['id']])) {
+                // Still inside it: the biome entered above it tells the end
+                $ended[] = $oldEffect;
+            } else {
+                $said[$old['id']][] = $effects->endHtml([$oldEffect]);
+            }
+        }
+        if ($new === null) {
+            return $said;
+        }
+
+        $isEntry = !isset($before[$new['id']]);
+        // An uncovered biome says nothing itself: the line of the one that hid it does
+        $speaker = $isEntry || $old === null ? $new['id'] : $old['id'];
+        $effect = (string) $new['enter_effect'];
+        // An effect removed from the catalog since would stop the move (add_effect exits on an unknown name)
+        if ($effect !== '' && $effects->exists($effect) && ($isEntry || $new['ends_on_exit'])) {
+            $duration = $new['turns'] ?? PlayerEffectService::DURATION_INFINITE;
+            $ended = [...array_diff($ended, [$effect]), ...$character->add_effect($effect, $duration, $new['value'])];
+            $untilExit = 'jusqu\'à la sortie du biome' . ($isEntry ? '' : ' ' . $new['name']);
+            $until = $new['turns'] === null && $new['ends_on_exit'] ? $untilExit : '';
+            $said[$speaker][] = $effects->landingNotice($effect, $duration, $new['value'], $ended, $until);
+        } else {
+            $said[$speaker][] = $effects->endHtml($ended);
+        }
+
+        return $said;
     }
 
     /**
-     * "Bois du Nord : Bienvenue. Effet [icon] Brume, pour 3 tours." — the
-     * entry message, then the effect put on: what it is and for how long,
-     * what it takes or gives, the effects it cancels.
+     * The topmost biome that sets an effect, "none" included.
      *
-     * @param Biome $biome
+     * @param array<int, Biome> $biomes the top one first
+     * @return Biome|null
      */
-    private function enter(Player $character, array $biome): ?string
+    private static function effectSource(array $biomes): ?array
     {
-        $said = [self::text($biome['enter_message'])];
-        $effects = $character->effectService;
-        $effect = $biome['enter_effect'];
-        // An effect removed from the catalog since would stop the move (add_effect exits on an unknown name)
-        if ($effect !== '' && $effects->exists($effect)) {
-            $duration = $biome['turns'] ?? PlayerEffectService::DURATION_INFINITE;
-            $ended = $character->add_effect($effect, $duration, $biome['value']);
-            $until = $biome['turns'] === null && $biome['ends_on_exit'] ? 'jusqu\'à la sortie du biome' : '';
-            $said[] = $effects->landingNotice($effect, $duration, $biome['value'], $ended, $until);
+        foreach ($biomes as $biome) {
+            if ($biome['enter_effect'] !== null) {
+                return $biome;
+            }
         }
 
-        return self::line(true, $biome['name'], $said);
+        return null;
     }
 
     /**
@@ -131,20 +171,20 @@ final class BiomeCrossingService
     }
 
     /**
-     * The biome on top at each of these cells, its own settings replacing
-     * its type's where set.
+     * The biomes of each of these cells, the top one first, their own
+     * settings replacing their type's where set.
      *
      * @param list<int> $coordsIds
-     * @return array<int, Biome>
+     * @return array<int, array<int, Biome>> coords id => biome id => biome
      */
-    private function topBiomes(array $coordsIds): array
+    private function biomesAt(array $coordsIds): array
     {
         $biomes = [];
         foreach ($this->db->fetchAllAssociative(
             'SELECT c.id AS coords_id, b.id, b.name,
                     COALESCE(b.enter_message, t.enter_message, \'\') AS enter_message,
                     COALESCE(b.exit_message, t.exit_message, \'\') AS exit_message,
-                    COALESCE(b.enter_effect, t.enter_effect, \'\') AS enter_effect,
+                    COALESCE(b.enter_effect, t.enter_effect) AS enter_effect,
                     IF(b.enter_effect IS NULL, t.enter_effect_turns, b.enter_effect_turns) AS turns,
                     IF(b.enter_effect IS NULL, t.enter_effect_value, COALESCE(b.enter_effect_value, 1)) AS value,
                     IF(b.enter_effect IS NULL, t.enter_effect_ends_on_exit, COALESCE(b.enter_effect_ends_on_exit, 1)) AS ends_on_exit
@@ -158,13 +198,12 @@ final class BiomeCrossingService
             [$coordsIds],
             [ArrayParameterType::INTEGER]
         ) as $row) {
-            // Highest stack order first: the first row of a cell is its top biome
-            $biomes[(int) $row['coords_id']] ??= [
+            $biomes[(int) $row['coords_id']][(int) $row['id']] = [
                 'id' => (int) $row['id'],
                 'name' => (string) $row['name'],
                 'enter_message' => (string) $row['enter_message'],
                 'exit_message' => (string) $row['exit_message'],
-                'enter_effect' => (string) $row['enter_effect'],
+                'enter_effect' => $row['enter_effect'] === null ? null : (string) $row['enter_effect'],
                 'turns' => $row['turns'] === null ? null : (int) $row['turns'],
                 'value' => max(1, (int) $row['value']),
                 'ends_on_exit' => (bool) $row['ends_on_exit'],

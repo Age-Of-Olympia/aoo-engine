@@ -6,6 +6,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Map\BiomeAdminService;
 use App\Service\Map\BiomeGrowthService;
+use App\Service\Map\GroundLayerService;
 use App\Service\PlantsService;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\PlanFixtureTrait;
@@ -94,6 +95,37 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         $this->population(100);
 
         $this->assertSame([$this->coordsIdOn(self::PLAN, 0, 0)], $this->grow(), 'only the moss tile: not the grass, nor the half-moss edge');
+    }
+
+    public function testACoveredCellLowersTheDensity(): void
+    {
+        $this->population(60);
+        (new GroundLayerService())->lay('routes', 'route', $this->tile(0, 0, self::PLAN), (int) $this->createRealPlayer('GmPaveur')->id);
+
+        $this->assertCount(1, $this->grow(), '60 per 100 of the 3 uncovered cells');
+    }
+
+    public function testTheTopmostBiomeThatSetsTheGrowthDecides(): void
+    {
+        $this->population(100);
+        $admin = new BiomeAdminService($this->link);
+        // Over the cells 0 and 1 of the meadow
+        $pond = $admin->saveBiome(0, self::PLAN, $this->typeId, 'Mare', '0,0 2,0 2,1 0,1', 1)['id'];
+        $cap = fn (int $biomeId): int => (new BiomeGrowthService($this->link))->cap(
+            ['biome_id' => $biomeId, 'density' => 100, 'z_min' => 0, 'z_max' => 0]
+        );
+
+        $this->assertSame(4, $cap($this->biomeId), 'the pond sets nothing: the meadow grows through it');
+
+        $admin->savePopulation($pond, $this->plantId, 3, 100, 1, 1);
+        $this->assertSame(4, $cap($this->biomeId), 'the pond sets another level only');
+
+        $admin->savePopulation($pond, $this->plantId, 3, 50, 0, 0);
+        $this->assertSame([2, 2], [$cap($this->biomeId), $cap($pond)]);
+
+        $admin->saveNothingGrows($pond, true);
+        $this->assertSame([2, 0], [$cap($this->biomeId), $cap($pond)], 'nothing grows in the pond, the meadow included');
+        $this->assertSame([$this->coordsIdOn(self::PLAN, 2, 0)], $this->grow());
     }
 
     public function testNothingGrowsWhileTheModuleIsOff(): void

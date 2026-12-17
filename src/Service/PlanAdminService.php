@@ -166,8 +166,8 @@ class PlanAdminService
 
         $crossing = implode(', ', \App\Service\Map\BiomeAdminService::CROSSING_COLUMNS);
         $n = (int) $this->db->exe(
-            'INSERT INTO biomes (plan_id, biome_type_id, name, zone, stack_order, ' . $crossing . ')
-             SELECT ?, b.biome_type_id, b.name, b.zone, b.stack_order, b.' . str_replace(', ', ', b.', $crossing) . '
+            'INSERT INTO biomes (plan_id, biome_type_id, name, zone, stack_order, nothing_grows, ' . $crossing . ')
+             SELECT ?, b.biome_type_id, b.name, b.zone, b.stack_order, b.nothing_grows, b.' . str_replace(', ', ', b.', $crossing) . '
              FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ?',
             array($targetId, $sourcePlan),
             false,
@@ -480,10 +480,7 @@ class PlanAdminService
             );
         }
 
-        $report = $this->purgePlanRows($plan, $force);
-        (new BiomeCellService())->planGroundChanged($plan);
-
-        return $report;
+        return $this->purgePlanRows($plan, $force);
     }
 
     /**
@@ -721,9 +718,6 @@ class PlanAdminService
         // Config après la base : la ligne ne doit pas réapparaître via
         // l'union DB ∪ JSON de l'éditeur.
         $this->planConfig->removeZLevel($plan, $z);
-        if ($z === 0) {
-            (new BiomeCellService())->planGroundChanged($plan);
-        }
 
         return $report;
     }

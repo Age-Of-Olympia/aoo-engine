@@ -152,9 +152,9 @@ final class PlanImportRun
             foreach ((new BiomeBundleService($this->conn))->replace($this->plan, $first['biomes']) as $skipped) {
                 $this->report->warn($this->plan, $skipped);
             }
+            (new BiomeCellService($this->conn))->rebuildPlan($this->plan);
         }
 
-        (new BiomeCellService($this->conn))->planGroundChanged($this->plan);
         $this->progress->clear($this->fingerprint, $this->plan);
         $this->conn->executeStatement(
             'DELETE FROM plan_import_steps WHERE fingerprint = ? AND plan = ?',
