@@ -303,7 +303,8 @@ echo '
 
 echo '<div style="margin-top: 20px;"></div>';
 
-$passives = $player->getPassives($player->id);
+// Every learned passive, locked ones included: they count toward the cap, so they must be seen and forgettable.
+$passives = $player->playerPassiveService->getLearnedPassivesByPlayerId($player->id);
 
 if (!empty($passives)) {
     echo '<table class="box-shadow marbre" border="1" cellspacing="0" align="center">';
@@ -314,8 +315,12 @@ if (!empty($passives)) {
 
         $imgP = (file_exists('img/passives/'.$passive->getName().'.jpeg') ? 'img/passives/'.$passive->getName().'.jpeg' : 'img/spells/todo.jpeg');
         
+        $passiveRow = $skillPrerequisites->areOwnedPassivePrerequisitesMet($passive)
+            ? '<tr>'
+            : '<tr class="spell-row-muted" title="Pré-requis manquant : ce passif est sans effet">';
+
         echo '
-        <tr>
+        '. $passiveRow .'
             <td width="50"><img src="'. $imgP .'" width="50" /></td>
             <td align="left"><b>'. $passive->getDisplayName() .'</b></td>
             <td align="center">'. $rulesText->render((string) $passive->getText()) .'</td>
