@@ -129,8 +129,7 @@ $(document).ready(function(){
         /* Dépôt en banque d'un objet individualisé (usé, nommé, de
          * qualité) : la ligne cliquée EST l'exemplaire, il n'y a pas de
          * quantité à demander — le serveur le déplace par son id
-         * d'instance. On envoie quand même 1, la garde de BankView
-         * teste la présence de « n ». */
+         * d'instance. */
         var storesInstance = (action == 'store' && !!window.instanceId);
         var needsN = (action == 'drop' || action == "store" || isMarket)
             && !storesInstance && !sellsInstance;
@@ -225,6 +224,18 @@ $(document).ready(function(){
             askConfirm.then(function(ok){
 
                 if(!ok){
+                    return;
+                }
+
+                if(action == 'store'){
+
+                    aooGestureFetch('api/bank/flows.php', {
+                        targetId: aooViewParam('targetId'),
+                        action: storesInstance ? 'exemplar-deposit' : 'stack-deposit',
+                        itemId: window.id,
+                        instanceId: window.instanceId,
+                        n: n
+                    }, aooReload);
                     return;
                 }
 

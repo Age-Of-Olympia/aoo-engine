@@ -26,6 +26,11 @@ class InventoryService
         }
 
         if ($instanceId !== null) {
+            if (!(new ItemInstanceService())->isExemplarOf($instanceId, (int) $player->id, (int) $item->id)) {
+                echo '<div id="data">Cet exemplaire ne vous appartient pas.</div>';
+                exit();
+            }
+
             try {
                 (new ItemInstanceService())->dropAt($instanceId, (int) $player->data->coords_id);
             } catch (\InvalidArgumentException $e) {

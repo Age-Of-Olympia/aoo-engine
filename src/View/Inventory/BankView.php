@@ -3,8 +3,6 @@
 namespace App\View\Inventory;
 
 use App\Factory\PlayerFactory;
-use App\Service\ItemInstanceService;
-use Classes\Item;
 use Classes\Market;
 use Classes\Player;
 
@@ -13,98 +11,6 @@ class BankView
     public static function renderBank(?Market $market=null, ?Player $target=null): void
     {
         $player = PlayerFactory::active();
-
-        if (!empty($_POST['action']) && !empty($_POST['itemId']) && !empty($_POST['n'])) {
-
-
-            $item = new Item($_POST['itemId']);
-
-            /* Objet individualisé (usé, nommé, de qualité) : il ne se
-             * compte pas, il se déplace. Son identité et son usure
-             * restent sur la même ligne de possession — seule sa
-             * localisation change, d'où l'absence de quantité ici. */
-            $instanceId = (int) ($_POST['instanceId'] ?? 0);
-
-            if ($instanceId > 0) {
-
-                $service = new ItemInstanceService();
-
-                try {
-
-                    if ($_POST['action'] == 'withdraw') {
-
-                        $service->withdrawFromBank($instanceId, (int) $player->id);
-                    } elseif ($_POST['action'] == 'store') {
-
-                        if (!$item->is_bankable()) {
-
-                            exit('Cet objet est refusé en banque.');
-                        }
-
-                        $service->storeInBank($instanceId, (int) $player->id);
-                    }
-                } catch (\InvalidArgumentException $e) {
-
-                    exit($e->getMessage());
-                }
-
-                exit();
-            }
-
-
-            if ($_POST['action'] == 'withdraw') {
-
-
-                if (!is_numeric($_POST['n']) || $_POST['n'] < 1 || $_POST['n'] > $item->get_n($player, bank: true)) {
-
-                    exit('error n');
-                }
-
-                /* The bag-lines rule, as at the chest and on pickup —
-                 * BEFORE the debit, or the units would be destroyed. */
-                $capacity = new \App\Service\ContainerService();
-                if ($capacity->stackNeedsRoom((int) $player->id, (int) $item->id)
-                    && !$capacity->hasRoomForALine((int) $player->id)
-                ) {
-                    exit('Votre sac est plein.');
-                }
-
-                if (!$item->add_item($player, -$_POST['n'], bank: true)) {
-
-                    exit('error withdraw bank');
-                }
-
-                $item->add_item($player, $_POST['n']);
-            } elseif ($_POST['action'] == 'store') {
-
-
-                // script called from inventory.php
-
-                //todo add check is_bankable
-                if(!$item->is_bankable()){
-                    exit('Cet objet est refusé en banque.');
-                }
-
-
-                /* Pile uniquement : le dépôt décrémente la pile — compter
-                 * les instances gonflerait la garde et ferait échouer le
-                 * add_item plus bas avec un message trompeur. */
-                if (!is_numeric($_POST['n']) || $_POST['n'] < 1 || $_POST['n'] > $item->get_n($player, includeInstances: false)) {
-
-                    exit('error n');
-                }
-
-
-                if (!$item->add_item($player, -$_POST['n'])) {
-
-                    exit('error withdraw bank');
-                }
-
-                $item->add_item($player, $_POST['n'], bank: true);
-            }
-
-            exit();
-        }
 
         /* L'écran du coffre en banque : le MÊME motif à deux volets que
          * le contenant (ExchangePanesView) — sac d'un côté, coffre de

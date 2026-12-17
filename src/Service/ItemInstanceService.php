@@ -431,6 +431,21 @@ class ItemInstanceService
     }
 
     /**
+     * Whether this exemplar is the player's, and one of this item: a
+     * request names both numbers, and neither can be trusted.
+     */
+    public function isExemplarOf(int $instanceId, int $playerId, int $itemId): bool
+    {
+        return (bool) $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1
+               FROM item_instances i
+               JOIN players e ON e.id = i.entity_id
+              WHERE i.id = ? AND e.holder_id = ? AND i.item_id = ? AND i.destroyed = 0',
+            [$instanceId, $playerId, $itemId]
+        );
+    }
+
+    /**
      * La cible d'un équipement CHOISI est-elle valide : appartient au
      * joueur, est bien une unité de ce catalogue, non portée, non
      * détruite. Miroir instance-précise de hasEquippableUnit().

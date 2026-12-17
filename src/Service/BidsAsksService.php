@@ -25,6 +25,7 @@ class BidsAsksService
         items_' . $type . '
         where id = ?
         and player_id = ?
+        FOR UPDATE
         ';
 
         $res = $this->db->exe($sql,  array($id, $player->id));
@@ -103,6 +104,9 @@ class BidsAsksService
 
         if ($instanceId !== null && $type !== 'bids') {
             ExitError("Un exemplaire ne peut être mis qu'en vente.");
+        }
+        if ($instanceId !== null && !(new ItemInstanceService())->isExemplarOf($instanceId, (int) $player->id, (int) $item->id)) {
+            ExitError('Cet exemplaire ne vous appartient pas.');
         }
 
         /* Un exemplaire est unique : la quantité n'a pas de sens, et
@@ -224,7 +228,7 @@ class BidsAsksService
         $this->db->start_transaction('accept_bid_ask');
         try {
 
-            $res = $this->db->get_single('items_' . $type, $id);
+            $res = $this->db->exe('SELECT * FROM items_' . $type . ' WHERE id = ? FOR UPDATE', [$id]);
 
             if (!$res->num_rows) {
                 ExitError("Aucun contrat trouvé.");
@@ -272,8 +276,8 @@ class BidsAsksService
                            JOIN items it ON it.id = i.item_id
                            ' . ItemInstanceService::WEAR_JOIN . '
                          JOIN players e ON e.id = i.entity_id
-                         WHERE i.id = ? AND e.holder_id = ? AND i.destroyed = 0',
-                        array($instanceId, $player->id)
+                         WHERE i.id = ? AND e.holder_id = ? AND i.item_id = ? AND i.destroyed = 0',
+                        array($instanceId, $player->id, $row->item_id)
                     )->fetch_object();
 
                     if ($state === null) {
