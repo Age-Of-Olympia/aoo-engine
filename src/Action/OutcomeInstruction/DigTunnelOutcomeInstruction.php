@@ -15,12 +15,12 @@ use Classes\View;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Creuse une galerie (la tuile de sol du paramètre `tile`, 'caverne' par défaut) sur la case SOUTERRAINE visée
+ * Creuse une galerie (la tuile de sol du paramètre `tile`, 'caverne' par défaut) sur la case PLEINE visée (sous terre, ou une matière peinte à n'importe quel niveau)
  * — l'action `creuser`, déclenchée par le déplacement (go.php POSTe
  * digX/digY avant d'invoquer le moteur ; le mouvement démarre des
  * actions, cadrage du 2026-07-19). La case est relue ici avec les mêmes
  * gardes, qu'on arrive par go.php ou par un POST direct d'action.php :
- * même plan, même z, z négatif, adjacente (ou sous ses pieds), pas déjà
+ * même plan, même z, adjacente (ou sous ses pieds), pas déjà
  * creusée — un POST forgé ne creuse que ce qu'un pas légitime creuserait.
  *
  * Sans Pioche en main, creuser inflige MALUS_PER_MINE (la confirmation
@@ -54,9 +54,6 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
         }
 
         $z = (int) $actor->coords->z;
-        if ($z >= 0) {
-            return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['On ne creuse que sous terre.']);
-        }
         if (max(abs((int) $digX - (int) $actor->coords->x), abs((int) $digY - (int) $actor->coords->y)) > 1) {
             return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Cette case est trop loin pour creuser.']);
         }
@@ -68,9 +65,8 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
         }
 
         $db = new Db();
-        $already = $db->exe('SELECT COUNT(*) AS n FROM map_tiles WHERE coords_id = ?', $coordsId);
-        if ((int) ($already->fetch_object()->n ?? 0) > 0) {
-            return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Cette case est déjà creusée.']);
+        if (!(new \App\Service\Map\SolidGroundService())->isFull($goCoords)) {
+            return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Il n\'y a rien à creuser ici.']);
         }
 
         $messages = [];
@@ -85,12 +81,24 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
             $messages[] = 'Creuser sans Pioche, qu\'est-ce que ça fatigue ! (malus)';
         }
 
-        $pierre = Item::get_item_by_name('pierre');
-        $fell = \App\Service\GroundLootService::giveOrDrop($actor, $pierre, 1);
+        $material = (new \App\Service\Map\MaterialService())->at($goCoords);
+        $itemName = $material['dig_item'] ?? 'pierre';
+        $found = '';
+        // An item deleted since the material was set gives nothing
+        $item = $itemName === '' ? null : Item::get_item_by_name($itemName);
+        if ($item) {
+            $fell = \App\Service\GroundLootService::giveOrDrop($actor, $item, 1);
+            $found = ' et trouvez 1 ' . str_replace('_', ' ', $itemName) . ($fell ? \App\Service\GroundLootService::FELL : '');
+        }
 
-        $db->insert('map_tiles', ['name' => $this->getParameters()['tile'] ?? 'caverne', 'coords_id' => $coordsId]);
+        // A ground prepared under a painted material shows up as it is
+        $db->exe('DELETE FROM map_materials WHERE coords_id = ?', $coordsId);
+        if ((int) $db->exe('SELECT COUNT(*) AS n FROM map_tiles WHERE coords_id = ?', $coordsId)->fetch_object()->n === 0) {
+            $tile = $material['dug_tile'] ?? $this->getParameters()['tile'] ?? 'caverne';
+            $db->insert('map_tiles', ['name' => $tile, 'coords_id' => $coordsId]);
+        }
 
-        array_unshift($messages, 'Vous creusez la galerie et trouvez 1 pierre' . ($fell ? \App\Service\GroundLootService::FELL : '') . '.');
+        array_unshift($messages, 'Vous creusez la galerie' . $found . '.');
 
         return new OutcomeResult(true, outcomeSuccessMessages: $messages, outcomeFailureMessages: array());
     }

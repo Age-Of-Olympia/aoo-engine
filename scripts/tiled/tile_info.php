@@ -27,6 +27,8 @@ select  coords_id as coords_id, 'map_elements' as type, CONVERT(name USING utf8m
 union
 select  coords_id as coords_id, 'map_marks' as type, CONVERT(name USING utf8mb4) as name, NULL as params from map_marks where coords_id = ?
 union
+select  coords_id as coords_id, 'map_materials' as type, CONVERT(name USING utf8mb4) as name, NULL as params from map_materials where coords_id = ?
+union
 /* Roads are entities, described by their type like resources and plants.
    The channel name the erase button receives is 'route', not a table. */
 select ec.coords_id as coords_id, 'route' as type,

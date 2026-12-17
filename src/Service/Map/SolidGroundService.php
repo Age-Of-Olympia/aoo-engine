@@ -8,17 +8,15 @@ use App\Module\Modules;
 use Doctrine\DBAL\Connection;
 
 /**
- * Underground, a cell without ground is full: one digs through it, and
- * nothing else goes in — no shot, no push, no construction. Ground painted
- * there, by digging or in Tiled, opens the cell.
+ * A cell is full when a material is painted on it or, underground, when it
+ * has no ground: one digs through it, and nothing else goes in — no shot,
+ * no push, no construction. Any other ground, dug or painted, is open.
  *
- * Nothing is stored for a full cell: it is the absence of a ground tile.
+ * Nothing is stored for a cell without ground: its biome or the plain rock
+ * says what fills it (MaterialService).
  */
 final class SolidGroundService
 {
-    /** What fills a cell */
-    public const MATERIAL = 'La roche';
-
     /** Why nothing is built in a full cell */
     public const REFUSAL = 'Cette case est pleine : creusez-la d\'abord.';
 
@@ -30,14 +28,25 @@ final class SolidGroundService
     }
 
     /**
-     * The full ones among these cells; none above ground or while the module is off.
+     * The cells that stop what comes their way; none while the module is off.
      *
      * @param list<array{int, int}> $cells [x, y]
      * @return array<string, true> keyed "x,y"
      */
     public function solidAmong(string $plan, int $z, array $cells): array
     {
-        if ($z >= 0 || $cells === [] || !Modules::on(Module::SolidGround)) {
+        return Modules::on(Module::SolidGround) ? $this->fullAmong($plan, $z, $cells) : [];
+    }
+
+    /**
+     * The cells still to dig.
+     *
+     * @param list<array{int, int}> $cells [x, y]
+     * @return array<string, true> keyed "x,y"
+     */
+    public function fullAmong(string $plan, int $z, array $cells): array
+    {
+        if ($cells === []) {
             return [];
         }
 
@@ -45,17 +54,29 @@ final class SolidGroundService
         foreach ($cells as [$x, $y]) {
             $solid[$x . ',' . $y] = true;
         }
-        $xs = array_column($cells, 0);
-        $ys = array_column($cells, 1);
+        [$xs, $ys] = [array_column($cells, 0), array_column($cells, 1)];
+        $area = ['xMin' => min($xs), 'xMax' => max($xs), 'yMin' => min($ys), 'yMax' => max($ys)];
+        $painted = (new MaterialService($this->db))->paintedIn($plan, $z, $area);
+        if ($z >= 0) {
+            return array_intersect_key($solid, $painted);
+        }
         foreach ($this->db->fetchAllNumeric(
             'SELECT c.x, c.y FROM coords c JOIN map_tiles t ON t.coords_id = c.id
              WHERE c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?',
-            [$plan, $z, min($xs), max($xs), min($ys), max($ys)]
+            [$plan, $z, $area['xMin'], $area['xMax'], $area['yMin'], $area['yMax']]
         ) as [$x, $y]) {
-            unset($solid[$x . ',' . $y]);
+            if (!isset($painted[$x . ',' . $y])) {
+                unset($solid[$x . ',' . $y]);
+            }
         }
 
         return $solid;
+    }
+
+    /** Whether one has to dig the cell, the obstacle module on or off. */
+    public function isFull(object $coords): bool
+    {
+        return $this->fullAmong((string) $coords->plan, (int) $coords->z, [[(int) $coords->x, (int) $coords->y]]) !== [];
     }
 
     /** @param object $coords x, y, z, plan */

@@ -9,6 +9,7 @@ use App\Service\CsrfProtectionService;
 use App\Service\Map\BiomeAdminService;
 use App\Service\Map\BiomeCellService;
 use App\Service\Map\BiomeGrowthService;
+use App\Service\Map\MaterialService;
 use App\Service\Map\WeatherService;
 
 $service = new BiomeAdminService();
@@ -88,7 +89,8 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
         : e(implode(' · ', array_map(static fn (string $terrain, int $share): string => $terrain . ' ' . $share . ' %', array_keys($type['grounds']), $type['grounds']))))
     . ' — <a href="' . $paletteLink($type['id']) . '">Palette</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Météo, entrée et sortie</a>'
-    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a></div>';
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a>'
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière et construction</a></div>';
 $rows = [];
 foreach ($types as $type) {
     $rows[] = '<tr><td>'
@@ -194,6 +196,28 @@ foreach ($types as $type) {
             . '<button class="btn btn-primary" type="submit">Enregistrer</button>'
             . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
             ['id' => $type['id'], 'plan_filter' => $plan, 'crossing' => $type['id']])
+    ) . '</div>';
+}
+
+// What fills the underground of one type, and what it forbids
+foreach ($types as $type) {
+    if ($type['id'] !== (int) ($_GET['rules'] ?? 0)) {
+        continue;
+    }
+    $rules = $service->rules($type['id']);
+    $content .= '<div id="rules">' . formCard('Matière et construction : ' . $type['label'],
+        biome_form($token, 'save_rules', formField('Matière par défaut sous terre',
+            formSelect('material', array_column((new MaterialService())->all(), 'label', 'code'), $rules['material'], 'Non réglée (biome en dessous, sinon roche noire)'), 'form-group',
+            'Elle remplit les cases sans sol. Une matière peinte dans Tiled la remplace. Pour la matière sous une forêt, réglez le type présent sous elle (Caverne).'
+            . ' Liste et creusage : page <a href="/admin/materials.php">Matières</a>.')
+            . '<div class="form-row">'
+            . formField('Construire', formSelect('can_build',
+                [BiomeAdminService::NOT_SET => 'Non réglé (biome en dessous, sinon autorisé)', '1' => 'Autorisé', '0' => 'Interdit'],
+                isset($rules['can_build']) ? (string) $rules['can_build'] : BiomeAdminService::NOT_SET), 'form-group col-md-4')
+            . formField('Message du refus', formInput('build_refusal', (string) $rules['build_refusal'], 'maxlength="255" placeholder="On ne peut pas construire ici."'), 'form-group col-md-8')
+            . '</div><button class="btn btn-primary" type="submit">Enregistrer</button>'
+            . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
+            ['id' => $type['id'], 'plan_filter' => $plan, 'rules' => $type['id']])
     ) . '</div>';
 }
 

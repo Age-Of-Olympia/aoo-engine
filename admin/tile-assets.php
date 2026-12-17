@@ -19,7 +19,7 @@ $service = new TileAssetService();
 
 /** Board layers by what an admin calls them; the key is the image folder and the Tiled layer. */
 const TILE_LAYER_LABELS = [
-    'tiles' => 'Sols', 'routes' => 'Routes', 'plants' => 'Plantes', 'resources' => 'Ressources',
+    'tiles' => 'Sols', 'materials' => 'Matières', 'routes' => 'Routes', 'plants' => 'Plantes', 'resources' => 'Ressources',
     'elements' => 'Éléments', 'marks' => 'Marques', 'foregrounds' => 'Premiers plans',
     'triggers' => 'Déclencheurs', 'dialogs' => 'Dialogues',
 ];

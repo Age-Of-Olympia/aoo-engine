@@ -58,6 +58,7 @@ class TiledMapService
      */
     public const AUTHORABLE_LAYERS = [
         'tiles'       => ['columns' => ['foreground', 'player_id', 'rotation'], 'paramsInKey' => false, 'composites' => false],
+        'materials'   => ['columns' => [],                          'paramsInKey' => false, 'composites' => false],
         'routes'      => ['columns' => [],                          'paramsInKey' => false, 'composites' => true],
         'plants'      => ['columns' => [],                          'paramsInKey' => false, 'composites' => true],
         'resources'   => ['columns' => [],                          'paramsInKey' => false, 'composites' => true],

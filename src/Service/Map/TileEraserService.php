@@ -15,7 +15,7 @@ use Doctrine\DBAL\Connection;
 final class TileEraserService
 {
     /** Layers that are plain rows of a `map_*` table. */
-    private const TABLE_LAYERS = ['map_tiles', 'map_triggers', 'map_dialogs', 'map_elements', 'map_marks'];
+    private const TABLE_LAYERS = ['map_tiles', 'map_triggers', 'map_dialogs', 'map_elements', 'map_marks', 'map_materials'];
 
     /** Every layer a cell can be emptied of, in the order the eraser runs. */
     public const LAYERS = [...self::TABLE_LAYERS, 'map_foregrounds', 'buildings', self::PLACED_OBJECTS, 'ressource', 'plante', 'route'];

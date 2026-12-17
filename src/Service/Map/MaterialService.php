@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Service\Map;
+
+use App\Factory\EntityManagerFactory;
+use App\Module\Module;
+use App\Module\Modules;
+use Doctrine\DBAL\Connection;
+use InvalidArgumentException;
+use RuntimeException;
+
+/**
+ * The materials that fill cells (catalog `materials`, images in
+ * img/materials). Painted on a cell (map_materials), one fills it at any
+ * level: a mountain standing at z 0. Underground, a cell without ground is
+ * filled too, by the default of its biome, else by plain rock: diggable,
+ * one stone.
+ *
+ * @phpstan-type Material array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string}
+ */
+final class MaterialService
+{
+    /** The board layer, its image folder, and map_<layer> its table */
+    public const LAYER = 'materials';
+
+    /** What fills a cell nothing describes */
+    private const PLAIN_ROCK = ['code' => '', 'label' => 'La roche', 'can_dig' => true, 'dig_refusal' => null, 'dig_item' => null, 'dug_tile' => null];
+
+    private Connection $db;
+
+    /** @var array<string, Material>|null by code, read once per instance */
+    private ?array $catalog = null;
+
+    public function __construct(?Connection $db = null)
+    {
+        $this->db = $db ?? EntityManagerFactory::getEntityManager()->getConnection();
+    }
+
+    /** @return array<string, Material> by code, sorted by label */
+    public function all(): array
+    {
+        if ($this->catalog === null) {
+            $this->catalog = [];
+            foreach ($this->db->fetchAllAssociative('SELECT code, label, can_dig, dig_refusal, dig_item, dug_tile FROM materials ORDER BY label') as $row) {
+                $this->catalog[(string) $row['code']] = ['can_dig' => (bool) $row['can_dig']] + $row;
+            }
+        }
+
+        return $this->catalog;
+    }
+
+    /**
+     * What fills the cell, were it full.
+     *
+     * @param object $coords x, y, z, plan
+     * @return Material
+     */
+    public function at(object $coords): array
+    {
+        [$x, $y] = [(int) $coords->x, (int) $coords->y];
+        $code = $this->codesIn((string) $coords->plan, (int) $coords->z, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y])[$x . ',' . $y] ?? '';
+
+        return $this->all()[$code] ?? self::PLAIN_ROCK;
+    }
+
+    /** @param object $coords x, y, z, plan */
+    public function digRefusal(object $coords): ?string
+    {
+        $material = $this->at($coords);
+
+        return $material['can_dig'] ? null : ($material['dig_refusal'] ?: 'On ne peut pas creuser ici.');
+    }
+
+    /**
+     * The material each cell of the area has, painted or from its biome,
+     * whether the cell is full or not.
+     *
+     * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area cells included
+     * @return array<string, string> "x,y" => code
+     */
+    public function codesIn(string $plan, int $z, array $area): array
+    {
+        return Modules::on(Module::Materials)
+            ? $this->paintedIn($plan, $z, $area) + (new BiomeRulesService($this->db))->materialsIn($plan, $z, $area)
+            : [];
+    }
+
+    /**
+     * The materials painted on cells; none while the module is off.
+     *
+     * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area cells included
+     * @return array<string, string> "x,y" => code
+     */
+    public function paintedIn(string $plan, int $z, array $area): array
+    {
+        if (!Modules::on(Module::Materials)) {
+            return [];
+        }
+
+        return array_map('strval', $this->db->fetchAllKeyValue(
+            "SELECT CONCAT(c.x, ',', c.y), m.name FROM map_materials m JOIN coords c ON c.id = m.coords_id
+             WHERE c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?",
+            [$plan, $z, $area['xMin'], $area['xMax'], $area['yMin'], $area['yMax']]
+        ));
+    }
+
+    /** Lay one on a cell, in place of the one there. */
+    public function paint(string $code, int $coordsId): void
+    {
+        $this->db->transactional(static function (Connection $db) use ($code, $coordsId): void {
+            $db->delete('map_materials', ['coords_id' => $coordsId]);
+            $db->insert('map_materials', ['name' => $code, 'coords_id' => $coordsId]);
+        });
+    }
+
+    /** Create a material, or replace its settings. */
+    public function save(string $code, string $label, bool $canDig, ?string $digRefusal, ?string $digItem, ?string $dugTile): void
+    {
+        // The code is a file name and a Tiled tile name
+        if (preg_match('/^[a-z0-9_]{1,50}$/', $code) !== 1) {
+            throw new InvalidArgumentException('Code invalide : minuscules, chiffres et _ seulement.');
+        }
+        $label = trim($label);
+        if ($label === '' || mb_strlen($label) > 100) {
+            throw new InvalidArgumentException('Le nom est obligatoire (100 caractères au plus).');
+        }
+        if ((string) $digItem !== '' && $this->db->fetchOne('SELECT 1 FROM items WHERE name = ?', [$digItem]) === false) {
+            throw new InvalidArgumentException('Objet inconnu : ' . $digItem . '.');
+        }
+
+        $this->db->executeStatement(
+            'INSERT INTO materials (code, label, can_dig, dig_refusal, dig_item, dug_tile) VALUES (?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE label = VALUES(label), can_dig = VALUES(can_dig), dig_refusal = VALUES(dig_refusal),
+                 dig_item = VALUES(dig_item), dug_tile = VALUES(dug_tile)',
+            [$code, $label, (int) $canDig, $digRefusal, $digItem, $dugTile]
+        );
+        $this->catalog = null;
+    }
+
+    public function delete(string $code): void
+    {
+        $usage = $this->usage()[$code] ?? null;
+        if ($usage !== null) {
+            throw new RuntimeException('Impossible de supprimer cette matière, elle est encore utilisée. Cases : '
+                . $usage['cells'] . '. Types de biome : ' . (implode(', ', $usage['types']) ?: 'aucun') . '.');
+        }
+        $this->db->delete('materials', ['code' => $code]);
+        $this->catalog = null;
+    }
+
+    /** @return array<string, array{cells: int, types: list<string>}> by code, the used ones only */
+    public function usage(): array
+    {
+        $usage = [];
+        foreach ($this->db->fetchAllKeyValue('SELECT name, COUNT(*) FROM map_materials GROUP BY name') as $code => $cells) {
+            $usage[(string) $code] = ['cells' => (int) $cells, 'types' => []];
+        }
+        foreach ($this->db->fetchAllAssociative('SELECT label, material FROM biome_types WHERE material IS NOT NULL ORDER BY label') as $type) {
+            $usage[(string) $type['material']] ??= ['cells' => 0, 'types' => []];
+            $usage[(string) $type['material']]['types'][] = (string) $type['label'];
+        }
+
+        return $usage;
+    }
+}

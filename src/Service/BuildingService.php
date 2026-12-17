@@ -168,9 +168,10 @@ class BuildingService
             }
         }
 
-        foreach (array_keys((new \App\Service\Map\SolidGroundService($conn))->solidAmong((string) $from->plan, (int) ($from->z ?? 0), $tiles)) as $key) {
-            $blockersByTile[$key] ??= \App\Service\Map\SolidGroundService::MATERIAL;
-        }
+        $solidGround = new \App\Service\Map\SolidGroundService($conn);
+        $solid = $solidGround->solidAmong((string) $from->plan, (int) ($from->z ?? 0), $tiles);
+        // Its material is named below, for the one cell the shooter reads
+        $blockersByTile += array_fill_keys(array_keys($solid), '');
 
         /* A shot passes if some traversal is CLEAR — the shooter threads
          * through. Asking it per CELL ("is this one on both traversals?")
@@ -223,7 +224,8 @@ class BuildingService
         return [
             'tiles' => $tiles,
             'blocker' => $first,
-            'blockerName' => $blockersByTile[$first[0] . ',' . $first[1]],
+            'blockerName' => $blockersByTile[$first[0] . ',' . $first[1]]
+                ?: (new \App\Service\Map\MaterialService($conn))->at((object) ['x' => $first[0], 'y' => $first[1], 'z' => $from->z, 'plan' => $from->plan])['label'],
             'blockers' => $blockers,
         ];
     }
@@ -414,6 +416,7 @@ class BuildingService
     ): ?string {
         $occupancy = new \App\Service\Map\TileOccupancyService($conn);
         $solidGround = new \App\Service\Map\SolidGroundService($conn);
+        $rules = new \App\Service\Map\BiomeRulesService($conn);
 
         /* Every cell of the type's cut-out, from the same source syncCells
          * lays them from: a 2×2 édifice claims four cells, not just the origin. */
@@ -429,9 +432,10 @@ class BuildingService
             $conn->fetchOne('SELECT id FROM players WHERE coords_id = ? FOR UPDATE', [$cellCoordsId]);
 
             // An animator composes the map: only a player has to dig first
-            $refusal = !$overScenery && $solidGround->isSolid((object) ['x' => $cellX, 'y' => $cellY, 'z' => $origin->z, 'plan' => $origin->plan])
-                ? \App\Service\Map\SolidGroundService::REFUSAL
-                : $occupancy->buildRefusal($cellCoordsId, $overScenery);
+            $cell = (object) ['x' => $cellX, 'y' => $cellY, 'z' => $origin->z, 'plan' => $origin->plan];
+            $refusal = $overScenery ? null : $rules->buildRefusal($cell)
+                ?? ($solidGround->isSolid($cell) ? \App\Service\Map\SolidGroundService::REFUSAL : null);
+            $refusal ??= $occupancy->buildRefusal($cellCoordsId, $overScenery);
             if ($refusal !== null) {
                 return "Case ({$cellX}, {$cellY}, {$origin->plan}) : " . lcfirst($refusal);
             }

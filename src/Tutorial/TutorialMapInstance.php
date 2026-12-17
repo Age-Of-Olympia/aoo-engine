@@ -381,7 +381,7 @@ class TutorialMapInstance
         // after the attack) and the logs, archived or not, are what a played
         // session always leaves.
         $tables = ['map_tiles', 'map_foregrounds', 'map_triggers', 'map_elements',
-            'map_dialogs', 'map_marks', 'map_items',
+            'map_dialogs', 'map_marks', 'map_materials', 'map_items',
             'players_logs', 'players_logs_archives'];
 
         foreach ($tables as $table) {

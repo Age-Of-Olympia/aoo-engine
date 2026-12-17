@@ -18,6 +18,8 @@ enum Module: string
     case BiomesCrossing = 'biomes_crossing';
     case BiomesGrowth = 'biomes_growth';
     case BiomesWeather = 'biomes_weather';
+    case BiomesBuilding = 'biomes_building';
+    case Materials = 'materials';
     case SolidGround = 'solid_ground';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
@@ -31,7 +33,9 @@ enum Module: string
             self::BiomesCrossing => 'Biomes : entrée et sortie',
             self::BiomesGrowth => 'Biomes : pousse',
             self::BiomesWeather => 'Biomes : météo',
-            self::SolidGround => 'Sous-sol plein',
+            self::BiomesBuilding => 'Biomes : construction',
+            self::Materials => 'Matières à creuser',
+            self::SolidGround => 'Cases pleines : obstacles',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -51,7 +55,12 @@ enum Module: string
                 . ' Désactivé : seuls les déclencheurs grow et les graines font pousser.',
             self::BiomesWeather => 'La météo du biome à la place de celle du plan. Une marque meteo_ posée sur la case'
                 . ' reste prioritaire.',
-            self::SolidGround => 'Sous terre, une case sans sol est un obstacle : elle arrête les tirs et les poussées, et on ne peut rien'
+            self::BiomesBuilding => 'L\'interdiction de construire dans certains biomes.',
+            self::Materials => 'Ce qui remplit une case et qu\'il faut creuser (terre, roche…) : matières peintes dans Tiled à tous les niveaux,'
+                . ' ou matière par défaut d\'un biome sous terre.'
+                . ' Chacune a son image, ce qu\'on trouve en la creusant, ou l\'interdiction de la creuser.'
+                . ' Pour qu\'elle arrête les tirs, activer aussi "Cases pleines : obstacles". Désactivé : le sous-sol est en roche noire.',
+            self::SolidGround => 'Une case à creuser (matière, ou case sans sol sous terre) est un obstacle : elle arrête les tirs et les poussées, et on ne peut rien'
                 . ' y construire avant de la creuser. Désactivé : les tirs la traversent.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
@@ -64,7 +73,8 @@ enum Module: string
     public function parent(): ?self
     {
         return match ($this) {
-            self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather => self::Biomes,
+            self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather,
+            self::BiomesBuilding => self::Biomes,
             default => null,
         };
     }
@@ -72,6 +82,8 @@ enum Module: string
     /** Whether it can be on for a few players only. The map, the night and combat rules belong to everyone. */
     public function hasTesters(): bool
     {
-        return !in_array($this, [self::Biomes, self::BiomesGrowth, self::SolidGround], true);
+        return !in_array($this, [
+            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround,
+        ], true);
     }
 }

@@ -5,7 +5,8 @@ use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
-use Classes\Db;
+use App\Service\Map\MaterialService;
+use App\Service\Map\SolidGroundService;
 
 /**
  * Valide la case à creuser AVANT tout paiement (même règle que
@@ -30,20 +31,19 @@ class DigSiteCondition extends BaseCondition implements HasParameterSchemaInterf
 
         $coords = $actor->getCoords(refresh: false);
 
-        if ((int) $coords->z >= 0) {
-            return new ConditionResult(false, array(), ['On ne creuse que sous terre.'], blocking: true);
-        }
         if (max(abs((int) $digX - (int) $coords->x), abs((int) $digY - (int) $coords->y)) > 1) {
             return new ConditionResult(false, array(), ['Cette case est trop loin pour creuser.'], blocking: true);
         }
 
-        $res = (new Db())->exe(
-            'SELECT COUNT(*) AS n FROM map_tiles t JOIN coords c ON c.id = t.coords_id
-             WHERE c.x = ? AND c.y = ? AND c.z = ? AND c.plan = ?',
-            array((int) $digX, (int) $digY, (int) $coords->z, (string) $coords->plan)
-        );
-        if ((int) ($res->fetch_object()->n ?? 0) > 0) {
-            return new ConditionResult(false, array(), ['Cette case est déjà creusée.'], blocking: true);
+        $cell = (object) ['x' => (int) $digX, 'y' => (int) $digY, 'z' => (int) $coords->z, 'plan' => (string) $coords->plan];
+        if (!(new SolidGroundService())->isFull($cell)) {
+            $refusal = $cell->z < 0 ? 'Cette case est déjà creusée.' : 'Il n\'y a rien à creuser ici.';
+            return new ConditionResult(false, array(), [$refusal], blocking: true);
+        }
+
+        $refusal = (new MaterialService())->digRefusal($cell);
+        if ($refusal !== null) {
+            return new ConditionResult(false, array(), [$refusal], blocking: true);
         }
 
         return new ConditionResult(true, array(), array());

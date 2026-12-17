@@ -21,8 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $players = Modules::parsePlayers((string) ($_POST['players'] ?? ''));
 
         Modules::save($module, $enabled, $players);
-        if (in_array($module, [Module::Biomes, Module::BiomesWeather], true)) {
-            // The cached boards show the weather
+        if (in_array($module, [Module::Biomes, Module::BiomesWeather, Module::Materials], true)) {
+            // The cached boards show the weather and the material
             BoardChanges::world();
         }
         if (in_array($module, [Module::Biomes, Module::BiomesCrossing], true)) {

@@ -72,7 +72,7 @@ if($_POST['type'] == 'eraser'){
 } else {
 
 
-    if(!in_array($_POST['type'], array('tiles','foregrounds','resources','triggers','elements','marks','dialogs','plants','routes'))){
+    if(!in_array($_POST['type'], array('tiles','foregrounds','resources','triggers','elements','marks','dialogs','plants','routes','materials'))){
 
         exit('error type');
     }
@@ -205,6 +205,15 @@ if($_POST['type'] == 'eraser'){
         echo \Classes\Element::put($_POST['src'], (int) $coordsId, \Classes\Element::DURATION_INFINITE, $rotation)
             ? 'elements'
             : 'refusé : un autre élément occupe la case, ou elle n\'a pas de sol';
+
+        return;
+    }
+
+    // A cell holds one material
+    if ($_POST['type'] === 'materials') {
+        (new \App\Service\Map\MaterialService())->paint((string) $_POST['src'], (int) $coordsId);
+        \App\Service\Map\BoardChanges::cellId((int) $coordsId);
+        echo 'matière';
 
         return;
     }

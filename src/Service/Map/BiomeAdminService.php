@@ -428,6 +428,34 @@ final class BiomeAdminService
         BoardChanges::world();
     }
 
+    /**
+     * What fills the type's underground and what it forbids, as stored.
+     *
+     * @return array<string, mixed> by BiomeRulesService::COLUMNS
+     */
+    public function rules(int $typeId): array
+    {
+        return $this->db->fetchAssociative(
+            'SELECT ' . implode(', ', BiomeRulesService::COLUMNS) . ' FROM biome_types WHERE id = ?',
+            [$typeId]
+        ) ?: [];
+    }
+
+    /**
+     * @param array<string, string|int|null> $rules by BiomeRulesService::COLUMNS; null: not set
+     */
+    public function saveRules(int $typeId, array $rules): void
+    {
+        $material = $rules['material'] ?? null;
+        if ($material !== null && !isset((new MaterialService($this->db))->all()[$material])) {
+            throw new InvalidArgumentException('Matière inconnue : ' . $material . '.');
+        }
+
+        $this->db->update('biome_types', array_intersect_key($rules, array_flip(BiomeRulesService::COLUMNS)), ['id' => $typeId]);
+        // The cached boards show the material
+        BoardChanges::world();
+    }
+
     private static function crossingTable(string $table): string
     {
         if (!in_array($table, ['biome_types', 'biomes'], true)) {

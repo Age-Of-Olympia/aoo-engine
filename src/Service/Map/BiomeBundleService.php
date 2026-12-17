@@ -128,18 +128,19 @@ final class BiomeBundleService
                 'populations' => $populations[$id] ?? [],
                 'levels' => $levels[$id] ?? [],
                 'crossing' => self::crossingOf($type),
+                'rules' => array_intersect_key($type, array_flip(BiomeRulesService::COLUMNS)),
             ];
         }
 
         return $types;
     }
 
-    /** @param array<mixed> $owner a type or a biome of the bundle: its "crossing", if any, holds plain values */
-    private static function crossingIsScalar(array $owner): bool
+    /** @param array<mixed> $owner a type or a biome of the bundle: those settings, if any, hold plain values */
+    private static function isScalar(array $owner, string $settings): bool
     {
-        $crossing = $owner['crossing'] ?? [];
+        $values = $owner[$settings] ?? [];
 
-        return is_array($crossing) && array_filter($crossing, static fn (mixed $value): bool => $value !== null && !is_scalar($value)) === [];
+        return is_array($values) && array_filter($values, static fn (mixed $value): bool => $value !== null && !is_scalar($value)) === [];
     }
 
     /**
@@ -177,7 +178,7 @@ final class BiomeBundleService
         foreach ($biomes as $biome) {
             $type = $biome['type'] ?? null;
             if (!is_string($biome['name'] ?? null) || !is_array($biome['zone'] ?? null)
-                || !is_array($biome['populations'] ?? []) || !self::crossingIsScalar($biome)
+                || !is_array($biome['populations'] ?? []) || !self::isScalar($biome, 'crossing')
             ) {
                 throw new RuntimeException('Biome incomplet dans le bundle : nom, type et zone sont attendus.');
             }
@@ -192,7 +193,7 @@ final class BiomeBundleService
 
     private static function validateType(mixed $type): void
     {
-        if (!is_array($type) || !is_string($type['name'] ?? null) || !self::crossingIsScalar($type)) {
+        if (!is_array($type) || !is_string($type['name'] ?? null) || !self::isScalar($type, 'crossing') || !self::isScalar($type, 'rules')) {
             throw new RuntimeException('Biome incomplet dans le bundle : nom, type et zone sont attendus.');
         }
         if (!preg_match('/^' . BiomeAdminService::TYPE_NAME_PATTERN . '$/', $type['name'])) {
@@ -270,7 +271,7 @@ final class BiomeBundleService
             'color' => (string) ($type['color'] ?? '#888888'),
             'patch_scale' => (int) ($type['patch_scale'] ?? BiomeAdminService::DEFAULT_PATCH_SCALE),
             'edge_width' => (int) ($type['edge_width'] ?? BiomeAdminService::DEFAULT_EDGE_WIDTH),
-        ] + self::crossingFrom($type));
+        ] + self::crossingFrom($type) + array_intersect_key((array) ($type['rules'] ?? []), array_flip(BiomeRulesService::COLUMNS)));
         $id = (int) $db->lastInsertId();
         // A terrain this server does not know would match no tile, and nothing would grow
         $known = $db->fetchFirstColumn('SELECT name FROM terrain_colors WHERE layer = ?', [TerrainTransitionService::GROUND_LAYER]);

@@ -129,6 +129,7 @@ class PlanImportExportTest extends TestCase
         $admin->saveNothingGrows($wood['id'], true);
         $admin->saveBiome($wood['id'], self::SRC, $type, 'Bois', '0,0 2,0 2,2 0,2', 0, null, -3, 0);
         $cavern = $admin->saveType(0, 'test_ie_caverne', 'Caverne', '#555555');
+        $admin->saveRules($cavern, ['material' => 'roche', 'can_build' => 0, 'build_refusal' => null]);
         $admin->saveTypePopulations($cavern, [$plant => ['chance' => 12, 'density' => 2.5]]);
         $admin->saveLevels($type, [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern]]);
 
@@ -139,6 +140,7 @@ class PlanImportExportTest extends TestCase
         $this->assertTrue($payload['biomes'][0]['nothing_grows']);
         $this->assertSame([-3, 0], [$payload['biomes'][0]['z_min'], $payload['biomes'][0]['z_max']]);
         $this->assertSame(2.5, $payload['biomes'][0]['type']['levels'][0]['type']['populations'][0]['density']);
+        $this->assertSame('roche', $payload['biomes'][0]['type']['levels'][0]['type']['rules']['material']);
         $this->assertSame('test_ie_caverne', $payload['biomes'][0]['type']['levels'][0]['type']['name']);
         $this->assertEquals($payload['biomes'], (new PlanExporter())->exportOne(self::IMPORTED)['biomes']);
         $this->assertSame('test_ie_bois', $payload['biomes'][0]['type']['name']);

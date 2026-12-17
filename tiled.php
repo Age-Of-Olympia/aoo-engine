@@ -608,7 +608,7 @@ include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_buildings.php';
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_elements.php';
 
-foreach (['marks' => 'Marques (sans effet, au-dessus des éléments)', 'routes' => 'Route'] as $layer => $title) {
+foreach (['materials' => 'Matières (pleines, à creuser)', 'marks' => 'Marques (sans effet, au-dessus des éléments)', 'routes' => 'Route'] as $layer => $title) {
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_palette.php';
 }
 

@@ -90,8 +90,12 @@ final class GroundLayerService
             return ['ok' => false, 'message' => 'Couche ou nom manquant.'];
         }
 
-        if ($byPlayer && (new SolidGroundService())->isSolid($goCoords)) {
-            return ['ok' => false, 'message' => SolidGroundService::REFUSAL];
+        if ($byPlayer) {
+            $refusal = (new BiomeRulesService())->buildRefusal($goCoords)
+                ?? ((new SolidGroundService())->isSolid($goCoords) ? SolidGroundService::REFUSAL : null);
+            if ($refusal !== null) {
+                return ['ok' => false, 'message' => $refusal];
+            }
         }
 
         $coordsId = (int) View::get_coords_id($goCoords);

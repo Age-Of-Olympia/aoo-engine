@@ -41,7 +41,7 @@ class SolidGroundTest extends LegacyPlayerFixtureTestCase
     public function testAFullCellStopsTheShotUntilItIsDug(): void
     {
         $this->assertSame(
-            [[2, 0], SolidGroundService::MATERIAL],
+            [[2, 0], 'La roche'],
             $this->shot(-1),
             'the cell was never created, let alone dug'
         );

@@ -17,11 +17,13 @@ $back = array_filter([
     'palette' => (string) ($_POST['palette'] ?? ''),
     'crossing' => (string) ($_POST['crossing'] ?? ''),
     'levels' => (string) ($_POST['levels'] ?? ''),
+    'rules' => (string) ($_POST['rules'] ?? ''),
 ]);
 $anchor = match (true) {
     isset($back['palette']) => '#palette',
     isset($back['crossing']) => '#crossing',
     isset($back['levels']) => '#levels',
+    isset($back['rules']) => '#rules',
     ($_POST['action'] ?? '') === 'save_biome_crossing' => '#biome-crossing',
     isset($back['edit']) => '#populations',
     default => '',
@@ -83,6 +85,15 @@ handleAdminPost($redirect, static function (): string {
                 'enter_effect_ends_on_exit' => !empty($_POST['enter_effect_ends_on_exit']),
             ]);
             return 'Météo, entrée et sortie enregistrées.';
+        case 'save_rules':
+            $text = static fn (string $field): ?string => trim((string) ($_POST[$field] ?? '')) ?: null;
+            $canBuild = (string) ($_POST['can_build'] ?? BiomeAdminService::NOT_SET);
+            $service->saveRules($id, [
+                'material' => $text('material'),
+                'can_build' => $canBuild === BiomeAdminService::NOT_SET ? null : $canBuild,
+                'build_refusal' => $text('build_refusal'),
+            ]);
+            return 'Matière et construction enregistrées.';
         case 'save_levels':
             $levels = [];
             foreach ((array) ($_POST['level_type'] ?? []) as $line => $typeId) {

@@ -61,13 +61,14 @@ class PlantsService
 
     /**
      * SQL condition: nothing grows on the cell yet — no plant, no element,
-     * no road. Shared by the grow triggers and the seeds left on the ground.
+     * no material to dig, no road. Shared by the grow triggers and the seeds left on the ground.
      */
     public static function freeSoilSql(string $coordsColumn): string
     {
         return "NOT EXISTS (SELECT 1 FROM players p
                              WHERE p.coords_id = {$coordsColumn} AND p.player_type = 'plant')
             AND NOT EXISTS (SELECT 1 FROM map_elements e WHERE e.coords_id = {$coordsColumn})
+            AND NOT EXISTS (SELECT 1 FROM map_materials mm WHERE mm.coords_id = {$coordsColumn})
             AND NOT EXISTS (SELECT 1 FROM entity_cells rc
                               JOIN players r ON r.id = rc.player_id AND r.player_type = 'route'
                              WHERE rc.coords_id = {$coordsColumn})";

@@ -147,114 +147,96 @@ if($res->num_rows){
 }
 
 
-// underground
-if($goCoords->z < 0){
+// A full cell, underground or of a material: the step digs it
+if((new \App\Service\Map\SolidGroundService())->isFull($goCoords)){
 
 
-    /*$sql = '
-    SELECT COUNT(*) AS n
-    FROM map_tiles
-    WHERE
-    coords_id = ?
-    AND
-    name = "caverne"
-    ';*/
-
-    $sql = '
-    SELECT COUNT(*) AS n
-    FROM map_tiles
-    WHERE
-    coords_id = ?
-    ';
-
-    $res = $db->exe($sql, $coordsId);
-
-    $row = $res->fetch_object();
-
-    if(!$row->n){
+    if(!isset($player->caracs)){
 
 
-        if(!isset($player->caracs)){
+        $player->get_caracs();
+    }
 
 
-            $player->get_caracs();
-        }
+    // Forbidden by the material: said before asking to dig bare-handed
+    $digRefusal = (new \App\Service\Map\MaterialService())->digRefusal($goCoords);
+    if($digRefusal !== null){
 
+        refuseStep($digRefusal);
+    }
 
-        /* Creuser sans Pioche inflige un malus : confirmation AVANT
-         * de dépenser quoi que ce soit — annuler ne creuse pas. La
-         * confirmation re-poste le même déplacement avec le drapeau. */
-        if($player->emplacements->main1->data->name != 'Pioche' && empty($_POST['digConfirmed'])){
+    /* Creuser sans Pioche inflige un malus : confirmation AVANT
+     * de dépenser quoi que ce soit — annuler ne creuse pas. La
+     * confirmation re-poste le même déplacement avec le drapeau. */
+    if($player->emplacements->main1->data->name != 'Pioche' && empty($_POST['digConfirmed'])){
 
-            $digCoords = addslashes($_POST['coords']);
+        $digCoords = addslashes($_POST['coords']);
 
-            echo '<script>
-            aooConfirm("Vous n\'avez pas de Pioche en main : creuser à mains nues fatigue (malus).\n\nCreuser quand même ?").then(function(ok){
-                if(!ok){
-                    /* view.js a déjà montré l\'engrenage et débranché la
-                     * flèche : restaurer l\'état cliquable sans recharger. */
-                    $("#go-img").attr("href", "img/ui/view/arrow.webp");
-                    if(typeof window.bindMapView === "function"){ window.bindMapView(); }
-                    return;
-                }
-                $.post("go.php", {"coords": "'. $digCoords .'", "digConfirmed": 1}, function(data){
-                    if($.trim(data) !== ""){ $("#ajax-data").html(data); return; }
-                    if(typeof window.hudRefreshAfterMove === "function"){ window.hudRefreshAfterMove(); }
-                    else{ document.location.reload(); }
-                });
-            });
-            </script>';
-            exit();
-        }
-
-
-        /* Le creusement est l'ACTION `creuser` du catalogue, démarrée
-         * par le déplacement (cadrage 2026-07-19 : le mouvement lance
-         * des actions) : coût 1 A, pierre, malus sans Pioche et galerie
-         * vivent dans ses conditions/instructions — go.php ne fait que
-         * fournir la case visée et raconter le résultat. */
-        $digAction = (new \App\Service\ActionService())->getActionByName('creuser');
-        if($digAction === null){
-
-            exit('error creuser action missing (run migrations)');
-        }
-
-        $digExecutor = new \App\Service\ActionExecutorService($digAction, $player, $player, input: ['digX' => $goCoords->x, 'digY' => $goCoords->y]);
-        $digResults = $digExecutor->executeAction();
-        // Creuser peut coûter la vie : l'exécuteur tranche, la page affiche.
-        echo \App\View\DeathReportView::render($digExecutor->getDeathReports(), $player);
-
-        /* Une action laisse TOUJOURS un événement, d'où qu'elle parte —
-         * ici du déplacement (récap détaillé : le même rendu
-         * qu'action.php, sans l'écho). */
-        \App\Service\Action\ActionEventLogger::write(
-            $digAction,
-            $digResults,
-            $player,
-            $player,
-            (new \App\View\ActionResultsView($digResults))->getActionResults()
-        );
-
-        if($digResults->isBlocked() || !$digResults->isSuccess()){
-
-            $reason = 'Impossible de creuser ici.';
-            foreach ($digResults->getConditionsResultsArray() as $conditionResult) {
-                foreach (($conditionResult->getConditionFailureMessages() ?? []) as $message) {
-                    $reason = $message;
-                    break 2;
-                }
+        echo '<script>
+        aooConfirm("Vous n\'avez pas de Pioche en main : creuser à mains nues fatigue (malus).\n\nCreuser quand même ?").then(function(ok){
+            if(!ok){
+                /* view.js a déjà montré l\'engrenage et débranché la
+                 * flèche : restaurer l\'état cliquable sans recharger. */
+                $("#go-img").attr("href", "img/ui/view/arrow.webp");
+                if(typeof window.bindMapView === "function"){ window.bindMapView(); }
+                return;
             }
+            $.post("go.php", {"coords": "'. $digCoords .'", "digConfirmed": 1}, function(data){
+                if($.trim(data) !== ""){ $("#ajax-data").html(data); return; }
+                if(typeof window.hudRefreshAfterMove === "function"){ window.hudRefreshAfterMove(); }
+                else{ document.location.reload(); }
+            });
+        });
+        </script>';
+        exit();
+    }
 
-            refuseStep($reason, paid: true);
+
+    /* Le creusement est l'ACTION `creuser` du catalogue, démarrée
+     * par le déplacement (cadrage 2026-07-19 : le mouvement lance
+     * des actions) : coût 1 A, pierre, malus sans Pioche et galerie
+     * vivent dans ses conditions/instructions — go.php ne fait que
+     * fournir la case visée et raconter le résultat. */
+    $digAction = (new \App\Service\ActionService())->getActionByName('creuser');
+    if($digAction === null){
+
+        exit('error creuser action missing (run migrations)');
+    }
+
+    $digExecutor = new \App\Service\ActionExecutorService($digAction, $player, $player, input: ['digX' => $goCoords->x, 'digY' => $goCoords->y]);
+    $digResults = $digExecutor->executeAction();
+    // Creuser peut coûter la vie : l'exécuteur tranche, la page affiche.
+    echo \App\View\DeathReportView::render($digExecutor->getDeathReports(), $player);
+
+    /* Une action laisse TOUJOURS un événement, d'où qu'elle parte —
+     * ici du déplacement (récap détaillé : le même rendu
+     * qu'action.php, sans l'écho). */
+    \App\Service\Action\ActionEventLogger::write(
+        $digAction,
+        $digResults,
+        $player,
+        $player,
+        (new \App\View\ActionResultsView($digResults))->getActionResults()
+    );
+
+    if($digResults->isBlocked() || !$digResults->isSuccess()){
+
+        $reason = 'Impossible de creuser ici.';
+        foreach ($digResults->getConditionsResultsArray() as $conditionResult) {
+            foreach (($conditionResult->getConditionFailureMessages() ?? []) as $message) {
+                $reason = $message;
+                break 2;
+            }
         }
 
-        if($player->emplacements->main1->data->name != 'Pioche'){
+        refuseStep($reason, paid: true);
+    }
 
-            echo '<script>aooAlert("Creuser sans Pioche, qu\'est-ce que ça fatigue !").then(function(){document.location.reload();});</script>';
-        }
+    if($player->emplacements->main1->data->name != 'Pioche'){
+
+        echo '<script>aooAlert("Creuser sans Pioche, qu\'est-ce que ça fatigue !").then(function(){document.location.reload();});</script>';
     }
 }
-
 
 // sky
 elseif($goCoords->z > 0){

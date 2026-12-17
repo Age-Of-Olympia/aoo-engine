@@ -449,6 +449,46 @@ class View{
     }
    
     /**
+     * The full cells show their material, one pattern and one
+     * path per material. One cell wider than the sight, like the ring a
+     * step slides in. The editor shows the painted ones only: a cell left
+     * to its biome must look unpainted.
+     *
+     * @return array<string, string> the cells drawn, "x,y" => material code
+     */
+    private function echoMaterials(): array
+    {
+        $area = [
+            'xMin' => $this->coords->x - $this->p - 1, 'xMax' => $this->coords->x + $this->p + $this->footW,
+            'yMin' => $this->coords->y - $this->p - $this->footH, 'yMax' => $this->coords->y + $this->p + 1,
+        ];
+        $materials = new \App\Service\Map\MaterialService();
+        [$plan, $z] = [(string) $this->coords->plan, (int) $this->coords->z];
+        $codes = $this->tiled ? $materials->paintedIn($plan, $z, $area) : $materials->codesIn($plan, $z, $area);
+        $cells = array_map(static fn (string $cell): array => array_map('intval', explode(',', $cell)), array_keys($codes));
+        $codes = array_intersect_key($codes, (new \App\Service\Map\SolidGroundService())->fullAmong($plan, $z, $cells));
+
+        $squares = [];
+        foreach ($codes as $cell => $code) {
+            [$x, $y] = explode(',', $cell);
+            $squares[$code][] = 'M'. (((int) $x - $this->coords->x + $this->p) * self::TILE_PX)
+                .' '. (($this->coords->y - (int) $y + $this->p) * self::TILE_PX)
+                .'h'. self::TILE_PX .'v'. self::TILE_PX .'h-'. self::TILE_PX .'z';
+        }
+        foreach (array_keys($squares) as $i => $code) {
+            $image = self::layerImage(\App\Service\Map\MaterialService::LAYER, (string) $code);
+            if (!file_exists($image)) {
+                continue;
+            }
+            echo '<defs><pattern id="material-'. $i .'" patternUnits="userSpaceOnUse" width="'. self::TILE_PX .'" height="'. self::TILE_PX .'">'
+                .'<image href="'. htmlspecialchars($image, ENT_QUOTES) .'" width="'. self::TILE_PX .'" height="'. self::TILE_PX .'"/></pattern></defs>'
+                .'<path d="'. implode('', $squares[$code]) .'" fill="url(#material-'. $i .')"/>';
+        }
+
+        return $codes;
+    }
+
+    /**
      * Builds the class attribute, or nothing when the list is empty. Single
      * composition point: an element can never carry two class attributes.
      *
@@ -604,6 +644,9 @@ class View{
                 ';
             }
 
+
+            // Cells full of a material, over whatever ground is under them
+            $full = $this->echoMaterials();
 
             $tiledSql = '';
             $inSightIdImploded = implode(',', $this->inSightId);
@@ -988,6 +1031,12 @@ class View{
                     continue;
                 }
 
+
+                // What lies under a material shows once dug; the editor keeps the water in view, to clean it up
+                if(isset($full[$coords->x .','. $coords->y]) && in_array($row->whichTable, $this->tiled ? ['tiles'] : ['tiles', 'elements', 'items'], true)){
+
+                    continue;
+                }
 
                 $x = $coords->x;
                 $y = $coords->y;
@@ -1865,6 +1914,19 @@ class View{
 
 
         $coordsTaken = View::get_coords_taken($goCoords);
+
+        if(\App\Module\Modules::on(\App\Module\Module::Materials)){
+
+            $res = (new Db())->exe(
+                'SELECT c.x, c.y FROM map_materials m INNER JOIN coords c ON c.id = m.coords_id WHERE c.z = ? AND c.plan = ?',
+                array($goCoords->z, $goCoords->plan)
+            );
+
+            while($row = $res->fetch_object()){
+
+                $coordsTaken[] = $row->x .','. $row->y;
+            }
+        }
 
         /* A teleport does not drop anyone into water or lava; a push or a
          * projection may. */
