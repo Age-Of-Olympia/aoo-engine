@@ -17,6 +17,7 @@ use App\Service\Action\ActionXpResolver;
 use App\Service\Action\ActionTypeOutcomeResolver;
 use App\Service\Action\ActionTypePreconditionResolver;
 use App\Service\Action\ConditionPreconditionResolver;
+use App\Service\Action\ResolvedPrecondition;
 use App\Action\OutcomeInstruction\OutcomeResult;
 
 class ActionExecutorService
@@ -330,11 +331,11 @@ class ActionExecutorService
      * Runs the condition-keyed preconditions (Dodge/NoBerserk/Obstacle/AntiSpell)
      * resolved from config for $condEntity's type, then the condition itself —
      * the data-driven replacement for what the *Compute conditions used to
-     * array_push into their own preConditions. Mirrors the old
-     * BaseCondition::checkPreconditions: every precondition runs and the messages
-     * aggregate, but a failure short-circuits the condition's check (so a failed
-     * Dodge skips the roll and its miss-malus). Conditions with no preconditions
-     * configured (everything but the compute family) just run their own check.
+     * array_push into their own preConditions. The blocking ones run first; when
+     * one refuses, the others are skipped. Messages aggregate, and a failure
+     * short-circuits the condition's check (so a failed Dodge skips the roll and
+     * its miss-malus). Conditions with no preconditions configured (everything
+     * but the compute family) just run their own check.
      */
     private function checkWithPreconditions(ConditionInterface $condition, ActionCondition $condEntity): ConditionResult
     {
@@ -343,24 +344,31 @@ class ActionExecutorService
             return $condition->check($this->actor, $this->target, $condEntity, $this->conditionObject);
         }
 
+        // What can refuse the action is checked first: a refused attack must not use up the target's stance.
+        $canRefuse = array_filter($preconditions, static fn (ResolvedPrecondition $precondition): bool => $precondition->isBlocking());
+        $cannotRefuse = array_filter($preconditions, static fn (ResolvedPrecondition $precondition): bool => !$precondition->isBlocking());
+
         $success = true;
-        $blocking = false;
+        $refused = false;
         $successMessages = [];
         $failureMessages = [];
-        foreach ($preconditions as $precondition) {
+        foreach ([...$canRefuse, ...$cannotRefuse] as $precondition) {
+            if ($refused && !$precondition->isBlocking()) {
+                break;
+            }
             $preResult = $precondition->handler()->check($this->actor, $this->target, $condEntity, $this->conditionObject);
             if ($preResult->isSuccess()) {
                 $successMessages = array_merge($successMessages, $preResult->getConditionSuccessMessages());
             } else {
                 $failureMessages = array_merge($failureMessages, $preResult->getConditionFailureMessages());
                 // The config row says whether THIS failure refuses the action.
-                $blocking = $blocking || $precondition->isBlocking();
+                $refused = $refused || $precondition->isBlocking();
             }
             $success = $success && $preResult->isSuccess();
         }
 
         if (!$success) {
-            return new ConditionResult(false, $successMessages, $failureMessages, $blocking);
+            return new ConditionResult(false, $successMessages, $failureMessages, $refused);
         }
 
         return $condition->check($this->actor, $this->target, $condEntity, $this->conditionObject);
