@@ -1055,7 +1055,6 @@
 
     #tutorial-complete-modal .modal-content {
         padding: 16px 12px;
-        max-height: 50vh;
     }
 
     #tutorial-complete-modal h2 {
@@ -1075,11 +1074,6 @@
         min-height: 36px;
         max-width: calc(100vw - 60px);
         white-space: nowrap;
-    }
-
-    .celebration-content {
-        padding: 16px 12px;
-        max-height: 50vh;
     }
 
     .celebration-header h2 {
@@ -1491,6 +1485,9 @@
     transition: all 0.3s ease !important;
     margin-top: 25px !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+    /* Always in view, even when a short screen makes the panel scroll */
+    position: sticky;
+    bottom: 0;
 }
 
 .celebration-btn:hover {

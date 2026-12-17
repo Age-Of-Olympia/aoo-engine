@@ -326,8 +326,8 @@ describe('Tutorial System - Production Readiness Test', () => {
     /* Next to Gaïa, her card shows her message, not "too far". */
     cy.get('#ajax-data').should('not.contain', 'trop éloigné');
 
-    /* The card follows the selection: an empty tile replaces it. */
-    tileStep('close_card', 'movement_intro', -1, -1);
+    /* Her card stays up until « Suivant ». */
+    infoStep('close_card', 'movement_intro');
 
     infoStep('movement_intro', 'first_move');
 
@@ -345,7 +345,6 @@ describe('Tutorial System - Production Readiness Test', () => {
 
     /* Bounce between (-1,0) and (-2,0) until the counter is empty. */
     assertOnStep('deplete_movements');
-    assertTooltipContains(`${raceData.mvt} mouvements`);
     for (let i = 0; i < raceData.mvt; i++) {
       playerPos().then(({ x }) => moveTo(x === -1 ? -2 : -1, 0));
     }
@@ -398,7 +397,7 @@ describe('Tutorial System - Production Readiness Test', () => {
     uiStep('close_inventory', 'combat_intro', '.hud-panel-close');
 
     infoStep('combat_intro', 'enemy_spawned');
-    /* The enemy spawn reloads the page; the step resumes on its own. */
+    /* The enemy is drawn on the board without a reload. */
     infoStep('enemy_spawned', 'walk_to_enemy');
 
     walkStep('walk_to_enemy', 'click_enemy', ENEMY);

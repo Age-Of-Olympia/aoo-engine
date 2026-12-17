@@ -521,10 +521,9 @@ $(document).ready(function(){
 
         $('#go-rect').off('click');
 
-        /* In the HUD, outside the tutorial (which reloads the page), the
-           step's response carries the board, the feed and the observation. */
-        var hudResponse = typeof window.hudApplyMove === 'function'
-            && !(window.tutorialUI && window.tutorialUI.isActive);
+        /* In the HUD, the step's response carries the board, the feed and
+           the observation. */
+        var hudResponse = typeof window.hudApplyMove === 'function';
 
         /* HUD: the board slides at once, no gear. Elsewhere, the gear. */
         if (hudResponse) {
@@ -546,7 +545,11 @@ $(document).ready(function(){
             {
                 if (data && typeof data === 'object') {
 
-                    window.hudApplyMove(data);
+                    window.hudApplyMove(data, function () {
+                        if (window.tutorialUI && window.tutorialUI.isActive) {
+                            window.tutorialUI.onMoved(coords);
+                        }
+                    });
 
                     return false;
                 }
