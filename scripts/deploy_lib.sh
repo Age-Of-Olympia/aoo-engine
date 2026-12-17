@@ -72,13 +72,19 @@ aoo_assert_branch() {
         aoo_die "branch mismatch: checkout on '$actual', this env expects '$EXPECT_BRANCH'"
 }
 
-# cp never deletes: a class removed from the code stays in the docroot, and the
-# folders scanned for action types still load it. Only src/ and Classes/, which
-# hold nothing but code. Run it AFTER the copy: until then the old code may
-# still need these files.
-aoo_remove_deleted_classes() {
-    local file
-    (cd "$DOCROOT" && find src Classes -type f -name '*.php') | while IFS= read -r file; do
-        [ -e "$SRC/aoo-engine/$file" ] || { echo "suppression de $file"; rm -- "$DOCROOT/$file"; }
+# cp never deletes: without this, a page or a class removed from the code stays
+# on the server, where it still answers or still gets loaded. The list comes from
+# git, so a file put on the server by hand is never touched; the folders left out
+# hold configuration, game data and tools. Run it AFTER the copy: until then the
+# old code may still need these files.
+aoo_remove_deleted_php() {
+    local checkout="$SRC/aoo-engine" file
+    git -C "$checkout" log --diff-filter=D --no-renames --name-only --format= \
+        -- '*.php' ':!config' ':!datas' ':!img' ':!tools' ':!vendor' | sort -u \
+    | while IFS= read -r file; do
+        if [ ! -e "$checkout/$file" ] && [ -f "$DOCROOT/$file" ]; then
+            echo "suppression de $file"
+            rm -- "$DOCROOT/$file"
+        fi
     done
 }
