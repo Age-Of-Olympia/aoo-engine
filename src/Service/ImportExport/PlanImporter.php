@@ -77,7 +77,7 @@ final class PlanImporter extends AbstractDbalImporter
     }
 
     /**
-     * @return array{plan: string, config: ?array, coords: list<array{0:int,1:int,2:int}>, layers: array<string, list<array<string, mixed>>>, buildings: ?list<array<string, mixed>>}
+     * @return array{plan: string, config: ?array, coords: list<array{0:int,1:int,2:int}>, layers: array<string, list<array<string, mixed>>>, buildings: ?list<array<string, mixed>>, biomes: ?list<array<string, mixed>>, materials: array<mixed>}
      * @throws RuntimeException user-facing message (French)
      */
     private function validate(mixed $object): array
@@ -150,7 +150,10 @@ final class PlanImporter extends AbstractDbalImporter
         // Absent from a bundle exported before biomes travelled: the plan keeps its own
         $biomes = array_key_exists('biomes', $object) ? BiomeBundleService::validate($object['biomes']) : null;
 
-        return ['plan' => $plan, 'config' => $config, 'coords' => $coords, 'layers' => $layers, 'buildings' => $buildings, 'biomes' => $biomes];
+        return [
+            'plan' => $plan, 'config' => $config, 'coords' => $coords, 'layers' => $layers, 'buildings' => $buildings,
+            'biomes' => $biomes, 'materials' => (array) ($object['materials'] ?? []),
+        ];
     }
 
     /** @param array{plan: string, layers: array<string, array>, buildings: ?list<array<string, mixed>>} $payload */

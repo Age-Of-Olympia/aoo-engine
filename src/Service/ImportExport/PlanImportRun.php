@@ -3,6 +3,7 @@
 namespace App\Service\ImportExport;
 
 use App\Service\Map\BiomeBundleService;
+use App\Service\Map\MaterialService;
 use App\Service\Map\BiomeCellService;
 use App\Factory\EntityManagerFactory;
 use App\Service\PlanConfigService;
@@ -143,11 +144,12 @@ final class PlanImportRun
 
     public function finish(): void
     {
-        // The config and the biomes ride on the first step, written once every step has run
+        // The config, the biomes and the materials ride on the first step, written once every step has run
         $first = $this->load(0);
         if (is_array($first['config'] ?? null)) {
             (new PlanConfigService())->replace($this->plan, $first['config']);
         }
+        (new MaterialService($this->conn))->importMissing((array) ($first['materials'] ?? []));
         if (is_array($first['biomes'] ?? null)) {
             foreach ((new BiomeBundleService($this->conn))->replace($this->plan, $first['biomes']) as $skipped) {
                 $this->report->warn($this->plan, $skipped);
@@ -213,7 +215,8 @@ final class PlanImportRun
         $levels = array_values(array_unique(array_column($cells, 2)));
         sort($levels);
 
-        $steps = [['label' => 'contenu remplacé', 'do' => 'purge', 'levels' => $levels, 'config' => $payload['config'], 'biomes' => $payload['biomes'] ?? null]];
+        $steps = [['label' => 'contenu remplacé', 'do' => 'purge', 'levels' => $levels, 'config' => $payload['config'], 'biomes' => $payload['biomes'] ?? null,
+            'materials' => $payload['materials'] ?? []]];
 
         foreach (array_chunk($cells, self::CHUNK) as $i => $chunk) {
             $steps[] = ['label' => 'cases (' . ($i + 1) . ')', 'do' => 'coords', 'cells' => $chunk];

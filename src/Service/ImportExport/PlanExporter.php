@@ -4,6 +4,7 @@ namespace App\Service\ImportExport;
 
 use App\Interface\ObjectExporterInterface;
 use App\Service\Map\BiomeBundleService;
+use App\Service\Map\MaterialService;
 use App\Service\PlanConfigService;
 use App\Service\TiledMapService;
 use Classes\Db;
@@ -61,12 +62,19 @@ final class PlanExporter implements ObjectExporterInterface
         $this->tiledMap ??= new TiledMapService();
         $this->planConfig ??= new PlanConfigService();
 
+        $layers = $this->tiledMap->exportAllLayers($plan);
+        $biomes = (new BiomeBundleService())->export($plan);
+
         return [
             'plan'   => $plan,
             'config' => $this->planConfig->readFull($plan),
             'coords' => $this->allCoords($plan),
-            'layers' => $this->tiledMap->exportAllLayers($plan),
-            'biomes' => (new BiomeBundleService())->export($plan),
+            'layers' => $layers,
+            'biomes' => $biomes,
+            'materials' => (new MaterialService())->export([
+                ...array_column($layers[MaterialService::LAYER] ?? [], 'name'),
+                ...BiomeBundleService::materialsOf($biomes),
+            ]),
         ];
     }
 

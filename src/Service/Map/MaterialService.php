@@ -148,6 +148,40 @@ final class MaterialService
         $this->catalog = null;
     }
 
+    /**
+     * The catalog rows a plan bundle needs, so another server fills the
+     * cells the same way. The images do not travel.
+     *
+     * @param list<string> $codes
+     * @return list<Material>
+     */
+    public function export(array $codes): array
+    {
+        return array_values(array_intersect_key($this->all(), array_flip($codes)));
+    }
+
+    /**
+     * Create the bundle's materials this server lacks; one it has keeps its own settings.
+     *
+     * @param array<mixed> $materials as exported; a malformed one is left out
+     */
+    public function importMissing(array $materials): void
+    {
+        foreach ($materials as $material) {
+            $material = (array) $material;
+            $text = static fn (string $key): ?string => is_scalar($material[$key] ?? null) ? (string) $material[$key] : null;
+            $code = (string) $text('code');
+            if (isset($this->all()[$code])) {
+                continue;
+            }
+            try {
+                $this->save($code, (string) $text('label'), (bool) ($material['can_dig'] ?? true), $text('dig_refusal'), $text('dig_item'), $text('dug_tile'));
+            } catch (InvalidArgumentException) {
+                // Not worth stopping a plan: its cells stay plain rock
+            }
+        }
+    }
+
     /** @return array<string, array{cells: int, types: list<string>}> by code, the used ones only */
     public function usage(): array
     {

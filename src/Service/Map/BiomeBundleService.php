@@ -135,6 +135,24 @@ final class BiomeBundleService
         return $types;
     }
 
+    /**
+     * The materials the exported biomes' types fill their underground with, levels included.
+     *
+     * @param list<array<string, mixed>> $biomes as export() gives them
+     * @return list<string>
+     */
+    public static function materialsOf(array $biomes): array
+    {
+        $codes = [];
+        foreach ($biomes as $biome) {
+            foreach ([$biome['type'], ...array_column($biome['type']['levels'], 'type')] as $type) {
+                $codes[] = (string) $type['rules']['material'];
+            }
+        }
+
+        return array_values(array_unique(array_filter($codes, static fn (string $code): bool => $code !== '')));
+    }
+
     /** @param array<mixed> $owner a type or a biome of the bundle: those settings, if any, hold plain values */
     private static function isScalar(array $owner, string $settings): bool
     {
