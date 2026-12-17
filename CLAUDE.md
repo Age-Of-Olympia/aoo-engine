@@ -72,6 +72,9 @@ make setup-ci-env # copy datas, img, config for CI
 
 Direct PHPUnit: `XDEBUG_MODE=coverage ./vendor/bin/phpunit --filter CalculateXpTest --testdox`.
 
+After a refactor of the rules: `scripts/testing/compare-versions/compare-versions.sh <old ref> <new ref>`
+plays every action on both versions and compares the messages (from the host, see its README).
+
 Security: `make sqlmap-login` / `make sqlmap-register` (disabled in CI by default, results in
 `tmp/security/`).
 
