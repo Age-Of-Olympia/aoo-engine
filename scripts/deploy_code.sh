@@ -36,7 +36,7 @@ echo -e "copie des dependances :\n " \
 && cp -ra "$SRC/aoo-engine"/{scripts,*.html,*.php,admin,api,config,Classes,css,js,src} "$DOCROOT/" \
 && mkdir -p "$DOCROOT/tools" \
 && cp -ra "$SRC/aoo-engine/tools/building-composer" "$DOCROOT/tools/" \
-&& aoo_remove_deleted_classes \
+&& aoo_remove_deleted_php \
 && cd "$DOCROOT" \
 && "$COMPOSER" dump-autoload -o \
 && echo "$(git -C "$SRC/aoo-engine" describe --tags --always) du $(date '+%d/%m/%Y %H:%M')" > "$DOCROOT/config/deployed_version.txt"
