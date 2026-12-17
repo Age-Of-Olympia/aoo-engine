@@ -807,20 +807,18 @@
         return sprites;
     }
 
-    /* What is drawn over the board and belongs to one of its cells: the ⛔
-     * signs and the tutorial's frames, which slide with the board. Those
-     * around the player stay at the centre. */
-    function cellOverlays(svg, avatar) {
-        var board = svg.getBoundingClientRect();
-        var own = avatar.getBoundingClientRect();
-        var holds = function (r, x, y) {
-            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-        };
-        return $('.blocked-tile-marker, .tutorial-highlight, #tutorial-spotlight-mask rect[rx]').get().filter(function (el) {
-            var r = el.getBoundingClientRect();
-            return holds(board, r.left + r.width / 2, r.top + r.height / 2)
-                && !holds(r, own.left + own.width / 2, own.top + own.height / 2);
-        });
+    /* The tutorial's frames and lit areas belong to cells but are drawn over
+     * the page: put back on them at each frame, as long as the board moves. */
+    function tutorialFollows(slide) {
+        if (!window.tutorialUI || !window.tutorialUI.isActive) {
+            return;
+        }
+        window.tutorialUI.highlighter.updatePositions();
+        if (slide.playState === 'running') {
+            requestAnimationFrame(function () {
+                tutorialFollows(slide);
+            });
+        }
     }
 
     window.hudSlideBoard = function (target) {
@@ -852,10 +850,11 @@
         ownSprites(avatar).forEach(function (sprite) {
             moving.push([sprite, -dx, -dy]);
         });
-        /* Out of the SVG: in screen pixels, not in the board's units */
+        /* The ⛔ signs are out of the SVG: in screen pixels, not in the
+         * board's units */
         var scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
-        cellOverlays(svg, avatar).forEach(function (el) {
-            moving.push([el, dx * scale, dy * scale]);
+        $('.blocked-tile-marker').each(function () {
+            moving.push([this, dx * scale, dy * scale]);
         });
         var anims = moving.map(function (m) {
             return m[0].animate(
@@ -869,6 +868,7 @@
                 showStepPending(svg, avatar, off);
             }, 600)
         };
+        tutorialFollows(anims[0]);
         /* Rejected when a refusal cancels the slide: nothing to do then */
         boardSlide.finished.then(function () {
             if (boardSlide && boardSlide.group === g) {
@@ -928,6 +928,7 @@
         slide.anims.forEach(function (a) {
             a.reverse();
         });
+        tutorialFollows(slide.anims[0]);
         slide.anims[0].finished.then(undo);
     };
 

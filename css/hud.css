@@ -3730,6 +3730,50 @@ body:has(#hud) #debug-flags {
     }
 }
 
+/* ---------- Phone held sideways ----------
+ * Stacked as in portrait, the board was left with a third of the height.
+ * It takes the whole height on the left; the bar, the panes and their
+ * segments stack on the right. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+    #hud {
+        display: grid;
+        /* a square board, as long as the right column keeps 45% */
+        grid-template-columns: min(100dvh - 8px, 55vw) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    #hud #game-map {
+        grid-area: 1 / 1 / 4 / 2;
+        box-sizing: border-box;
+    }
+
+    #hud-topbar {
+        grid-area: 1 / 2;
+    }
+
+    #hud-carousel,
+    #hud.hud--sheet-folded #hud-carousel {
+        grid-area: 2 / 2;
+        min-height: 0;
+        overflow-x: auto;
+    }
+
+    #hud-dots {
+        grid-area: 3 / 2;
+        height: 32px;
+    }
+
+    /* Folding gives the band's height to the board, which has it already */
+    #hud.hud--sheet-folded #hud-side,
+    #hud.hud--sheet-folded #hud-sel-pane #ajax-data {
+        display: block;
+    }
+
+    .hud-seg--active::after {
+        content: none;
+    }
+}
+
 /* ---------- Fenêtre étroite AVEC souris (PC non maximisé) ----------
  * La mise en page bascule sur la largeur, mais un PC en fenêtre
  * réduite n'a pas de pincement : privé des médaillons de zoom, il ne
