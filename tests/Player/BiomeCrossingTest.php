@@ -312,11 +312,12 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
 
     /**
      * @param array<string, mixed> $overrides
-     * @return array{enter_message: string, exit_message: string, enter_effect: ?string, enter_effect_turns: ?int, enter_effect_value: int, enter_effect_ends_on_exit: bool}
+     * @return array{weather: ?string, enter_message: string, exit_message: string, enter_effect: ?string, enter_effect_turns: ?int, enter_effect_value: int, enter_effect_ends_on_exit: bool}
      */
     private function settings(array $overrides): array
     {
         return $overrides + [
+            'weather' => null,
             'enter_message' => 'Vous entrez dans le bois.',
             'exit_message' => 'Vous sortez du bois.',
             'enter_effect' => '',

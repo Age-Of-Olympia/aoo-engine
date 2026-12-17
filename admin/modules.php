@@ -11,6 +11,7 @@ use App\Module\Modules;
 use App\Service\AuditService;
 use App\Service\CsrfProtectionService;
 use App\Service\Map\BiomeCrossingService;
+use App\Service\Map\BoardChanges;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     handleAdminPost('/admin/modules.php', function (): string {
@@ -20,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $players = Modules::parsePlayers((string) ($_POST['players'] ?? ''));
 
         Modules::save($module, $enabled, $players);
+        if (in_array($module, [Module::Biomes, Module::BiomesWeather], true)) {
+            // The cached boards show the weather
+            BoardChanges::world();
+        }
         if (in_array($module, [Module::Biomes, Module::BiomesCrossing], true)) {
             (new BiomeCrossingService())->endStrandedEffects();
         }

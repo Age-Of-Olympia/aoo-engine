@@ -69,7 +69,7 @@ $form = static function (?array $weather) use ($csrf, $images): string {
 
 $rows = [];
 foreach ($weathers->all() as $code => $weather) {
-    $used = $usage[$code] ?? ['plans' => [], 'cells' => 0];
+    $used = $usage[$code] ?? WeatherService::UNUSED;
     $problems = ($weathers->hasImage($weather['image']) ? '' : '<span class="badge badge-danger" title="' . e($weather['image']) . '">image introuvable</span> ')
         . ($weathers->hasIcon($code) ? '' : '<span class="badge badge-warning" title="Tiled a besoin d\'une icône pour cette météo. Enregistrez-la pour la créer.">sans icône</span>');
 
@@ -78,8 +78,9 @@ foreach ($weathers->all() as $code => $weather) {
         . '<td><code>' . e($code) . '</code><br>' . $problems . '</td>'
         . '<td>' . $form($weather) . '</td>'
         . '<td>' . ($used['plans'] !== [] ? '<span title="' . e(implode(', ', $used['plans'])) . '">' . count($used['plans']) . ' plan(s)</span><br>' : '')
+            . ($used['biomes'] !== [] ? '<span title="' . e(implode(', ', $used['biomes'])) . '">' . count($used['biomes']) . ' biome(s)</span><br>' : '')
             . ($used['cells'] > 0 ? $used['cells'] . ' case(s)' : '') . '</td>'
-        . '<td>' . ($used['plans'] === [] && $used['cells'] === 0
+        . '<td>' . ($used === WeatherService::UNUSED
             ? '<form method="post" class="mb-0">' . $csrf->renderTokenField() . '<input type="hidden" name="code" value="' . e($code) . '">'
                 . '<button class="btn btn-sm btn-outline-danger" name="weather_delete" value="1" data-confirm="' . e('Supprimer la météo « ' . $weather['label'] . ' » ?') . '">Supprimer</button></form>'
             : '') . '</td>'
@@ -92,6 +93,7 @@ echo admin_layout('Météo', '<style>.weather-preview{position:relative;width:15
     . renderTable(['Aperçu', 'Code', 'Réglages', 'Utilisée par', ''], $rows), [
         'intro' => 'Une météo est une image qui recouvre tout le damier, sauf sous terre. Pour en donner une à un plan,'
             . ' ouvrez la fiche du plan dans la page <a href="/admin/plans.php">Plans</a>.<br>'
+            . 'Un biome peut avoir la sienne : page <a href="/admin/biomes.php">Biomes</a>, lien « Météo, entrée et sortie » du type.<br>'
             . 'Pour changer la météo d\'une partie du plan seulement, ouvrez sa carte dans Tiled et posez la marque de cette météo'
             . ' (<code>meteo_rain</code> pour le code <code>rain</code>) sur les cases voulues.<br>'
             . 'Les joueurs lisent le nom de la météo sous le damier, quand ils n\'ont sélectionné aucune case.',

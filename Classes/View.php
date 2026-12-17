@@ -1607,8 +1607,8 @@ class View{
         </svg>
         ';
 
-        // A zone's weather wins over the plan's; none underground.
-        $weather = $this->coords->z < 0 ? null : ($zoneWeather ?? $weathers->byCode($planJson->weather ?? null));
+        // A mark's weather wins over the biome's, which wins over the plan's; none underground.
+        $weather = $this->coords->z < 0 ? null : ($zoneWeather ?? $weathers->over($this->coords, $planJson->weather ?? null, (int) $this->playerId));
 
         if($weather !== null){
 

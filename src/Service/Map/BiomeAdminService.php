@@ -28,11 +28,11 @@ final class BiomeAdminService
     /** Ground lines the palette form offers before "Ajouter un sol" */
     public const DEFAULT_GROUNDS = 3;
 
-    /** What entering and leaving does, on biome_types and on biomes (where NULL keeps the type's value) */
-    public const CROSSING_COLUMNS = ['enter_message', 'exit_message', 'enter_effect', 'enter_effect_turns', 'enter_effect_value', 'enter_effect_ends_on_exit'];
+    /** What standing in a biome, entering and leaving it does, on biome_types and on biomes (where NULL keeps the type's value) */
+    public const CROSSING_COLUMNS = ['weather', 'enter_message', 'exit_message', 'enter_effect', 'enter_effect_turns', 'enter_effect_value', 'enter_effect_ends_on_exit'];
 
-    /** The form's choice for an effect left to the type, or to the biome below */
-    public const EFFECT_NOT_SET = '__unset__';
+    /** The form's choice for an effect or a weather left to the type, or to the biome below */
+    public const NOT_SET = '__unset__';
 
     /** A palette's shares, in percent, add up to this */
     public const FULL_PALETTE = 100;
@@ -390,12 +390,12 @@ final class BiomeAdminService
     }
 
     /**
-     * Save what entering and leaving does. An empty message is none on a
-     * type, the type's on a biome. An effect null is not set: the type's on
-     * a biome, the one of the biome below on a type.
+     * Save the weather and what entering and leaving does. An empty message is none on a
+     * type, the type's on a biome. A weather or an effect null is not
+     * set: the type's on a biome, the one of the biome below on a type.
      *
-     * @param array{enter_message: string, exit_message: string, enter_effect: ?string, enter_effect_turns: ?int, enter_effect_value: int, enter_effect_ends_on_exit: bool} $settings
-     *     enter_effect '' = none, whatever the biomes below set; enter_effect_turns null = no end
+     * @param array{weather: ?string, enter_message: string, exit_message: string, enter_effect: ?string, enter_effect_turns: ?int, enter_effect_value: int, enter_effect_ends_on_exit: bool} $settings
+     *     weather and enter_effect '' = none, whatever the biomes below set; enter_effect_turns null = no end
      */
     public function saveCrossing(string $table, int $id, array $settings): void
     {
@@ -403,6 +403,10 @@ final class BiomeAdminService
         $effect = $settings['enter_effect'];
         if ($effect !== null && $effect !== '' && !(new EffectService())->exists($effect)) {
             throw new InvalidArgumentException('Effet inconnu : ' . $effect . '.');
+        }
+        $weather = $settings['weather'];
+        if ($weather !== null && $weather !== '' && (new WeatherService())->byCode($weather) === null) {
+            throw new InvalidArgumentException('Météo inconnue : ' . $weather . '.');
         }
         if ($settings['enter_effect_turns'] !== null && $settings['enter_effect_turns'] < 0) {
             throw new InvalidArgumentException('La durée de l\'effet se compte en tours, à partir de 0.');
@@ -412,6 +416,7 @@ final class BiomeAdminService
         $ownEffect = $effect !== null || $table === 'biome_types';
 
         $this->db->update($table, [
+            'weather' => $weather,
             'enter_message' => $message($settings['enter_message']),
             'exit_message' => $message($settings['exit_message']),
             'enter_effect' => $effect,
@@ -419,6 +424,8 @@ final class BiomeAdminService
             'enter_effect_value' => $ownEffect ? max(1, $settings['enter_effect_value']) : null,
             'enter_effect_ends_on_exit' => $ownEffect ? (int) $settings['enter_effect_ends_on_exit'] : null,
         ], ['id' => $id]);
+        // The cached boards show the weather of where they were drawn
+        BoardChanges::world();
     }
 
     private static function crossingTable(string $table): string

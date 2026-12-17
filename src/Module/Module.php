@@ -17,6 +17,7 @@ enum Module: string
     case BiomesDisplay = 'biomes_display';
     case BiomesCrossing = 'biomes_crossing';
     case BiomesGrowth = 'biomes_growth';
+    case BiomesWeather = 'biomes_weather';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
 
@@ -28,6 +29,7 @@ enum Module: string
             self::BiomesDisplay => 'Biomes : affichage',
             self::BiomesCrossing => 'Biomes : entrée et sortie',
             self::BiomesGrowth => 'Biomes : pousse',
+            self::BiomesWeather => 'Biomes : météo',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -45,6 +47,8 @@ enum Module: string
                 . ' À la désactivation, le jeu retire les effets qui devaient durer jusqu\'à la sortie.',
             self::BiomesGrowth => 'Les plantes que le cron de la nuit fait pousser dans les biomes.'
                 . ' Désactivé : seuls les déclencheurs grow et les graines font pousser.',
+            self::BiomesWeather => 'La météo du biome à la place de celle du plan. Une marque meteo_ posée sur la case'
+                . ' reste prioritaire.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
@@ -56,7 +60,7 @@ enum Module: string
     public function parent(): ?self
     {
         return match ($this) {
-            self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth => self::Biomes,
+            self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather => self::Biomes,
             default => null,
         };
     }

@@ -72,15 +72,17 @@ handleAdminPost($redirect, static function (): string {
         case 'save_biome_crossing':
             $effect = (string) ($_POST['enter_effect'] ?? '');
             $turns = trim((string) ($_POST['enter_effect_turns'] ?? ''));
+            $weather = (string) ($_POST['weather'] ?? BiomeAdminService::NOT_SET);
             $service->saveCrossing($_POST['action'] === 'save_type_crossing' ? 'biome_types' : 'biomes', $id, [
+                'weather' => $weather === BiomeAdminService::NOT_SET ? null : $weather,
                 'enter_message' => (string) ($_POST['enter_message'] ?? ''),
                 'exit_message' => (string) ($_POST['exit_message'] ?? ''),
-                'enter_effect' => $effect === BiomeAdminService::EFFECT_NOT_SET ? null : $effect,
+                'enter_effect' => $effect === BiomeAdminService::NOT_SET ? null : $effect,
                 'enter_effect_turns' => $turns === '' ? null : (int) $turns,
                 'enter_effect_value' => (int) ($_POST['enter_effect_value'] ?? 1),
                 'enter_effect_ends_on_exit' => !empty($_POST['enter_effect_ends_on_exit']),
             ]);
-            return 'Entrée et sortie enregistrées.';
+            return 'Météo, entrée et sortie enregistrées.';
         case 'save_levels':
             $levels = [];
             foreach ((array) ($_POST['level_type'] ?? []) as $line => $typeId) {
