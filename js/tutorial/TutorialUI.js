@@ -1668,8 +1668,8 @@ class TutorialUI {
         $('#tutorial-skip-modal').remove();
 
         /* Get reward values and replay status from page constants (set by PHP) */
-        const skipXP = window.TUTORIAL_SKIP_REWARD_XP || 50;
-        const totalXP = window.TUTORIAL_TOTAL_XP || 240;
+        const skipXP = window.TUTORIAL_SKIP_REWARD_XP;
+        const totalXP = window.TUTORIAL_TOTAL_XP;
         const isReplay = window.TUTORIAL_IS_REPLAY || false;
 
         /* Show modal with different content for replay vs first time */

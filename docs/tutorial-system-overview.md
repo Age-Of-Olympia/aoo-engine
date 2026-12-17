@@ -159,7 +159,7 @@ POST /api/tutorial/advance.php     # Advance to next step
 GET  /api/tutorial/get-step.php    # Get step configuration
 POST /api/tutorial/validate.php    # Validate step completion
 POST /api/tutorial/cancel.php      # Cancel tutorial
-POST /api/tutorial/complete.php    # Complete tutorial
+POST /api/tutorial/complete.php    # Leave a finished tutorial
 
 GET  /api/races/get.php            # Get race data (public)
 ```

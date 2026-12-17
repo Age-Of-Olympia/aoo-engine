@@ -208,7 +208,6 @@ class TutorialManager
     private function completeTutorial(): array
     {
         $xpEarned = $this->context->getTutorialXP();
-        $piEarned = $xpEarned;
 
         $realPlayerId = $this->tutorialPlayer
             ? (int) $this->tutorialPlayer->getRealPlayerIdRef()
@@ -218,13 +217,11 @@ class TutorialManager
         // The same exit as skip and cancel: leave waiting_room, race actions,
         // and on a first run the XP plus the starter pack. Must run before
         // completeSession(), which makes this run count as "completed before".
-        $earned = TutorialHelper::finalizeExitToGame(
+        $xpAwarded = TutorialHelper::finalizeExitToGame(
             PlayerFactory::legacy($realPlayerId),
-            ['xp' => $xpEarned, 'pi' => $piEarned],
+            $xpEarned,
             $isReplay
         );
-        $actualXpAwarded = $earned['xp'];
-        $actualPiAwarded = $earned['pi'];
 
         // Completed as soon as the rewards are paid: a retry must find the
         // run "completed before" and pay nothing again.
@@ -245,15 +242,15 @@ class TutorialManager
         if ($isReplay) {
             $message = "Félicitations ! Vous avez terminé le tutoriel. Vous l'aviez déjà terminé une première fois : pas de nouvelle récompense.";
         } else {
-            $message = "Félicitations ! Vous avez terminé le tutoriel et gagné {$actualXpAwarded} XP et {$actualPiAwarded} PI !"
+            $message = "Félicitations ! Vous avez terminé le tutoriel et gagné {$xpAwarded} XP et {$xpAwarded} PI !"
                 . " Votre personnage a reçu le premier portrait de sa race : choisissez le vôtre dans Profil, « Changer de Portrait ».";
         }
 
         return [
             'success' => true,
             'completed' => true,
-            'xp_earned' => $actualXpAwarded,
-            'pi_earned' => $actualPiAwarded,
+            'xp_earned' => $xpAwarded,
+            'pi_earned' => $xpAwarded,
             'final_level' => $this->context->getTutorialLevel(),
             'is_replay' => $isReplay,
             'message' => $message

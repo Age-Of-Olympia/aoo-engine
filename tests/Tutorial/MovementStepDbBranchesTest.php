@@ -52,9 +52,6 @@ class MovementStepDbBranchesTest extends TutorialIntegrationTestCase
         // every Player read inside the same transaction we rollback.
         require_once __DIR__ . '/../../config/db_constants.php';
         require_once __DIR__ . '/../../config/functions.php';
-        // Point db() at the test harness connection BEFORE loading
-        // constants.php — its getTutorialRewards() fallback instantiates
-        // Classes\Db on first load, which exits if $link is unset.
         $this->previousLink = $GLOBALS['link'] ?? null;
         $GLOBALS['link'] = $this->conn;
         require_once __DIR__ . '/../../config/constants.php';

@@ -245,30 +245,29 @@ class TutorialHelper
      * the faction respawn plan, grant the race's starter actions, and — on
      * the first run only — award the reward XP/PI plus the starter pack.
      *
-     * The only thing that varies between callers is the reward table, so it
-     * is passed in. Each endpoint keeps its own unique concerns (auth gates,
-     * session/resource cleanup, output buffering) and delegates this tail.
+     * The only thing that varies between callers is the reward, so it is
+     * passed in: the points of the steps, or the one for skipping. Each
+     * endpoint keeps its own unique concerns (auth gates, session/resource
+     * cleanup, output buffering) and delegates this tail.
      *
-     * @param \Classes\Player      $player            The main (real) player.
-     * @param array{xp:int,pi:int} $reward            TUTORIAL_COMPLETION_REWARD or TUTORIAL_SKIP_REWARD.
-     * @param bool                 $hasCompletedBefore True on a replay — suppresses the reward + starter pack.
-     * @return array{xp:int,pi:int} XP/PI actually awarded (zeros on replay), for the caller's JSON response.
+     * @param \Classes\Player $player            The main (real) player.
+     * @param int             $rewardXp          XP to award, and as many PI.
+     * @param bool            $hasCompletedBefore True on a replay — suppresses the reward + starter pack.
+     * @return int XP awarded, 0 on a replay.
      */
     public static function finalizeExitToGame(
         \Classes\Player $player,
-        array $reward,
+        int $rewardXp,
         bool $hasCompletedBefore
-    ): array {
+    ): int {
         $player->get_data();
 
         self::removeInvisibleMode($player);
         self::teleportFromWaitingRoom($player);
         self::grantRaceActions($player);
 
-        $earned = ['xp' => 0, 'pi' => 0];
         if (!$hasCompletedBefore) {
-            $player->put_xp($reward['xp']); /* This adds both XP and PI */
-            $earned = ['xp' => $reward['xp'], 'pi' => $reward['pi']];
+            $player->put_xp($rewardXp); /* This adds both XP and PI */
             self::grantStarterPack($player);
         }
 
@@ -276,7 +275,7 @@ class TutorialHelper
         \App\Service\Map\BoardChanges::viewer((int) $player->id);
         $player->getCoords();
 
-        return $earned;
+        return $hasCompletedBefore ? 0 : $rewardXp;
     }
 
     /**

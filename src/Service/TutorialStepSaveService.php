@@ -222,10 +222,14 @@ class TutorialStepSaveService
     }
 
     /**
-     * Save additional highlights
+     * Save additional highlights. The form sends selectors only: a selector
+     * already there keeps its padding.
      */
     private function saveHighlights(int $stepId, array $data): void
     {
+        $saved = $this->db->exe("SELECT selector, padding FROM tutorial_step_highlights WHERE step_id = ?", [$stepId]);
+        $paddings = array_column($saved->fetch_all(MYSQLI_ASSOC), 'padding', 'selector');
+
         $this->db->exe("DELETE FROM tutorial_step_highlights WHERE step_id = ?", [$stepId]);
 
         if (!empty($data['highlights']) && is_array($data['highlights'])) {
@@ -233,8 +237,8 @@ class TutorialStepSaveService
                 $cleanSelector = $this->validator->validateCssSelector($selector);
                 if ($cleanSelector !== null) {
                     $this->db->exe(
-                        "INSERT INTO tutorial_step_highlights (step_id, selector) VALUES (?, ?)",
-                        [$stepId, $cleanSelector]
+                        "INSERT INTO tutorial_step_highlights (step_id, selector, padding) VALUES (?, ?, ?)",
+                        [$stepId, $cleanSelector, $paddings[$cleanSelector] ?? 0]
                     );
                 }
             }

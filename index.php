@@ -12,6 +12,7 @@ use Classes\Exchange;
 use App\Tutorial\TutorialHelper;
 use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialSessionManager;
+use App\Tutorial\TutorialStepRepository;
 use Classes\Db;
 
 if(isset($_GET['logout'])){
@@ -102,25 +103,15 @@ $isBrandNew = false;
 // No unfinished tutorial session: the page skips the tutorial resume check
 $noTutorialSession = false;
 
-// Calculate total tutorial XP/PI dynamically from database
-// Note: XP and PI are the same - when you earn XP, you also earn PI
-// XP is permanent total, PI can be spent on character improvements
 $totalTutorialXP = 0;
-$totalTutorialPI = 0;
 /* Only shown to a player who can see the tutorial: not finished yet, in
  * it, or starting it (a replay included). */
 $tutorialShown = !(new TutorialSessionManager(new Db()))->hasCompletedBefore($_SESSION['playerId'])
     || TutorialHelper::isInTutorial()
     || !empty($_SESSION['auto_start_tutorial']);
 if ($tutorialShown && TutorialFeatureFlag::isEnabledForPlayer($player->id)) {
-    $db = new Db();
-    /* Sum all XP rewards from active tutorial steps */
-    $sql = "SELECT SUM(xp_reward) as total_xp FROM tutorial_steps WHERE version = '1.0.0' AND is_active = 1 AND xp_reward IS NOT NULL";
-    $result = $db->exe($sql);
-    if ($result && $row = $result->fetch_assoc()) {
-        $totalTutorialXP = (int)$row['total_xp'];
-        $totalTutorialPI = $totalTutorialXP; /* PI = XP (but PI can be spent) */
-    }
+    $shownSession = (new TutorialSessionManager(new Db()))->getActiveSession((int) $_SESSION['playerId']);
+    $totalTutorialXP = (new TutorialStepRepository())->getTotalXp($shownSession['version'] ?? '1.0.0');
 }
 
 if (TutorialFeatureFlag::isEnabledForPlayer($player->id) && !TutorialHelper::isInTutorial()) {
@@ -184,10 +175,7 @@ $inTutorial = TutorialHelper::isInTutorial();
 $autoStarting = isset($_SESSION['auto_start_tutorial']) && $_SESSION['auto_start_tutorial'];
 
 /* Extract reward values for use in modals and JS */
-$skipRewardXP = TUTORIAL_SKIP_REWARD['xp'];
-$skipRewardPI = TUTORIAL_SKIP_REWARD['pi'];
-$completionRewardXP = TUTORIAL_COMPLETION_REWARD['xp'];
-$completionRewardPI = TUTORIAL_COMPLETION_REWARD['pi'];
+$skipRewardXP = TutorialFeatureFlag::skipRewardXp();
 
 /* Expose reward values and replay status to JavaScript for tutorial UI */
 /* IMPORTANT: Check main player (not tutorial player) to determine if this is a replay */
@@ -198,9 +186,7 @@ $hasCompletedTutorialBefore = $sessionManager->hasCompletedBefore($mainPlayerId)
 
 echo '<script>
     window.TUTORIAL_SKIP_REWARD_XP = ' . $skipRewardXP . ';
-    window.TUTORIAL_SKIP_REWARD_PI = ' . $skipRewardPI . ';
     window.TUTORIAL_TOTAL_XP = ' . $totalTutorialXP . ';
-    window.TUTORIAL_TOTAL_PI = ' . $totalTutorialPI . ';
     window.TUTORIAL_IS_REPLAY = ' . ($hasCompletedTutorialBefore ? 'true' : 'false') . ';
     window.TUTORIAL_NO_SESSION = ' . ($noTutorialSession ? 'true' : 'false') . ';
     window.TUTORIAL_IN_PROGRESS = ' . ($inTutorial ? 'true' : 'false') . ';

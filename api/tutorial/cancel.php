@@ -6,6 +6,7 @@
  * Cancels the current tutorial session
  */
 
+use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialHelper;
 use App\Tutorial\TutorialSessionManager;
 use App\Tutorial\TutorialMapInstance;
@@ -143,7 +144,7 @@ try {
     // and refresh the data/view caches. Shared with complete.php / skip.php
     // ($hasCompletedBefore was captured above, before the session was
     // marked completed).
-    TutorialHelper::finalizeExitToGame($mainPlayer, TUTORIAL_SKIP_REWARD, $hasCompletedBefore);
+    TutorialHelper::finalizeExitToGame($mainPlayer, TutorialFeatureFlag::skipRewardXp(), $hasCompletedBefore);
 
     // Clean output buffer (discard any PHP warnings/errors/output)
     if (ob_get_length()) {

@@ -125,7 +125,7 @@ if(!empty($_POST['race'])){
             $player->add_option('invisibleMode');
         } else {
             // No tutorial: the exit of a skipped one, right away (city, race actions, starter pack)
-            TutorialHelper::finalizeExitToGame($player, TUTORIAL_SKIP_REWARD, false);
+            TutorialHelper::finalizeExitToGame($player, TutorialFeatureFlag::skipRewardXp(), false);
         }
 
         $plainMail = strtolower($_POST['mail']);

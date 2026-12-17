@@ -102,6 +102,12 @@ class TutorialFeatureFlag
         }
     }
 
+    /** What a player gets for skipping the tutorial: as many PI as XP, see Player::put_xp. */
+    public static function skipRewardXp(): int
+    {
+        return (int) (self::getSettings()['skip_reward_xp'] ?? 50);
+    }
+
     /**
      * Update a setting in the database
      */

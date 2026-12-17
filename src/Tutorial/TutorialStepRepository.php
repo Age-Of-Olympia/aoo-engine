@@ -152,6 +152,17 @@ class TutorialStepRepository
         return null;
     }
 
+    /** The points of a tutorial: the sum of its active steps, paid as XP and as PI on the first completion. */
+    public function getTotalXp(string $version): int
+    {
+        $result = $this->db->exe(
+            'SELECT COALESCE(SUM(xp_reward), 0) AS total FROM tutorial_steps WHERE version = ? AND is_active = 1',
+            [$version]
+        );
+
+        return (int) $result->fetch_assoc()['total'];
+    }
+
     /**
      * Get total active steps count for a version
      *

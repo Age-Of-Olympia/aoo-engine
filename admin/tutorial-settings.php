@@ -10,7 +10,9 @@ require_once __DIR__ . '/helpers.php';
 use App\Service\CsrfProtectionService;
 use App\Module\Module;
 use App\Module\Modules;
+use App\Tutorial\TutorialCatalogService;
 use App\Tutorial\TutorialFeatureFlag;
+use App\Tutorial\TutorialStepRepository;
 
 $csrf = new CsrfProtectionService();
 
@@ -28,14 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Update reward settings
     if (isset($_POST['update_rewards'])) {
         $skipXP = max(0, (int)($_POST['skip_reward_xp'] ?? 50));
-        $skipPI = max(0, (int)($_POST['skip_reward_pi'] ?? 50));
-        $completionXP = max(0, (int)($_POST['completion_reward_xp'] ?? 390));
-        $completionPI = max(0, (int)($_POST['completion_reward_pi'] ?? 390));
 
         TutorialFeatureFlag::updateSetting('skip_reward_xp', (string)$skipXP);
-        TutorialFeatureFlag::updateSetting('skip_reward_pi', (string)$skipPI);
-        TutorialFeatureFlag::updateSetting('completion_reward_xp', (string)$completionXP);
-        TutorialFeatureFlag::updateSetting('completion_reward_pi', (string)$completionPI);
 
         setFlash('success', 'Récompenses enregistrées.');
     }
@@ -52,10 +48,8 @@ $autoShowNewPlayers = filter_var($settings['auto_show_new_players'] ?? '1', FILT
 $whitelistedPlayers = Modules::players(Module::Tutorial);
 
 // Load reward settings
-$skipRewardXP = (int)($settings['skip_reward_xp'] ?? 50);
-$skipRewardPI = (int)($settings['skip_reward_pi'] ?? 50);
-$completionRewardXP = (int)($settings['completion_reward_xp'] ?? 390);
-$completionRewardPI = (int)($settings['completion_reward_pi'] ?? 390);
+$skipRewardXP = TutorialFeatureFlag::skipRewardXp();
+$steps = new TutorialStepRepository();
 
 ob_start();
 ?>
@@ -83,7 +77,7 @@ ob_start();
 
                         <div class="form-group">
                             <label for="skip_reward_xp">
-                                <strong>XP</strong>
+                                <strong>XP et PI</strong>
                             </label>
                             <input
                                 type="number"
@@ -94,23 +88,7 @@ ob_start();
                                 min="0"
                                 required
                             >
-                            <small class="form-text">Points d'expérience pour un tutoriel passé</small>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="skip_reward_pi">
-                                <strong>PI</strong>
-                            </label>
-                            <input
-                                type="number"
-                                class="form-control"
-                                id="skip_reward_pi"
-                                name="skip_reward_pi"
-                                value="<?= $skipRewardPI ?>"
-                                min="0"
-                                required
-                            >
-                            <small class="form-text">Points d'investissement pour un tutoriel passé</small>
+                            <small class="form-text">Le joueur reçoit autant de PI que d'XP.</small>
                         </div>
                     </div>
 
@@ -123,37 +101,18 @@ ob_start();
                             Ce que reçoit un joueur qui termine toutes les étapes.
                         </p>
 
-                        <div class="form-group">
-                            <label for="completion_reward_xp">
-                                <strong>XP</strong>
-                            </label>
-                            <input
-                                type="number"
-                                class="form-control"
-                                id="completion_reward_xp"
-                                name="completion_reward_xp"
-                                value="<?= $completionRewardXP ?>"
-                                min="0"
-                                required
-                            >
-                            <small class="form-text">Points d'expérience pour un tutoriel terminé</small>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="completion_reward_pi">
-                                <strong>PI</strong>
-                            </label>
-                            <input
-                                type="number"
-                                class="form-control"
-                                id="completion_reward_pi"
-                                name="completion_reward_pi"
-                                value="<?= $completionRewardPI ?>"
-                                min="0"
-                                required
-                            >
-                            <small class="form-text">Points d'investissement pour un tutoriel terminé</small>
-                        </div>
+                        <ul>
+                            <?php foreach ((new TutorialCatalogService())->getActiveTutorials() as $tutorial): ?>
+                                <li>
+                                    <?= e($tutorial['name']) ?> :
+                                    <strong><?= $steps->getTotalXp($tutorial['version']) ?> XP et PI</strong>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <small class="form-text">
+                            Total des points des étapes actives. Pour le changer, modifiez les points dans les
+                            <a href="/admin/tutorial.php">étapes du tutoriel</a>.
+                        </small>
                     </div>
                 </div>
 
@@ -162,13 +121,6 @@ ob_start();
                     <button type="submit" name="update_rewards" class="btn btn-primary">
                         <i class="fas fa-save"></i> Enregistrer les récompenses
                     </button>
-
-                    <div class="alert alert-secondary mt-3 mb-0">
-                        <small>
-                            Terminer le tutoriel rapporte <strong><?= $completionRewardXP - $skipRewardXP ?> XP</strong>
-                            et <strong><?= $completionRewardPI - $skipRewardPI ?> PI</strong> de plus que le passer.
-                        </small>
-                    </div>
                 </div>
             </form>
         </div>

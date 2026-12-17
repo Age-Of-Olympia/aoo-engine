@@ -10,6 +10,7 @@
 use App\Factory\PlayerFactory;
 use Classes\Db;
 use App\Tutorial\TutorialSessionManager;
+use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialHelper;
 
 define('NO_LOGIN', true);
@@ -54,7 +55,7 @@ try {
     // Drop into the real game: invisibleMode off, teleport out of
     // waiting_room, grant race actions, and first-time reward + starter
     // pack. Shared with complete.php / cancel.php.
-    TutorialHelper::finalizeExitToGame($player, TUTORIAL_SKIP_REWARD, $hasCompletedBefore);
+    TutorialHelper::finalizeExitToGame($player, TutorialFeatureFlag::skipRewardXp(), $hasCompletedBefore);
 
     // If redirect parameter is set, redirect to index instead of returning JSON
     if (isset($_GET['redirect']) || isset($_POST['redirect'])) {

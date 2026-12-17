@@ -1,13 +1,12 @@
 <?php
 /**
- * API Endpoint: Complete Tutorial (Manual Skip with Completion Credit)
+ * API Endpoint: leave a finished tutorial
  * POST /api/tutorial/complete.php
  *
- * Marks tutorial as completed even if not all steps finished
- * Used when player clicks "Compléter et jouer" button
+ * advance.php completes the session and pays the reward on the last step;
+ * this call takes the player out of tutorial mode and cleans up.
  */
 
-use App\Factory\PlayerFactory;
 use Classes\Db;
 use App\Tutorial\TutorialSessionManager;
 use App\Tutorial\TutorialHelper;
@@ -47,32 +46,14 @@ try {
         echo json_encode(['success' => false, 'error' => 'Tutorial session not found']);
         exit;
     }
-
-    // Capture first-time status BEFORE marking the session completed —
-    // otherwise the current session would itself count as "completed before"
-    // and the guard would always skip the reward.
-    $hasCompletedBefore = $sessionManager->hasCompletedBefore($playerId);
+    if (!$session['completed']) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'error' => 'Tutorial not finished']);
+        exit;
+    }
 
     // Exit tutorial mode (switch back to main player)
     TutorialHelper::exitTutorialMode();
-
-    // Get main player
-    $mainPlayer = PlayerFactory::legacy($playerId);
-
-    // Mark tutorial as completed (idempotent; advance.php already did this when the
-    // final step advanced, but we re-assert to keep this endpoint self-contained).
-    $finalXp = (int) ($session['xp_earned'] ?? 0);
-    $sessionManager->completeSession($sessionId, $finalXp);
-
-    // Drop into the real game: invisibleMode off, teleport out of
-    // waiting_room, grant race actions, and — first time only — award the
-    // completion reward + starter pack. Shared with skip.php / cancel.php.
-    // The first-time guard also makes this endpoint idempotent: a second
-    // POST with the same session_id finds hasCompletedBefore=true and
-    // grants nothing.
-    $earned = TutorialHelper::finalizeExitToGame($mainPlayer, TUTORIAL_COMPLETION_REWARD, $hasCompletedBefore);
-    $xpEarned = $earned['xp'];
-    $piEarned = $earned['pi'];
 
     // Full resource cleanup — parity with cancel.php. The bare
     // UPDATE tutorial_players SET is_active=0 that used to live here
@@ -96,9 +77,7 @@ try {
 
     echo json_encode([
         'success' => true,
-        'message' => 'Tutorial marked as completed, you can now play!',
-        'xp_earned' => $xpEarned,
-        'pi_earned' => $piEarned
+        'message' => 'Tutorial left, you can now play!'
     ]);
 
 } catch (Exception $e) {
