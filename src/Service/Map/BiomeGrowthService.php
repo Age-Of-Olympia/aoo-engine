@@ -19,10 +19,16 @@ use Doctrine\DBAL\Connection;
  * a ground tile, no plant, element, road or other entity on it.
  *
  * Where biomes overlap, only the topmost one that sets the growth of that
- * level (populations there, or "nothing grows") grows and counts.
+ * level (populations there, or "nothing grows") grows and counts. On a
+ * level where a biome's type names another one (a cavern under a forest),
+ * what is set on that type (biome_type_populations) comes first.
  */
 final class BiomeGrowthService
 {
+    /** Any level, where a level range has no limit */
+    private const LOWEST_LEVEL = -2147483648;
+    private const HIGHEST_LEVEL = 2147483647;
+
     /** A density counts plants per this many cells with ground */
     private const DENSITY_CELLS = 100;
 
@@ -49,8 +55,15 @@ final class BiomeGrowthService
 
         $grown = [];
         $populations = $this->db->fetchAllAssociative(
-            'SELECT bp.biome_id, bp.chance, bp.density, bp.z_min, bp.z_max, r.name AS race
-             FROM biome_populations bp JOIN races r ON r.id = bp.race_id'
+            'SELECT bp.biome_id, NULL AS level_type_id, bp.chance, bp.density, bp.z_min, bp.z_max, r.name AS race
+             FROM biome_populations bp JOIN races r ON r.id = bp.race_id
+             UNION ALL
+             SELECT b.id, l.level_type_id, tp.chance, tp.density, COALESCE(l.z_min, ?), COALESCE(l.z_max, ?), r.name
+             FROM biome_levels l
+             JOIN biomes b ON b.biome_type_id = l.biome_type_id
+             JOIN biome_type_populations tp ON tp.biome_type_id = l.level_type_id
+             JOIN races r ON r.id = tp.race_id',
+            [self::LOWEST_LEVEL, self::HIGHEST_LEVEL]
         );
         foreach ($populations as $population) {
             $ground = $this->groundCells($population);
@@ -79,7 +92,7 @@ final class BiomeGrowthService
     /**
      * How many of that type the biome holds at most, with today's ground.
      *
-     * @param array<string, mixed> $population biome_id, density, z_min, z_max
+     * @param array<string, mixed> $population biome_id, density, z_min, z_max, level_type_id when set on the type of a level
      */
     public function cap(array $population): int
     {
@@ -95,15 +108,22 @@ final class BiomeGrowthService
     /**
      * SQL condition: the biome b decides what grows on its cell bc at level
      * c.z — it holds there, lets things grow, and no biome above it sets
-     * that level.
+     * that level. What its own level type sets comes before what it sets.
      */
-    private static function decidesGrowthSql(): string
+    private static function decidesGrowthSql(bool $onLevelType): string
     {
-        return 'b.nothing_grows = 0 AND ' . BiomeCellService::onLevelSql('b', 'c.z') . ' AND NOT EXISTS (
+        return ($onLevelType ? '' : 'b.nothing_grows = 0 AND NOT ' . self::levelTypeGrowsSql('b') . ' AND ') . BiomeCellService::onLevelSql('b', 'c.z') . ' AND NOT EXISTS (
             SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
             WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y AND ' . BiomeCellService::aboveSql('ob', 'b') . ' AND ' . BiomeCellService::onLevelSql('ob', 'c.z') . '
-              AND (ob.nothing_grows = 1 OR EXISTS (
+              AND (ob.nothing_grows = 1 OR ' . self::levelTypeGrowsSql('ob') . ' OR EXISTS (
                   SELECT 1 FROM biome_populations op WHERE op.biome_id = ob.id AND c.z BETWEEN op.z_min AND op.z_max)))';
+    }
+
+    /** SQL condition: something is set to grow on the type found at level c.z under that biome. */
+    private static function levelTypeGrowsSql(string $biome): string
+    {
+        return "EXISTS (SELECT 1 FROM biome_levels gl JOIN biome_type_populations tp ON tp.biome_type_id = gl.level_type_id
+                 WHERE gl.biome_type_id = {$biome}.biome_type_id AND " . BiomeCellService::onLevelSql('gl', 'c.z') . ')';
     }
 
     /** @param array<string, mixed> $population */
@@ -115,7 +135,7 @@ final class BiomeGrowthService
              JOIN plans pl ON pl.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = pl.id AND bc.x = c.x AND bc.y = c.y
              JOIN biomes b ON b.id = bc.biome_id
-             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(),
+             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id'])),
             [$population['biome_id'], $population['race'], $population['z_min'], $population['z_max']]
         );
     }
@@ -131,7 +151,7 @@ final class BiomeGrowthService
      */
     private function groundCells(array $population): array
     {
-        $typeIds = $this->db->fetchFirstColumn(
+        $typeIds = isset($population['level_type_id']) ? [$population['level_type_id']] : $this->db->fetchFirstColumn(
             'SELECT biome_type_id FROM biomes WHERE id = ?
              UNION SELECT l.level_type_id FROM biome_levels l JOIN biomes b ON b.biome_type_id = l.biome_type_id WHERE b.id = ?',
             [$population['biome_id'], $population['biome_id']]
@@ -166,7 +186,7 @@ final class BiomeGrowthService
              JOIN plans pl ON pl.id = bc.plan_id
              JOIN coords c ON c.plan = pl.slug AND c.x = bc.x AND c.y = bc.y
              JOIN biomes b ON b.id = bc.biome_id
-             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql() . '
+             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id'])) . '
                AND COALESCE((SELECT l.level_type_id FROM biome_levels l WHERE l.biome_type_id = b.biome_type_id
                               AND ' . BiomeCellService::onLevelSql('l', 'c.z') . ' LIMIT 1), b.biome_type_id) = ?
                AND NOT EXISTS (SELECT 1 FROM entity_cells cov JOIN players cp ON cp.id = cov.player_id

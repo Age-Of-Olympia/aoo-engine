@@ -67,7 +67,7 @@ final class BiomeBundleService
     }
 
     /**
-     * The types with their grounds and the types of their levels. Those come
+     * The types with their grounds, what grows in them and the types of their levels. Those come
      * without levels of their own: only the levels of a drawn biome's type count.
      *
      * @param array<int> $typeIds
@@ -82,6 +82,20 @@ final class BiomeBundleService
             [ArrayParameterType::INTEGER]
         ) as $row) {
             $grounds[(int) $row['biome_type_id']][(string) $row['terrain']] = (int) $row['weight'];
+        }
+
+        $populations = [];
+        foreach ($this->db->fetchAllAssociative(
+            'SELECT tp.biome_type_id, r.name AS race, tp.chance, tp.density FROM biome_type_populations tp
+             JOIN races r ON r.id = tp.race_id WHERE tp.biome_type_id IN (?) ORDER BY r.name',
+            [$typeIds],
+            [ArrayParameterType::INTEGER]
+        ) as $row) {
+            $populations[(int) $row['biome_type_id']][] = [
+                'race' => (string) $row['race'],
+                'chance' => (int) $row['chance'],
+                'density' => (float) $row['density'],
+            ];
         }
 
         $levels = [];
@@ -111,6 +125,7 @@ final class BiomeBundleService
                 'patch_scale' => (int) $type['patch_scale'],
                 'edge_width' => (int) $type['edge_width'],
                 'grounds' => $grounds[$id] ?? [],
+                'populations' => $populations[$id] ?? [],
                 'levels' => $levels[$id] ?? [],
                 'crossing' => self::crossingOf($type),
             ];
@@ -261,6 +276,13 @@ final class BiomeBundleService
         $known = $db->fetchFirstColumn('SELECT name FROM terrain_colors WHERE layer = ?', [TerrainTransitionService::GROUND_LAYER]);
         foreach (array_intersect_key((array) ($type['grounds'] ?? []), array_flip($known)) as $terrain => $weight) {
             $db->insert('biome_type_grounds', ['biome_type_id' => $id, 'terrain' => (string) $terrain, 'weight' => max(1, (int) $weight)]);
+        }
+        foreach ((array) ($type['populations'] ?? []) as $population) {
+            // A plant this server does not know is left out
+            $db->executeStatement(
+                'INSERT INTO biome_type_populations (biome_type_id, race_id, chance, density) SELECT ?, id, ?, ? FROM races WHERE name = ?',
+                [$id, max(1, (int) ($population['chance'] ?? 1)), (float) ($population['density'] ?? 0), (string) ($population['race'] ?? '')]
+            );
         }
         foreach ((array) ($type['levels'] ?? []) as $level) {
             $db->insert('biome_levels', [

@@ -151,6 +151,32 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertCount(4, $grown, 'and the three free cells of the meadow, on any ground');
     }
 
+    public function testWhatGrowsInACavernIsSetOnceOnItsType(): void
+    {
+        $admin = new BiomeAdminService($this->link);
+        $cavern = $admin->saveType(0, 'test_growth_caverne', 'Caverne', '#555555');
+        $admin->saveLevels($this->typeId, [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern]]);
+        $admin->saveTypePopulations($cavern, [$this->plantId => ['chance' => 3, 'density' => 100]]);
+        // Two meadows of two cells underground; a plant of the first one's own at every level
+        $admin->saveBiome($this->biomeId, self::PLAN, $this->typeId, 'Prairie', '0,0 2,0 2,1 0,1', 0);
+        $admin->saveBiome(0, self::PLAN, $this->typeId, 'Autre prairie', '2,0 4,0 4,1 2,1', 0);
+        $other = (int) $this->link->fetchOne("SELECT id FROM races WHERE type_kind = 'plant' AND id <> ? ORDER BY name LIMIT 1", [$this->plantId]);
+        $admin->savePopulation($this->biomeId, $other, 3, 100, -1, 0);
+        $under = array_map(fn (int $x): int => $this->coordsIdOn(self::PLAN, $x, 0, -1), [0, 1, 2, 3]);
+        foreach ($under as $coordsId) {
+            $this->link->insert('map_tiles', ['name' => 'herbe', 'coords_id' => $coordsId]);
+        }
+
+        $grown = $this->grow();
+
+        $this->assertEqualsCanonicalizing($under, array_values(array_intersect($grown, $under)), 'under both meadows');
+        $this->assertSame([$this->plant], $this->link->fetchFirstColumn(
+            "SELECT DISTINCT p.race FROM players p WHERE p.coords_id IN (" . implode(',', $under) . ") AND p.player_type = 'plant'"
+        ), 'the cavern comes before the meadow\'s own plant');
+        $this->assertCount(6, $grown, 'the meadow\'s plant on its two surface cells');
+        $this->assertSame([], $this->grow(), 'the density is reached');
+    }
+
     public function testNothingGrowsWhileTheModuleIsOff(): void
     {
         $this->population(100);

@@ -88,7 +88,7 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
         : e(implode(' · ', array_map(static fn (string $terrain, int $share): string => $terrain . ' ' . $share . ' %', array_keys($type['grounds']), $type['grounds']))))
     . ' — <a href="' . $paletteLink($type['id']) . '">Palette</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Météo, entrée et sortie</a>'
-    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux</a></div>';
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a></div>';
 $rows = [];
 foreach ($types as $type) {
     $rows[] = '<tr><td>'
@@ -198,14 +198,14 @@ foreach ($types as $type) {
 }
 
 // The types found on the levels of one type
-const EMPTY_LEVEL_LINES = 2;
+const EMPTY_LINES = 2;
 foreach ($types as $type) {
     if ($type['id'] !== (int) ($_GET['levels'] ?? 0)) {
         continue;
     }
     $levelTypes = array_column(array_filter($types, static fn (array $other): bool => $other['id'] !== $type['id']), 'label', 'id');
     $levelRows = '';
-    foreach ([...$service->levels($type['id']), ...array_fill(0, EMPTY_LEVEL_LINES, ['z_min' => null, 'z_max' => null, 'type_id' => null])] as $level) {
+    foreach ([...$service->levels($type['id']), ...array_fill(0, EMPTY_LINES, ['z_min' => null, 'z_max' => null, 'type_id' => null])] as $level) {
         $levelRows .= '<div class="form-row align-items-end mb-2">'
             . formField('Du niveau z', formInput('level_min[]', (string) $level['z_min'], 'type="number" placeholder="sans limite"'), 'form-group col-md-2 mb-0')
             . formField('au niveau z', formInput('level_max[]', (string) $level['z_max'], 'type="number" placeholder="sans limite"'), 'form-group col-md-2 mb-0')
@@ -219,6 +219,25 @@ foreach ($types as $type) {
         . biome_form($token, 'save_levels', $levelRows
             . '<button class="btn btn-primary" type="submit">Enregistrer</button>'
             . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
+            ['id' => $type['id'], 'plan_filter' => $plan, 'levels' => $type['id']])
+    );
+
+    $growable = $service->growableTypes();
+    $growthRows = '';
+    $growthLine = static fn (?int $raceId, ?int $chance, ?float $density): string => '<div class="form-row align-items-end mb-2">'
+        . formField('Type', formSelect('race_id[]', $growable, $raceId === null ? null : (string) $raceId, '— aucun —'), 'form-group col-md-5 mb-0')
+        . formField('Chance : 1 sur', formInput('chance[]', (string) ($chance ?? 20), 'type="number" min="1"'), 'form-group col-md-2 mb-0')
+        . formField('Pour 100 cases', formInput('density[]', (string) ($density ?? 5), 'type="number" min="0.01" max="100" step="0.01"'), 'form-group col-md-2 mb-0')
+        . '</div>';
+    foreach ($service->typePopulations($type['id']) as $raceId => $population) {
+        $growthRows .= $growthLine($raceId, $population['chance'], $population['density']);
+    }
+    $content .= formCard('Pousse par défaut : ' . $type['label'],
+        '<p class="text-muted small">Ce qui pousse là où ce type est présent par défaut sous un autre : des champignons réglés une fois'
+        . ' sur la caverne poussent sous toutes les forêts. La densité se calcule sous chaque forêt.'
+        . ' Un biome dessiné de ce type garde ses propres réglages.</p>'
+        . biome_form($token, 'save_type_populations', $growthRows . str_repeat($growthLine(null, null, null), EMPTY_LINES)
+            . '<button class="btn btn-primary" type="submit">Enregistrer</button>',
             ['id' => $type['id'], 'plan_filter' => $plan, 'levels' => $type['id']])
     ) . '</div>';
 }

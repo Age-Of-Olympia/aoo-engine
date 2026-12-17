@@ -586,8 +586,39 @@ final class BiomeAdminService
         return strcasecmp($label, (string) $row['name']) === 0 ? $label : $label . ' · ' . $row['name'];
     }
 
-    /** One type in one biome: added, or its numbers replaced. */
-    public function savePopulation(int $biomeId, int $raceId, int $chance, float $density, int $zMin, int $zMax): void
+    /** @return array<int, array{chance: int, density: float}> race id => what grows where the type is the default one of a level */
+    public function typePopulations(int $typeId): array
+    {
+        return array_map(static fn (array $row): array => [
+            'chance' => (int) $row['chance'],
+            'density' => (float) $row['density'],
+        ], $this->db->fetchAllAssociativeIndexed(
+            'SELECT tp.race_id, tp.chance, tp.density FROM biome_type_populations tp JOIN races r ON r.id = tp.race_id
+             WHERE tp.biome_type_id = ? ORDER BY r.label, r.name',
+            [$typeId]
+        ));
+    }
+
+    /**
+     * Replace what grows where the type is the default one of a level.
+     *
+     * @param array<int, array{chance: int, density: float}> $populations by race id
+     */
+    public function saveTypePopulations(int $typeId, array $populations): void
+    {
+        foreach ($populations as $raceId => $population) {
+            $this->checkPopulation($raceId, $population['chance'], $population['density']);
+        }
+
+        $this->db->transactional(static function (Connection $db) use ($typeId, $populations): void {
+            $db->delete('biome_type_populations', ['biome_type_id' => $typeId]);
+            foreach ($populations as $raceId => $population) {
+                $db->insert('biome_type_populations', ['biome_type_id' => $typeId, 'race_id' => $raceId] + $population);
+            }
+        });
+    }
+
+    private function checkPopulation(int $raceId, int $chance, float $density): void
     {
         if (!array_key_exists($raceId, $this->growableTypes())) {
             throw new InvalidArgumentException('Choisissez une plante ou une ressource.');
@@ -598,6 +629,12 @@ final class BiomeAdminService
         if ($density <= 0 || $density > 100) {
             throw new InvalidArgumentException('La densité va de 0,01 à 100 pour 100 cases.');
         }
+    }
+
+    /** One type in one biome: added, or its numbers replaced. */
+    public function savePopulation(int $biomeId, int $raceId, int $chance, float $density, int $zMin, int $zMax): void
+    {
+        $this->checkPopulation($raceId, $chance, $density);
         self::checkLevels($zMin, $zMax);
 
         $this->db->executeStatement(

@@ -122,6 +122,22 @@ handleAdminPost($redirect, static function (): string {
                 (int) ($_POST['z_max'] ?? 0)
             );
             return 'Pousse enregistrée.';
+        case 'save_type_populations':
+            $populations = [];
+            foreach ((array) ($_POST['race_id'] ?? []) as $line => $raceId) {
+                if ((string) $raceId === '') {
+                    continue;
+                }
+                if (isset($populations[(int) $raceId])) {
+                    throw new InvalidArgumentException('La même plante figure deux fois dans la liste.');
+                }
+                $populations[(int) $raceId] = [
+                    'chance' => (int) ($_POST['chance'][$line] ?? 0),
+                    'density' => (float) str_replace(',', '.', (string) ($_POST['density'][$line] ?? 0)),
+                ];
+            }
+            $service->saveTypePopulations($id, $populations);
+            return 'Pousse du type enregistrée.';
         case 'save_nothing_grows':
             $service->saveNothingGrows($id, !empty($_POST['nothing_grows']));
             return 'Réglage enregistré.';
