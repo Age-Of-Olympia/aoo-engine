@@ -15,7 +15,6 @@ use App\Action\Schema\ParameterSchema;
 use App\Entity\OutcomeInstruction;
 use App\Interface\ActorInterface;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 use Classes\View;
 
 #[ORM\Entity]
@@ -41,7 +40,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
 
         // e.g. { "actorDamagesTrait": "f", "targetDamagesTrait": "e", "bonusDamagesTrait" : "pui", "distance" : true, "autoCrit": true, "targetIgnore": ["tronc"], "actorIgnore": false }
         
@@ -289,7 +288,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
      * target is missing on $trait ('malus' reads the malus counter); a bare
      * number is a flat bonus.
      */
-    private function targetStateBonus(Player $target, mixed $param): int
+    private function targetStateBonus(ActorInterface $target, mixed $param): int
     {
         if (!is_array($param)) {
             return (int) $param;
@@ -306,7 +305,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
      *
      * @return array{0: int, 1: int} [othersDamages, malusBonus]
      */
-    private function collectActorDamageBonuses(Player $actor, ConditionObject $conditionObject, mixed $actorTraitDamages): array
+    private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, mixed $actorTraitDamages): array
     {
         $othersDamages = 0;
         $malusBonus = 0;
@@ -330,7 +329,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
      *
      * @return array{0: int, 1: bool} [othersDefense, encaisse]
      */
-    private function collectTargetDefenseBonuses(Player $target, ConditionObject $conditionObject, mixed $targetTraitDamagesTaken): array
+    private function collectTargetDefenseBonuses(ActorInterface $target, ConditionObject $conditionObject, mixed $targetTraitDamagesTaken): array
     {
         $othersDefense = 0;
         $encaisse = false;

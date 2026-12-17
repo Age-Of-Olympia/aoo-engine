@@ -5,11 +5,11 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 
 #[ORM\Entity]
 class RemoveMalusOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface
@@ -27,7 +27,7 @@ class RemoveMalusOutcomeInstruction extends OutcomeInstruction implements HasPar
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
 
         $params = $this->getParameters();
         $actorCarac = $params['actorCarac'] ?? 0;

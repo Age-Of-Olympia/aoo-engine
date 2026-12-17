@@ -4,10 +4,10 @@ namespace App\Action\OutcomeInstruction;
 
 use App\Action\Condition\ConditionObject;
 use App\Entity\OutcomeInstruction;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Enum\EquipResult;
-use Classes\Player;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -29,7 +29,7 @@ class EquipItemOutcomeInstruction extends OutcomeInstruction implements HasParam
         return new ParameterSchema();
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $item = $conditionObject->getPickedItem();
         if ($item === null) {

@@ -2,10 +2,10 @@
 
 namespace App\Service;
 
+use App\Interface\ActorInterface;
 use App\Factory\EntityManagerFactory;
 use Classes\Db;
 use Classes\Dice;
-use Classes\Player;
 use Classes\View;
 
 class ResourceService
@@ -32,7 +32,7 @@ class ResourceService
         return (int) $dice->roll(1)[0];
     }
 
-    public static function findResourcesAround(Player $player): mixed
+    public static function findResourcesAround(ActorInterface $player): mixed
     {
         $coords = $player->getCoords();
         /* `race_harvest` first, the plan JSON as a fallback — one source, so
@@ -92,7 +92,7 @@ class ResourceService
         ';
     }
 
-    public static function getResourcesAround(Player $player): mixed
+    public static function getResourcesAround(ActorInterface $player): mixed
     {
         $coords = $player->getCoords();
         /* `race_harvest` first, the plan JSON as a fallback — one source, so

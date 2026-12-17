@@ -331,18 +331,6 @@ parameters:
 			path: src/Action/ActionResults.php
 
 		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Action/Condition/AbstractComputeCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$playerPassiveService\.$#'
-			identifier: property.notFound
-			count: 9
-			path: src/Action/Condition/AbstractComputeCondition.php
-
-		-
 			message: '#^Method App\\Action\\Condition\\AbstractComputeCondition\:\:computeActor\(\) has parameter \$actor with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -401,18 +389,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Action/Condition/BaseCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Action/Condition/BuffComputeCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$playerPassiveService\.$#'
-			identifier: property.notFound
-			count: 3
-			path: src/Action/Condition/BuffComputeCondition.php
 
 		-
 			message: '#^Method App\\Action\\Condition\\BuffComputeCondition\:\:computeTarget\(\) has parameter \$dice with no type specified\.$#'
@@ -643,18 +619,6 @@ parameters:
 			path: src/Action/Condition/DistancePureComputeCondition.php
 
 		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$coords\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Action/Condition/DodgeCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$data\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Action/Condition/DodgeCondition.php
-
-		-
 			message: '#^Method App\\Action\\Condition\\MeleeComputeCondition\:\:computeTarget\(\) has parameter \$conditionObject with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -679,12 +643,6 @@ parameters:
 			path: src/Action/Condition/MeleeComputeCondition.php
 
 		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$data\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Action/Condition/NoBerserkCondition.php
-
-		-
 			message: '#^Method App\\Action\\Condition\\NoBerserkCondition\:\:convertToHoursMins\(\) has parameter \$format with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -695,24 +653,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: src/Action/Condition/NoBerserkCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$coords\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Action/Condition/PlanCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$coords\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Action/Condition/RequiresAmmoCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$emplacements\.$#'
-			identifier: property.notFound
-			count: 9
-			path: src/Action/Condition/RequiresAmmoCondition.php
 
 		-
 			message: '#^Method App\\Action\\Condition\\RequiresAmmoCondition\:\:applyCosts\(\) return type has no value type specified in iterable type array\.$#'
@@ -739,22 +679,10 @@ parameters:
 			path: src/Action/Condition/RequiresItemCondition.php
 
 		-
-			message: '#^Parameter \#1 \$player of static method App\\Service\\ResourceService\:\:findResourcesAround\(\) expects Classes\\Player, App\\Interface\\ActorInterface given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Action/Condition/RequiresResourceCondition.php
-
-		-
 			message: '#^Method App\\Action\\Condition\\RequiresTraitValueCondition\:\:applyCosts\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Action/Condition/RequiresTraitValueCondition.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$emplacements\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Action/Condition/RequiresWeaponCraftedWithCondition.php
 
 		-
 			message: '#^Property App\\Action\\Condition\\RequiresWeaponCraftedWithCondition\:\:\$errorMessage \(string\|null\) is never assigned string so it can be removed from the property type\.$#'
@@ -767,12 +695,6 @@ parameters:
 			identifier: missingType.return
 			count: 1
 			path: src/Action/OutcomeInstruction/ApplyStatusOutcomeInstruction.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$caracs\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Action/OutcomeInstruction/LifeLossOutcomeInstruction.php
 
 		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
@@ -1333,18 +1255,6 @@ parameters:
 			path: src/Service/Action/SimulationInput.php
 
 		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$data\.$#'
-			identifier: property.notFound
-			count: 9
-			path: src/Service/Action/Xp/AttackXpCalculator.php
-
-		-
-			message: '#^Access to an undefined property App\\Interface\\ActorInterface\:\:\$data\.$#'
-			identifier: property.notFound
-			count: 3
-			path: src/Service/Action/Xp/TrainXpCalculator.php
-
-		-
 			message: '#^Method App\\Service\\ActionExecutorService\:\:applyCosts\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1587,12 +1497,6 @@ parameters:
 		-
 			message: '#^Method App\\Service\\ForumService\:\:GetAllUnreadTopics\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/Service/ForumService.php
-
-		-
-			message: '#^Property App\\Service\\ForumService\:\:\$entityManager has no type specified\.$#'
-			identifier: missingType.property
 			count: 1
 			path: src/Service/ForumService.php
 
@@ -2899,12 +2803,6 @@ parameters:
 			path: src/Simulation/SimulatedPlayer.php
 
 		-
-			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:drop\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Simulation/SimulatedPlayer.php
-
-		-
 			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:drop\(\) has parameter \$item with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -2913,12 +2811,6 @@ parameters:
 		-
 			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:drop\(\) has parameter \$n with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: src/Simulation/SimulatedPlayer.php
-
-		-
-			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:end_action\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: src/Simulation/SimulatedPlayer.php
 
@@ -2989,12 +2881,6 @@ parameters:
 			path: src/Simulation/SimulatedPlayer.php
 
 		-
-			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:put_assist\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Simulation/SimulatedPlayer.php
-
-		-
 			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:put_assist\(\) has parameter \$damages with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -3013,20 +2899,8 @@ parameters:
 			path: src/Simulation/SimulatedPlayer.php
 
 		-
-			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:put_pf\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Simulation/SimulatedPlayer.php
-
-		-
 			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:put_pf\(\) has parameter \$pf with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: src/Simulation/SimulatedPlayer.php
-
-		-
-			message: '#^Method App\\Simulation\\SimulatedPlayer\:\:put_xp\(\) has no return type specified\.$#'
-			identifier: missingType.return
 			count: 1
 			path: src/Simulation/SimulatedPlayer.php
 
@@ -3775,38 +3649,8 @@ parameters:
 			path: tests/Action/Mock/PlayerMock.php
 
 		-
-			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$caracs has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: tests/Action/Mock/PlayerMock.php
-
-		-
-			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$coords has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: tests/Action/Mock/PlayerMock.php
-
-		-
-			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$data has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: tests/Action/Mock/PlayerMock.php
-
-		-
-			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$id has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: tests/Action/Mock/PlayerMock.php
-
-		-
 			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$mockedEffects type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: tests/Action/Mock/PlayerMock.php
-
-		-
-			message: '#^Property Tests\\Action\\Mock\\PlayerMock\:\:\$playerPassiveService has no type specified\.$#'
-			identifier: missingType.property
 			count: 1
 			path: tests/Action/Mock/PlayerMock.php
 

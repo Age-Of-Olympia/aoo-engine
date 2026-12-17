@@ -5,6 +5,7 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
@@ -23,7 +24,7 @@ class PlayerOutcomeInstruction extends OutcomeInstruction implements HasParamete
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
         $params =$this->getParameters();
         // e.g. {"carac": "energie", "value": 4}; the outcome's toggle says who.
         $onActor = $this->receiver($actor, $target) === $actor;
@@ -65,7 +66,7 @@ class PlayerOutcomeInstruction extends OutcomeInstruction implements HasParamete
      * movement gain, otherwise names the carac (and the subject when it's the
      * target rather than the acting player).
      */
-    private function bonusMessage(bool $isActor, Player $subject, string $carac, int $value): string
+    private function bonusMessage(bool $isActor, ActorInterface $subject, string $carac, int $value): string
     {
         $signed = ($value >= 0 ? '+' : '') . $value;
 

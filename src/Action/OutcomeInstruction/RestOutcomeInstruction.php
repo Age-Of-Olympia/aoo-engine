@@ -5,11 +5,11 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Interface\DeclaresSimulationInputsInterface;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Action\Schema\SimulationField;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 
 #[ORM\Entity]
 class RestOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface, DeclaresSimulationInputsInterface
@@ -34,7 +34,7 @@ class RestOutcomeInstruction extends OutcomeInstruction implements HasParameterS
         return new ParameterSchema();
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
         
         // Rest passives (meditation, recuperation, retablissement) add their
         // computed value per action spent, on the trait they restore.

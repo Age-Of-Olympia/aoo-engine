@@ -571,7 +571,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         return (new PlayerActionsService())->hasAction($this->id, $name)
             ?: (int) in_array($name, (new \App\Service\ActionService())->innateNames(), true);
     }
-    public function end_action($name){ (new PlayerActionsService())->endAction($this->id, $name); }
+    public function end_action($name): void { (new PlayerActionsService())->endAction($this->id, $name); }
     /**
      * Usable actions: the learned ones, the ones every character knows
      * (actions.innate) and the spells an equipped item lends (items.spell).
@@ -951,7 +951,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
     }
 
-    public function put_xp($xp){
+    public function put_xp($xp): void{
 
 
         if(!isset($this->data)){
@@ -1000,7 +1000,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
 
-    public function put_assist($target, $damages){
+    public function put_assist($target, $damages): void{
 
 
         self::clean_players_assists();
@@ -1052,7 +1052,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         return $dir . '/' . $playerId . $suffix;
     }
 
-    public function refresh_data(){
+    public function refresh_data(): void{
         // No more file cache: reload from the database right away —
         // historic callers read ->data directly, without going through
         // get_data().
@@ -1067,13 +1067,13 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
     }
 
-    public function refresh_caracs(){
+    public function refresh_caracs(): void{
 
         $this->get_caracs();
     }
 
 
-    public function put_pf($pf){
+    public function put_pf($pf): void{
 
 
         $this->data->pf = max(0, $this->data->pf + $pf);
@@ -1357,7 +1357,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
 
-    public function change_god($god){
+    public function change_god($god): void{
 
 
         $sql = 'UPDATE players SET godId = ?, pf = 0 WHERE id = ?';
@@ -1390,7 +1390,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
 
-    public function drop($item, $n){
+    public function drop($item, $n): void{
 
 
         if(!isset($this->data)){
@@ -2621,7 +2621,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         return $total;
     }
 
-    public function getPush(Player $target, ?ConditionObject $conditionObject = null): bool {
+    public function getPush(ActorInterface $target, ?ConditionObject $conditionObject = null): bool {
         $att = $this->caracs->f + $this->traitBonus('poussee', ['att', 'mixte'], $conditionObject);
         $def = max($target->caracs->e + 4,$target->caracs->agi) + $target->traitBonus('poussee', ['def', 'mixte'], $conditionObject);
         $pv = floor($target->getRemaining('pv')/10);

@@ -5,12 +5,12 @@ namespace App\Action\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Entity\OutcomeInstruction;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Classes\Db;
 use Classes\Item;
-use Classes\Player;
 use Classes\View;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -37,7 +37,7 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $digX = $conditionObject->input('digX');
         $digY = $conditionObject->input('digY');

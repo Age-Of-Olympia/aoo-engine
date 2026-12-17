@@ -6,11 +6,11 @@ use App\Entity\OutcomeInstruction;
 use App\Action\Condition\BuildSitePick;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Classes\Db;
-use Classes\Player;
 use Classes\View;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -35,7 +35,7 @@ class PlaceLayerOutcomeInstruction extends OutcomeInstruction implements HasPara
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $params = $this->getParameters() ?? [];
         // Blindage du nom de table : la couche vient des paramètres d'action
