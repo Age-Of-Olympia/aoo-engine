@@ -2,64 +2,49 @@
 
 namespace App\Service;
 
+use App\Exception\RefusalException;
 use App\Interface\ActorInterface;
-use Classes\Db;
 use Classes\Player;
 use Classes\Item;
 use Classes\Log;
-use App\Enum\EquipResult;
 
 
 class InventoryService
 {
     /**
-     * @param int|null $instanceId instance PRÉCISE à jeter (clic sur une
-     *        ligne d'instance — arme usée…) : elle descend au sol avec
-     *        son identité via dropAt (entité posée au sol), là où la
-     *        pile part en bourse de case (map_items)
+     * Puts an item down on the player's tile: $n units of a stack, or the
+     * precise exemplar clicked, which keeps its identity on the ground.
+     *
+     * @throws RefusalException
      */
-    public static function dropItem(Player $player, Item $item, ?int $instanceId = null)
+    public static function dropItem(Player $player, Item $item, int $n, ?int $instanceId = null): void
     {
         if ($item->row->cursed) {
-
-            echo '<div id="data">Objet Maudit!</div>';
-            exit();
+            throw new RefusalException('Objet Maudit!');
         }
 
+        $name = $item->data->name;
         if ($instanceId !== null) {
-            if (!(new ItemInstanceService())->isExemplarOf($instanceId, (int) $player->id, (int) $item->id)) {
-                echo '<div id="data">Cet exemplaire ne vous appartient pas.</div>';
-                exit();
+            $exemplars = new ItemInstanceService();
+            if (!$exemplars->isExemplarOf($instanceId, (int) $player->id, (int) $item->id)) {
+                throw new RefusalException('Cet exemplaire ne vous appartient pas.');
             }
-
             try {
-                (new ItemInstanceService())->dropAt($instanceId, (int) $player->data->coords_id);
+                $exemplars->dropAt($instanceId, (int) $player->data->coords_id);
             } catch (\InvalidArgumentException $e) {
-                echo '<div id="data">' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</div>';
-                exit();
+                throw new RefusalException($e->getMessage(), 0, $e);
             }
-
-            $text = $player->data->name . ' a déposé ' . $item->data->name . '.';
-
-            Log::put($player, $player, $text, type: 'use');
-            // The bourse marker joins the boards: purge the cached views.
-            \App\Service\Map\BoardChanges::cell($player->getCoords());
-            return;
+        } else {
+            if ($n < 1 || $n > $item->get_n($player, includeInstances: false)) {
+                throw new RefusalException('Mauvais nombre');
+            }
+            $player->drop($item, $n);
+            $name .= ' x' . $n;
         }
 
-        if (!is_numeric($_POST['n']) || (int)$_POST['n'] < 1) {
-            echo '<div id="data">Mauvais nombre</div>';
-            exit();
-        }
-        $countToDrop=(int)$_POST['n'];
-        $player->drop($item, $countToDrop);
+        Log::put($player, $player, $player->data->name . ' a déposé ' . $name . '.', type: 'use');
         // The bourse marker joins the boards: purge the cached views.
         \App\Service\Map\BoardChanges::cell($player->getCoords());
-
-
-        $text = $player->data->name . ' a déposé ' . $item->data->name . ' x' . $countToDrop . '.';
-
-        Log::put($player, $player, $text, type: 'use');
     }
 
     /** Un « Utiliser » peut équiper ou consommer. */
@@ -73,8 +58,8 @@ class InventoryService
      * Ce que « Utiliser » ferait pour cet objet — null quand RIEN : un
      * consommable sans aucun bonus, tout objet sans usage. Source unique
      * du bouton (grisé, print_inventory et inventUi.js via
-     * data-use-kind) ET du refus serveur (useItem) : un clic qui ne fait
-     * rien n'existe plus.
+     * data-use-kind) ET du refus serveur (ItemPickCondition) : un clic
+     * qui ne fait rien n'existe plus.
      */
     public static function useKind(Item $item): ?string
     {
@@ -101,93 +86,9 @@ class InventoryService
     }
 
     /**
-     * @param int|null $instanceId instance PRÉCISE à équiper (clic sur
-     *        une ligne d'instance) — transmis jusqu'à
-     *        ItemInstanceService::equipCatalogItem
-     */
-    public static function useItem(Player $player, Item $item, ?int $instanceId = null, ?bool $clickedEquippedLine = null): void
-    {
-        /* détail de consommation : visible du seul buveur, via le
-         * hiddenText des événements */
-        $hiddenText = '';
-
-        if (self::useKind($item) === null) {
-
-            exit('Cet objet ne peut pas être utilisé.');
-        }
-
-        $text = $player->data->name . ' a utilisé ' . $item->data->name . '.';
-
-
-        if (!empty($item->data->emplacement)) {
-
-
-            $return = $player->equip($item, instanceId: $instanceId, clickedEquippedLine: $clickedEquippedLine, bagGuard: true);
-
-            if ($return == EquipResult::BagFull) {
-
-                exit('<div id="data">Votre sac est plein.</div>');
-            }
-
-            if ($return == EquipResult::Equip) {
-
-                if ($player->getRemaining('ae') < 1) {
-
-
-                    // undo equip
-                    $player->equip($item);
-
-                    exit('error ae');
-                }
-
-                $text = $player->data->name . ' a équipé ' . $item->data->name . '.';
-
-                $ae = 1;
-            } elseif ($return == EquipResult::Unequip) {
-
-                $text = $player->data->name . ' a déséquipé ' . $item->data->name . '.';
-            }
-        } elseif ($item->data->type == 'consommable') {
-            //cas des objets consommables :
-            // costs 1 Ac (consumable action)
-            if ($player->getRemaining('ac') < 1) {
-
-                exit('error ac');
-            }
-
-            $details = self::applyConsumablePayload($player, $item);
-
-            $player->putBonus(array('ac' => -1));
-
-            //on enlève un exemplaire de l'objet
-            $item->add_item($player, -1);
-
-            $text = $player->data->name . ' a consommé ' . $item->data->name . '.';
-            if (!empty($details)) {
-
-                $hiddenText = 'Effet : ' . implode(', ', $details) . '.';
-            }
-
-            //coût en Ae à 0
-            $ae = 0;
-        }
-
-
-        // use ae
-        if (!empty($ae)) {
-
-            $player->putBonus(array('ae' => -$ae));
-        }
-
-
-        Log::put($player, $player, $text, type: 'use', hiddenText: $hiddenText);
-    }
-
-    /**
      * Applique la CHARGE d'un consommable (bonus pv/pm/mvt/a/ae/ac, malus,
-     * PR, PF, XP, effets ±) sans toucher au coût ni à la pile — source unique
-     * partagée entre le geste d'inventaire (useItem) et l'action
-     * générique « consommer » (ApplyConsumableOutcomeInstruction).
+     * PR, PF, XP, effets ±) sans toucher au coût ni à la pile : l'action
+     * générique « consommer » (ApplyConsumableOutcomeInstruction) s'en charge.
      *
      * @return list<string> détail lisible de chaque effet appliqué
      *                      (les effets cachés — poison… — restent muets)

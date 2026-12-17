@@ -12,12 +12,11 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * Équipe/déséquipe l'objet fourni au geste (ItemPick → ConditionObject,
- * instance précise comprise) — la bascule de Player::equip, sortie du
- * flux d'inventaire (InventoryService::useItem, chemin hérité conservé).
+ * instance précise comprise) — la bascule de Player::equip.
  *
  * Le COÛT vit ici et pas en condition RequiresTraitValue : il dépend du
  * SENS de la bascule, connu seulement après equip() — équiper coûte
- * 1 Ae (annulé si insuffisant, comme le flux hérité), déséquiper est
+ * 1 Ae (annulé si insuffisant), déséquiper est
  * gratuit. L'action est de type 'equip' : sans ligne action_type_xp,
  * elle ne rapporte aucune XP.
  */

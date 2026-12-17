@@ -275,7 +275,7 @@ $(document).ready(function(){
                 $.ajax({
                     type: "POST",
                     url: 'inventory.php',
-                    data: {'action': action,'itemId': window.id,'instanceId': window.instanceId,'rowEquipped': window.rowEquipped ? '1' : '0','item': window.name,'n': n, 'price': window.price}, // serializes the form's elements.
+                    data: {'action': action,'itemId': window.id,'instanceId': window.instanceId,'n': n},
                     success: function(data)
                     {
                         var contentData = $('<div></div>').html(data).find('#data');

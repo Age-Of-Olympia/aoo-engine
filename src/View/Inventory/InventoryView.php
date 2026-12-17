@@ -2,9 +2,7 @@
 
 namespace App\View\Inventory;
 
-use App\Action\Condition\ItemPickCondition;
 use App\Factory\PlayerFactory;
-use App\Service\InventoryService;
 use App\Tutorial\TutorialHelper;
 use App\View\AssetTableView;
 use Classes\Item;
@@ -22,48 +20,6 @@ class InventoryView
      */
     public static function renderInventory(bool $itemsFromBank, bool $hudPanel = false): void
     {
-
-        if (!empty($_POST['action'])) {
-
-            $player = PlayerFactory::active();
-
-            $itemList = Item::get_item_list($player->id);
-
-
-            if (in_array($_POST['action'], array('drop', 'use'))) {
-                $item = new Item($_POST['itemId']);
-                $item->get_data();
-
-                $player->get_data();
-
-                // Mêmes lecteurs que le moteur d'actions (ItemPickCondition,
-                // source unique du contrat client) : instance précise
-                // cliquée, et sens de la bascule — LA ligne cliquée
-                // était-elle portée ? (null = contexte non fourni)
-                $instanceId = ItemPickCondition::numericId($_POST['instanceId'] ?? null);
-                $clickedEquippedLine = ItemPickCondition::equippedLine($_POST['rowEquipped'] ?? null);
-
-                switch ($_POST['action']) {
-                    case 'drop':
-                        InventoryService::dropItem($player, $item, $instanceId);
-                        break;
-                    case 'use':
-                        InventoryService::useItem($player, $item, $instanceId, $clickedEquippedLine);
-                        break;
-                };
-
-                exit();
-            }
-
-            if (in_array($_POST['action'], array('newAsk', 'newBid'))) {
-
-                include('scripts/merchant/new_contract.php');
-
-                exit();
-            }
-        }
-
-
         $activePlayerId = TutorialHelper::getActivePlayerId();
 
         $player = PlayerFactory::legacy($activePlayerId);
