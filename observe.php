@@ -235,7 +235,7 @@ if($res->num_rows){
 }
 
 // The cell's biomes, the top one first; none while the module is off
-$biomes = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $x, (int) $y, (int) $player->id);
+$biomes = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $x, (int) $y, (int) $coords->z, (int) $player->id);
 if ($biomes !== []) {
     echo '<div class="case-infos"><div class="text">🗺️ ' . (count($biomes) > 1 ? 'Biomes' : 'Biome') . ' : '
         . htmlspecialchars(implode(' / ', $biomes), ENT_QUOTES, 'UTF-8') . '</div></div>';

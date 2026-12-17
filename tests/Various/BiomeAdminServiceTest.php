@@ -33,6 +33,7 @@ class BiomeAdminServiceTest extends TestCase
     {
         $this->purgePlan($this->db, self::PLAN);
         $this->purgePlan($this->db, self::OTHER_PLAN);
+        $this->db->executeStatement("DELETE l FROM biome_levels l JOIN biome_types t ON t.id = l.biome_type_id WHERE t.name LIKE 'test_admin_%'");
         $this->db->executeStatement("DELETE FROM biome_types WHERE name LIKE 'test_admin_%'");
         $this->db->executeStatement("DELETE FROM terrain_colors WHERE layer = 'tiles' AND name IN ('test_admin_mousse', 'test_admin_tourbe')");
     }
@@ -92,6 +93,51 @@ class BiomeAdminServiceTest extends TestCase
 
         $this->expectExceptionCode(409);
         $this->service->pushZones(self::PLAN, [], $pulled['version']);
+    }
+
+    public function testAPushFromAnExtensionWithoutLevelsKeepsThem(): void
+    {
+        $type = $this->service->saveType(0, 'test_admin_lac', 'Lac', '#3366cc');
+        $this->service->saveBiome(0, self::PLAN, $type, 'Lac', '0,0 2,0 2,2 0,2', 0, null, 0, 0);
+        $levels = fn (): array => array_map(
+            static fn (array $zone): array => [$zone['name'], $zone['z_min'], $zone['z_max']],
+            $this->service->zonesOf(self::PLAN)['zones']
+        );
+
+        $pulled = $this->service->zonesOf(self::PLAN);
+        $old = array_diff_key($pulled['zones'][0], ['z_min' => true, 'z_max' => true]);
+        $report = $this->service->pushZones(self::PLAN, [['name' => 'Étang'] + $old], $pulled['version']);
+        $this->assertSame([['Étang', 0, 0]], $levels());
+
+        $this->service->pushZones(self::PLAN, [['z_min' => -2, 'z_max' => null] + $old], $report['version']);
+        $this->assertSame([['Lac', -2, null]], $levels());
+    }
+
+    public function testATypeHasOneOtherTypePerLevelAtMost(): void
+    {
+        $forest = $this->service->saveType(0, 'test_admin_foret', 'Forêt', '#336633');
+        $cavern = $this->service->saveType(0, 'test_admin_caverne', 'Caverne', '#555555');
+        $sky = $this->service->saveType(0, 'test_admin_ciel', 'Ciel', '#99ccff');
+        $this->service->saveLevels($forest, [
+            ['z_min' => null, 'z_max' => -1, 'type_id' => $cavern],
+            ['z_min' => 1, 'z_max' => null, 'type_id' => $sky],
+        ]);
+        $this->assertSame(['Ciel', 'Caverne'], array_column($this->service->levels($forest), 'type'));
+
+        foreach ([
+            'itself' => [['z_min' => -1, 'z_max' => -1, 'type_id' => $forest]],
+            'twice' => [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern], ['z_min' => -3, 'z_max' => -3, 'type_id' => $sky]],
+        ] as $case => $levels) {
+            try {
+                $this->service->saveLevels($forest, $levels);
+                $this->fail($case . ' accepted');
+            } catch (InvalidArgumentException) {
+                $this->assertCount(2, $this->service->levels($forest), $case);
+            }
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->deleteType($cavern);
     }
 
     public function testAPushWithAnUnknownTypeWritesNothing(): void

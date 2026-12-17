@@ -16,10 +16,12 @@ $back = array_filter([
     'edit' => (string) ($_POST['edit'] ?? ''),
     'palette' => (string) ($_POST['palette'] ?? ''),
     'crossing' => (string) ($_POST['crossing'] ?? ''),
+    'levels' => (string) ($_POST['levels'] ?? ''),
 ]);
 $anchor = match (true) {
     isset($back['palette']) => '#palette',
     isset($back['crossing']) => '#crossing',
+    isset($back['levels']) => '#levels',
     ($_POST['action'] ?? '') === 'save_biome_crossing' => '#biome-crossing',
     isset($back['edit']) => '#populations',
     default => '',
@@ -79,6 +81,19 @@ handleAdminPost($redirect, static function (): string {
                 'enter_effect_ends_on_exit' => !empty($_POST['enter_effect_ends_on_exit']),
             ]);
             return 'Entrée et sortie enregistrées.';
+        case 'save_levels':
+            $levels = [];
+            foreach ((array) ($_POST['level_type'] ?? []) as $line => $typeId) {
+                if ((string) $typeId !== '') {
+                    $levels[] = [
+                        'z_min' => BiomeAdminService::level($_POST['level_min'][$line] ?? null),
+                        'z_max' => BiomeAdminService::level($_POST['level_max'][$line] ?? null),
+                        'type_id' => (int) $typeId,
+                    ];
+                }
+            }
+            $service->saveLevels($id, $levels);
+            return 'Niveaux enregistrés.';
         case 'delete_type':
             $service->deleteType($id);
             return 'Type supprimé.';
@@ -90,7 +105,9 @@ handleAdminPost($redirect, static function (): string {
                 (string) ($_POST['name'] ?? ''),
                 (string) ($_POST['zone'] ?? ''),
                 (int) ($_POST['stack_order'] ?? 0),
-                ($_POST['seed'] ?? '') === '' ? null : (int) $_POST['seed']
+                ($_POST['seed'] ?? '') === '' ? null : (int) $_POST['seed'],
+                BiomeAdminService::level($_POST['z_min'] ?? null),
+                BiomeAdminService::level($_POST['z_max'] ?? null)
             );
             return 'Biome enregistré : ' . $saved['cells'] . ' case(s).';
         case 'save_population':

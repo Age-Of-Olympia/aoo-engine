@@ -37,6 +37,7 @@ class BiomeCellServiceTest extends TestCase
         Modules::reset();
         $this->purgePlan($this->db, self::PLAN);
         $this->db->executeStatement("DELETE FROM biome_types WHERE name = 'test_biome_type'");
+        $this->db->executeStatement("DELETE FROM biome_types WHERE name = 'test_biome_level'");
         $this->db->executeStatement('DELETE FROM terrain_tiles WHERE name = ?', [self::WANG_TILE]);
     }
 
@@ -123,13 +124,31 @@ class BiomeCellServiceTest extends TestCase
 
         Modules::force(Module::Biomes, true);
         Modules::force(Module::BiomesDisplay, false, [7]);
-        $this->assertSame(['Désert', 'Prairie'], $cells->namesAt(self::PLAN, 1, 0, 7));
-        $this->assertSame(['Prairie'], $cells->namesAt(self::PLAN, 0, 0, 7));
-        $this->assertSame([], $cells->namesAt(self::PLAN, 7, 7, 7));
-        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 8), 'not a tester');
+        $this->assertSame(['Désert', 'Prairie'], $cells->namesAt(self::PLAN, 1, 0, 0, 7));
+        $this->assertSame(['Prairie'], $cells->namesAt(self::PLAN, 0, 0, 0, 7));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 7, 7, 0, 7));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 0, 8), 'not a tester');
 
         Modules::force(Module::Biomes, false);
-        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 7));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 0, 7));
+    }
+
+    public function testALevelShowsItsDefaultTypeOnceAndTheBiomesLimitedToIt(): void
+    {
+        $this->db->insert('biome_types', ['name' => 'test_biome_level', 'label' => 'Caverne']);
+        $this->db->insert('biome_levels', ['biome_type_id' => $this->typeId, 'z_max' => -1, 'level_type_id' => (int) $this->db->lastInsertId()]);
+        $this->biome('Bois du Nord', [[0, 0], [2, 0], [2, 1], [0, 1]], 0);
+        $this->biome('Bois du Sud', [[1, 0], [3, 0], [3, 1], [1, 1]], 1);
+        $lake = $this->biome('Lac', [[1, 0], [2, 0], [2, 1], [1, 1]], 2);
+        $this->db->update('biomes', ['z_min' => 0, 'z_max' => 0], ['id' => $lake]);
+        $cells = new BiomeCellService($this->db);
+        $cells->rebuild($this->planId);
+        Modules::force(Module::Biomes, true);
+        Modules::force(Module::BiomesDisplay, true);
+
+        $this->assertSame(['Lac', 'Bois du Sud', 'Bois du Nord'], $cells->namesAt(self::PLAN, 1, 0, 0, 7));
+        $this->assertSame(['Caverne', 'Bois du Sud', 'Bois du Nord'], $cells->namesAt(self::PLAN, 1, 0, -2, 7), 'one cavern under both woods, no lake');
+        $this->assertSame(['Bois du Nord'], $cells->namesAt(self::PLAN, 0, 0, 1, 7), 'nothing particular in the sky');
     }
 
     public function testATransitionTileUnderASingleBiomeIsFlagged(): void
@@ -156,13 +175,13 @@ class BiomeCellServiceTest extends TestCase
         $area = ['xMin' => 0, 'xMax' => 1, 'yMin' => 0, 'yMax' => 0];
 
         Modules::force(Module::Biomes, true);
-        $coverage = $cells->coverage(self::PLAN, $area);
+        $coverage = $cells->coverage(self::PLAN, 0, $area);
         ksort($coverage['cells']);
-        $this->assertSame(['0,0' => [$grass], '1,0' => [$sand, $grass]], $coverage['cells'], 'cell (2, 0) is outside the area');
-        $this->assertSame(['name' => 'Désert', 'color' => '#3f6b4f'], $coverage['biomes'][$sand]);
+        $this->assertSame(['0,0' => ["biome-$grass"], '1,0' => ["biome-$sand", "biome-$grass"]], $coverage['cells'], 'cell (2, 0) is outside the area');
+        $this->assertSame(['name' => 'Désert', 'color' => '#3f6b4f'], $coverage['biomes']["biome-$sand"]);
 
         Modules::force(Module::Biomes, false);
-        $this->assertSame(['biomes' => [], 'cells' => []], $cells->coverage(self::PLAN, $area));
+        $this->assertSame(['biomes' => [], 'cells' => []], $cells->coverage(self::PLAN, 0, $area));
     }
 
     /** @param list<array{int, int}> $zone */

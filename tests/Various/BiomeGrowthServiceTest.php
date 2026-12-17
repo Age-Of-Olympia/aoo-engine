@@ -57,6 +57,7 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         Modules::reset();
         $this->purgePlan($this->link, self::PLAN);
         $this->link->executeStatement("DELETE FROM biome_types WHERE name = 'test_growth_prairie'");
+        $this->link->executeStatement("DELETE FROM biome_types WHERE name = 'test_growth_caverne'");
         $this->link->executeStatement("DELETE FROM terrain_colors WHERE layer = 'tiles' AND name = ?", [self::MOSS]);
         $this->link->executeStatement("DELETE FROM terrain_tiles WHERE layer = 'tiles' AND name IN (?, ?)", [self::MOSS_TILE, self::MOSS_EDGE]);
         parent::tearDown();
@@ -127,6 +128,27 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         $admin->saveNothingGrows($pond, true);
         $this->assertSame([2, 0], [$cap($this->biomeId), $cap($pond)], 'nothing grows in the pond, the meadow included');
         $this->assertSame([$this->coordsIdOn(self::PLAN, 2, 0)], $this->grow());
+    }
+
+    public function testALevelGrowsOnTheGroundsOfItsOwnType(): void
+    {
+        $position = (int) $this->link->fetchOne("SELECT COALESCE(MAX(position), 0) + 1 FROM terrain_colors WHERE layer = 'tiles'");
+        $this->link->insert('terrain_colors', ['layer' => 'tiles', 'position' => $position, 'name' => self::MOSS]);
+        $this->link->insert('terrain_tiles', ['layer' => 'tiles', 'name' => self::MOSS_TILE, 'color' => self::MOSS]);
+        foreach ([[0, self::MOSS_TILE], [1, 'herbe']] as [$x, $tile]) {
+            $this->link->insert('map_tiles', ['name' => $tile, 'coords_id' => $this->coordsIdOn(self::PLAN, $x, 0, -1)]);
+        }
+        $admin = new BiomeAdminService($this->link);
+        $cavern = $admin->saveType(0, 'test_growth_caverne', 'Caverne', '#555555');
+        $admin->saveGrounds($cavern, [self::MOSS => 100]);
+        $admin->saveLevels($this->typeId, [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern]]);
+        $admin->savePopulation($this->biomeId, $this->plantId, 3, 100, -1, 0);
+
+        $grown = $this->grow();
+
+        $this->assertContains($this->coordsIdOn(self::PLAN, 0, 0, -1), $grown, 'the moss of the cavern');
+        $this->assertNotContains($this->coordsIdOn(self::PLAN, 1, 0, -1), $grown, 'not its grass');
+        $this->assertCount(4, $grown, 'and the three free cells of the meadow, on any ground');
     }
 
     public function testNothingGrowsWhileTheModuleIsOff(): void

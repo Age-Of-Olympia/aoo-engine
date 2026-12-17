@@ -94,13 +94,14 @@ final class BiomeGrowthService
 
     /**
      * SQL condition: the biome b decides what grows on its cell bc at level
-     * c.z — it lets things grow, and no biome above it sets that level.
+     * c.z — it holds there, lets things grow, and no biome above it sets
+     * that level.
      */
     private static function decidesGrowthSql(): string
     {
-        return 'b.nothing_grows = 0 AND NOT EXISTS (
+        return 'b.nothing_grows = 0 AND ' . BiomeCellService::onLevelSql('b', 'c.z') . ' AND NOT EXISTS (
             SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
-            WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y AND ' . BiomeCellService::aboveSql('ob', 'b') . '
+            WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y AND ' . BiomeCellService::aboveSql('ob', 'b') . ' AND ' . BiomeCellService::onLevelSql('ob', 'c.z') . '
               AND (ob.nothing_grows = 1 OR EXISTS (
                   SELECT 1 FROM biome_populations op WHERE op.biome_id = ob.id AND c.z BETWEEN op.z_min AND op.z_max)))';
     }
@@ -122,19 +123,41 @@ final class BiomeGrowthService
     /**
      * The cells with ground whose growth the biome decides, on the population's levels, except under a
      * road or a building: they set the cap, the free ones get the rolls.
-     * A type with a ground palette counts only the cells whose ground belongs to it.
+     * A type with a ground palette counts only the cells whose ground belongs to it; on a level where the
+     * biome's type names another one, the palette is that other type's.
      *
      * @param array<string, mixed> $population
      * @return array<int, bool> coords id => free
      */
     private function groundCells(array $population): array
     {
-        $tiles = $this->acceptedTiles((int) $population['biome_id']);
+        $typeIds = $this->db->fetchFirstColumn(
+            'SELECT biome_type_id FROM biomes WHERE id = ?
+             UNION SELECT l.level_type_id FROM biome_levels l JOIN biomes b ON b.biome_type_id = l.biome_type_id WHERE b.id = ?',
+            [$population['biome_id'], $population['biome_id']]
+        );
+        $cells = [];
+        foreach ($typeIds as $typeId) {
+            $cells += $this->groundCellsOfType($population, (int) $typeId);
+        }
+
+        return $cells;
+    }
+
+    /**
+     * Those of the levels where the biome is of that type.
+     *
+     * @param array<string, mixed> $population
+     * @return array<int, bool> coords id => free
+     */
+    private function groundCellsOfType(array $population, int $typeId): array
+    {
+        $tiles = $this->acceptedTiles($typeId);
         if ($tiles === []) {
             return [];
         }
 
-        $params = [$population['biome_id'], $population['z_min'], $population['z_max']];
+        $params = [$population['biome_id'], $population['z_min'], $population['z_max'], $typeId];
 
         return array_map('boolval', $this->db->fetchAllKeyValue(
             'SELECT c.id, NOT EXISTS (SELECT 1 FROM entity_cells ec WHERE ec.coords_id = c.id)
@@ -144,6 +167,8 @@ final class BiomeGrowthService
              JOIN coords c ON c.plan = pl.slug AND c.x = bc.x AND c.y = bc.y
              JOIN biomes b ON b.id = bc.biome_id
              WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql() . '
+               AND COALESCE((SELECT l.level_type_id FROM biome_levels l WHERE l.biome_type_id = b.biome_type_id
+                              AND ' . BiomeCellService::onLevelSql('l', 'c.z') . ' LIMIT 1), b.biome_type_id) = ?
                AND NOT EXISTS (SELECT 1 FROM entity_cells cov JOIN players cp ON cp.id = cov.player_id
                                 WHERE cov.coords_id = c.id AND cp.player_type IN (\'route\', \'building\'))
                AND EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0'
@@ -154,16 +179,16 @@ final class BiomeGrowthService
     }
 
     /**
-     * The ground tiles the biome's palette accepts: a terrain's own tiles, and
+     * The ground tiles the type's palette accepts: a terrain's own tiles, and
      * the transitions whose corners all belong to the palette.
      *
      * @return list<string>|null null: no palette, any ground
      */
-    private function acceptedTiles(int $biomeId): ?array
+    private function acceptedTiles(int $typeId): ?array
     {
         $palette = $this->db->fetchFirstColumn(
-            'SELECT g.terrain FROM biome_type_grounds g JOIN biomes b ON b.biome_type_id = g.biome_type_id WHERE b.id = ?',
-            [$biomeId]
+            'SELECT terrain FROM biome_type_grounds WHERE biome_type_id = ?',
+            [$typeId]
         );
         if ($palette === []) {
             return null;

@@ -50,7 +50,7 @@ final class BiomeBrushService
     /** @var array{positions: array<string, int>, plain: array<string, list<string>>, wang: array<string, string>, corners: array<string, list<string>>}|null */
     private ?array $tiles = null;
 
-    /** @var array<int, array{seed: int, scale: int, edge: int, weights: array<string, int>}> per biome: a stroke reads them for the fill and for the edge */
+    /** @var array<int, array<int, array{seed: int, scale: int, edge: int, weights: array<string, int>}>> per biome and level: a stroke reads them for the fill and for the edge */
     private array $settings = [];
 
     public function __construct(?Connection $db = null)
@@ -63,12 +63,13 @@ final class BiomeBrushService
      * covers (the cell then takes the plain tile of its top-left terrain).
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area cells included
+     * @param int $z the level: its ground is the one of the type found there
      * @param array<string, string> $fixedCorners "x,y" corner => terrain decided beforehand (the ground across the edge)
      * @return array{tiles: array<string, string>, missing: list<string>} tiles keyed "x,y"
      */
-    public function paint(int $biomeId, array $area, array $fixedCorners = []): array
+    public function paint(int $biomeId, array $area, array $fixedCorners = [], int $z = 0): array
     {
-        $settings = $this->settings($biomeId);
+        $settings = $this->settings($biomeId, $z);
         $noise = new GroundNoise($settings['seed']);
         $thresholds = $this->thresholds($noise, $settings);
         $terrains = array_keys($settings['weights']);
@@ -132,7 +133,7 @@ final class BiomeBrushService
              JOIN plans p ON p.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = p.id AND bc.x = c.x AND bc.y = c.y
              JOIN biomes b ON b.id = bc.biome_id
-             WHERE c.id = ?
+             WHERE c.id = ? AND ' . BiomeCellService::onLevelSql('b', 'c.z') . '
              ORDER BY b.stack_order DESC, b.id DESC LIMIT 1',
             [$coordsId]
         );
@@ -148,12 +149,12 @@ final class BiomeBrushService
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int}|null $area cells included
      * @return array{biome: ?string, coords: list<int>, missing: list<string>, unreadable: list<string>, generated: int, errors: list<string>}
-     *     biome null: no such biome, or it is on top nowhere (in the area)
+     *     biome null: no such biome on that level, or it is on top nowhere (in the area)
      */
     public function paintBiomeOnLevel(int $biomeId, int $z, ?array $area = null): array
     {
         $biome = $this->db->fetchAssociative(
-            'SELECT b.id, b.name, b.plan_id, p.slug AS plan, ? AS z FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE b.id = ?',
+            'SELECT b.id, b.name, b.plan_id, p.slug AS plan, ? AS z FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE b.id = ? AND ' . BiomeCellService::onLevelSql('b', (string) $z),
             [$z, $biomeId]
         );
 
@@ -167,7 +168,7 @@ final class BiomeBrushService
      */
     private function paintTopCells(array $biome, ?array $within = null): array
     {
-        $biomeCells = $this->topCells((int) $biome['id']);
+        $biomeCells = $this->topCells((int) $biome['id'], (int) $biome['z']);
         $cells = $biomeCells;
         if ($within !== null) {
             $cells = array_values(array_filter($cells, static fn (array $cell): bool => $cell[0] >= $within['xMin']
@@ -183,7 +184,7 @@ final class BiomeBrushService
         [$plan, $z] = [(string) $biome['plan'], (int) $biome['z']];
         $edge = $this->edgeCorners($plan, $z, $cells, $area);
         $fixed = $edge['fixed'] + $this->raggedEdge((int) $biome['id'], $plan, $z, $biomeCells, $area);
-        $painted = $this->paint((int) $biome['id'], $area, $fixed);
+        $painted = $this->paint((int) $biome['id'], $area, $fixed, $z);
 
         // Joins towards the neighbours can need transitions no palette asked for
         $generated = 0;
@@ -200,7 +201,7 @@ final class BiomeBrushService
             }
             if ($generated > 0) {
                 $this->tiles = null;
-                $painted = $this->paint((int) $biome['id'], $area, $fixed);
+                $painted = $this->paint((int) $biome['id'], $area, $fixed, $z);
             }
         }
 
@@ -295,7 +296,7 @@ final class BiomeBrushService
      */
     private function raggedEdge(int $biomeId, string $plan, int $z, array $biomeCells, array $area): array
     {
-        $settings = $this->settings($biomeId);
+        $settings = $this->settings($biomeId, $z);
         $width = $settings['edge'];
         if ($width === 0) {
             return [];
@@ -366,18 +367,18 @@ final class BiomeBrushService
     }
 
     /**
-     * The cells where this biome is on top (highest stack order, then highest id).
+     * The cells where this biome is on top on that level (highest stack order, then highest id).
      *
      * @return list<array{int, int}> [x, y]
      */
-    private function topCells(int $biomeId): array
+    private function topCells(int $biomeId, int $z): array
     {
         return array_map(static fn (array $row): array => [(int) $row['x'], (int) $row['y']], $this->db->fetchAllAssociative(
             'SELECT bc.x, bc.y FROM biome_cells bc JOIN biomes b ON b.id = bc.biome_id
              WHERE bc.biome_id = ? AND NOT EXISTS (
                  SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
                  WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y
-                   AND ' . BiomeCellService::aboveSql('ob', 'b') . ')',
+                   AND ' . BiomeCellService::onLevelSql('ob', (string) $z) . ' AND ' . BiomeCellService::aboveSql('ob', 'b') . ')',
             [$biomeId]
         ));
     }
@@ -424,13 +425,15 @@ final class BiomeBrushService
     /**
      * @return array{seed: int, scale: int, edge: int, weights: array<string, int>}
      */
-    private function settings(int $biomeId): array
+    private function settings(int $biomeId, int $z): array
     {
-        if (isset($this->settings[$biomeId])) {
-            return $this->settings[$biomeId];
+        if (isset($this->settings[$biomeId][$z])) {
+            return $this->settings[$biomeId][$z];
         }
         $biome = $this->db->fetchAssociative(
-            'SELECT b.seed, b.biome_type_id, t.patch_scale, t.edge_width FROM biomes b JOIN biome_types t ON t.id = b.biome_type_id WHERE b.id = ?',
+            'SELECT b.seed, t.id AS biome_type_id, t.patch_scale, t.edge_width FROM biomes b
+             LEFT JOIN biome_levels l ON l.biome_type_id = b.biome_type_id AND ' . BiomeCellService::onLevelSql('l', (string) $z) . '
+             JOIN biome_types t ON t.id = COALESCE(l.level_type_id, b.biome_type_id) WHERE b.id = ?',
             [$biomeId]
         );
         if ($biome === false) {
@@ -444,7 +447,7 @@ final class BiomeBrushService
             throw new InvalidArgumentException('Ce type de biome n\'a pas de sols : réglez sa palette dans Le monde > Biomes.');
         }
 
-        return $this->settings[$biomeId] = [
+        return $this->settings[$biomeId][$z] = [
             'seed' => (int) $biome['seed'],
             'scale' => max(1, (int) $biome['patch_scale']),
             'edge' => max(0, (int) $biome['edge_width']),

@@ -119,7 +119,7 @@ $data = $view->get_view();
 /* Biomes of the area on screen, sent with the view so the overlay follows an
  * AJAX refresh: the script repaints right after the board is replaced. */
 $biomeReach = $viewRange + TILED_BIOME_MARGIN;
-$biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $player->coords->plan, [
+$biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $player->coords->plan, (int) $player->coords->z, [
     'xMin' => (int) $player->coords->x - $biomeReach, 'xMax' => (int) $player->coords->x + $biomeReach,
     'yMin' => (int) $player->coords->y - $biomeReach, 'yMax' => (int) $player->coords->y + $biomeReach,
 ]);

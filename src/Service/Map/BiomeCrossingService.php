@@ -27,11 +27,14 @@ use Doctrine\DBAL\Connection;
  * Each biome crossed says one HTML line, its name first and coloured by
  * the way: the character reads it after the move, and its log keeps it.
  *
- * @phpstan-type Biome array{id: int, name: string, enter_message: string, exit_message: string, enter_effect: ?string, turns: ?int, value: int, ends_on_exit: bool}
+ * @phpstan-type Biome array{key: string, name: string, enter_message: string, exit_message: string, enter_effect: ?string, turns: ?int, value: int, ends_on_exit: bool}
  */
 final class BiomeCrossingService
 {
     private Connection $db;
+
+    /** @var array<int, Biome>|null read once, on the first level that names one */
+    private ?array $levelTypes = null;
 
     public function __construct(?Connection $db = null)
     {
@@ -63,11 +66,11 @@ final class BiomeCrossingService
 
         // Out from the innermost biome, then in from the outermost
         $lines = [];
-        foreach ($exited as $id => $biome) {
-            $lines[] = self::line(false, $biome['name'], [self::text($biome['exit_message']), ...$effectSaid[$id] ?? []]);
+        foreach ($exited as $key => $biome) {
+            $lines[] = self::line(false, $biome['name'], [self::text($biome['exit_message']), ...$effectSaid[$key] ?? []]);
         }
-        foreach (array_reverse($entered, true) as $id => $biome) {
-            $lines[] = self::line(true, $biome['name'], [self::text($biome['enter_message']), ...$effectSaid[$id] ?? []]);
+        foreach (array_reverse($entered, true) as $key => $biome) {
+            $lines[] = self::line(true, $biome['name'], [self::text($biome['enter_message']), ...$effectSaid[$key] ?? []]);
         }
         $lines = array_values(array_filter($lines));
         foreach ($lines as $line) {
@@ -85,22 +88,17 @@ final class BiomeCrossingService
     public function endStrandedEffects(): void
     {
         $worn = $this->db->fetchAllAssociative(
-            'SELECT DISTINCT pe.player_id, pe.name, COALESCE(b.enter_effect, t.enter_effect) AS biome_effect
-             FROM players_effects pe
-             JOIN players p ON p.id = pe.player_id
-             JOIN coords c ON c.id = p.coords_id
-             JOIN plans pl ON pl.slug = c.plan
-             JOIN biome_cells bc ON bc.plan_id = pl.id AND bc.x = c.x AND bc.y = c.y
-             JOIN biomes b ON b.id = bc.biome_id
-             JOIN biome_types t ON t.id = b.biome_type_id
-             WHERE pe.endTime < 0
-               AND IF(b.enter_effect IS NULL, t.enter_effect_ends_on_exit, COALESCE(b.enter_effect_ends_on_exit, 1)) = 1'
+            'SELECT pe.player_id, pe.name, p.coords_id FROM players_effects pe JOIN players p ON p.id = pe.player_id
+             WHERE pe.endTime < 0 AND p.coords_id IS NOT NULL'
         );
+        $biomes = $this->biomesAt(array_values(array_unique(array_map('intval', array_column($worn, 'coords_id')))));
         $effects = new PlayerEffectService();
         foreach ($worn as $row) {
-            // Names compared in PHP: the two tables differ in collation
-            if ($row['name'] === $row['biome_effect'] && !Modules::on(Module::BiomesCrossing, (int) $row['player_id'])) {
-                $effects->removeEffectByPlayerId((int) $row['player_id'], (string) $row['name']);
+            foreach ($biomes[(int) $row['coords_id']] ?? [] as $biome) {
+                if ($biome['enter_effect'] === $row['name'] && $biome['ends_on_exit']
+                    && !Modules::on(Module::BiomesCrossing, (int) $row['player_id'])) {
+                    $effects->removeEffectByPlayerId((int) $row['player_id'], (string) $row['name']);
+                }
             }
         }
     }
@@ -111,15 +109,15 @@ final class BiomeCrossingService
      * its effect back only if its own exit would end it: one left to run
      * out started on entry and is still running.
      *
-     * @param array<int, Biome> $before the biomes of the cell left, the top one first
-     * @param array<int, Biome> $after the same for the cell reached
-     * @return array<int, list<string>> what each biome crossed adds to its line, as HTML sentences
+     * @param array<string, Biome> $before the biomes of the cell left, the top one first
+     * @param array<string, Biome> $after the same for the cell reached
+     * @return array<string, list<string>> what each biome crossed adds to its line, as HTML sentences
      */
     private function changeEffect(Player $character, array $before, array $after): array
     {
         $old = self::effectSource($before);
         $new = self::effectSource($after);
-        if (($old['id'] ?? null) === ($new['id'] ?? null)) {
+        if (($old['key'] ?? null) === ($new['key'] ?? null)) {
             return [];
         }
 
@@ -129,20 +127,20 @@ final class BiomeCrossingService
         $oldEffect = (string) ($old['enter_effect'] ?? '');
         if ($old !== null && $oldEffect !== '' && $old['ends_on_exit'] && $character->have_effect($oldEffect)) {
             $character->end_effect($oldEffect);
-            if (isset($after[$old['id']])) {
+            if (isset($after[$old['key']])) {
                 // Still inside it: the biome entered above it tells the end
                 $ended[] = $oldEffect;
             } else {
-                $said[$old['id']][] = $effects->endHtml([$oldEffect]);
+                $said[$old['key']][] = $effects->endHtml([$oldEffect]);
             }
         }
         if ($new === null) {
             return $said;
         }
 
-        $isEntry = !isset($before[$new['id']]);
+        $isEntry = !isset($before[$new['key']]);
         // An uncovered biome says nothing itself: the line of the one that hid it does
-        $speaker = $isEntry || $old === null ? $new['id'] : $old['id'];
+        $speaker = $isEntry || $old === null ? $new['key'] : $old['key'];
         $effect = (string) $new['enter_effect'];
         // An effect removed from the catalog since would stop the move (add_effect exits on an unknown name)
         if ($effect !== '' && $effects->exists($effect) && ($isEntry || $new['ends_on_exit'])) {
@@ -161,7 +159,7 @@ final class BiomeCrossingService
     /**
      * The topmost biome that sets an effect, "none" included.
      *
-     * @param array<int, Biome> $biomes the top one first
+     * @param array<string, Biome> $biomes the top one first
      * @return Biome|null
      */
     private static function effectSource(array $biomes): ?array
@@ -199,14 +197,18 @@ final class BiomeCrossingService
     }
 
     /**
-     * The biomes of each of these cells, the top one first, their own
-     * settings replacing their type's where set.
+     * The biomes of each of these cells on its level, the top one first. A
+     * drawn biome's own settings replace its type's where set; the type its
+     * type names on that level (a cavern under a forest) comes just above it.
      *
      * @param list<int> $coordsIds
-     * @return array<int, array<int, Biome>> coords id => biome id => biome
+     * @return array<int, array<string, Biome>> coords id => biome or level key => biome
      */
     private function biomesAt(array $coordsIds): array
     {
+        if ($coordsIds === []) {
+            return [];
+        }
         $biomes = [];
         foreach ($this->db->fetchAllAssociative(
             'SELECT c.id AS coords_id, b.id, b.name,
@@ -215,29 +217,63 @@ final class BiomeCrossingService
                     COALESCE(b.enter_effect, t.enter_effect) AS enter_effect,
                     IF(b.enter_effect IS NULL, t.enter_effect_turns, b.enter_effect_turns) AS turns,
                     IF(b.enter_effect IS NULL, t.enter_effect_value, COALESCE(b.enter_effect_value, 1)) AS value,
-                    IF(b.enter_effect IS NULL, t.enter_effect_ends_on_exit, COALESCE(b.enter_effect_ends_on_exit, 1)) AS ends_on_exit
+                    IF(b.enter_effect IS NULL, t.enter_effect_ends_on_exit, COALESCE(b.enter_effect_ends_on_exit, 1)) AS ends_on_exit,
+                    l.level_type_id
              FROM coords c
              JOIN plans p ON p.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = p.id AND bc.x = c.x AND bc.y = c.y
-             JOIN biomes b ON b.id = bc.biome_id
+             JOIN biomes b ON b.id = bc.biome_id AND ' . BiomeCellService::onLevelSql('b', 'c.z') . '
              JOIN biome_types t ON t.id = b.biome_type_id
+             LEFT JOIN biome_levels l ON l.biome_type_id = t.id AND ' . BiomeCellService::onLevelSql('l', 'c.z') . '
              WHERE c.id IN (?)
              ORDER BY b.stack_order DESC, b.id DESC',
             [$coordsIds],
             [ArrayParameterType::INTEGER]
         ) as $row) {
-            $biomes[(int) $row['coords_id']][(int) $row['id']] = [
-                'id' => (int) $row['id'],
-                'name' => (string) $row['name'],
-                'enter_message' => (string) $row['enter_message'],
-                'exit_message' => (string) $row['exit_message'],
-                'enter_effect' => $row['enter_effect'] === null ? null : (string) $row['enter_effect'],
-                'turns' => $row['turns'] === null ? null : (int) $row['turns'],
-                'value' => max(1, (int) $row['value']),
-                'ends_on_exit' => (bool) $row['ends_on_exit'],
-            ];
+            $coordsId = (int) $row['coords_id'];
+            if ($row['level_type_id'] !== null) {
+                $level = $this->levelTypes()[(int) $row['level_type_id']];
+                $biomes[$coordsId][$level['key']] ??= $level;
+            }
+            $key = BiomeCellService::biomeKey((int) $row['id']);
+            $biomes[$coordsId][$key] = self::biome($key, $row);
         }
 
         return $biomes;
+    }
+
+    /** @return array<int, Biome> the types named by a level, as the biomes a character meets there */
+    private function levelTypes(): array
+    {
+        if ($this->levelTypes === null) {
+            $this->levelTypes = [];
+            foreach ($this->db->fetchAllAssociative(
+                'SELECT t.id, t.label AS name, t.enter_message, t.exit_message, t.enter_effect, t.enter_effect_turns AS turns,
+                        t.enter_effect_value AS value, t.enter_effect_ends_on_exit AS ends_on_exit
+                 FROM biome_types t WHERE t.id IN (SELECT level_type_id FROM biome_levels)'
+            ) as $row) {
+                $this->levelTypes[(int) $row['id']] = self::biome(BiomeCellService::levelKey((int) $row['id']), $row);
+            }
+        }
+
+        return $this->levelTypes;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return Biome
+     */
+    private static function biome(string $key, array $row): array
+    {
+        return [
+            'key' => $key,
+            'name' => (string) $row['name'],
+            'enter_message' => (string) $row['enter_message'],
+            'exit_message' => (string) $row['exit_message'],
+            'enter_effect' => $row['enter_effect'] === null ? null : (string) $row['enter_effect'],
+            'turns' => $row['turns'] === null ? null : (int) $row['turns'],
+            'value' => max(1, (int) $row['value']),
+            'ends_on_exit' => (bool) $row['ends_on_exit'],
+        ];
     }
 }

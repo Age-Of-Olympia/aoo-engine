@@ -274,7 +274,7 @@ final class TopBarView
     /** The top biome of the player's cell, after the coordinates; the cell panel lists them all. */
     private static function biomes(object $coords, int $viewerId): string
     {
-        $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, $viewerId);
+        $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, (int) $coords->z, $viewerId);
 
         return $names === []
             ? ''

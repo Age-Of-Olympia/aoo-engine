@@ -18,6 +18,10 @@ use Doctrine\DBAL\ParameterType;
  * Where outlines overlap, the cell belongs to every biome covering it; the
  * highest stack_order (then the highest id) is on top. Who uses a setting
  * reads the topmost biome that defines it.
+ *
+ * The cells hold no level: a reader adds onLevelSql(). On a level where a
+ * biome's type names another type (biome_levels: a cavern under a forest),
+ * that type comes just above the biome.
  */
 final class BiomeCellService
 {
@@ -90,6 +94,12 @@ final class BiomeCellService
         }
     }
 
+    /** SQL condition: the row aliased $range (biomes, biome_levels) holds on the level $z. */
+    public static function onLevelSql(string $range, string $z): string
+    {
+        return "({$range}.z_min IS NULL OR {$z} >= {$range}.z_min) AND ({$range}.z_max IS NULL OR {$z} <= {$range}.z_max)";
+    }
+
     /** SQL condition: the biome aliased $other is above the one aliased $biome where both cover a cell. */
     public static function aboveSql(string $other, string $biome): string
     {
@@ -102,28 +112,29 @@ final class BiomeCellService
      *
      * @return list<string>
      */
-    public function namesAt(string $plan, int $x, int $y, int $viewerId): array
+    public function namesAt(string $plan, int $x, int $y, int $z, int $viewerId): array
     {
         if (!Modules::on(Module::BiomesDisplay, $viewerId)) {
             return [];
         }
-        $coverage = $this->coverage($plan, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
+        $coverage = $this->coverage($plan, $z, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
 
         return array_map(
-            static fn (int $id): string => $coverage['biomes'][$id]['name'],
+            static fn (string $key): string => $coverage['biomes'][$key]['name'],
             $coverage['cells'][$x . ',' . $y] ?? []
         );
     }
 
     /**
-     * The biomes over an area of the plan, for an overlay: each biome once
-     * with its type's colour, and each cell's biome ids, the top one first.
+     * The biomes over an area of one level, for an overlay: each biome once
+     * with its type's colour, and each cell's biome keys, the top one first.
+     * A type found on that level by default counts as one biome.
      * Empty while the module is off.
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
-     * @return array{biomes: array<int, array{name: string, color: string}>, cells: array<string, list<int>>} cells keyed "x,y"
+     * @return array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>} cells keyed "x,y"
      */
-    public function coverage(string $plan, array $area): array
+    public function coverage(string $plan, int $z, array $area): array
     {
         $coverage = ['biomes' => [], 'cells' => []];
         if (!Modules::on(Module::Biomes)) {
@@ -131,21 +142,45 @@ final class BiomeCellService
         }
 
         $rows = $this->db->fetchAllAssociative(
-            'SELECT c.x, c.y, b.id, b.name, t.color FROM biome_cells c
+            'SELECT c.x, c.y, b.id, b.name, t.color, lt.id AS level_id, lt.label AS level_name, lt.color AS level_color
+             FROM biome_cells c
              JOIN plans p ON p.id = c.plan_id
              JOIN biomes b ON b.id = c.biome_id
              JOIN biome_types t ON t.id = b.biome_type_id
-             WHERE p.slug = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?
+             LEFT JOIN biome_levels l ON l.biome_type_id = t.id AND ' . self::onLevelSql('l', (string) $z) . '
+             LEFT JOIN biome_types lt ON lt.id = l.level_type_id
+             WHERE p.slug = ? AND ' . self::onLevelSql('b', (string) $z) . ' AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?
              ORDER BY b.stack_order DESC, b.id DESC',
             [$plan, ...self::bounds($area)]
         );
         foreach ($rows as $row) {
-            $id = (int) $row['id'];
-            $coverage['biomes'][$id] ??= ['name' => (string) $row['name'], 'color' => (string) $row['color']];
-            $coverage['cells'][$row['x'] . ',' . $row['y']][] = $id;
+            $cell = $row['x'] . ',' . $row['y'];
+            if ($row['level_id'] !== null) {
+                $key = self::levelKey((int) $row['level_id']);
+                $coverage['biomes'][$key] ??= ['name' => (string) $row['level_name'], 'color' => (string) $row['level_color']];
+                // Two forests meet over the same cavern
+                if (!in_array($key, $coverage['cells'][$cell] ?? [], true)) {
+                    $coverage['cells'][$cell][] = $key;
+                }
+            }
+            $key = self::biomeKey((int) $row['id']);
+            $coverage['biomes'][$key] ??= ['name' => (string) $row['name'], 'color' => (string) $row['color']];
+            $coverage['cells'][$cell][] = $key;
         }
 
         return $coverage;
+    }
+
+    /** A drawn biome, where biomes and level types share a list. */
+    public static function biomeKey(int $biomeId): string
+    {
+        return 'biome-' . $biomeId;
+    }
+
+    /** A type found by default on a level: the same one under every biome above it. */
+    public static function levelKey(int $typeId): string
+    {
+        return 'level-' . $typeId;
     }
 
     /**
@@ -167,6 +202,7 @@ final class BiomeCellService
                  JOIN coords c ON c.id = t.coords_id
                  JOIN plans p ON p.slug = c.plan
                  JOIN biome_cells bc ON bc.plan_id = p.id AND bc.x = c.x AND bc.y = c.y
+                 JOIN biomes b ON b.id = bc.biome_id AND ' . self::onLevelSql('b', '0') . '
                  WHERE c.plan = ? AND c.z = 0 AND t.foreground = 0 AND t.name IN (?)
                  GROUP BY c.x, c.y HAVING COUNT(*) = 1
                  ORDER BY c.y DESC, c.x',
@@ -253,7 +289,7 @@ final class BiomeCellService
     }
 
     /**
-     * Which biome is on top of each cell of the area.
+     * Which biome is on top of each cell of the area, at the surface (z 0).
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
      * @return array<int, array<int, int>> [x][y] biome id
@@ -262,7 +298,7 @@ final class BiomeCellService
     {
         $top = [];
         $biomes = $this->db->fetchAllAssociative(
-            'SELECT id, zone FROM biomes WHERE plan_id = ? ORDER BY stack_order, id',
+            'SELECT b.id, b.zone FROM biomes b WHERE b.plan_id = ? AND ' . self::onLevelSql('b', '0') . ' ORDER BY b.stack_order, b.id',
             [$planId]
         );
         // Bottom first: each biome covers what was laid before it

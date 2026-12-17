@@ -26,36 +26,21 @@ final class BiomeBundleService
     /** @return list<array<string, mixed>> */
     public function export(string $plan): array
     {
-        $crossing = implode(', ', array_map(
-            static fn (string $column): string => "t.{$column} AS type_{$column}, b.{$column} AS biome_{$column}",
-            BiomeAdminService::CROSSING_COLUMNS
-        ));
         $biomes = $this->db->fetchAllAssociative(
-            'SELECT b.id, b.name, b.zone, b.stack_order, b.seed, b.nothing_grows, t.id AS type_id, t.name AS type, t.label, t.color, t.patch_scale, t.edge_width, '
-            . $crossing . '
-             FROM biomes b JOIN plans p ON p.id = b.plan_id JOIN biome_types t ON t.id = b.biome_type_id
-             WHERE p.slug = ? ORDER BY b.stack_order, b.id',
+            'SELECT b.* FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? ORDER BY b.stack_order, b.id',
             [$plan]
         );
         if ($biomes === []) {
             return [];
         }
-        $biomeIds = array_column($biomes, 'id');
+        $types = $this->exportTypes(array_map('intval', array_unique(array_column($biomes, 'biome_type_id'))));
 
-        $grounds = [];
-        foreach ($this->db->fetchAllAssociative(
-            'SELECT biome_type_id, terrain, weight FROM biome_type_grounds WHERE biome_type_id IN (?) ORDER BY terrain',
-            [array_unique(array_column($biomes, 'type_id'))],
-            [ArrayParameterType::INTEGER]
-        ) as $row) {
-            $grounds[(int) $row['biome_type_id']][(string) $row['terrain']] = (int) $row['weight'];
-        }
         $populations = [];
         foreach ($this->db->fetchAllAssociative(
             'SELECT bp.biome_id, r.name AS race, bp.chance, bp.density, bp.z_min, bp.z_max
              FROM biome_populations bp JOIN races r ON r.id = bp.race_id
              WHERE bp.biome_id IN (?) ORDER BY r.name',
-            [$biomeIds],
+            [array_column($biomes, 'id')],
             [ArrayParameterType::INTEGER]
         ) as $row) {
             $populations[(int) $row['biome_id']][] = [
@@ -69,22 +54,69 @@ final class BiomeBundleService
 
         return array_map(static fn (array $biome): array => [
             'name' => (string) $biome['name'],
-            'type' => [
-                'name' => (string) $biome['type'],
-                'label' => (string) $biome['label'],
-                'color' => (string) $biome['color'],
-                'patch_scale' => (int) $biome['patch_scale'],
-                'edge_width' => (int) $biome['edge_width'],
-                'grounds' => $grounds[(int) $biome['type_id']] ?? [],
-                'crossing' => self::crossingOf($biome, 'type_'),
-            ],
+            'type' => $types[(int) $biome['biome_type_id']],
             'zone' => json_decode((string) $biome['zone'], true),
             'stack_order' => (int) $biome['stack_order'],
+            'z_min' => BiomeAdminService::level($biome['z_min']),
+            'z_max' => BiomeAdminService::level($biome['z_max']),
             'seed' => (int) $biome['seed'],
             'nothing_grows' => (bool) $biome['nothing_grows'],
             'populations' => $populations[(int) $biome['id']] ?? [],
-            'crossing' => self::crossingOf($biome, 'biome_'),
+            'crossing' => self::crossingOf($biome),
         ], $biomes);
+    }
+
+    /**
+     * The types with their grounds and the types of their levels. Those come
+     * without levels of their own: only the levels of a drawn biome's type count.
+     *
+     * @param array<int> $typeIds
+     * @return array<int, array<string, mixed>> type id => type
+     */
+    private function exportTypes(array $typeIds, bool $withLevels = true): array
+    {
+        $grounds = [];
+        foreach ($this->db->fetchAllAssociative(
+            'SELECT biome_type_id, terrain, weight FROM biome_type_grounds WHERE biome_type_id IN (?) ORDER BY terrain',
+            [$typeIds],
+            [ArrayParameterType::INTEGER]
+        ) as $row) {
+            $grounds[(int) $row['biome_type_id']][(string) $row['terrain']] = (int) $row['weight'];
+        }
+
+        $levels = [];
+        $levelRows = !$withLevels ? [] : $this->db->fetchAllAssociative(
+            'SELECT biome_type_id, z_min, z_max, level_type_id FROM biome_levels WHERE biome_type_id IN (?) ORDER BY z_min, id',
+            [$typeIds],
+            [ArrayParameterType::INTEGER]
+        );
+        if ($levelRows !== []) {
+            $levelTypes = $this->exportTypes(array_map('intval', array_unique(array_column($levelRows, 'level_type_id'))), false);
+            foreach ($levelRows as $row) {
+                $levels[(int) $row['biome_type_id']][] = [
+                    'z_min' => BiomeAdminService::level($row['z_min']),
+                    'z_max' => BiomeAdminService::level($row['z_max']),
+                    'type' => $levelTypes[(int) $row['level_type_id']],
+                ];
+            }
+        }
+
+        $types = [];
+        foreach ($this->db->fetchAllAssociative('SELECT * FROM biome_types WHERE id IN (?)', [$typeIds], [ArrayParameterType::INTEGER]) as $type) {
+            $id = (int) $type['id'];
+            $types[$id] = [
+                'name' => (string) $type['name'],
+                'label' => (string) $type['label'],
+                'color' => (string) $type['color'],
+                'patch_scale' => (int) $type['patch_scale'],
+                'edge_width' => (int) $type['edge_width'],
+                'grounds' => $grounds[$id] ?? [],
+                'levels' => $levels[$id] ?? [],
+                'crossing' => self::crossingOf($type),
+            ];
+        }
+
+        return $types;
     }
 
     /** @param array<mixed> $owner a type or a biome of the bundle: its "crossing", if any, holds plain values */
@@ -96,19 +128,14 @@ final class BiomeBundleService
     }
 
     /**
-     * What entering and leaving does, read from the export's prefixed columns.
+     * What entering and leaving does, read from a type's or a biome's row.
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
-    private static function crossingOf(array $row, string $prefix): array
+    private static function crossingOf(array $row): array
     {
-        $crossing = [];
-        foreach (BiomeAdminService::CROSSING_COLUMNS as $column) {
-            $crossing[$column] = $row[$prefix . $column];
-        }
-
-        return $crossing;
+        return array_intersect_key($row, array_flip(BiomeAdminService::CROSSING_COLUMNS));
     }
 
     /**
@@ -134,18 +161,28 @@ final class BiomeBundleService
         }
         foreach ($biomes as $biome) {
             $type = $biome['type'] ?? null;
-            if (!is_string($biome['name'] ?? null) || !is_array($type) || !is_string($type['name'] ?? null)
-                || !is_array($biome['zone'] ?? null) || !is_array($biome['populations'] ?? [])
-                || !self::crossingIsScalar($biome) || !self::crossingIsScalar($type)
+            if (!is_string($biome['name'] ?? null) || !is_array($biome['zone'] ?? null)
+                || !is_array($biome['populations'] ?? []) || !self::crossingIsScalar($biome)
             ) {
                 throw new RuntimeException('Biome incomplet dans le bundle : nom, type et zone sont attendus.');
             }
-            if (!preg_match('/^' . BiomeAdminService::TYPE_NAME_PATTERN . '$/', $type['name'])) {
-                throw new RuntimeException('Nom de type de biome invalide : ' . $type['name']);
+            self::validateType($type);
+            foreach ((array) ($type['levels'] ?? []) as $level) {
+                self::validateType($level['type'] ?? null);
             }
         }
 
         return $biomes;
+    }
+
+    private static function validateType(mixed $type): void
+    {
+        if (!is_array($type) || !is_string($type['name'] ?? null) || !self::crossingIsScalar($type)) {
+            throw new RuntimeException('Biome incomplet dans le bundle : nom, type et zone sont attendus.');
+        }
+        if (!preg_match('/^' . BiomeAdminService::TYPE_NAME_PATTERN . '$/', $type['name'])) {
+            throw new RuntimeException('Nom de type de biome invalide : ' . $type['name']);
+        }
     }
 
     /**
@@ -173,6 +210,8 @@ final class BiomeBundleService
                     'name' => (string) $biome['name'],
                     'zone' => json_encode($biome['zone']),
                     'stack_order' => (int) ($biome['stack_order'] ?? 0),
+                    'z_min' => BiomeAdminService::level($biome['z_min'] ?? null),
+                    'z_max' => BiomeAdminService::level($biome['z_max'] ?? null),
                     // A bundle without a seed: the biome draws its own, as a new one does
                     'seed' => (int) ($biome['seed'] ?? 0) ?: random_int(1, PHP_INT_MAX >> 32),
                     'nothing_grows' => (int) !empty($biome['nothing_grows']),
@@ -200,7 +239,7 @@ final class BiomeBundleService
     }
 
     /**
-     * The target's type of that name; created with the bundle's label, colour and grounds when missing.
+     * The target's type of that name; created with the bundle's label, colour, grounds and levels when missing.
      *
      * @param array<string, mixed> $type
      */
@@ -222,6 +261,14 @@ final class BiomeBundleService
         $known = $db->fetchFirstColumn('SELECT name FROM terrain_colors WHERE layer = ?', [TerrainTransitionService::GROUND_LAYER]);
         foreach (array_intersect_key((array) ($type['grounds'] ?? []), array_flip($known)) as $terrain => $weight) {
             $db->insert('biome_type_grounds', ['biome_type_id' => $id, 'terrain' => (string) $terrain, 'weight' => max(1, (int) $weight)]);
+        }
+        foreach ((array) ($type['levels'] ?? []) as $level) {
+            $db->insert('biome_levels', [
+                'biome_type_id' => $id,
+                'z_min' => BiomeAdminService::level($level['z_min'] ?? null),
+                'z_max' => BiomeAdminService::level($level['z_max'] ?? null),
+                'level_type_id' => $this->typeId($db, $level['type']),
+            ]);
         }
 
         return $id;

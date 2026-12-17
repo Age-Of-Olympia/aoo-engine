@@ -65,6 +65,7 @@ class BiomeBrushServiceTest extends TestCase
     {
         $this->purgePlan($this->db, self::PLAN);
         $this->db->executeStatement("DELETE FROM biome_types WHERE name = 'test_brush_prairie'");
+        $this->db->executeStatement("DELETE FROM biome_types WHERE name = 'test_brush_caverne'");
         $this->db->executeStatement("DELETE FROM terrain_colors WHERE layer = 'tiles' AND name LIKE 'test_brush_%'");
         $this->db->executeStatement("DELETE FROM terrain_tiles WHERE layer = 'tiles' AND name LIKE 'test_brush_%'");
     }
@@ -95,6 +96,18 @@ class BiomeBrushServiceTest extends TestCase
                 $this->assertSame([$topLeft, $topRight], [$above[3], $above[2]], "above $key");
             }
         }
+    }
+
+    public function testALevelIsPaintedWithThePaletteOfItsType(): void
+    {
+        $admin = new BiomeAdminService($this->db);
+        $cavern = $admin->saveType(0, 'test_brush_caverne', 'Caverne', '#555555');
+        $admin->saveGrounds($cavern, [self::MOSS => 100]);
+        $admin->saveLevels($this->typeId, [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern]]);
+        $brush = new BiomeBrushService($this->db);
+
+        $this->assertContains(self::GRASS, $brush->paint($this->biomeId, self::AREA)['tiles']);
+        $this->assertSame([self::MOSS], array_values(array_unique($brush->paint($this->biomeId, self::AREA, [], -1)['tiles'])));
     }
 
     public function testTheWeightsSetTheShares(): void

@@ -157,17 +157,88 @@ final class BiomeAdminService
         if ((int) $this->db->fetchOne('SELECT COUNT(*) FROM biomes WHERE biome_type_id = ?', [$id]) > 0) {
             throw new InvalidArgumentException('Des biomes utilisent encore ce type : supprimez-les ou changez leur type d\'abord.');
         }
+        $above = $this->db->fetchOne(
+            'SELECT t.label FROM biome_levels l JOIN biome_types t ON t.id = l.biome_type_id WHERE l.level_type_id = ? LIMIT 1',
+            [$id]
+        );
+        if ($above !== false) {
+            throw new InvalidArgumentException('Le type ' . $above . ' a ce type dans ses niveaux : retirez-le d\'abord.');
+        }
         $this->db->delete('biome_types', ['id' => $id]);
+    }
+
+    /** @return list<array{z_min: ?int, z_max: ?int, type_id: int, type: string}> the types found on the type's levels, from the top down */
+    public function levels(int $typeId): array
+    {
+        return array_map(static fn (array $row): array => [
+            'z_min' => self::level($row['z_min']),
+            'z_max' => self::level($row['z_max']),
+            'type_id' => (int) $row['level_type_id'],
+            'type' => (string) $row['label'],
+        ], $this->db->fetchAllAssociative(
+            'SELECT l.z_min, l.z_max, l.level_type_id, t.label FROM biome_levels l JOIN biome_types t ON t.id = l.level_type_id
+             WHERE l.biome_type_id = ? ORDER BY l.z_max IS NULL DESC, l.z_max DESC',
+            [$typeId]
+        ));
+    }
+
+    /**
+     * The types found on the levels of a type's biomes, replaced. A level has one at most.
+     *
+     * @param list<array{z_min: ?int, z_max: ?int, type_id: int}> $levels null: no limit on that side
+     */
+    public function saveLevels(int $typeId, array $levels): void
+    {
+        foreach ($levels as $i => $level) {
+            self::checkLevels($level['z_min'], $level['z_max']);
+            if ($level['type_id'] === $typeId) {
+                throw new InvalidArgumentException('Un type ne peut pas figurer dans ses propres niveaux.');
+            }
+            if ($this->db->fetchOne('SELECT id FROM biome_types WHERE id = ?', [$level['type_id']]) === false) {
+                throw new InvalidArgumentException('Type de biome inconnu.');
+            }
+            foreach (array_slice($levels, $i + 1) as $other) {
+                if (($level['z_min'] ?? PHP_INT_MIN) <= ($other['z_max'] ?? PHP_INT_MAX)
+                    && ($other['z_min'] ?? PHP_INT_MIN) <= ($level['z_max'] ?? PHP_INT_MAX)) {
+                    throw new InvalidArgumentException('Deux lignes couvrent le même niveau.');
+                }
+            }
+        }
+
+        $this->db->transactional(static function (Connection $db) use ($typeId, $levels): void {
+            $db->delete('biome_levels', ['biome_type_id' => $typeId]);
+            foreach ($levels as $level) {
+                $db->insert('biome_levels', [
+                    'biome_type_id' => $typeId,
+                    'z_min' => $level['z_min'],
+                    'z_max' => $level['z_max'],
+                    'level_type_id' => $level['type_id'],
+                ]);
+            }
+        });
+    }
+
+    /** A level as typed or stored: empty or NULL means no limit. */
+    public static function level(mixed $value): ?int
+    {
+        return $value === null || trim((string) $value) === '' ? null : (int) $value;
+    }
+
+    private static function checkLevels(?int $zMin, ?int $zMax): void
+    {
+        if ($zMin !== null && $zMax !== null && $zMin > $zMax) {
+            throw new InvalidArgumentException('Le niveau z minimum dépasse le maximum.');
+        }
     }
 
     /**
      * @return list<array{id: int, plan: string, type: string, color: string, name: string,
-     *     zone: string, stack_order: int, seed: int, nothing_grows: bool, cells: int}>
+     *     zone: string, stack_order: int, z_min: ?int, z_max: ?int, seed: int, nothing_grows: bool, cells: int}>
      */
     public function biomes(string $plan = ''): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.seed, b.nothing_grows,
+            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.z_min, b.z_max, b.seed, b.nothing_grows,
                     (SELECT COUNT(*) FROM biome_cells c WHERE c.biome_id = b.id) AS cells
              FROM biomes b
              JOIN plans p ON p.id = b.plan_id
@@ -185,6 +256,8 @@ final class BiomeAdminService
             'name' => (string) $row['name'],
             'zone' => self::zoneText((array) json_decode((string) $row['zone'], true)),
             'stack_order' => (int) $row['stack_order'],
+            'z_min' => self::level($row['z_min']),
+            'z_max' => self::level($row['z_max']),
             'seed' => (int) $row['seed'],
             'nothing_grows' => (bool) $row['nothing_grows'],
             'cells' => (int) $row['cells'],
@@ -195,11 +268,22 @@ final class BiomeAdminService
      * Create the biome when $id is 0, update it otherwise, then recompute
      * the cells of its plan (and of its old plan if it moved).
      *
+     * @param int|null $zMin the levels the biome holds on; null: no limit on that side
      * @param int|null $seed the brush draw; null keeps it, or draws one for a new biome
      * @return array{id: int, cells: int} the biome and how many cells it covers
      */
-    public function saveBiome(int $id, string $plan, int $typeId, string $name, string $zoneText, int $stackOrder, ?int $seed = null): array
-    {
+    public function saveBiome(
+        int $id,
+        string $plan,
+        int $typeId,
+        string $name,
+        string $zoneText,
+        int $stackOrder,
+        ?int $seed = null,
+        ?int $zMin = null,
+        ?int $zMax = null
+    ): array {
+        self::checkLevels($zMin, $zMax);
         $planId = $this->db->fetchOne('SELECT id FROM plans WHERE slug = ?', [$plan]);
         if ($planId === false) {
             throw new InvalidArgumentException('Plan inconnu ou sans configuration : ' . $plan . '.');
@@ -229,6 +313,8 @@ final class BiomeAdminService
             'name' => $name,
             'zone' => json_encode($zone),
             'stack_order' => $stackOrder,
+            'z_min' => $zMin,
+            'z_max' => $zMax,
         ];
         if ($seed !== null || $id === 0) {
             $row['seed'] = $seed ?? random_int(1, PHP_INT_MAX >> 32);
@@ -326,7 +412,7 @@ final class BiomeAdminService
      * and the fingerprint pushZones() checks.
      *
      * @return array{types: list<array{name: string, label: string, color: string}>,
-     *     zones: list<array{id: int, type: string, name: string, zone: list<array{int, int}>}>, version: string}
+     *     zones: list<array{id: int, type: string, name: string, zone: list<array{int, int}>, z_min: ?int, z_max: ?int}>, version: string}
      */
     public function zonesOf(string $plan): array
     {
@@ -335,8 +421,10 @@ final class BiomeAdminService
             'type' => (string) $row['type'],
             'name' => (string) $row['name'],
             'zone' => (array) json_decode((string) $row['zone'], true),
+            'z_min' => self::level($row['z_min']),
+            'z_max' => self::level($row['z_max']),
         ], $this->db->fetchAllAssociative(
-            'SELECT b.id, t.name AS type, b.name, b.zone FROM biomes b
+            'SELECT b.id, t.name AS type, b.name, b.zone, b.z_min, b.z_max FROM biomes b
              JOIN plans p ON p.id = b.plan_id JOIN biome_types t ON t.id = b.biome_type_id
              WHERE p.slug = ? ORDER BY b.stack_order, b.id',
             [$plan]
@@ -356,7 +444,8 @@ final class BiomeAdminService
      * order. Unchanged zones are not rewritten, so their cells are not
      * recomputed. All or nothing.
      *
-     * @param array<mixed> $zones as received: {id?, type, name, zone: [[x, y], ...]} each
+     * @param array<mixed> $zones as received: {id?, type, name, zone: [[x, y], ...], z_min?, z_max?} each;
+     *     an extension that knows no levels sends none, and the biome keeps its own
      * @return array{created: int, updated: int, deleted: list<string>, version: string, ids: list<int>}
      *     ids: the biomes in the order pushed, new ones included
      */
@@ -391,12 +480,16 @@ final class BiomeAdminService
                     static fn ($corner): array => [(int) ($corner[0] ?? 0), (int) ($corner[1] ?? 0)],
                     array_filter((array) ($zone['zone'] ?? []), 'is_array')
                 );
-                $wanted = ['id' => $id, 'type' => $type, 'name' => $name, 'zone' => array_values($corners), 'stack_order' => $stackOrder];
+                $wanted = ['id' => $id, 'type' => $type, 'name' => $name, 'zone' => array_values($corners)];
+                foreach (['z_min', 'z_max'] as $bound) {
+                    $wanted[$bound] = array_key_exists($bound, $zone) ? self::level($zone[$bound]) : ($current[$id][$bound] ?? null);
+                }
+                $wanted['stack_order'] = $stackOrder;
                 if ($id !== 0 && $current[$id] === $wanted) {
                     continue;
                 }
                 try {
-                    $this->saveBiome($id, $plan, $typeIds[$type], $name, self::zoneText($wanted['zone']), $stackOrder);
+                    $this->saveBiome($id, $plan, $typeIds[$type], $name, self::zoneText($wanted['zone']), $stackOrder, null, $wanted['z_min'], $wanted['z_max']);
                 } catch (InvalidArgumentException $e) {
                     throw new InvalidArgumentException('Biome "' . $name . '" : ' . $e->getMessage(), 0, $e);
                 }
@@ -468,9 +561,7 @@ final class BiomeAdminService
         if ($density <= 0 || $density > 100) {
             throw new InvalidArgumentException('La densité va de 0,01 à 100 pour 100 cases.');
         }
-        if ($zMin > $zMax) {
-            throw new InvalidArgumentException('Le niveau z minimum dépasse le maximum.');
-        }
+        self::checkLevels($zMin, $zMax);
 
         $this->db->executeStatement(
             'INSERT INTO biome_populations (biome_id, race_id, chance, density, z_min, z_max) VALUES (?, ?, ?, ?, ?, ?)

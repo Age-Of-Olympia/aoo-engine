@@ -80,7 +80,8 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
         ? 'tout sol'
         : e(implode(' · ', array_map(static fn (string $terrain, int $share): string => $terrain . ' ' . $share . ' %', array_keys($type['grounds']), $type['grounds']))))
     . ' — <a href="' . $paletteLink($type['id']) . '">Palette</a>'
-    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Entrée et sortie</a></div>';
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Entrée et sortie</a>'
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux</a></div>';
 $rows = [];
 foreach ($types as $type) {
     $rows[] = '<tr><td>'
@@ -189,6 +190,32 @@ foreach ($types as $type) {
     ) . '</div>';
 }
 
+// The types found on the levels of one type
+const EMPTY_LEVEL_LINES = 2;
+foreach ($types as $type) {
+    if ($type['id'] !== (int) ($_GET['levels'] ?? 0)) {
+        continue;
+    }
+    $levelTypes = array_column(array_filter($types, static fn (array $other): bool => $other['id'] !== $type['id']), 'label', 'id');
+    $levelRows = '';
+    foreach ([...$service->levels($type['id']), ...array_fill(0, EMPTY_LEVEL_LINES, ['z_min' => null, 'z_max' => null, 'type_id' => null])] as $level) {
+        $levelRows .= '<div class="form-row align-items-end mb-2">'
+            . formField('Du niveau z', formInput('level_min[]', (string) $level['z_min'], 'type="number" placeholder="sans limite"'), 'form-group col-md-2 mb-0')
+            . formField('au niveau z', formInput('level_max[]', (string) $level['z_max'], 'type="number" placeholder="sans limite"'), 'form-group col-md-2 mb-0')
+            . formField('Type', formSelect('level_type[]', $levelTypes, $level['type_id'] === null ? null : (string) $level['type_id'], '— aucun —'), 'form-group col-md-5 mb-0')
+            . '</div>';
+    }
+    $content .= '<div id="levels">' . formCard('Niveaux : ' . $type['label'],
+        '<p class="text-muted small">Le type de biome présent par défaut à certains niveaux, sous ou au-dessus de chaque biome de ce type,'
+        . ' sans rien dessiner. Exemple : sous une forêt, une caverne "sans limite" au niveau -1.'
+        . ' Pour une exception à un endroit précis, dessinez un biome limité à ses niveaux.</p>'
+        . biome_form($token, 'save_levels', $levelRows
+            . '<button class="btn btn-primary" type="submit">Enregistrer</button>'
+            . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
+            ['id' => $type['id'], 'plan_filter' => $plan, 'levels' => $type['id']])
+    ) . '</div>';
+}
+
 // Biomes
 $editId = (int) ($_GET['edit'] ?? 0);
 $biomes = $service->biomes($plan);
@@ -243,6 +270,11 @@ $form = $types === []
             'Là où des biomes se chevauchent, la case est dans chacun d\'eux. Pour chaque réglage (effet, pousse),'
             . ' le jeu prend le biome le plus haut parmi ceux qui le définissent.')
         . '</div>'
+        . '<div class="form-row">'
+        . formField('Du niveau z', formInput('z_min', (string) ($edited['z_min'] ?? ''), 'type="number" placeholder="sans limite"'), 'form-group col-md-2')
+        . formField('au niveau z', formInput('z_max', (string) ($edited['z_max'] ?? ''), 'type="number" placeholder="sans limite"'), 'form-group col-md-2')
+        . '<div class="form-group col-md-8 text-muted small align-self-end">Vide : le biome vaut à tous les niveaux.'
+        . ' Un lac se limite en général à la surface (de 0 à 0).</div></div>'
         . formField('Graine du pinceau', formInput('seed', isset($edited) ? (string) $edited['seed'] : '', 'type="number" min="1" placeholder="tirée au hasard"'), 'form-group',
             'Le pinceau de biome tire ses plaques de sol à partir de cette graine : une autre graine donne un autre tirage.')
         . formField('Coins de la zone', formTextarea('zone', $edited['zone'] ?? '', 2, 'placeholder="0,0  10,0  10,8  0,8" required'), 'form-group',
@@ -312,6 +344,6 @@ $content .= formCard('Biomes', $loneWarnings . $filter
     ) . '</div>' : '');
 
 echo admin_layout('Biomes', $content, [
-    'intro' => 'Un biome est une zone d\'un plan avec ses propres règles, valable à tous les niveaux z.'
+    'intro' => 'Un biome est une zone d\'un plan avec ses propres règles, valable à tous les niveaux z ou à certains seulement.'
         . ' À chaque enregistrement, la page recalcule les cases sous l\'ancien et le nouveau contour du biome.',
 ]);

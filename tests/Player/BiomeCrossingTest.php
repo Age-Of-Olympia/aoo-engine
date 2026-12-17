@@ -20,6 +20,7 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
     private const PLAN = 'test_crossing';
     private const TYPE = 'test_crossing_foret';
     private const POND_TYPE = 'test_crossing_mare';
+    private const CAVERN_TYPE = 'test_crossing_caverne';
     private const EFFECT = 'test_crossing_brume';
     private const WET = 'test_crossing_mouille';
 
@@ -63,7 +64,10 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         );
         $this->link->executeStatement('DELETE l FROM players_logs l JOIN coords c ON c.id = l.coords_id WHERE c.plan = ?', [self::PLAN]);
         $this->purgePlan($this->link, self::PLAN);
-        $this->link->executeStatement('DELETE FROM biome_types WHERE name IN (?, ?)', [self::TYPE, self::POND_TYPE]);
+        // The wood first: its levels name the cavern
+        foreach ([self::TYPE, self::POND_TYPE, self::CAVERN_TYPE] as $type) {
+            $this->link->executeStatement('DELETE FROM biome_types WHERE name = ?', [$type]);
+        }
         $this->link->executeStatement('DELETE FROM effects WHERE name IN (?, ?)', [self::EFFECT, self::WET]);
         EffectService::clearCache();
     }
@@ -179,6 +183,43 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
             ['Mare : Vous sortez de l\'eau. L\'effet  Mouillé prend fin.', 'Bois de test : Vous sortez du bois.'],
             $this->told($walker->go($this->tile(-1, 0, self::PLAN)))
         );
+        $this->assertEmpty($walker->have_effect(self::EFFECT));
+    }
+
+    public function testStairsEnterTheTypeFoundUnderTheBiome(): void
+    {
+        $cavern = $this->admin->saveType(0, self::CAVERN_TYPE, 'Caverne', '#555555');
+        $this->admin->saveCrossing('biome_types', $cavern, $this->settings([
+            'enter_message' => 'Il fait noir.', 'exit_message' => 'Le jour !', 'enter_effect' => self::WET,
+        ]));
+        $this->admin->saveLevels($this->typeId, [['z_min' => null, 'z_max' => -1, 'type_id' => $cavern]]);
+        // Another wood of the same type, against the first one
+        $this->admin->saveBiome(0, self::PLAN, $this->typeId, 'Bois voisin', '3,0 6,0 6,3 3,3', 0);
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(2, 0, self::PLAN));
+
+        $this->assertSame(
+            ['Caverne : Il fait noir. Effet  Mouillé, jusqu\'à la sortie du biome. L\'effet  Brume prend fin.'],
+            $this->told($walker->go($this->tile(2, 0, self::PLAN, -1))),
+            'down the stairs, still under the wood'
+        );
+        $under = $this->told($walker->go($this->tile(3, 0, self::PLAN, -1)));
+        $this->assertSame(['Bois de test : Vous sortez du bois.', 'Bois voisin : Vous entrez dans le bois.'], $under, 'the same cavern goes on');
+        $this->assertNotEmpty($walker->have_effect(self::WET));
+
+        $this->assertSame(
+            ['Caverne : Le jour ! L\'effet  Mouillé prend fin. Effet  Brume, jusqu\'à la sortie du biome Bois voisin.'],
+            $this->told($walker->go($this->tile(3, 0, self::PLAN)))
+        );
+    }
+
+    public function testABiomeLimitedToItsLevelsIsNotThereOnTheOthers(): void
+    {
+        $this->admin->saveBiome($this->biomeId, self::PLAN, $this->typeId, 'Bois de test', self::ZONE, 0, null, 0, 0);
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+
+        $this->assertCount(1, $walker->go($this->tile(0, 0, self::PLAN, -1)), 'down the stairs: out of the wood');
         $this->assertEmpty($walker->have_effect(self::EFFECT));
     }
 
