@@ -2,11 +2,16 @@
 
 namespace App\Service;
 
+use App\Exception\RefusalException;
 use Classes\Db;
-use Throwable;
 use Classes\Item;
 use Classes\Player;
 use Classes\Log;
+
+/**
+ * Sale offers (bids) and purchase requests (asks). Each gesture succeeds
+ * whole or throws a RefusalException, and then nothing has moved.
+ */
 class BidsAsksService
 {
     private Db $db;
@@ -16,78 +21,74 @@ class BidsAsksService
         $this->db = new Db();
     }
 
-    private function get_bid_ask_db_dataById($type, $id, $player)
+    /** @throws RefusalException with $failure when the gesture breaks for another reason than a rule */
+    private function inTransaction(string $failure, callable $gesture): void
     {
-        $sql = '
-        SELECT
-        *
-        FROM
-        items_' . $type . '
-        where id = ?
-        and player_id = ?
-        FOR UPDATE
-        ';
-
-        $res = $this->db->exe($sql,  array($id, $player->id));
-
-        return $res;
+        $this->db->beginTransaction();
+        try {
+            $gesture();
+            $this->db->commit();
+        } catch (RefusalException $e) {
+            $this->db->rollBack();
+            throw $e;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            error_log('[BidsAsksService] ' . $e);
+            throw new RefusalException($failure, 0, $e);
+        }
     }
 
-    public function Cancel(string $type, int $id, $player): void
+    /** The contract, locked: nobody buys from it or cancels it until the transaction ends. */
+    private function lockContract(string $type, int $id): ?object
     {
-        $this->db->start_transaction('cancel_bid_ask');
-        $dbData = $this->get_bid_ask_db_dataById($type, $id, $player);
-        try {
+        return $this->db->exe('SELECT * FROM items_' . $type . ' WHERE id = ? FOR UPDATE', [$id])->fetch_object() ?: null;
+    }
+
+    public function Cancel(string $type, int $id, $player): string
+    {
+        $this->inTransaction("Erreur lors de l'annulation", function () use ($type, $id, $player): void {
+            $row = $this->lockContract($type, $id);
+            if ($row === null || (int) $row->player_id !== (int) $player->id) {
+                throw new RefusalException('Aucun contrat trouvé.');
+            }
+
             if ($type == 'bids') {
-                while ($row = $dbData->fetch_object()) {
-
-                    /* Exemplaire séquestré : il revient au sac par sa
-                     * localisation, pas en recréditant une pile — sans
-                     * quoi on fabriquerait une unité vierge et on
-                     * laisserait l'exemplaire en vente pour toujours. */
-                    if (!empty($row->instance_id)) {
-
-                        try {
-                            (new ItemInstanceService())
-                                ->releaseFromMarket((int) $row->instance_id, (int) $player->id);
-                        } catch (\InvalidArgumentException $e) {
-                            ExitError($e->getMessage());
-                        }
-
-                        continue;
-                    }
-
-                    $item = new Item($row->item_id, row: false, checked: true);
-                    $bag = new ContainerService();
-                    if ($bag->stackNeedsRoom((int) $player->id, (int) $item->id) && !$bag->hasRoomForALine((int) $player->id)) {
-                        ExitError('Votre sac est plein.');
-                    }
-                    if (!$item->add_item($player, $row->stock, bank: false)) {
-                        ExitError("Erreur lors du retour des objets dans le sac");
-                    }
-                }
+                $this->returnToBag($row, $player);
+            } else {
+                // The gold held for the request comes back
+                Item::get_item_by_name('or', checked: true)->add_item($player, $row->stock * $row->price, bank: false);
             }
 
-            if ($type == 'asks') {
+            $this->db->delete('items_' . $type, ['id' => $id]);
+        });
 
-                while ($row = $dbData->fetch_object()) {
+        return $type == 'asks' ? "La demande a été annulée." : "L'offre a été annulée.";
+    }
 
-                    //give back gold
-                    $gold = Item::get_item_by_name('or', checked: true);
-                    $gold->add_item($player, $row->stock * $row->price, bank: false);
-                }
+    /**
+     * An exemplar comes back by changing place: crediting a stack instead
+     * would make a blank unit and leave the exemplar on sale forever.
+     */
+    private function returnToBag(object $offer, Player $player): void
+    {
+        if (!empty($offer->instance_id)) {
+            try {
+                (new ItemInstanceService())->releaseFromMarket((int) $offer->instance_id, (int) $player->id);
+            } catch (\InvalidArgumentException $e) {
+                throw new RefusalException($e->getMessage(), 0, $e);
             }
 
-            $values = array('id' => $id, 'player_id' => $player->id);
-
-            $this->db->delete('items_' . $type, $values);
-            $this->db->commit_transaction('cancel_bid_ask');
-        } catch (Throwable $th) {
-            $this->db->rollback_transaction('cancel_bid_ask');
-            ExitError("Erreur lors de l'annulation");
+            return;
         }
-        $message = $type == 'asks' ? "La demande a été annulée." : "L'offre a été annulée.";
-        ExitSuccess(["message" => $message, "redirect" => "merchant.php?{$type}&targetId={$_GET['targetId']}"]);
+
+        $item = new Item($offer->item_id, row: false, checked: true);
+        $bag = new ContainerService();
+        if ($bag->stackNeedsRoom((int) $player->id, (int) $item->id) && !$bag->hasRoomForALine((int) $player->id)) {
+            throw new RefusalException('Votre sac est plein.');
+        }
+        if (!$item->add_item($player, $offer->stock, bank: false)) {
+            throw new RefusalException('Erreur lors du retour des objets dans le sac');
+        }
     }
 
     /**
@@ -97,16 +98,16 @@ class BidsAsksService
      *        offres de vente — une demande d'achat n'entiercit que de
      *        l'or et porte un objet de catalogue.
      */
-    public function Create(string $type, int $itemId, int $price, int $quantity, $player, ?int $instanceId = null, int $minCondition = 0): void
+    public function Create(string $type, int $itemId, int $price, int $quantity, $player, ?int $instanceId = null, int $minCondition = 0): string
     {
         $item = new Item($itemId, row: false, checked: true);
         $item->get_data();
 
         if ($instanceId !== null && $type !== 'bids') {
-            ExitError("Un exemplaire ne peut être mis qu'en vente.");
+            throw new RefusalException("Un exemplaire ne peut être mis qu'en vente.");
         }
         if ($instanceId !== null && !(new ItemInstanceService())->isExemplarOf($instanceId, (int) $player->id, (int) $item->id)) {
-            ExitError('Cet exemplaire ne vous appartient pas.');
+            throw new RefusalException('Cet exemplaire ne vous appartient pas.');
         }
 
         /* Un exemplaire est unique : la quantité n'a pas de sens, et
@@ -118,23 +119,21 @@ class BidsAsksService
         }
 
         if (!empty($item->data->forbid->market)) {
-            ExitError("Impossible de créer un contrat sur cet objet");
+            throw new RefusalException("Impossible de créer un contrat sur cet objet");
         }
 
         if ($price < 1) {
             $auditService = new AuditService();
             $auditService->addAuditLog("Tentative de triche bids/asks");
-            ExitError("Prix invalide");
+            throw new RefusalException("Prix invalide");
         }
 
         if ($quantity < 1) {
             $auditService = new AuditService();
             $auditService->addAuditLog("Tentative de triche bids/asks");
-            ExitError("Quantité invalide");
+            throw new RefusalException("Quantité invalide");
         }
-        $this->db->start_transaction('create_bid_ask');
-
-        try {
+        $this->inTransaction("Erreur lors de la création de l'offre/demande", function () use ($type, $item, $price, $quantity, $player, $instanceId, $minCondition): void {
             $values = array(
                 'item_id' => $item->id,
                 'player_id' => $player->id,
@@ -159,7 +158,7 @@ class BidsAsksService
                     try {
                         $instanceService->escrowForMarket($instanceId, (int) $player->id);
                     } catch (\InvalidArgumentException $e) {
-                        ExitError($e->getMessage());
+                        throw new RefusalException($e->getMessage(), 0, $e);
                     }
 
                     $values['instance_id'] = $instanceId;
@@ -175,7 +174,7 @@ class BidsAsksService
                     $objects = "{$quantity} {$item->row->name} à {$price} Or l'unité.";
                     Log::put($player, $player, $targetLog, "hidden_action", $objects, $logTime);
                 } else {
-                    ExitError("Vous ne possédez pas assez d'objets dans votre inventaire");
+                    throw new RefusalException("Vous ne possédez pas assez d'objets dans votre inventaire");
                 }
             }
 
@@ -201,15 +200,12 @@ class BidsAsksService
                     $objects = "{$quantity} {$item->row->name} à {$price} Or l'unité.";
                     Log::put($player, $player, $targetLog, "hidden_action", $objects, $logTime);
                 } else {
-                    ExitError("Vous ne possédez pas assez d'Or pour acheter {$quantity} {$item->row->name}.");
+                    throw new RefusalException("Vous ne possédez pas assez d'Or pour acheter {$quantity} {$item->row->name}.");
                 }
             }
-            $this->db->commit_transaction('create_bid_ask');
-        } catch (Throwable $th) {
-            $this->db->rollback_transaction('create_bid_ask');
-            ExitError("Erreur lors de la création de l'offre/demande");
-        }
-        ExitSuccess(["message" => "L'offre/demande a été créée.", "redirect" => "merchant.php?{$type}&targetId={$_GET['targetId']}"]);
+        });
+
+        return "L'offre/demande a été créée.";
     }
 
     /**
@@ -218,22 +214,19 @@ class BidsAsksService
      *        de l'or : l'exemplaire va donc directement du sac du
      *        vendeur à la banque de l'acheteur, sans étape intermédiaire.
      */
-    public function Accept(string $type, int $id, int $quantity, $player, ?int $instanceId = null): void
+    public function Accept(string $type, int $id, int $quantity, $player, ?int $instanceId = null): string
     {
          if ($quantity < 1) {
                 $auditService = new AuditService();
                 $auditService->addAuditLog("Tentative de triche bids/asks");
-                ExitError("Quantité invalide");
+                throw new RefusalException("Quantité invalide");
             }
-        $this->db->start_transaction('accept_bid_ask');
-        try {
+        $this->inTransaction("Erreur lors de l'acceptation", function () use ($type, $id, $quantity, $player, $instanceId): void {
 
-            $res = $this->db->exe('SELECT * FROM items_' . $type . ' WHERE id = ? FOR UPDATE', [$id]);
-
-            if (!$res->num_rows) {
-                ExitError("Aucun contrat trouvé.");
+            $row = $this->lockContract($type, $id);
+            if ($row === null) {
+                throw new RefusalException("Aucun contrat trouvé.");
             }
-            $row = $res->fetch_object();
 
             /* Un exemplaire ne s'achète pas par lots : l'offre part en
              * entier ou pas du tout. */
@@ -242,10 +235,10 @@ class BidsAsksService
             }
 
             if ($quantity > $row->stock) {
-                ExitError("Erreur de stock");
+                throw new RefusalException("Erreur de stock");
             }
             if($row->price < 1) {
-                ExitError("Prix invalide");
+                throw new RefusalException("Prix invalide");
             }
             // total cost
             $total = $quantity * $row->price;
@@ -281,7 +274,7 @@ class BidsAsksService
                     )->fetch_object();
 
                     if ($state === null) {
-                        ExitError("Cet exemplaire ne vous appartient pas.");
+                        throw new RefusalException("Cet exemplaire ne vous appartient pas.");
                     }
 
                     if (!ItemInstanceService::meetsCondition(
@@ -289,7 +282,7 @@ class BidsAsksService
                         (int) $state->durability_max,
                         (int) ($row->min_durability_pct ?? 0)
                     )) {
-                        ExitError("Cet exemplaire est trop abîmé pour cette demande.");
+                        throw new RefusalException("Cet exemplaire est trop abîmé pour cette demande.");
                     }
 
                     $label = $instanceService->describe($instanceId);
@@ -303,7 +296,7 @@ class BidsAsksService
                             ItemInstanceService::LOCATION_BANK
                         );
                     } catch (\InvalidArgumentException $e) {
-                        ExitError($e->getMessage());
+                        throw new RefusalException($e->getMessage(), 0, $e);
                     }
 
                     $gold = Item::get_item_by_name('or', checked: true);
@@ -318,7 +311,7 @@ class BidsAsksService
 
                     // transfer item to target bank
                     if (!$item->give_item($player, $target, $quantity, fromBank:false, toBank: true)) {
-                        ExitError("Vous n'avez pas assez de cet objet dans l'inventaire.");
+                        throw new RefusalException("Vous n'avez pas assez de cet objet dans l'inventaire.");
                     }
 
                     // transfer gold to player inv from market
@@ -342,7 +335,7 @@ class BidsAsksService
                 $bag = new ContainerService();
                 $needsLine = !empty($row->instance_id) || $bag->stackNeedsRoom((int) $player->id, (int) $row->item_id);
                 if ($needsLine && !$bag->hasRoomForALine((int) $player->id)) {
-                    ExitError('Votre sac est plein.');
+                    throw new RefusalException('Votre sac est plein.');
                 }
 
                 // transfer gold to target bank
@@ -350,7 +343,7 @@ class BidsAsksService
                 $gold = Item::get_item_by_name('or', checked: true);
 
                 if (!$gold->give_item($player, $target, $total, fromBank:false, toBank: true)) {
-                    ExitError("Pas assez d'Or.");
+                    throw new RefusalException("Pas assez d'Or.");
                 }
 
                 // transfer item from market to player bag
@@ -375,7 +368,7 @@ class BidsAsksService
                             ItemInstanceService::LOCATION_INVENTORY
                         );
                     } catch (\InvalidArgumentException $e) {
-                        ExitError($e->getMessage());
+                        throw new RefusalException($e->getMessage(), 0, $e);
                     }
 
                     $logTime = time();
@@ -386,7 +379,7 @@ class BidsAsksService
                 } else {
 
                     if (!$item->add_item($player, $quantity, bank: false)) {
-                        ExitError("Erreur lors du transfert de l'objet vers le sac.");
+                        throw new RefusalException("Erreur lors du transfert de l'objet vers le sac.");
                     }
                     $logTime = time();
                     $targetLog = "Vous avez acheté des objets.";
@@ -415,13 +408,8 @@ class BidsAsksService
                 'DELETE FROM items_' . $type . ' WHERE id = ? AND stock <= 0',
                 array($row->id)
             );
+        });
 
-            $this->db->commit_transaction('accept_bid_ask');
-
-        } catch (Throwable $th) {
-            $this->db->rollback_transaction('accept_bid_ask');
-            ExitError("Erreur lors de l'acceptation");
-        }
-        ExitSuccess(["message" => "L'offre a été acceptée.", "redirect" => "merchant.php?{$type}&targetId={$_GET['targetId']}"]);
+        return "L'offre a été acceptée.";
     }
 }

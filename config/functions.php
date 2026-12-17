@@ -73,11 +73,11 @@ function timestampNormalization($timestamp){
 }
 
 //Helper For Json Reply
-function ExitError($error){
+function ExitError($error): never {
     exit(json_encode(["error" => $error]));
 }
 
-function ExitSuccess($success){
+function ExitSuccess($success): never {
     exit(json_encode(["result" => $success]));
 }
 
