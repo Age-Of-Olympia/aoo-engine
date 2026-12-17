@@ -8,12 +8,6 @@ use App\View\Inventory\CraftView;
 require_once('config.php');
 
 
-if(!empty($_POST['action']) && $_POST['action'] == 'store'){
-    BankView::renderBank();
-    exit();
-}
-
-
 $ui = new Ui('Inventaire');
 
 $craftTab = '<a href="inventory.php?craft"><button><span class="ra ra-forging"></span> Artisanat</button></a>';
