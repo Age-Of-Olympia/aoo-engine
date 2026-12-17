@@ -27,7 +27,7 @@ $access->enforce($access->forType('players.sheet', $summary['player_type']));
 $ownedActionNames = (new PlayerActionsService())->getActions($id);
 $ownedPassiveIds = array_map(
     static fn($passive) => $passive->getId(),
-    (new PlayerPassiveService())->getPassivesByPlayerId($id)
+    (new PlayerPassiveService())->getLearnedPassivesByPlayerId($id)
 );
 
 $actions = [];

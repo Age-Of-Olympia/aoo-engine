@@ -103,7 +103,7 @@ class PlayerSkillsService
         $currentActions = $actionsService->getActions($playerId);
         $currentPassiveIds = array_map(
             static fn($passive) => $passive->getId(),
-            $passiveService->getPassivesByPlayerId($playerId)
+            $passiveService->getLearnedPassivesByPlayerId($playerId)
         );
 
         // Diff is scoped to the catalog, so owned-but-uncatalogued entries

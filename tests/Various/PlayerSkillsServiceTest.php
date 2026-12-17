@@ -105,6 +105,28 @@ class PlayerSkillsServiceTest extends TestCase
         );
     }
 
+    public function testApplySkillsRemovesLockedPassiveWhenOmitted(): void
+    {
+        // Stealth level 2 with no stealth level 1 skill: learned, counted, but locked.
+        $passiveId = (int) $this->link->fetchOne("SELECT id FROM action_passives WHERE category = 'stealth' AND level = 2 LIMIT 1");
+        if ($passiveId === 0) {
+            $this->markTestSkipped('No stealth level 2 passive in the catalog.');
+        }
+        $this->link->executeStatement('DELETE FROM players_passives WHERE player_id = ?', [$this->playerId]);
+        $this->link->executeStatement(
+            'INSERT INTO players_passives (player_id, passive_id) VALUES (?, ?)',
+            [$this->playerId, $passiveId]
+        );
+
+        (new PlayerSkillsService())->applySkills($this->playerId, [], []);
+
+        $this->assertSame(
+            0,
+            (int) $this->link->fetchOne('SELECT COUNT(*) FROM players_passives WHERE player_id = ?', [$this->playerId]),
+            'A locked passive still counts toward the cap: the admin must be able to remove it.'
+        );
+    }
+
     /**
      * @return array<int, string>
      */
