@@ -93,28 +93,19 @@
      * Auto-check for tutorial on page load
      */
     $(document).ready(function() {
-        // Check URL parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const tutorialParam = urlParams.get('tutorial');
-
-        if (tutorialParam === 'start') {
-            setTimeout(() => {
-                window.startTutorial('first_time');
-            }, 500);
-        } else if (tutorialParam === 'resume') {
-            setTimeout(() => {
-                window.resumeTutorial();
-            }, 500);
-        } else {
-            // Check for active tutorial session
-            checkForActiveTutorial();
-        }
+        checkForActiveTutorial();
     });
 
     /**
      * Check for active tutorial session
      */
     async function checkForActiveTutorial() {
+        /* index.php is already starting the tutorial (src/View/MenuView.php).
+         * A second start would reload the page under the first one's request. */
+        if (document.getElementById('tutorial-loading-overlay')) {
+            return;
+        }
+
         // Don't check if we just cancelled (prevents loop)
         if (sessionStorage.getItem('tutorial_just_cancelled') === 'true') {
             sessionStorage.removeItem('tutorial_just_cancelled');
@@ -170,9 +161,8 @@
         }
 
         /* index.php already shows its resume / skip gate to a player who
-         * left the tutorial unfinished, or is auto-starting it (loading
-         * overlay, src/View/MenuView.php resumes): nothing to ask. */
-        if (document.getElementById('invisible-player-modal') || document.getElementById('tutorial-loading-overlay')) {
+         * left the tutorial unfinished: nothing to ask. */
+        if (document.getElementById('invisible-player-modal')) {
             return;
         }
 

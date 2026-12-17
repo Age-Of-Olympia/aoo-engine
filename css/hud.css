@@ -960,6 +960,12 @@ body:has(#hud) #view-landing-wrapper {
     overflow: hidden;
 }
 
+/* The wound veil sits at the bottom of this box: taller than the visible
+ * portrait, it would put the veil out of sight (phones). */
+#hud #ajax-data .hud-sel-left .card-portrait-box {
+    height: 100%;
+}
+
 #hud #ajax-data .hud-sel-left .card-portrait {
     position: static;
     display: block;
@@ -2022,8 +2028,11 @@ body:has(#hud) #view-landing-wrapper {
      * converti en pourcentage par js/hud.js (adaptPvFilter) : sa
      * teinte vient du serveur en ligne, l'opacité est ici. */
     #hud #ajax-data .hud-pv-lost {
-        min-height: 6px;
         opacity: 0.7;
+    }
+
+    #hud #ajax-data .hud-pv-lost:not([data-lost="0"]) {
+        min-height: 6px;
     }
 }
 

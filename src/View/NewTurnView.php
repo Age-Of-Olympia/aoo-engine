@@ -72,29 +72,6 @@ class NewTurnView
             return;
         }
 
-        echo '<script>
-        console.log("[NewTurn] Auto-starting tutorial after new turn...");
-        $(document).ready(function() {
-            /* Wait for tutorial scripts to load */
-            var checkInterval = setInterval(function() {
-                if (typeof window.initTutorial === "function") {
-                    clearInterval(checkInterval);
-                    console.log("[NewTurn] Tutorial scripts loaded, redirecting...");
-                    /* Redirect to index.php with tutorial=start parameter */
-                    window.location.href = "index.php?tutorial=start";
-                }
-            }, 200);
-
-            /* Timeout after 5 seconds */
-            setTimeout(function() {
-                clearInterval(checkInterval);
-                if (typeof window.initTutorial !== "function") {
-                    console.error("[NewTurn] Tutorial scripts failed to load");
-                    /* Just redirect to index anyway */
-                    window.location.href = "index.php";
-                }
-            }, 5000);
-        });
-        </script>';
+        echo '<script>window.location.href = "index.php";</script>';
     }
 }
