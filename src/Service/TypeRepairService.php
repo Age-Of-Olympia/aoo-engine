@@ -2,9 +2,9 @@
 
 namespace App\Service;
 
+use App\Interface\ActorInterface;
 use App\Factory\EntityManagerFactory;
 use Classes\Item;
-use Classes\Player;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -144,7 +144,7 @@ final class TypeRepairService
      *
      * @param array<string, int> $costs
      */
-    public function mend(Player $payer, Player $target, int $amount, array $costs): void
+    public function mend(ActorInterface $payer, ActorInterface $target, int $amount, array $costs): void
     {
         $this->conn->transactional(function () use ($payer, $target, $amount, $costs): void {
             $target->putBonus(['pv' => $amount]);
@@ -158,7 +158,7 @@ final class TypeRepairService
      *
      * @param array<string, int> $costs
      */
-    public function pay(Player $payer, array $costs): void
+    public function pay(ActorInterface $payer, array $costs): void
     {
         foreach ($costs as $name => $quantity) {
             $paid = $name === 'or'

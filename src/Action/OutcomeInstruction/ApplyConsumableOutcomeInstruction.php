@@ -7,10 +7,10 @@ use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Entity\OutcomeInstruction;
 use App\Enum\TextStyle;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\InventoryService;
-use Classes\Player;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -32,7 +32,7 @@ class ApplyConsumableOutcomeInstruction extends OutcomeInstruction implements Ha
         return new ParameterSchema();
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $item = $conditionObject->getPickedItem();
         if ($item === null) {

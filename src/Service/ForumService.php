@@ -1,21 +1,12 @@
 <?php
 
 namespace App\Service;
-use App\Factory\EntityManagerFactory;
 use Classes\Forum;
 use Classes\Player;
 use Exception;
 
 class ForumService
 {
-    private $entityManager;
-
-    public function __construct()
-    {
-        // Fetch the entity manager from your custom factory
-        $this->entityManager = EntityManagerFactory::getEntityManager();
-    }
-
     /**
      * Nombre de sujets de forum non lus (catégories RP / Privés / HRP,
      * hors Missives). Le décompte lit tous les JSONs de sujets : cache

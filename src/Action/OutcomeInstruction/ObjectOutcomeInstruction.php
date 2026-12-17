@@ -5,12 +5,12 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Doctrine\ORM\Mapping as ORM;
 use Classes\Item;
-use Classes\Player;
 
 #[ORM\Entity]
 class ObjectOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface
@@ -23,7 +23,7 @@ class ObjectOutcomeInstruction extends OutcomeInstruction implements HasParamete
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
 
         // e.g. {"action":"steal", "object": 1 }
         $action = $this->getParameters()['action'] ?? '';

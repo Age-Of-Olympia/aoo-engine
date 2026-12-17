@@ -5,11 +5,11 @@ namespace App\Action\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Entity\OutcomeInstruction;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Service\ConstructionSiteService;
-use Classes\Player;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -28,7 +28,7 @@ class AdvanceConstructionSiteOutcomeInstruction extends OutcomeInstruction imple
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $units = max(1, (int) (($this->getParameters() ?? [])['units'] ?? 1));
 

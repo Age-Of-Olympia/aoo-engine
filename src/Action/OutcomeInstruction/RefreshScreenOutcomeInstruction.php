@@ -4,10 +4,10 @@ namespace App\Action\OutcomeInstruction;
 
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 
 #[ORM\Entity]
 class RefreshScreenOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface
@@ -17,7 +17,7 @@ class RefreshScreenOutcomeInstruction extends OutcomeInstruction implements HasP
         return new ParameterSchema();
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
 
         $this->getOutcome()->getAction()->setRefreshScreen(true);
 

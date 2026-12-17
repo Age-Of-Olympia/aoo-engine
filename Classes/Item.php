@@ -1,6 +1,7 @@
 <?php
 namespace Classes;
 
+use App\Interface\ActorInterface;
 use App\Service\RecipeService;
 use Exception;
 
@@ -264,7 +265,7 @@ class Item{
     }
 
 
-    public function give_item(Player $player, Player $target, int $n, bool $fromBank=false,bool $toBank=false) {
+    public function give_item(ActorInterface $player, ActorInterface $target, int $n, bool $fromBank=false,bool $toBank=false) {
         if ($n < 1) {
             return false;
         }

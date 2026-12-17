@@ -3,9 +3,9 @@ namespace App\Entity;
 
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\OutcomeResult;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 
 #[ORM\Entity]
 #[ORM\Table(name: "outcome_instructions")]
@@ -62,7 +62,7 @@ abstract class OutcomeInstruction implements HasParameterSchemaInterface
      * (the actor, for a self-aimed action). No outcome (a bare
      * instruction) means the target.
      */
-    public function receiver(Player $actor, Player $target): Player
+    public function receiver(ActorInterface $actor, ActorInterface $target): ActorInterface
     {
         return $this->outcome?->getApplyTo() === \App\Enum\OutcomeTarget::Self ? $actor : $target;
     }
@@ -89,5 +89,5 @@ abstract class OutcomeInstruction implements HasParameterSchemaInterface
         return $this;
     }
 
-    abstract public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult;
+    abstract public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult;
 }

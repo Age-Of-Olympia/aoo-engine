@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Interface\ActorInterface;
 use Classes\Db;
 use Classes\Player;
 use Classes\Item;
@@ -191,7 +192,7 @@ class InventoryService
      * @return list<string> détail lisible de chaque effet appliqué
      *                      (les effets cachés — poison… — restent muets)
      */
-    public static function applyConsumablePayload(Player $player, Item $item): array
+    public static function applyConsumablePayload(ActorInterface $player, Item $item): array
     {
         $details = [];
 

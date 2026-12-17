@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Interface\ActorInterface;
 use App\Entity\PlantType;
 use Classes\Db;
 use Classes\Item;
@@ -41,7 +42,7 @@ class GroundLootService
      *
      * @return bool true when it fell to the ground
      */
-    public static function giveOrDrop(Player $player, Item $item, int $n): bool
+    public static function giveOrDrop(ActorInterface $player, Item $item, int $n): bool
     {
         $bag = new ContainerService();
         if (!$bag->stackNeedsRoom((int) $player->id, (int) $item->id) || $bag->hasRoomForALine((int) $player->id)) {
@@ -49,9 +50,7 @@ class GroundLootService
             return false;
         }
 
-        if (!isset($player->data)) {
-            $player->get_data();
-        }
+        $player->get_data();
         self::putOnGround((int) $item->id, (int) $player->data->coords_id, $n);
         \App\Service\Map\BoardChanges::cellId((int) $player->data->coords_id);
 

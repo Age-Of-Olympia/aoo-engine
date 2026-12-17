@@ -162,12 +162,11 @@ class SimulatedPlayer extends Player
     {
     }
 
-    public function put_xp($xp)
+    public function put_xp($xp): void
     {
-        return 0;
     }
 
-    public function put_assist($target, $damages)
+    public function put_assist($target, $damages): void
     {
     }
 
@@ -198,7 +197,7 @@ class SimulatedPlayer extends Player
      * RemoveAction -> end_action(), etc.) against players 1/2.
      */
 
-    public function drop($item, $n)
+    public function drop($item, $n): void
     {
     }
 
@@ -206,11 +205,11 @@ class SimulatedPlayer extends Player
     {
     }
 
-    public function end_action($name)
+    public function end_action($name): void
     {
     }
 
-    public function put_pf($pf)
+    public function put_pf($pf): void
     {
     }
 }

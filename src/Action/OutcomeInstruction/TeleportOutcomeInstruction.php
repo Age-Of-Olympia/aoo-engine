@@ -5,12 +5,12 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Service\PlanAdminService;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 use Classes\View;
 
 #[ORM\Entity]
@@ -23,7 +23,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
         $params =$this->getParameters();
         // e.g. { "coords": "target" }
 
@@ -96,7 +96,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
     }
 
     /** Push roll, then move the target by [dx, dy, dz] when that cell is free. */
-    private function push(Player $actor, Player $target, ConditionObject $conditionObject, array $delta): string
+    private function push(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject, array $delta): string
     {
         $goCoords = (object) array(
             'x' => $target->coords->x + $delta[0],

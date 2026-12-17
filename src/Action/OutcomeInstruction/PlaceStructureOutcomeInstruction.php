@@ -8,11 +8,11 @@ use App\Entity\OutcomeInstruction;
 use App\Action\Condition\BuildSitePick;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Service\BuildingService;
-use Classes\Player;
 use Classes\View;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -41,7 +41,7 @@ class PlaceStructureOutcomeInstruction extends OutcomeInstruction implements Has
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $params = $this->getParameters() ?? [];
         // Type statique, sinon dérivé de l'objet du geste (ItemPick) : le
@@ -172,7 +172,7 @@ class PlaceStructureOutcomeInstruction extends OutcomeInstruction implements Has
      *
      * @throws \RuntimeException when the type is in neither catalogue
      */
-    private function placeTheObjectItself(string $type, object $coords, Player $actor, ?string $buildFor): int
+    private function placeTheObjectItself(string $type, object $coords, ActorInterface $actor, ?string $buildFor): int
     {
         $item = \Classes\Item::get_item_by_name($type);
 

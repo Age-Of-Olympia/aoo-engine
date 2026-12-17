@@ -4,13 +4,13 @@ namespace App\Action\OutcomeInstruction;
 
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
 use App\Service\ResourceService;
 use Doctrine\ORM\Mapping as ORM;
 use Classes\Dice;
 use Classes\Item;
-use Classes\Player;
 
 #[ORM\Entity]
 class ResourceOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface
@@ -45,7 +45,7 @@ class ResourceOutcomeInstruction extends OutcomeInstruction implements HasParame
         return new ParameterSchema();
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
         $ressources = array();
         $yields = (new \App\Service\Map\HarvestCatalogService())->yieldsFor((string) $actor->coords->plan);
 

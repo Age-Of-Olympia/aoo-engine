@@ -41,9 +41,7 @@ final class AttackXpCalculator implements XpCalculatorInterface, MutatesActorsIn
 
     private static function isStructure(ActorInterface $target): bool
     {
-        if (!isset($target->data)) {
-            $target->get_data();
-        }
+        $target->get_data();
 
         return EntityCategory::fromPlayerType($target->data->player_type ?? null)->isStructure();
     }
@@ -73,12 +71,8 @@ final class AttackXpCalculator implements XpCalculatorInterface, MutatesActorsIn
             return 0;
         }
 
-        if (!isset($actor->data)) {
-            $actor->get_data();
-        }
-        if (!isset($target->data)) {
-            $target->get_data();
-        }
+        $actor->get_data();
+        $target->get_data();
 
         $diff = $actor->data->rank - $target->data->rank;
         $reducAction = $actor->get_upgrades()->a;

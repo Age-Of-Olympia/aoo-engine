@@ -5,11 +5,11 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use Doctrine\ORM\Mapping as ORM;
-use Classes\Player;
 use Classes\Str;
 
 #[ORM\Entity]
@@ -55,7 +55,7 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
         return [$status, filter_var($params[$status] ?? true, FILTER_VALIDATE_BOOLEAN)];
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult {
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
         $params =$this->getParameters();
         [$status, $apply] = $this->resolveEffect($params);
         $effectService = new \App\Service\EffectService();
@@ -102,7 +102,7 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
         return new OutcomeResult(true, outcomeSuccessMessages:$outcomeSuccessMessages, outcomeFailureMessages: array());
     }
 
-    private function applyEffect (bool $apply, string $effectName, int $duration, int $value, bool $stackable, Player $player){
+    private function applyEffect (bool $apply, string $effectName, int $duration, int $value, bool $stackable, ActorInterface $player){
         if ($apply) {
             $player->add_effect($effectName, $duration, $value, $stackable);
         } else {
@@ -119,7 +119,7 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
      *
      * @param array<string, mixed> $params
      */
-    private function mayReceiveEffect(Player $player, array $params, bool $apply): bool
+    private function mayReceiveEffect(ActorInterface $player, array $params, bool $apply): bool
     {
         if (!$apply) {
             return true;

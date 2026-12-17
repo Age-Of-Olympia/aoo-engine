@@ -2,11 +2,11 @@
 
 namespace App\Service;
 
+use App\Interface\ActorInterface;
 use App\Factory\EntityManagerFactory;
 use App\Entity\Race;
 use App\Entity\Recipe;
 use App\Entity\Item;
-use Classes\Player;
 use Classes\Db;
 use Exception;
 
@@ -147,7 +147,7 @@ class RecipeService
     /**
      * Checks if the player can craft the given recipe. knowledge, not ingredients
      */
-    public function IsPlayerAllowedCraftRecipe(Recipe $recipe, Player $player): bool
+    public function IsPlayerAllowedCraftRecipe(Recipe $recipe, ActorInterface $player): bool
     {
 
         $races = $recipe->getRaces();
@@ -165,7 +165,7 @@ class RecipeService
         else
             return true;
     }
-    public function TryCraftRecipe(Recipe $recipe, Player $player, &$message): bool
+    public function TryCraftRecipe(Recipe $recipe, ActorInterface $player, &$message): bool
     {
         if (!$this->IsPlayerAllowedCraftRecipe($recipe, $player)) {
             $auditService = new AuditService();
@@ -254,7 +254,7 @@ class RecipeService
      * one — an OPEN building of that type within WORKSHOP_RANGE of the
      * crafter. Server-side truth; the craft panel only mirrors it.
      */
-    public function workshopReached(Recipe $recipe, Player $player, &$message): bool
+    public function workshopReached(Recipe $recipe, ActorInterface $player, &$message): bool
     {
         $workshop = $recipe->getWorkshop();
         if ($workshop === null) {

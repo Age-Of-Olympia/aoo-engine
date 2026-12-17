@@ -6,11 +6,11 @@ use App\Action\Condition\ConditionObject;
 use App\Action\RuleMessage;
 use App\Entity\OutcomeInstruction;
 use App\Enum\FieldType;
+use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\View\Classement\FoiView;
-use Classes\Player;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -41,7 +41,7 @@ class SetGodOutcomeInstruction extends OutcomeInstruction implements HasParamete
         );
     }
 
-    public function execute(Player $actor, Player $target, ConditionObject $conditionObject): OutcomeResult
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $params = $this->getParameters() ?? [];
         $from = (string) ($params['from'] ?? self::ACTOR) === self::TARGET ? $target : $actor;

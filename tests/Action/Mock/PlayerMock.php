@@ -10,11 +10,13 @@ use Classes\Item;
 class PlayerMock implements ActorInterface
 {
   public $id;
-  public $data;
+  public object $data;
   public $caracs;
   public $coords;
-  public ?object $emplacements = null;
+  public $emplacements;
   public $playerPassiveService;
+  public $playerService = null;
+  public $effectService = null;
 
   /** @var array<string, int> */
   public array $effects = [];
@@ -43,6 +45,7 @@ class PlayerMock implements ActorInterface
       'antiBerserkTime' => 0,
     ];
     $this->caracs = (object) [];
+    $this->emplacements = (object) [];
     $this->coords = (object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => 'test_plan'];
     $this->playerPassiveService = new PassiveServiceStub();
   }
@@ -81,7 +84,7 @@ class PlayerMock implements ActorInterface
   }
 
   /** @return list<string> */
-  public function add_effect($name, $duration = 0): array
+  public function add_effect($name, $duration = 1, int $value = 1, bool $stackable = false): array
   {
     return [];
   }
@@ -115,7 +118,7 @@ class PlayerMock implements ActorInterface
     return $this->remaining[$trait] ?? 10;
   }
 
-  public function equip(Item $item, bool $doNotRefresh = false): EquipResult
+  public function equip(Item $item, bool $doNotRefresh = false, ?int $instanceId = null, ?bool $clickedEquippedLine = null, bool $bagGuard = false): EquipResult
   {
     return EquipResult::DoNothing;
   }
@@ -147,6 +150,58 @@ class PlayerMock implements ActorInterface
   public function go($goCoords)
   {
     // Implémentation vide pour le mock
+  }
+
+  public function purge_effects(): int
+  {
+    return 0;
+  }
+
+  public function drop(Item $item, int $n): void
+  {
+  }
+
+  public function end_action(string $name): void
+  {
+  }
+
+  public function put_pf(int $pf): void
+  {
+  }
+
+  public function put_assist(ActorInterface $target, int $damages): void
+  {
+  }
+
+  public function change_god(ActorInterface $god): void
+  {
+  }
+
+  public function getPush(ActorInterface $target, ?ConditionObject $conditionObject = null): bool
+  {
+    return false;
+  }
+
+  public function isOnTileType(string $type): bool
+  {
+    return false;
+  }
+
+  public function refresh_data(): void
+  {
+  }
+
+  public function put_xp(int $xp): void
+  {
+  }
+
+  public function getRace(): string
+  {
+    return 'nain';
+  }
+
+  public function refresh_caracs(): void
+  {
   }
 
   public function get_action_xp($target)
@@ -183,7 +238,7 @@ class PlayerMock implements ActorInterface
 
   public function getEmplacements(): object
   {
-    return $this->emplacements ?? (object) [];
+    return $this->emplacements;
   }
 
   public function getEquipedItems(): array
