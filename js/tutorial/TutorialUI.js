@@ -512,6 +512,12 @@ class TutorialUI {
             await new Promise(resolve => setTimeout(resolve, showDelay));
         }
 
+        /* A panel shorter than its content may hold the target out of view */
+        const target = stepData.target_selector && document.querySelector(stepData.target_selector);
+        if (target && target.closest('.hud-panel-content')) {
+            target.scrollIntoView({ block: 'center' });
+        }
+
         // Show step tooltip (now after panel is ready)
         this.showStepTooltip(stepData);
 
@@ -662,7 +668,7 @@ class TutorialUI {
         // them drag it out of the way without resorting to refresh.
         // Drag from the progress section (header strip) so the Skip
         // button stays clickable.
-        if ($(window).width() > 768) {
+        if (!TutorialTooltip.isCompact()) {
             this.bindControlsDrag($controls);
         }
     }

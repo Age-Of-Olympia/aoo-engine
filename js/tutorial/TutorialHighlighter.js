@@ -69,7 +69,8 @@ class TutorialHighlighter {
         // the SVG mask cut-out outward from the element. Used to cover
         // not just the element but the surrounding zone the player needs
         // to interact with — e.g. highlight the player avatar with a
-        // 50px padding to reveal the 8 walkable tiles around them.
+        // 50 padding to reveal the 8 walkable tiles around them. On the
+        // board it counts in board units, 50 a tile (see paddingOf).
         const padding = Number.isFinite(options.padding) ? options.padding : 0;
 
         // Silent highlights contribute only to the spotlight cut-out
@@ -183,7 +184,7 @@ class TutorialHighlighter {
         // 5px breathing room for the gold border + caller-supplied
         // padding to extend the highlight outward (e.g. cover the 8
         // tiles around the player avatar).
-        const gap = 5 + padding;
+        const gap = 5 + this.paddingOf($element, padding);
         $highlight.css({
             top: `${bounds.top + scrollTop - gap}px`,
             left: `${bounds.left + scrollLeft - gap}px`,
@@ -299,6 +300,12 @@ class TutorialHighlighter {
         return item.$element;
     }
 
+    /** Screen pixels of a padding: on the board it follows the tiles' size. */
+    paddingOf($element, padding) {
+        const svg = $element[0].closest('#svg-view');
+        return svg ? padding * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : padding;
+    }
+
     /** Put boxes and cut-outs back on their targets. */
     updatePositions() {
         this.highlights.forEach(item => {
@@ -369,11 +376,12 @@ class TutorialHighlighter {
             if (r.width === 0 || r.height === 0) {
                 return;
             }
+            const padding = this.paddingOf($el, item.padding);
             zones.push({
-                left: r.left - item.padding,
-                top: r.top - item.padding,
-                right: r.right + item.padding,
-                bottom: r.bottom + item.padding
+                left: r.left - padding,
+                top: r.top - padding,
+                right: r.right + padding,
+                bottom: r.bottom + padding
             });
         });
         return zones;
@@ -400,7 +408,8 @@ class TutorialHighlighter {
             window.clearBlockedTileMarkers('blocked-tile-marker');
             return;
         }
-        window.drawBlockedTileMarkers(zones, 'blocked-tile-marker');
+        // Inside the board, which clips them and stays under the panels
+        window.drawBlockedTileMarkers(zones, 'blocked-tile-marker', $('#svg-container'));
     }
 
     /**
@@ -488,7 +497,7 @@ class TutorialHighlighter {
 
         // Each highlight may carry a padding so the cut-out stays in
         // sync with the visible gold-bordered box.
-        this.highlights.forEach(item => push(this.target(item), item.padding || 0));
+        this.highlights.forEach(item => push(this.target(item), this.paddingOf(item.$element, item.padding)));
 
         // The character card. Its action buttons sit in .card-actions
         // which is position:absolute (out of normal flow), so #ui-card's
@@ -515,7 +524,8 @@ class TutorialHighlighter {
             if (!$('#tutorial-spotlight-overlay').length) {
                 return; /* nothing to redraw */
             }
-            this.refreshSpotlight();
+            /* After the HUD has laid the board out again */
+            requestAnimationFrame(() => this.updatePositions());
         };
 
         window.addEventListener('resize', reposition);

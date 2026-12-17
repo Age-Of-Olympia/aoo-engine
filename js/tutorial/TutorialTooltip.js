@@ -347,6 +347,11 @@ class TutorialTooltip {
         });
     }
 
+    /** A phone, upright or sideways: same test as css/tutorial/tutorial.css. */
+    static isCompact() {
+        return window.matchMedia('(max-width: 768px), (max-height: 500px) and (orientation: landscape)').matches;
+    }
+
     /**
      * Reposition tooltip based on current target
      */
@@ -355,18 +360,27 @@ class TutorialTooltip {
             return;
         }
 
-        /* Narrow screens: the stylesheet pins the tooltip to the bottom
-         * edge, over the action strip. When that edge would cover more of
-         * the target (and, on the board, of the path to it) than the top
-         * edge would, it moves to the top edge instead. */
-        if (window.innerWidth <= 768) {
+        /* Phones: the stylesheet pins the tooltip to the bottom edge. The
+         * other places it may take are classes; it goes where it covers the
+         * least of the target (and, on the board, of the path to it). */
+        if (TutorialTooltip.isCompact()) {
             const $target = this.currentTargetSelector ? $(this.currentTargetSelector) : $();
             const zones = $target.length ? this.keepClearZones($target) : [];
-            const h = this.$tooltip.outerHeight();
-            const W = window.innerWidth, H = window.innerHeight;
-            const atTop = TutorialTooltip.coveredArea({ left: 0, top: H - h, right: W, bottom: H }, zones)
-                > TutorialTooltip.coveredArea({ left: 0, top: 0, right: W, bottom: h }, zones);
-            this.$tooltip.toggleClass('mobile-top', atTop);
+            const places = ['', 'mobile-top'];
+            if (window.innerWidth > window.innerHeight) {
+                places.push('mobile-left', 'mobile-left mobile-top');
+            }
+            let best = '';
+            let bestCovered = Infinity;
+            for (const place of places) {
+                this.$tooltip.removeClass('mobile-top mobile-left').addClass(place);
+                const covered = TutorialTooltip.coveredArea(this.$tooltip[0].getBoundingClientRect(), zones);
+                if (covered < bestCovered) {
+                    best = place;
+                    bestCovered = covered;
+                }
+            }
+            this.$tooltip.removeClass('mobile-top mobile-left').addClass(best);
             return;
         }
 
@@ -519,7 +533,7 @@ class TutorialTooltip {
 
         // Touch devices don't get drag — same intent as before; tap
         // targets are tight on mobile, hold-to-drag would steal taps.
-        const isDesktop = $(window).width() > 768;
+        const isDesktop = !TutorialTooltip.isCompact();
         if (!isDesktop) {
             this.$tooltip.removeClass('draggable');
             return;

@@ -628,7 +628,8 @@
 }
 
 /* Responsive adjustments */
-@media (max-width: 768px) {
+/* Phones, upright or sideways (same test: TutorialTooltip.isCompact) */
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     /* Tutorial Controls - Ultra-compact single-line layout for mobile */
     #tutorial-controls {
         position: fixed;
@@ -1117,196 +1118,39 @@
     }
 }
 
-/* Landscape mobile - Different approach */
-@media (max-width: 1000px) and (orientation: landscape) {
-    /* In landscape, keep controls at top-right corner */
+/* Phone sideways: the board fills the left, the rest is on the right
+ * (css/hud.css). The bubble takes the side its target is not on, the
+ * controls sit under the right column. */
+@media (max-height: 500px) and (orientation: landscape) {
     #tutorial-controls {
-        top: 10px;
-        bottom: auto;
-        right: 10px;
-        left: auto;
-        padding: 8px 12px;
-        flex-direction: column;
-        min-width: 200px;
-        border-radius: 8px;
-        border: 2px solid var(--tuto-saddle);
+        left: calc(min(100dvh - 8px, 55vw) + 8px);
+        right: 4px;
     }
 
-    /* Restore vertical layout for landscape */
-    #tutorial-progress {
-        padding: 8px 12px;
-        background: linear-gradient(135deg, rgba(var(--tuto-brown-rgb), 0.3), rgba(var(--tuto-umber-rgb), 0.3));
-        border-bottom: 2px solid rgba(var(--tuto-brown-rgb), 0.5);
-        order: 1;
+    .tutorial-tooltip {
+        left: calc(min(100dvh - 8px, 55vw) + 12px) !important;
+        right: 8px !important;
+        transform: none !important;
+        max-width: none;
+        max-height: calc(100vh - 50px);
     }
 
-    .progress-header {
-        display: flex; /* Show header in landscape */
-        margin-bottom: 6px;
-    }
-
-    .progress-icon {
-        font-size: 14px;
-    }
-
-    .progress-title {
-        font-size: 13px;
-    }
-
-    .progress-steps {
-        margin-bottom: 8px;
-    }
-
-    .step-counter {
-        font-size: 11px;
-    }
-
-    .step-current {
-        font-size: 16px;
-    }
-
-    .progress-bar-wrapper {
-        display: block; /* Show progress bar in landscape */
-    }
-
-    #tutorial-xp-bar {
-        padding: 8px 12px;
-        background: linear-gradient(135deg, rgba(var(--tuto-ink-2-rgb), 0.5), rgba(var(--tuto-ink-rgb), 0.5));
-        border-bottom: 2px solid rgba(var(--tuto-brown-rgb), 0.5);
-        order: 2;
-    }
-
-    .xp-text {
-        font-size: 11px;
-    }
-
-    .xp-value {
-        font-size: 13px;
-    }
-
-    .tutorial-controls-buttons {
-        padding: 8px 12px;
-        gap: 6px;
-        order: 3;
-    }
-
-    #tutorial-skip {
-        padding: 6px 12px;
-        font-size: 11px;
-    }
-
-    /* Tooltip in landscape - position at left side */
-    .tutorial-tooltip,
-    .tutorial-tooltip.center,
-    .tutorial-tooltip.top,
-    .tutorial-tooltip.bottom,
-    .tutorial-tooltip.left,
-    .tutorial-tooltip.right {
-        bottom: auto !important;
-        top: 50% !important;
-        left: 10px !important;
-        right: auto !important;
-        transform: translateY(-50%) !important;
-        max-width: 180px !important;
-        min-width: 160px !important;
-        max-height: calc(100vh - 40px) !important;
-        padding: 10px 12px !important;
-        font-size: 12px !important;
-    }
-
-    /* Hide arrows in landscape mode */
-    .tutorial-tooltip .tooltip-arrow,
-    .tutorial-tooltip.center .tooltip-arrow,
-    .tutorial-tooltip.top .tooltip-arrow,
-    .tutorial-tooltip.bottom .tooltip-arrow,
-    .tutorial-tooltip.left .tooltip-arrow,
-    .tutorial-tooltip.right .tooltip-arrow {
-        display: none !important;
-    }
-
-    .tooltip-title {
-        font-size: 14px !important;
-        margin-bottom: 8px !important;
-        padding-bottom: 6px !important;
-    }
-
-    .tooltip-text {
-        font-size: 12px !important;
-        line-height: 1.4 !important;
-    }
-
-    /* Modals - Very compact for landscape */
-    #tutorial-complete-modal .modal-content,
-    .celebration-content {
-        max-height: 90vh !important;
-        max-width: 90vw !important;
-        padding: 15px 20px !important;
-        overflow-y: auto !important;
-    }
-
-    /* Hide decorative corner ornaments in landscape */
-    #tutorial-complete-modal .modal-content::before,
-    #tutorial-complete-modal .modal-content::after,
-    .celebration-content::before,
-    .celebration-content::after {
-        display: none !important;
-    }
-
-    #tutorial-complete-modal h2,
-    .celebration-header h2 {
-        font-size: 18px !important;
-        margin: 0 0 10px 0 !important;
-        padding-bottom: 8px !important;
-        border-bottom-width: 2px !important;
-    }
-
-    .celebration-stars {
-        font-size: 14px !important;
-        margin: 8px 0 !important;
-    }
-
-    #tutorial-complete-modal p,
-    .celebration-message {
-        font-size: 12px !important;
-        margin: 8px 0 !important;
-        line-height: 1.4 !important;
+    .tutorial-tooltip.mobile-left {
+        left: 8px !important;
+        right: calc(100vw - min(100dvh - 8px, 55vw)) !important;
     }
 
     .rewards-display {
-        grid-template-columns: repeat(2, 1fr) !important;
-        gap: 8px !important;
-        margin: 12px 0 !important;
+        margin: 10px 0;
     }
 
     .reward-item {
-        padding: 10px 8px !important;
+        padding: 8px;
     }
 
     .reward-icon {
-        font-size: 20px !important;
-        margin-bottom: 4px !important;
-    }
-
-    .reward-label {
-        font-size: 9px !important;
-        margin-bottom: 3px !important;
-    }
-
-    .reward-value {
-        font-size: 16px !important;
-    }
-
-    #tutorial-complete-modal button,
-    .celebration-btn {
-        padding: 8px 20px !important;
-        font-size: 12px !important;
-        margin-top: 10px !important;
-        min-height: 36px !important;
-    }
-
-    .auto-redirect-text {
-        margin-top: 8px !important;
-        font-size: 10px !important;
+        font-size: 20px;
+        margin-bottom: 4px;
     }
 }
 
