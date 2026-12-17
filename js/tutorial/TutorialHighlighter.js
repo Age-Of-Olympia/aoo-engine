@@ -53,6 +53,9 @@ class TutorialHighlighter {
                 console.warn('[TutorialHighlighter] Case at player position:', playerCase.length, playerCase.attr('data-coords'));
             }
 
+            if (!this.highlights.length) {
+                this.hideSpotlightOverlay();
+            }
             return;
         }
 
@@ -108,22 +111,25 @@ class TutorialHighlighter {
 
             // Track for cleanup. padding is needed for the SVG mask
             // cut-out so it stays in sync with the visible box.
-            this.highlights.push({
+            const item = {
                 $highlight: $highlight,
                 $element: $element,
+                selector: selector,
+                index: index,
                 trackingId: trackingId,
                 padding: padding
-            });
+            };
+            this.highlights.push(item);
 
             if (!silent) {
                 // Use shared position manager for automatic repositioning
                 this.positionManager.track(trackingId, $highlight, ($hl) => {
-                    this.positionHighlight($hl, $element, padding);
+                    this.positionHighlight($hl, this.target(item), padding);
                 });
 
                 // Watch for DOM changes on the element itself (e.g., when button expands)
                 const elementObserver = new MutationObserver(() => {
-                    this.positionHighlight($highlight, $element, padding);
+                    this.positionHighlight($highlight, this.target(item), padding);
                 });
 
                 elementObserver.observe(element, {
@@ -134,7 +140,7 @@ class TutorialHighlighter {
                 });
 
                 // Store observer for cleanup
-                this.highlights[this.highlights.length - 1].elementObserver = elementObserver;
+                item.elementObserver = elementObserver;
             }
 
             // Fade in
@@ -227,9 +233,10 @@ class TutorialHighlighter {
     /**
      * Clear all highlights
      *
+     * @param {boolean} keepDim - Leave the dim layer up for the next highlight
      * @returns {Promise} Resolves when all highlights are removed
      */
-    clearAll() {
+    clearAll(keepDim = false) {
         const fadePromises = [];
 
         this.highlights.forEach(item => {
@@ -255,8 +262,9 @@ class TutorialHighlighter {
 
         this.highlights = [];
 
-        // Hide the spotlight overlay
-        this.hideSpotlightOverlay();
+        if (!keepDim) {
+            this.hideSpotlightOverlay();
+        }
 
 
         // Return promise that resolves when all fadeOuts complete
@@ -277,12 +285,30 @@ class TutorialHighlighter {
     }
 
     /**
-     * Update highlight positions (call after DOM changes)
+     * The element a highlight points at. The board, the pills and the card
+     * are redrawn in place: an element that left the page is looked up
+     * again by its selector.
      */
+    target(item) {
+        if (!item.$element[0].isConnected) {
+            const $fresh = $(item.selector).eq(item.index);
+            if ($fresh.length) {
+                item.$element = $fresh;
+            }
+        }
+        return item.$element;
+    }
+
+    /** Put boxes and cut-outs back on their targets. */
     updatePositions() {
         this.highlights.forEach(item => {
-            this.positionHighlight(item.$highlight, item.$element);
+            if (item.$highlight.length) {
+                this.positionHighlight(item.$highlight, this.target(item), item.padding);
+            }
         });
+        if ($('#tutorial-spotlight-overlay').length) {
+            this.refreshSpotlight();
+        }
     }
 
     /**
@@ -338,10 +364,7 @@ class TutorialHighlighter {
             if (!item.padding || item.padding <= 0) {
                 return;
             }
-            const $el = item.$element;
-            if (!$el || !$el.length) {
-                return;
-            }
+            const $el = this.target(item);
             const r = $el[0].getBoundingClientRect();
             if (r.width === 0 || r.height === 0) {
                 return;
@@ -465,7 +488,7 @@ class TutorialHighlighter {
 
         // Each highlight may carry a padding so the cut-out stays in
         // sync with the visible gold-bordered box.
-        this.highlights.forEach(item => push(item.$element, item.padding || 0));
+        this.highlights.forEach(item => push(this.target(item), item.padding || 0));
 
         // The character card. Its action buttons sit in .card-actions
         // which is position:absolute (out of normal flow), so #ui-card's

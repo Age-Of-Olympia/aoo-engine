@@ -231,6 +231,28 @@ class TutorialUI {
     }
 
     /**
+     * The player moved and the board was redrawn in place (js/hud.js).
+     */
+    async onMoved(coords) {
+        this.realign();
+        /* An advance still in flight would swallow this one */
+        while (this.isAdvancing) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        return this.notifyAction('movement', {
+            action: 'move',  // Required for validation
+            coords: coords,
+            timestamp: Date.now()
+        });
+    }
+
+    /** Put the highlights and the tooltip back on targets redrawn in place. */
+    realign() {
+        this.highlighter?.updatePositions();
+        this.tooltip?.repositionTooltip();
+    }
+
+    /**
      * Advance to next step
      *
      * @param {object} validationData - Data to validate the current step
@@ -305,18 +327,18 @@ class TutorialUI {
                     this.level = response.level;
                     this.pi = response.pi;
 
-                    // A dynamic NPC was just spawned server-side for this
-                    // step (tutorial_npcs.spawn_at_step_id). The cached
-                    // SVG map in the browser doesn't know about the new
-                    // <image> element, so reload to pick it up. The
-                    // tutorial session resumes automatically on reload.
-                    //
-                    // Set a marker so TutorialInit knows to wait longer
-                    // before rendering the next step's panel — gives the
-                    // freshly-spawned NPC's avatar/portrait images time
-                    // to load so the panel doesn't appear before the
-                    // dummy is visible on the map.
-                    if (response.needs_map_refresh) {
+                    /* advance.php may have refilled MVT or A for the next
+                     * step, or spawned its NPC (tutorial_npcs.spawn_at_step_id):
+                     * the HUD redraws its pills and its board in place. */
+                    const redrawn = skipUIUpdate ? null : window.hudRefreshTopBar?.();
+
+                    /* The step points at the new NPC: wait until it is drawn.
+                     * Without the HUD, reload; the marker tells TutorialInit
+                     * to leave the NPC's image time to load. */
+                    if (response.needs_map_refresh && redrawn) {
+                        window.clickedCases = [];
+                        await redrawn.catch(() => document.location.reload());
+                    } else if (response.needs_map_refresh) {
                         sessionStorage.setItem('tutorial_npc_just_spawned', 'true');
                         document.location.reload();
                         return true;
@@ -327,13 +349,10 @@ class TutorialUI {
                         // Update XP bar
                         this.updateXPBar();
 
-                        /* advance.php may have refilled MVT or A for the
-                         * next step: the pills must show what it says. */
-                        window.hudRefreshTopBar?.();
-
                         // Render next step
                         if (response.step_data) {
                             this.renderStep(response.step_data);
+                            redrawn?.then(() => this.realign());
                         } else {
                             console.error('[TutorialUI] ⚠️ Advance SUCCESS but no step_data in response!', response);
                         }
@@ -433,8 +452,11 @@ class TutorialUI {
         // stalled, element already gone) must not freeze the whole step
         // chain — the fade lasts 200ms, anything past 800ms is a hang.
         if (this.highlighter) {
+            /* The dim stays up between two steps that both point at
+             * something, or the whole screen would blink. */
+            const keepDim = !!stepData.target_selector;
             await Promise.race([
-                this.highlighter.clearAll(),
+                this.highlighter.clearAll(keepDim),
                 new Promise(resolve => setTimeout(resolve, 800))
             ]);
         }
@@ -1814,7 +1836,7 @@ class TutorialUI {
             <div id="tutorial-complete-modal" class="tutorial-celebration">
                 <div class="modal-content celebration-content">
                     <div class="celebration-header">
-                        <h2><i class="ra ra-trophy"></i> Tutoriel terminé! <i class="ra ra-trophy"></i></h2>
+                        <h2><i class="ra ra-trophy"></i> Tutoriel terminé ! <i class="ra ra-trophy"></i></h2>
                         <div class="celebration-stars"><i class="ra ra-crown"></i></div>
                     </div>
                     <p class="celebration-message">${response.message || 'Félicitations ! Vous êtes prêt pour l\'aventure !'}</p>
@@ -1831,7 +1853,7 @@ class TutorialUI {
                         </div>
                     </div>
                     <button id="tutorial-complete-continue" class="btn-tutorial-primary celebration-btn">
-                        <i class="ra ra-sword"></i> Commencer l'aventure!
+                        <i class="ra ra-sword"></i> Commencer l'aventure !
                     </button>
                     <p class="auto-redirect-text" id="auto-redirect-text">
                         Redirection automatique dans <span id="redirect-countdown">${redirectDelaySec}</span>s...

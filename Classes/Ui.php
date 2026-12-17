@@ -68,7 +68,7 @@ class Ui{
         }
 
         // Tutorial System (feature-flagged for specific players)
-        $tutorialVersion = '20261217a';
+        $tutorialVersion = '20261217b';
         echo '
                 <!-- Modal System -->
                 <link href="css/modal.css?v=20261201b" rel="stylesheet">

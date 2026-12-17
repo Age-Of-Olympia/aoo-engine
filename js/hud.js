@@ -748,21 +748,26 @@
 
     /* go.php's HUD response (App\View\Hud\MoveResponseView): the board came
      * with the step. The new cell's panel and the feed are asked for apart,
-     * in parallel, the feed only when something new may show in it. */
-    window.hudApplyMove = function (data) {
+     * in parallel, the feed only when something new may show in it.
+     * onApplied runs once the board is in place. */
+    window.hudApplyMove = function (data, onApplied) {
         if (boardSlide) {
             clearStepPending(boardSlide);
         }
         /* After the slide started on the click, never in the middle of it */
         if (boardSlide && boardSlide.running) {
             boardSlide.finished.then(function () {
-                window.hudApplyMove(data);
+                window.hudApplyMove(data, onApplied);
             });
             return;
         }
         var doc = new DOMParser().parseFromString('<!doctype html><body>' + data.board, 'text/html');
         if (!applyMovedPage(doc)) {
             return;
+        }
+
+        if (onApplied) {
+            onApplied();
         }
 
         if (data.feedChanged) {
