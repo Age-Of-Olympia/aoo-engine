@@ -3,6 +3,7 @@
 namespace Tests\Action\Combat;
 
 use App\Action\ActionResults;
+use App\Action\Condition\ConditionRegistry;
 use App\Action\Condition\DistanceComputeCondition;
 use App\Action\Condition\MeleeComputeCondition;
 use App\Action\BuffAction;
@@ -12,6 +13,7 @@ use App\Entity\ActionCondition;
 use App\Entity\ActionConditionPrecondition;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTrigger;
+use App\Interface\NeedsTheBoardInterface;
 use App\Entity\ActionTypeLog;
 use App\Entity\ActionTypePrecondition;
 use App\Entity\ActionTypeXp;
@@ -487,5 +489,23 @@ class ActionSimulationServiceTest extends TestCase
         }
 
         return $text;
+    }
+
+    /** The simulator has no board: what reads it is taken as met, and looks nothing up. */
+    public function testConditionsOfTheBoardAreMetInASimulation(): void
+    {
+        $registry = new ConditionRegistry();
+        $types = array_filter(
+            $registry->getTypes(),
+            static fn (string $type): bool => $registry->getCondition($type) instanceof NeedsTheBoardInterface
+        );
+        $this->assertCount(6, $types);
+
+        $action = $this->meleeWith(...array_map(fn (string $type): ActionCondition => $this->condition($type, []), array_values($types)));
+
+        $results = $this->simulationService()->simulate($action, new SimulationInput());
+
+        $this->assertTrue($results->isSuccess());
+        $this->assertFalse($results->isBlocked());
     }
 }

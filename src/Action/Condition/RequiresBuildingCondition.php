@@ -6,6 +6,7 @@ use App\Entity\ActionCondition;
 use App\Enum\FieldType;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Service\BuildingService;
@@ -22,7 +23,7 @@ use App\Service\RaceService;
  * where the building stands, and `blocking` so nothing is paid without
  * one.
  */
-class RequiresBuildingCondition extends BaseCondition implements HasParameterSchemaInterface
+class RequiresBuildingCondition extends BaseCondition implements HasParameterSchemaInterface, NeedsTheBoardInterface
 {
     public static function parameterSchema(): ParameterSchema
     {
@@ -44,11 +45,6 @@ class RequiresBuildingCondition extends BaseCondition implements HasParameterSch
 
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
-        // The workbench simulation stands on no board.
-        if ($actor->isSimulated()) {
-            return new ConditionResult(true, array(), array());
-        }
-
         $types = self::names($condition->getParameters()['types'] ?? []);
         $range = max(0, (int) ($condition->getParameters()['range'] ?? 1));
 

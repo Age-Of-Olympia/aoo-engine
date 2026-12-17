@@ -12,6 +12,7 @@ use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Entity\OutcomeInstruction;
 use App\Interface\ConditionInterface;
+use App\Interface\NeedsTheBoardInterface;
 use App\Service\Action\ActionLogResolver;
 use App\Service\Action\ActionXpResolver;
 use App\Service\Action\ActionTypeOutcomeResolver;
@@ -340,7 +341,7 @@ class ActionExecutorService
     {
         $preconditions = $this->conditionPreconditionResolver->resolve($condEntity->getConditionType());
         if ($preconditions === []) {
-            return $condition->check($this->actor, $this->target, $condEntity, $this->conditionObject);
+            return $this->check($condition, $condEntity);
         }
 
         $success = true;
@@ -348,7 +349,7 @@ class ActionExecutorService
         $successMessages = [];
         $failureMessages = [];
         foreach ($preconditions as $precondition) {
-            $preResult = $precondition->handler()->check($this->actor, $this->target, $condEntity, $this->conditionObject);
+            $preResult = $this->check($precondition->handler(), $condEntity);
             if ($preResult->isSuccess()) {
                 $successMessages = array_merge($successMessages, $preResult->getConditionSuccessMessages());
             } else {
@@ -361,6 +362,15 @@ class ActionExecutorService
 
         if (!$success) {
             return new ConditionResult(false, $successMessages, $failureMessages, $blocking);
+        }
+
+        return $this->check($condition, $condEntity);
+    }
+
+    private function check(ConditionInterface $condition, ActionCondition $condEntity): ConditionResult
+    {
+        if ($this->simulationMode && $condition instanceof NeedsTheBoardInterface) {
+            return new ConditionResult(true, [], []);
         }
 
         return $condition->check($this->actor, $this->target, $condEntity, $this->conditionObject);
