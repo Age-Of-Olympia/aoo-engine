@@ -775,7 +775,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
 
-    /** @return list<string> HTML lines, escaped: what the biomes crossed said, then what the cell's elements took or gave on arrival (EffectService::stepNotice) */
+    /** @return list<string> HTML lines, escaped: what the biomes crossed said, then what the cell's elements took or gave on arrival (EffectService::landingNotice) */
     public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross){
 
 
@@ -874,6 +874,12 @@ class Player implements ActorInterface, HasMatriculeInterface {
                 // "move": those stay out of the events feed.
                 $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value);
                 Log::put($this, $this, (new RuleMessageView())->render($landing), 'element');
+
+                if(!\App\Module\Modules::on(\App\Module\Module::GroundNotices, (int) $this->id)){
+
+                    array_push($notices, ...$this->effectService->shortNotices($effect, $value, $ended, $elements->labelOf($row->name)));
+                    continue;
+                }
 
                 // "Lave : Effet [icon] Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
                 // through the same water says nothing again, unless the step takes or ends something.

@@ -18,12 +18,22 @@ final class Modules
     /** @var array<string, array{enabled: bool, players: list<int>}> test overrides */
     private static array $forced = [];
 
-    /** Is the module on for everyone, or for this player as a tester? */
+    /** Is the module on for everyone, or for this player as a tester? Never while its parent is off. */
     public static function on(Module $module, ?int $playerId = null): bool
     {
+        $parent = $module->parent();
+        if ($parent !== null && !self::on($parent)) {
+            return false;
+        }
         $row = self::row($module);
 
         return $row['enabled'] || ($playerId !== null && in_array($playerId, $row['players'], true));
+    }
+
+    /** The module's own switch, whatever its parent's. */
+    public static function isEnabled(Module $module): bool
+    {
+        return self::row($module)['enabled'];
     }
 
     /** @return list<int> the module's testers */

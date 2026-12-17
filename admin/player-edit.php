@@ -443,7 +443,7 @@ $turnInfo = $nextTurn > time()
 $csrfField = $csrf->renderTokenField();
 
 /* A placement asks whether the biomes crossed fire their entry and exit (message, effect) */
-$biomeQuestion = \App\Module\Modules::on(\App\Module\Module::Biomes)
+$biomeQuestion = \App\Module\Modules::on(\App\Module\Module::BiomesCrossing, (int) $id)
     ? ' data-ask="' . e('Déclencher l\'entrée et la sortie de biome (message, effet) ?') . '" data-ask-field="biome_events"'
     : '';
 

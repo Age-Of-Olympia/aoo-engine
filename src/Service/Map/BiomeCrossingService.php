@@ -45,7 +45,7 @@ final class BiomeCrossingService
      */
     public function cross(int $characterId, ?int $left, ?int $reached): array
     {
-        if (!Modules::on(Module::Biomes) || $left === $reached) {
+        if (!Modules::on(Module::BiomesCrossing, $characterId) || $left === $reached) {
             return [];
         }
         $biomes = $this->biomesAt(array_values(array_filter([$left, $reached], static fn (?int $id): bool => $id !== null)));
@@ -75,6 +75,34 @@ final class BiomeCrossingService
         }
 
         return $lines;
+    }
+
+    /**
+     * Once the module is off for a character, nothing sees it leave: end the
+     * effects it wears until it leaves a biome it stands in. One with a
+     * duration runs out by itself.
+     */
+    public function endStrandedEffects(): void
+    {
+        $worn = $this->db->fetchAllAssociative(
+            'SELECT DISTINCT pe.player_id, pe.name, COALESCE(b.enter_effect, t.enter_effect) AS biome_effect
+             FROM players_effects pe
+             JOIN players p ON p.id = pe.player_id
+             JOIN coords c ON c.id = p.coords_id
+             JOIN plans pl ON pl.slug = c.plan
+             JOIN biome_cells bc ON bc.plan_id = pl.id AND bc.x = c.x AND bc.y = c.y
+             JOIN biomes b ON b.id = bc.biome_id
+             JOIN biome_types t ON t.id = b.biome_type_id
+             WHERE pe.endTime < 0
+               AND IF(b.enter_effect IS NULL, t.enter_effect_ends_on_exit, COALESCE(b.enter_effect_ends_on_exit, 1)) = 1'
+        );
+        $effects = new PlayerEffectService();
+        foreach ($worn as $row) {
+            // Names compared in PHP: the two tables differ in collation
+            if ($row['name'] === $row['biome_effect'] && !Modules::on(Module::BiomesCrossing, (int) $row['player_id'])) {
+                $effects->removeEffectByPlayerId((int) $row['player_id'], (string) $row['name']);
+            }
+        }
     }
 
     /**

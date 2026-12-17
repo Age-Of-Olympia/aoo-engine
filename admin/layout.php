@@ -255,7 +255,7 @@ function admin_layout(string $title, string $content, array $options = []): stri
     $flash = renderFlashMessage();
 
     $version = ADMIN_ASSET_VERSION;
-    $lang = (new \App\Service\GameLanguageService())->current();
+    $htmlAttributes = (new \App\Service\GameLanguageService())->htmlAttributes();
     $tabTitle = strip_tags($title);
 
     $styles = $options['styles'] ?? [];
@@ -273,7 +273,7 @@ function admin_layout(string $title, string $content, array $options = []): stri
 
     return <<<HTML
 <!DOCTYPE html>
-<html lang="{$lang}">
+<html {$htmlAttributes}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -2,6 +2,8 @@
 
 namespace Tests\Player;
 
+use App\Module\Module;
+use App\Module\Modules;
 use App\Service\EffectService;
 use App\Service\MapElementService;
 use App\Service\RaceService;
@@ -15,6 +17,7 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
 {
     protected function tearDown(): void
     {
+        Modules::reset();
         $this->link->executeStatement("DELETE FROM map_elements WHERE name IN ('glu_test', 'colle_test')");
         $this->link->executeStatement("DELETE FROM element_types WHERE name = 'glu_test'");
         $this->link->executeStatement("DELETE FROM effects WHERE name IN ('glu_test', 'colle_test')");
@@ -83,6 +86,10 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         $cell = $this->tile(3, 0);
         Element::put('glu_test', (int) \Classes\View::get_coords_id($cell), 4);
 
+        Modules::force(Module::GroundNotices, false);
+        $this->assertSame(['Lave : vous avez perdu 30 PV et 2 Mvt.'], $player->go($cell), 'the detail is off');
+
+        Modules::force(Module::GroundNotices, true);
         $this->assertSame(
             ['<strong>Lave</strong> : Effet <span class="ra ra-fairy-wand"></span> Glu, pour 3 tours. Vous avez perdu 30 PV et 2 Mvt.'],
             $player->go($cell)
@@ -98,6 +105,7 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         );
         $this->link->executeStatement("UPDATE effects SET loss_mods = '{\"pv\":-1}' WHERE name = 'colle_test'");
         EffectService::clearCache();
+        Modules::force(Module::GroundNotices, true);
         $player = $this->createRealPlayer('GmGluGue');
         foreach ([[4, 0], [5, 0]] as [$x, $y]) {
             Element::put('glu_test', (int) \Classes\View::get_coords_id($this->tile($x, $y)), 4);
@@ -126,6 +134,12 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         $cell = $this->tile(4, 0);
         Element::put('glu_test', (int) \Classes\View::get_coords_id($cell), 4);
 
+        Modules::force(Module::GroundNotices, false);
+        $this->assertSame(['Eau : l\'effet Colle prend fin.'], $player->go($cell), 'the detail is off');
+
+        $player->end_effect('glu_test');
+        $player->add_effect('colle_test', 3);
+        Modules::force(Module::GroundNotices, true);
         $this->assertSame(
             ['<strong>Eau</strong> : Effet <span class="ra ra-fairy-wand"></span> Glu, pour 1 tour. L\'effet <span class="ra ra-fairy-wand"></span> Colle prend fin.'],
             $player->go($cell)

@@ -114,7 +114,7 @@ final class TopBarView
             . '<span id="hud-location" title="Position actuelle">'
             . '<span class="hud-plan">' . $planName . ' — </span>'
             . '(' . $coords->x . ', ' . $coords->y . ', ' . $coords->z . ')'
-            . self::biomes($coords)
+            . self::biomes($coords, (int) $player->id)
             . '</span>'
             . '<sup>' . self::nextTurn($player) . '</sup>'
             . '</div>';
@@ -272,9 +272,9 @@ final class TopBarView
     }
 
     /** The top biome of the player's cell, after the coordinates; the cell panel lists them all. */
-    private static function biomes(object $coords): string
+    private static function biomes(object $coords, int $viewerId): string
     {
-        $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y);
+        $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, $viewerId);
 
         return $names === []
             ? ''

@@ -6,6 +6,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\EffectService;
 use App\Service\Map\BiomeAdminService;
+use App\Service\Map\BiomeCrossingService;
 use App\Service\Map\BiomeEvents;
 use App\Service\Map\CharacterMoveService;
 use Classes\View;
@@ -37,6 +38,7 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         $this->link->executeStatement("INSERT INTO effects (name, label) VALUES (?, 'Brume'), (?, 'Mouillé')", [self::EFFECT, self::WET]);
         EffectService::clearCache();
         Modules::force(Module::Biomes, true);
+        Modules::force(Module::BiomesCrossing, true);
 
         $this->admin = new BiomeAdminService($this->link);
         $this->typeId = $this->admin->saveType(0, self::TYPE, 'Forêt de test', '#336633');
@@ -230,6 +232,31 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame([], $walker->go($this->tile(0, 0, self::PLAN)));
         $this->assertEmpty($walker->have_effect(self::EFFECT));
+    }
+
+    public function testATesterCrossesWhileTheModuleIsOffForTheOthers(): void
+    {
+        $tester = $this->walkerOutside();
+        Modules::force(Module::BiomesCrossing, false, [(int) $tester->id]);
+        $other = $this->walkerOutside();
+
+        $this->assertNotSame([], $tester->go($this->tile(0, 0, self::PLAN)));
+        $this->assertSame([], $other->go($this->tile(0, 0, self::PLAN)));
+        $this->assertEmpty($other->have_effect(self::EFFECT));
+    }
+
+    public function testTurningTheModuleOffEndsTheEffectsItsExitWouldHaveEnded(): void
+    {
+        $tester = $this->walkerOutside();
+        $other = $this->walkerOutside();
+        $tester->go($this->tile(0, 0, self::PLAN));
+        $other->go($this->tile(1, 1, self::PLAN));
+
+        Modules::force(Module::BiomesCrossing, false, [(int) $tester->id]);
+        (new BiomeCrossingService($this->link))->endStrandedEffects();
+
+        $this->assertEmpty($other->have_effect(self::EFFECT));
+        $this->assertNotEmpty($tester->have_effect(self::EFFECT), 'still on for the tester, who will see the exit');
     }
 
     public function testAnEffectGoneFromTheCatalogDoesNotStopTheStep(): void

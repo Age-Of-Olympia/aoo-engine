@@ -10,6 +10,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\AuditService;
 use App\Service\CsrfProtectionService;
+use App\Service\Map\BiomeCrossingService;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     handleAdminPost('/admin/modules.php', function (): string {
@@ -19,6 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $players = Modules::parsePlayers((string) ($_POST['players'] ?? ''));
 
         Modules::save($module, $enabled, $players);
+        if (in_array($module, [Module::Biomes, Module::BiomesCrossing], true)) {
+            (new BiomeCrossingService())->endStrandedEffects();
+        }
         (new AuditService())->addAuditLog(sprintf(
             'module %s %s, testeurs : %s',
             $module->value,
@@ -35,23 +39,28 @@ $csrf = new CsrfProtectionService();
 $content = '';
 foreach (Module::cases() as $module) {
     $players = Modules::players($module);
-    $enabled = Modules::on($module);
+    $enabled = Modules::isEnabled($module);
+    $parent = $module->parent();
     $body = '<p class="text-muted">' . e($module->description()) . '</p>'
         . '<form method="post">' . $csrf->renderTokenField()
         . '<input type="hidden" name="module" value="' . e($module->value) . '">'
         . '<div class="form-group">' . formCheckbox('enabled', $enabled, '<strong>Activé pour tous</strong>') . '</div>'
-        . formField(
+        . (!$module->hasTesters() ? '' : formField(
             'Testeurs',
             formInput('players', implode(', ', $players), 'placeholder="12, 40"'),
             'form-group',
-            'Matricules séparés par des virgules. Les testeurs ont le module même quand il est désactivé.'
-        )
+            'Matricules séparés par des virgules. Les testeurs ont le module même quand il est désactivé'
+                . ($parent === null ? '.' : ', tant que le module ' . e($parent->label()) . ' est activé.')
+        ))
         . '<button type="submit" class="btn btn-primary">Enregistrer</button>'
         . '</form>';
 
     $badge = $enabled
         ? ' <span class="badge badge-success">activé</span>'
         : ' <span class="badge badge-secondary">désactivé</span>';
+    if ($parent !== null && !Modules::on($parent)) {
+        $badge .= ' <span class="badge badge-warning">sans effet : module ' . e($parent->label()) . ' désactivé</span>';
+    }
     $content .= '<div class="card mb-3"><div class="card-header">' . e($module->label()) . $badge . '</div>'
         . '<div class="card-body">' . $body . '</div></div>';
 }

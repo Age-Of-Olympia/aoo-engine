@@ -220,10 +220,41 @@ class EffectService
      */
     public function endHtml(array $ended): string
     {
+        return $this->endSentence($ended, $this->nameHtml(...));
+    }
+
+    /**
+     * "Lave : vous avez perdu 30 PV.", "Eau : l'effet Brûlure prend fin.":
+     * what a step on $where took, then what it cancelled, without the effect
+     * itself (module GroundNotices off), as escaped HTML.
+     *
+     * @param list<string> $ended the effects it cancelled (Player::add_effect)
+     * @return list<string>
+     */
+    public function shortNotices(string $name, int $value, array $ended, string $where): array
+    {
+        $took = $this->tookText($name, $value);
+        $sentences = [
+            $took === '' ? '' : $took . '.',
+            lcfirst($this->endSentence($ended, $this->getLabel(...))),
+        ];
+
+        return array_values(array_map(
+            static fn (string $sentence): string => self::html($where . ' : ' . $sentence),
+            array_filter($sentences, static fn (string $sentence): bool => $sentence !== '')
+        ));
+    }
+
+    /**
+     * @param list<string> $ended
+     * @param callable(string): string $write an effect's name as the sentence shows it
+     */
+    private function endSentence(array $ended, callable $write): string
+    {
         $names = [];
         foreach (array_unique($ended) as $name) {
             if (!$this->isHidden($name)) {
-                $names[] = $this->nameHtml($name);
+                $names[] = $write($name);
             }
         }
 

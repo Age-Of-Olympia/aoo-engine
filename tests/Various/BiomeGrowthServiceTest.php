@@ -49,6 +49,7 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         $this->typeId = $admin->saveType(0, 'test_growth_prairie', 'Prairie', '#88aa44');
         $this->biomeId = $admin->saveBiome(0, self::PLAN, $this->typeId, 'Prairie', '0,0 5,0 5,1 0,1', 0)['id'];
         Modules::force(Module::Biomes, true);
+        Modules::force(Module::BiomesGrowth, true);
     }
 
     protected function tearDown(): void
@@ -131,9 +132,12 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
     public function testNothingGrowsWhileTheModuleIsOff(): void
     {
         $this->population(100);
-        Modules::force(Module::Biomes, false);
-
+        Modules::force(Module::BiomesGrowth, false);
         $this->assertSame([], $this->grow());
+
+        Modules::force(Module::BiomesGrowth, true);
+        Modules::force(Module::Biomes, false);
+        $this->assertSame([], $this->grow(), 'nor while the biomes themselves are off');
     }
 
     public function testGrowTriggersKeepWorkingInsideABiome(): void

@@ -97,13 +97,16 @@ final class BiomeCellService
     }
 
     /**
-     * Names of the biomes of a cell, the top one first; none while the
-     * module is off.
+     * Names of the biomes of a cell, the top one first; none while their
+     * display is off for this player.
      *
      * @return list<string>
      */
-    public function namesAt(string $plan, int $x, int $y): array
+    public function namesAt(string $plan, int $x, int $y, int $viewerId): array
     {
+        if (!Modules::on(Module::BiomesDisplay, $viewerId)) {
+            return [];
+        }
         $coverage = $this->coverage($plan, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
 
         return array_map(

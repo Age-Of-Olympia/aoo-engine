@@ -43,7 +43,7 @@ final class BiomeGrowthService
     /** @return list<int> the coords ids where something grew */
     public function growNight(): array
     {
-        if (!Modules::on(Module::Biomes)) {
+        if (!Modules::on(Module::BiomesGrowth)) {
             return [];
         }
 

@@ -122,12 +122,14 @@ class BiomeCellServiceTest extends TestCase
         $cells->rebuild($this->planId);
 
         Modules::force(Module::Biomes, true);
-        $this->assertSame(['Désert', 'Prairie'], $cells->namesAt(self::PLAN, 1, 0));
-        $this->assertSame(['Prairie'], $cells->namesAt(self::PLAN, 0, 0));
-        $this->assertSame([], $cells->namesAt(self::PLAN, 7, 7));
+        Modules::force(Module::BiomesDisplay, false, [7]);
+        $this->assertSame(['Désert', 'Prairie'], $cells->namesAt(self::PLAN, 1, 0, 7));
+        $this->assertSame(['Prairie'], $cells->namesAt(self::PLAN, 0, 0, 7));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 7, 7, 7));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 8), 'not a tester');
 
         Modules::force(Module::Biomes, false);
-        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0));
+        $this->assertSame([], $cells->namesAt(self::PLAN, 0, 0, 7));
     }
 
     public function testATransitionTileUnderASingleBiomeIsFlagged(): void

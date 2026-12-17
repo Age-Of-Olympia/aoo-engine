@@ -73,4 +73,16 @@ class ModulesTest extends TestCase
     {
         return EntityManagerFactory::getEntityManager()->getConnection();
     }
+
+    public function testAPartIsOffWhileItsParentIsOffTestersIncluded(): void
+    {
+        Modules::force(Module::Biomes, false);
+        Modules::force(Module::BiomesCrossing, true, [42]);
+        $this->assertFalse(Modules::on(Module::BiomesCrossing));
+        $this->assertFalse(Modules::on(Module::BiomesCrossing, 42));
+        $this->assertTrue(Modules::isEnabled(Module::BiomesCrossing), 'its own switch is kept');
+
+        Modules::force(Module::Biomes, true);
+        $this->assertTrue(Modules::on(Module::BiomesCrossing));
+    }
 }

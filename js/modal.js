@@ -44,12 +44,12 @@
 
 (function () {
 
-  /* French spacing, when the page is in French (<html lang>, the game
-   * language set in the admin): the space before ! ? : ; never breaks, so
+  /* French spacing, when <html> asks for it (module "Ponctuation
+   * française"): the space before ! ? : ; never breaks, so
    * the mark never starts a line alone. Text nodes only: an HTML message
    * keeps its tags as they are. */
   function frenchSpacing(node) {
-    if (document.documentElement.lang !== 'fr') {
+    if (!document.documentElement.hasAttribute('data-french-spacing')) {
       return;
     }
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);

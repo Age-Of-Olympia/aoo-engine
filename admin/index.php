@@ -270,8 +270,7 @@ ob_start();
                     <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
                 </div>
                 <div class="form-text">
-                    Déclarée par chaque page du jeu. En français, dans les fenêtres de message,
-                    la ponctuation ! ? : ; reste sur la même ligne que le mot qui la précède.
+                    Déclarée par chaque page du jeu.
                    <code class="tech-name">GameLanguageService</code>
                 </div>
             </form>
