@@ -440,8 +440,8 @@ class Ui{
      *                                logique d'état reste unique.
      * @param int|null    $aeLeft     Ae restantes ce tour : grise les
      *                                boutons de ligne qui en coûtent
-     *                                (équiper) — mêmes règles
-     *                                qu'InventoryService::useItem.
+     *                                (équiper) — mêmes règles que
+     *                                l'action `equiper`.
      * @param int|null    $aLeft      Actions restantes : grise Construire
      *                                des constructibles.
      * @param int|null    $acLeft     Ac restantes ce tour : grise Utiliser
@@ -678,8 +678,8 @@ class Ui{
 
             if($rowActions){
 
-                /* Mêmes règles de coût qu'InventoryService::useItem et
-                 * js/inventUi.js : déséquiper est gratuit ; équiper
+                /* Mêmes règles de coût que les actions `equiper` et
+                 * `consommer`, et que js/inventUi.js : déséquiper est gratuit ; équiper
                  * coûte 1 Ae ; consommer coûte 1 Ac. Sans le point
                  * requis, le bouton est grisé et l'infobulle dit
                  * pourquoi. */
@@ -713,7 +713,7 @@ class Ui{
 
                     /* Aucun usage réel (consommable sans bonus,
                      * matériau…) : un clic ne ferait RIEN — bouton
-                     * grisé, et useItem refuserait de toute façon. */
+                     * grisé, et le serveur refuserait de toute façon. */
                     $usable = false;
                     $useTitle = 'Cet objet n\'a pas d\'usage direct';
                 }

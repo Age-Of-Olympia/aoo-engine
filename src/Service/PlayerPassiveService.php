@@ -198,16 +198,7 @@ class PlayerPassiveService
 
     public function addPassiveByPlayerId(int $playerId, int $passiveId): void
     {
-        $db = new Db();
-        $sql = "INSERT INTO players_passives (player_id, passive_id) VALUES (?, ?)";
-    
-        // On capture le résultat de l'exécution
-        $res = $db->exe($sql, [$playerId, $passiveId]);
-
-        // Si le résultat est faux ou nul, on arrête tout pour afficher l'erreur
-        if (!$res) {
-            exit('<div id="data">Erreur SQL : L\'insertion a échoué. Vérifiez les types de colonnes. (ID Joueur: '.$playerId.', ID Passif: '.$passiveId.')</div>');
-        }
+        (new Db())->exe('INSERT INTO players_passives (player_id, passive_id) VALUES (?, ?)', [$playerId, $passiveId]);
     }
 
     /**

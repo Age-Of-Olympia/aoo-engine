@@ -1,4 +1,9 @@
 <?php
+use App\Action\Condition\ItemPickCondition;
+use App\Exception\RefusalException;
+use App\Factory\PlayerFactory;
+use App\Service\InventoryService;
+use Classes\Item;
 use Classes\Ui;
 use Classes\Market;
 use App\View\Inventory\InventoryView;
@@ -6,6 +11,27 @@ use App\View\Inventory\BankView;
 use App\View\Inventory\CraftView;
 
 require_once('config.php');
+
+
+// js/inventory.js reads the refusal in #data
+if (($_POST['action'] ?? '') === 'drop') {
+    $player = PlayerFactory::active();
+    $player->get_data();
+    $item = new Item($_POST['itemId'] ?? 0);
+    $item->get_data();
+
+    try {
+        InventoryService::dropItem(
+            $player,
+            $item,
+            (int) ($_POST['n'] ?? 0),
+            ItemPickCondition::numericId($_POST['instanceId'] ?? null)
+        );
+    } catch (RefusalException $e) {
+        echo '<div id="data">' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</div>';
+    }
+    exit();
+}
 
 
 $ui = new Ui('Inventaire');
