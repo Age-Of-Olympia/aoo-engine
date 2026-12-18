@@ -835,3 +835,14 @@ details.alert > ul, details.alert > div { padding: 0 1rem 0.75rem 2.2rem; margin
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
 }
+
+/* Batch forms: the save button stays in view, changed rows stand out */
+.admin-save-bar {
+    position: sticky;
+    bottom: 0;
+    padding: 8px 0;
+    background: var(--page);
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+    z-index: 5;
+}
+.admin-batch-changed > td { background: rgba(255, 193, 7, 0.15); }

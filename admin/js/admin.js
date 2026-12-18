@@ -246,3 +246,31 @@
         document.querySelectorAll('details.row-popover[open]').forEach(details => { details.open = false; });
     }, true);
 })();
+
+/* Batch forms (form.admin-batch): many rows, one save. A changed row is
+ * marked, the button counts the changes, and leaving the page asks first. */
+(() => {
+    const value = field => (field.type === 'checkbox' || field.type === 'radio') ? field.checked : field.value;
+    document.querySelectorAll('form.admin-batch').forEach(form => {
+        const fields = [...form.elements].filter(field => field.name && field.type !== 'hidden' && field.type !== 'submit');
+        const initial = new Map(fields.map(field => [field, value(field)]));
+        const button = form.querySelector('.admin-save-bar button');
+        const label = button?.textContent ?? '';
+        let dirty = 0;
+        form.addEventListener('input', () => {
+            const rows = new Set(fields.filter(field => value(field) !== initial.get(field)).map(field => field.closest('tr') ?? field));
+            form.querySelectorAll('.admin-batch-changed').forEach(row => row.classList.toggle('admin-batch-changed', rows.has(row)));
+            rows.forEach(row => row.classList?.add('admin-batch-changed'));
+            dirty = rows.size;
+            if (button) {
+                button.textContent = dirty ? `${label} (${dirty})` : label;
+            }
+        });
+        form.addEventListener('submit', () => { dirty = 0; });
+        window.addEventListener('beforeunload', event => {
+            if (dirty) {
+                event.preventDefault();
+            }
+        });
+    });
+})();

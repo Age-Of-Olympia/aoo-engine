@@ -15,60 +15,64 @@ use App\Service\Map\BoardChanges;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     handleAdminPost('/admin/modules.php', function (): string {
-        $module = Module::tryFrom((string) ($_POST['module'] ?? ''))
-            ?? throw new InvalidArgumentException('Module inconnu.');
-        $enabled = isset($_POST['enabled']);
-        $players = Modules::parsePlayers((string) ($_POST['players'] ?? ''));
-
-        Modules::save($module, $enabled, $players);
-        if (in_array($module, [Module::Biomes, Module::BiomesWeather, Module::Materials], true)) {
+        $enabledPosted = (array) ($_POST['enabled'] ?? []);
+        $playersPosted = (array) ($_POST['players'] ?? []);
+        $changed = [];
+        // One form for every module: save only the rows that changed
+        foreach (Module::cases() as $module) {
+            $enabled = isset($enabledPosted[$module->value]);
+            $players = $module->hasTesters()
+                ? Modules::parsePlayers((string) ($playersPosted[$module->value] ?? ''))
+                : Modules::players($module);
+            if ($enabled === Modules::isEnabled($module) && $players === Modules::players($module)) {
+                continue;
+            }
+            Modules::save($module, $enabled, $players);
+            $changed[] = $module;
+            (new AuditService())->addAuditLog(sprintf(
+                'module %s %s, testeurs : %s',
+                $module->value,
+                $enabled ? 'activé' : 'désactivé',
+                $players === [] ? 'aucun' : implode(', ', $players)
+            ));
+        }
+        $touched = static fn (Module ...$modules): bool => array_filter($modules, static fn (Module $m): bool => in_array($m, $changed, true)) !== [];
+        if ($touched(Module::Biomes, Module::BiomesWeather, Module::Materials)) {
             // The cached boards show the weather and the material
             BoardChanges::world();
         }
-        if (in_array($module, [Module::Biomes, Module::BiomesCrossing], true)) {
+        if ($touched(Module::Biomes, Module::BiomesCrossing)) {
             (new BiomeCrossingService())->endStrandedEffects();
         }
-        (new AuditService())->addAuditLog(sprintf(
-            'module %s %s, testeurs : %s',
-            $module->value,
-            $enabled ? 'activé' : 'désactivé',
-            $players === [] ? 'aucun' : implode(', ', $players)
-        ));
 
-        return $module->label() . ' : ' . ($enabled ? 'activé pour tous.' : 'désactivé.');
+        return $changed === []
+            ? 'Aucun changement.'
+            : 'Modules enregistrés : ' . implode(', ', array_map(static fn (Module $m): string => $m->label(), $changed)) . '.';
     });
 }
 
 $csrf = new CsrfProtectionService();
 
-$content = '';
+$rows = '';
 foreach (Module::cases() as $module) {
-    $players = Modules::players($module);
     $enabled = Modules::isEnabled($module);
     $parent = $module->parent();
-    $body = '<p class="text-muted">' . e($module->description()) . '</p>'
-        . '<form method="post">' . $csrf->renderTokenField()
-        . '<input type="hidden" name="module" value="' . e($module->value) . '">'
-        . '<div class="form-group">' . formCheckbox('enabled', $enabled, '<strong>Activé pour tous</strong>') . '</div>'
-        . (!$module->hasTesters() ? '' : formField(
-            'Testeurs',
-            formInput('players', implode(', ', $players), 'placeholder="12, 40"'),
-            'form-group',
-            'Matricules séparés par des virgules. Les testeurs ont le module même quand il est désactivé'
-                . ($parent === null ? '.' : ', tant que le module ' . e($parent->label()) . ' est activé.')
-        ))
-        . '<button type="submit" class="btn btn-primary">Enregistrer</button>'
-        . '</form>';
-
-    $badge = $enabled
-        ? ' <span class="badge badge-success">activé</span>'
-        : ' <span class="badge badge-secondary">désactivé</span>';
-    if ($parent !== null && !Modules::on($parent)) {
-        $badge .= ' <span class="badge badge-warning">sans effet : module ' . e($parent->label()) . ' désactivé</span>';
-    }
-    $content .= '<div class="card mb-3"><div class="card-header">' . e($module->label()) . $badge . '</div>'
-        . '<div class="card-body">' . $body . '</div></div>';
+    $status = $parent !== null && !Modules::on($parent)
+        ? '<span class="badge badge-warning" title="' . e('Module ' . $parent->label() . ' désactivé') . '">sans effet</span>'
+        : '';
+    $rows .= '<tr><td class="text-center">' . '<input type="checkbox" name="enabled[' . e($module->value) . ']" aria-label="' . e($module->label()) . '" ' . checked($enabled) . '></td>'
+        . '<td><strong>' . e($module->label()) . '</strong> ' . $status
+        . ($parent === null ? '' : ' <small class="text-muted">(sous ' . e($parent->label()) . ')</small>')
+        . '<br><small class="text-muted">' . e($module->description()) . '</small></td>'
+        . '<td>' . (!$module->hasTesters() ? '' : formInput('players[' . $module->value . ']', implode(', ', Modules::players($module)), 'class="form-control form-control-sm" placeholder="12, 40"')) . '</td></tr>';
 }
+
+$content = '<form method="post" class="admin-batch">' . $csrf->renderTokenField()
+    . '<table class="table table-sm table-hover"><thead><tr><th class="text-center text-nowrap" style="width:1%">Pour tous</th><th>Module</th>'
+    . '<th title="Matricules séparés par des virgules. Les testeurs ont le module même quand il est désactivé, tant que son module parent est activé.">Testeurs</th></tr></thead>'
+    . '<tbody>' . $rows . '</tbody></table>'
+    . '<div class="admin-save-bar"><button type="submit" class="btn btn-primary">Enregistrer</button></div>'
+    . '</form>';
 
 echo admin_layout('Modules', $content, [
     'intro' => 'Un module est une fonctionnalité complète du jeu. Le désactiver ne supprime aucune donnée :'
