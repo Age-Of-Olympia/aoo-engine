@@ -35,6 +35,7 @@ class PlanConfigService
         'y'                 => 'int',
         'player_visibility' => 'bool',
         'free_moves'        => 'bool',
+        'footsteps_kept'    => 'int',
         'pnj'               => 'int',
         'size'              => 'int',
         'bg'                => 'image',
@@ -513,6 +514,7 @@ class PlanConfigService
             'y'                 => $entity->getY(),
             'player_visibility' => $entity->isPlayerVisibility(),
             'free_moves'        => $entity->hasFreeMoves(),
+            'footsteps_kept'    => $entity->getFootstepsKept(),
             'pnj'               => $entity->getPnj(),
             'size'              => $entity->getSize(),
             'bg'                => $entity->getBg(),
@@ -550,6 +552,9 @@ class PlanConfigService
                 break;
             case 'free_moves':
                 $entity->setFreeMoves((bool) $value);
+                break;
+            case 'footsteps_kept':
+                $entity->setFootstepsKept($value === null ? null : max(0, (int) $value));
                 break;
             case 'pnj':
                 $entity->setPnj($value === null ? null : (int) $value);

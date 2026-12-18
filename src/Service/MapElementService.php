@@ -361,13 +361,33 @@ class MapElementService
      * share a cell and one sits on water. Never purges the cached boards —
      * the step that leaves a footstep already purges its two cells.
      */
-    public function putMark(string $name, int $coordsId, int $turns): void
+    public function putMark(string $name, int $coordsId, int $turns, ?int $playerId = null): void
     {
+        // REPLACE, not an update: a mark laid again gets a new id, so the newest have the highest ids
         (new Db())->exe(
-            'INSERT INTO map_marks (`name`, `coords_id`, `endTime`) VALUE (?, ?, ?)
-             ON DUPLICATE KEY UPDATE endTime = VALUES(endTime)',
-            [$name, $coordsId, time() + ($turns * TurnScheduleService::referenceTurnSeconds())]
+            'REPLACE INTO map_marks (`name`, `coords_id`, `endTime`, `player_id`) VALUE (?, ?, ?, ?)',
+            [$name, $coordsId, time() + ($turns * TurnScheduleService::referenceTurnSeconds()), $playerId]
         );
+    }
+
+    /**
+     * Erase the walker's footsteps on the plan, all but the $kept newest: on
+     * a plan with free moves, a walker would otherwise cover it in them.
+     */
+    public function keepLastFootsteps(int $playerId, string $plan, int $kept): void
+    {
+        $db = new Db();
+        $old = $db->exe(
+            'SELECT m.id, m.coords_id FROM map_marks m JOIN coords c ON c.id = m.coords_id
+             WHERE m.player_id = ? AND c.plan = ? ORDER BY m.id DESC LIMIT 1000000 OFFSET ' . max(0, $kept),
+            [$playerId, $plan]
+        )->fetch_all(MYSQLI_ASSOC);
+        if ($old === []) {
+            return;
+        }
+        $ids = array_map('intval', array_column($old, 'id'));
+        $db->exe('DELETE FROM map_marks WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        BoardChanges::cellId(...array_map('intval', array_column($old, 'coords_id')));
     }
 
     public function remove(int $id): void

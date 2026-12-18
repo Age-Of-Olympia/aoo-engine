@@ -205,6 +205,7 @@ class PlanService
             'x'             => ['x', 'int'],
             'y'             => ['y', 'int'],
             'pnj'           => ['pnj', 'int'],
+            'footsteps_kept' => ['footsteps_kept', 'int'],
             'size'          => ['size', 'int'],
             'bg'            => ['bg', 'string'],
             'weather'       => ['weather', 'string'],

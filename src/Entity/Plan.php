@@ -52,6 +52,10 @@ class Plan
     #[ORM\Column(name: "free_moves", type: "boolean", options: ["default" => false])]
     private bool $freeMoves = false;
 
+    /** With free moves: the footsteps kept behind each walker; null = 10. */
+    #[ORM\Column(name: "footsteps_kept", type: "integer", nullable: true)]
+    private ?int $footstepsKept = null;
+
     /** True lists the plan as a location on the world map without discovery. */
     #[ORM\Column(name: "visible_by_default", type: "boolean", options: ["default" => false])]
     private bool $visibleByDefault = false;
@@ -191,6 +195,16 @@ class Plan
     public function setFreeMoves(bool $freeMoves): void
     {
         $this->freeMoves = $freeMoves;
+    }
+
+    public function getFootstepsKept(): ?int
+    {
+        return $this->footstepsKept;
+    }
+
+    public function setFootstepsKept(?int $footstepsKept): void
+    {
+        $this->footstepsKept = $footstepsKept;
     }
 
     public function isVisibleByDefault(): bool

@@ -320,7 +320,12 @@ if(!$player->have_option('incognitoMode') && !$player->have_option('invisibleMod
     /* Sans direction, pas de trace : emprunter le passage de SA case
      * (escalier, tp) n'est pas un pas. */
     if($footstep !== 'trace_pas_' && !$player->have_effect("leger")){
-        (new \App\Service\MapElementService())->putMark($footstep, (int) $player->data->coords_id, $footstepDuration);
+        $marks = new \App\Service\MapElementService();
+        $marks->putMark($footstep, (int) $player->data->coords_id, $footstepDuration, (int) $player->id);
+        // Free moves: no movement count to limit the walk, so the plan limits the trail
+        if(!empty($planJson->free_moves)){
+            $marks->keepLastFootsteps((int) $player->id, (string) $player->coords->plan, (int) ($planJson->footsteps_kept ?? 10));
+        }
     }
     
 }
