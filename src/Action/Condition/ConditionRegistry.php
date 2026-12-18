@@ -1,6 +1,8 @@
 <?php
 namespace App\Action\Condition;
 
+use App\Enum\RollDefense;
+use App\Enum\RollReach;
 use App\Interface\ConditionInterface;
 
 class ConditionRegistry
@@ -42,17 +44,19 @@ class ConditionRegistry
             'TargetRace' => new TargetRaceCondition(),
             'RequiresFaith' => new RequiresFaithCondition(),
 
+            // Opposed rolls. MeleePureCompute rolls on the row's trait, and
+            // SpellCompute says "La technique": both as they always have.
             'Compute' => new ComputeCondition(),
-            'ComputePure' => new ComputePureCondition(), // Jet pur, sans prise en compte des Malus ou des Effets
-            'MeleeCompute' => new MeleeComputeCondition(), // include equipment effect ?
-            'MeleePureCompute' => new MeleePureComputeCondition(), 
-            'DistanceCompute' => new DistanceComputeCondition(), 
-            'DistancePureCompute' => new DistancePureComputeCondition(),
-            'SpellCompute' => new SpellComputeCondition(),
+            'ComputePure' => new ComputeCondition(pure: true),
+            'MeleeCompute' => new ComputeCondition(defense: RollDefense::Melee, reach: RollReach::Melee),
+            'MeleePureCompute' => new ComputeCondition(pure: true),
+            'DistanceCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged),
+            'DistancePureCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged, pure: true),
+            'SpellCompute' => new ComputeCondition(reach: RollReach::Technique, throwName: 'La technique'),
             'BuffCompute' => new BuffComputeCondition(),
-            'SpellPureCompute' => new SpellPureComputeCondition(),
-            'TechniqueCompute' => new TechniqueComputeCondition(),
-            'TechniquePureCompute' => new TechniquePureComputeCondition(),
+            'SpellPureCompute' => new ComputeCondition(reach: RollReach::Technique, pure: true, throwName: 'Le sort'),
+            'TechniqueCompute' => new ComputeCondition(reach: RollReach::Technique, throwName: 'La technique'),
+            'TechniquePureCompute' => new ComputeCondition(reach: RollReach::Technique, pure: true, throwName: 'La technique'),
 
             'Dodge' => new DodgeCondition(),
             'RequiresGodAffiliation' => new RequiresGodAffiliationCondition(),

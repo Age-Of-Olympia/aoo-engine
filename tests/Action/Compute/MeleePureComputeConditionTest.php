@@ -3,7 +3,7 @@
 namespace Tests\Action\Compute;
 
 use App\Action\Condition\ConditionObject;
-use App\Action\Condition\MeleePureComputeCondition;
+use App\Action\Condition\ComputeCondition;
 use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use PHPUnit\Framework\Attributes\Group;
@@ -48,7 +48,7 @@ class MeleePureComputeConditionTest extends TestCase
         $actor = $customActor ?? $this->player(1, 'Actor');
         $target = $this->player(2, 'Target');
 
-        $result = (new MeleePureComputeCondition($dice))->check(
+        $result = (new ComputeCondition($dice, pure: true))->check(
             $actor,
             $target,
             $condition,

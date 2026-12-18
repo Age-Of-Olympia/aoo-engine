@@ -4,12 +4,13 @@ namespace Tests\Action\Combat;
 
 use App\Action\ActionResults;
 use App\Action\Condition\ConditionRegistry;
-use App\Action\Condition\DistanceComputeCondition;
-use App\Action\Condition\MeleeComputeCondition;
 use App\Action\BuffAction;
 use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionCondition;
+use App\Enum\RollDefense;
+use App\Enum\RollReach;
+use Tests\Action\Mock\PlayerMock;
 use App\Entity\ActionConditionPrecondition;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTrigger;
@@ -167,20 +168,20 @@ class ActionSimulationServiceTest extends TestCase
 
     public function testMeleeDefenseUsesMaxOfCcAndAgi(): void
     {
-        $this->assertSame(8, MeleeComputeCondition::targetDefenseValue(5, 8));
+        $this->assertSame(8, RollDefense::meleeValue(5, 8));
     }
 
     public function testDistanceDefenseUsesTheWeightedBlend(): void
     {
         // floor(max(3/4*8 + 1/4*4, 1/4*8 + 3/4*4)) = floor(max(7, 5)) = 7
-        $this->assertSame(7, DistanceComputeCondition::targetDefenseValue(8, 4));
+        $this->assertSame(7, RollDefense::rangedValue(8, 4));
     }
 
     public function testDistanceMalusAndThresholdFormulas(): void
     {
-        $this->assertSame(0, DistanceComputeCondition::distanceMalusFor(2));
-        $this->assertSame(3, DistanceComputeCondition::distanceMalusFor(4));
-        $this->assertSame(10, DistanceComputeCondition::distanceThresholdFor(4));
+        $this->assertSame(0, RollReach::Ranged->malus(2));
+        $this->assertSame(3, RollReach::Ranged->malus(4));
+        $this->assertSame(10, RollReach::Ranged->threshold(4, new PlayerMock()));
     }
 
     /* --- the real engine, driven through SimulatedPlayer (the fix) --- */

@@ -3,7 +3,8 @@
 namespace Tests\Action\Compute;
 
 use App\Action\Condition\ConditionObject;
-use App\Action\Condition\TechniqueComputeCondition;
+use App\Action\Condition\ComputeCondition;
+use App\Enum\RollReach;
 use App\Action\TechniqueAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionPassive;
@@ -36,7 +37,7 @@ class TechniqueThresholdPassiveTest extends TestCase
         $conditionObject->setAction($action);
 
         // Actor 6 + fm 1 = 7 against target 1 + 1 = 2: only the threshold (8 at three cells) can stop it.
-        $compute = new TechniqueComputeCondition(new ScriptedDice([[6], [1]]));
+        $compute = new ComputeCondition(new ScriptedDice([[6], [1]]), reach: RollReach::Technique, throwName: 'La technique');
 
         return $compute->check($actor, $target, $condition, $conditionObject)->isSuccess();
     }

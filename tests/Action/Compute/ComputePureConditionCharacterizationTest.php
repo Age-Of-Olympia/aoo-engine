@@ -3,7 +3,7 @@
 namespace Tests\Action\Compute;
 
 use App\Action\Combat\RollDetail;
-use App\Action\Condition\ComputePureCondition;
+use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
 use App\Action\MeleeAction;
@@ -52,7 +52,7 @@ class ComputePureConditionCharacterizationTest extends TestCase
 
     private function check(ScriptedDice $dice, ActionCondition $condition, ?PlayerMock $target = null)
     {
-        $compute = new ComputePureCondition($dice);
+        $compute = new ComputeCondition($dice, pure: true);
         $conditionObject = new ConditionObject();
         $conditionObject->setAction($condition->getAction());
 

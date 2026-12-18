@@ -19,7 +19,7 @@ class RestOutcomeInstruction extends OutcomeInstruction implements HasParameterS
      * / 4, malus = remaining(mvt) / 3 — fixed reads, no parameters. Surface every
      * input so the simulated rest matches the game.
      */
-    public static function simulationInputs(array $params): array
+    public function simulationInputs(array $params): array
     {
         return [
             new SimulationField(SimulationField::KIND_TRAIT, SimulationField::SIDE_ACTOR, 'r', 'Acteur — r'),

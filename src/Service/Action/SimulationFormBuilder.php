@@ -70,7 +70,7 @@ final class SimulationFormBuilder
     private function inputsFor(object $handler, array $params): array
     {
         if ($handler instanceof DeclaresSimulationInputsInterface) {
-            return $handler::simulationInputs($params);
+            return $handler->simulationInputs($params);
         }
         if ($handler instanceof HasParameterSchemaInterface) {
             return SchemaSimulationInputs::derive($handler::parameterSchema(), $params);

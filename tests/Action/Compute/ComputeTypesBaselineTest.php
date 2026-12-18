@@ -2,6 +2,7 @@
 
 namespace Tests\Action\Compute;
 
+use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ConditionRegistry;
 use App\Action\MeleeAction;
@@ -93,6 +94,7 @@ class ComputeTypesBaselineTest extends TestCase
             /** @var array<int, object> */
             public array $worn = [];
 
+            /** @return array<int, object> */
             public function getEquipedItems(): array
             {
                 return $this->worn;
@@ -135,6 +137,10 @@ class ComputeTypesBaselineTest extends TestCase
                 parent::__construct(3);
             }
 
+            /**
+             * @param int $d
+             * @return list<int>
+             */
             public function roll($d)
             {
                 $this->asked[] = (int) $d;
@@ -169,11 +175,12 @@ class ComputeTypesBaselineTest extends TestCase
     }
 
     /** The registry's handler for this type, rolling with the given dice. */
-    private static function handler(string $type, Dice $dice): \App\Action\Condition\AbstractComputeCondition
+    private static function handler(string $type, Dice $dice): ComputeCondition
     {
-        $class = get_class((new ConditionRegistry())->getCondition($type));
+        $registered = (new ConditionRegistry())->getCondition($type);
+        assert($registered instanceof ComputeCondition);
 
-        return new $class($dice);
+        return new ComputeCondition($dice, $registered->defense, $registered->reach, $registered->pure, $registered->throwName);
     }
 
     private const SIMULATOR_FIELDS = [

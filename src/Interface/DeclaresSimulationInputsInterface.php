@@ -16,5 +16,5 @@ interface DeclaresSimulationInputsInterface
      * @param array<string, mixed> $params the condition/outcome's stored parameters
      * @return list<SimulationField>
      */
-    public static function simulationInputs(array $params): array;
+    public function simulationInputs(array $params): array;
 }

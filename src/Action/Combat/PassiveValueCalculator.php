@@ -17,7 +17,7 @@ final class PassiveValueCalculator
      * Special "carac" kinds the compute understands, beyond a plain CARACS code
      * (the `default` branch reads $player->caracs->{carac}). Single source for the
      * passive editor's carac dropdown. 'advantage' is a roll flag read by
-     * {@see \App\Action\Condition\AbstractComputeCondition}, not a value here.
+     * {@see \App\Action\Condition\ComputeCondition}, not a value here.
      *
      * @var array<string, string>
      */

@@ -20,7 +20,7 @@ class RequiresTraitValueCondition extends BaseCondition implements HasParameterS
         return new ParameterSchema();
     }
 
-    public static function simulationInputs(array $params): array
+    public function simulationInputs(array $params): array
     {
         $fields = [];
         foreach ($params as $trait => $value) {

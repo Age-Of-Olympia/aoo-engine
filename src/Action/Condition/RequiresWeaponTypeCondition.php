@@ -23,7 +23,7 @@ class RequiresWeaponTypeCondition extends BaseCondition implements HasParameterS
         );
     }
 
-    public static function simulationInputs(array $params): array
+    public function simulationInputs(array $params): array
     {
         $types = (array) ($params['type'] ?? []);
         $label = 'Arme acteur' . ($types ? ' (' . implode('/', $types) . ')' : '');

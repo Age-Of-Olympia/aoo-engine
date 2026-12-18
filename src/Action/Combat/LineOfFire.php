@@ -4,7 +4,7 @@ namespace App\Action\Combat;
 
 /**
  * Géométrie de la ligne de tir — SOURCE UNIQUE, partagée par le calcul
- * (DistanceComputeCondition) et par l'aide à l'écran (observe.php et
+ * (DistanceCompute) et par l'aide à l'écran (observe.php et
  * api/map/line_of_fire.php), toutes deux via
  * BuildingService::lineOfFireReport.
  *

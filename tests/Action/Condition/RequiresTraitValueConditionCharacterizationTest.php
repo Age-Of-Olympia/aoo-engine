@@ -101,7 +101,7 @@ class RequiresTraitValueConditionCharacterizationTest extends TestCase
 
     public function testSimulationInputsSkipsMarkerParams(): void
     {
-        $fields = RequiresTraitValueCondition::simulationInputs(['a' => 1, 'repos' => 'effets', 'energie' => 'both']);
+        $fields = (new RequiresTraitValueCondition())->simulationInputs(['a' => 1, 'repos' => 'effets', 'energie' => 'both']);
 
         $this->assertSame(['a'], array_map(static fn ($f) => $f->key, $fields));
     }

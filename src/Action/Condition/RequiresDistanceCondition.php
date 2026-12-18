@@ -23,7 +23,7 @@ class RequiresDistanceCondition extends BaseCondition implements HasParameterSch
         );
     }
 
-    public static function simulationInputs(array $params): array
+    public function simulationInputs(array $params): array
     {
         return [new SimulationField(SimulationField::KIND_DISTANCE, SimulationField::SIDE_SHARED, 'distance', 'Distance (cases)')];
     }

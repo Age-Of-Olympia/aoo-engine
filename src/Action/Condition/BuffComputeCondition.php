@@ -4,21 +4,23 @@ namespace App\Action\Condition;
 use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
-use App\Interface\DeclaresSimulationInputsInterface;
 use App\Action\Schema\SimulationField;
 use Classes\Dice;
 
-class BuffComputeCondition extends ComputeCondition implements DeclaresSimulationInputsInterface
+class BuffComputeCondition extends ComputeCondition
 {
-    protected string $throwName = "Le sort de soutien";
+    public function __construct(?Dice $dice = null)
+    {
+        parent::__construct($dice, throwName: 'Le sort de soutien');
+    }
 
     /**
-     * A buff resolves on the actor's roll alone — computeTarget is a no-op and the
+     * A buff resolves on the actor's roll alone — no target roll, and the
      * threshold is 6 + 6×level, not a contested roll — so the configured
      * targetRollType reads nothing. Declare only the actor trait; the parent would
      * otherwise surface a dead "Cible" field in the simulator.
      */
-    public static function simulationInputs(array $params): array
+    public function simulationInputs(array $params): array
     {
         $fields = [];
         foreach (explode('/', (string) ($params['actorRollType'] ?? '')) as $trait) {
@@ -88,12 +90,6 @@ class BuffComputeCondition extends ComputeCondition implements DeclaresSimulatio
         }
 
         return new ConditionResult($success,$conditionDetailsSuccess,$conditionDetailsFailure);
-    }
-
-    protected function computeTarget($target, $dice, $targetRollBonus)
-    {
-        
-        return array([], 0, "Impossible de calculer, erreur de paramétrage.");
     }
 
     protected function getLevelTreshold(ActionCondition $condition) : int {
