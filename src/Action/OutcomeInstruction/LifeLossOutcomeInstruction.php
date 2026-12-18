@@ -8,11 +8,9 @@ use App\Action\Combat\DamageRoll;
 use App\Action\Condition\ConditionObject;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
-use App\Action\AttackAction;
-use App\Action\CurseSpellAction;
-use App\Action\SpellAction;
 use App\Enum\FieldType;
 use App\Enum\PassiveRule;
+use App\Service\Action\ActionTypeRegistry;
 use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
@@ -289,10 +287,14 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     private function isNonSpellAttackAction(ConditionObject $conditionObject): bool
     {
         $action = $conditionObject->getAction();
+        if ($action === null) {
+            return false;
+        }
+        $types = new ActionTypeRegistry();
 
-        return $action instanceof AttackAction
-            && !($action instanceof SpellAction)
-            && !($action instanceof CurseSpellAction);
+        return $types->isA($action, 'attack')
+            && !$types->isA($action, 'spell')
+            && !$types->isA($action, 'cursespell');
     }
 
     /**
