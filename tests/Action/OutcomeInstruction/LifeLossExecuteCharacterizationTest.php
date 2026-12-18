@@ -3,6 +3,8 @@
 namespace Tests\Action\OutcomeInstruction;
 
 use App\Action\Condition\ConditionObject;
+use App\Action\MeleeAction;
+use App\Action\SpellAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionPassive;
 use Classes\Player;
@@ -118,6 +120,36 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $this->assertContains(['pv' => -14], $targetBonus);
     }
 
+    public function testAMagicalMeleeHitKeepsTheAttackPassivesOfItsDeclaredTrait(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10, 'pui' => 10], $actorBonus);
+        $actor->playerPassiveService->passives = [$this->attPassive('f')];
+        $actor->playerPassiveService->computedValue = 5;
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+
+        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new MeleeAction()));
+
+        // Pui 10 - 4, + 5 from the F passive, + 3 crit
+        $this->assertContains(['pv' => -14], $targetBonus);
+    }
+
+    public function testAMagicalSpellHitIgnoresTheAttackPassivesOfItsDeclaredTrait(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10, 'pui' => 10], $actorBonus);
+        $actor->playerPassiveService->passives = [$this->attPassive('f')];
+        $actor->playerPassiveService->computedValue = 5;
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+
+        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new SpellAction()));
+
+        // Pui 10 - 4, + 3 crit
+        $this->assertContains(['pv' => -9], $targetBonus);
+    }
+
     public function testTargetDefencePassiveReducesDamage(): void
     {
         $actorBonus = [];
@@ -172,5 +204,138 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         // Optionnel : On s'assure que le tooltip de log affiche bien la caractéristique 'Pui'
         $message = $result->getOutcomeSuccessMessages()[1];
         $this->assertStringContainsString('Pui vs E :', $message->values['degats']->tooltip);
+    }
+
+    public function testTooltipListsEveryBonus(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $actor->playerPassiveService->passives = [$this->attPassive('f')];
+        $actor->playerPassiveService->computedValue = 5;
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+
+        $result = $this->instruction(['bonusDamagesTrait' => 2, 'bonusDefenseTrait' => 1])
+            ->execute($actor, $target, new ConditionObject());
+
+        // (10 - 4) + 2 bonus + 5 passive - 1 defence bonus + 3 crit = 15
+        $this->assertSame(15, $result->getTotalDamages());
+        $this->assertSame(
+            'F vs E : 10 + 2 (Bonus) + 5 (Bonus compétence) - 4 - 1 (Bonus défense)',
+            $result->getOutcomeSuccessMessages()[1]->values['degats']->tooltip
+        );
+    }
+
+    public function testNegativeBonusCountsButIsHiddenWhenTheTargetHasADefenceBonus(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+
+        $result = $this->instruction(['bonusDamagesTrait' => -3, 'bonusDefenseTrait' => 1])
+            ->execute($actor, $target, new ConditionObject());
+
+        // (10 - 4) - 3 bonus - 1 defence bonus + 3 crit = 5: the -3 counts, the tooltip drops it.
+        $this->assertSame(5, $result->getTotalDamages());
+        $this->assertSame(
+            'F vs E : 10 - 4 - 1 (Bonus défense)',
+            $result->getOutcomeSuccessMessages()[1]->values['degats']->tooltip
+        );
+    }
+
+    public function testDurCuireTakesAQuarterOffUnderItsThreshold(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+        $durCuire = $this->defPassive('e');
+        $durCuire->setName('dur_cuire');
+        $target->playerPassiveService->passives = [$durCuire];
+        $target->playerPassiveService->computedValue = 100; // threshold above the 99 PV left
+
+        $result = $this->instruction()->execute($actor, $target, new ConditionObject());
+
+        // 9 before, minus floor(9 / 4) = 7
+        $this->assertSame(7, $result->getTotalDamages());
+        $this->assertSame(
+            'F vs E : 10 - 4 = 9 - 2 (Encaisse)',
+            $result->getOutcomeSuccessMessages()[1]->values['degats']->tooltip
+        );
+    }
+
+    public function testStructureTakesDemolitionAfterTheReductionAndNoMalus(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['demolition' => 4]]];
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+        $target->data->player_type = 'building';
+        $durCuire = $this->defPassive('e');
+        $durCuire->setName('dur_cuire');
+        $target->playerPassiveService->passives = [$durCuire];
+        $target->playerPassiveService->computedValue = 100;
+        $target->playerPassiveService->hasPassive = true; // inepuisable must not be asked
+        $target->expects($this->never())->method('put_malus');
+
+        $result = $this->instruction()->execute($actor, $target, new ConditionObject());
+
+        // 9 reduced to 7, then + 4 demolition that nothing reduces
+        $this->assertSame(11, $result->getTotalDamages());
+        $messages = $result->getOutcomeSuccessMessages();
+        $this->assertCount(2, $messages, 'Crit and damage only: a structure takes no malus.');
+        $this->assertSame(
+            'F vs E : 10 - 4 = 9 - 2 (Encaisse) + 4 (Démolition)',
+            $messages[1]->values['degats']->tooltip
+        );
+    }
+
+    public function testMessagesComeInOrderWithTheMalusRoll(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $malus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+        $target->method('put_malus')->willReturnCallback(function ($change) use (&$malus) {
+            $malus[] = $change;
+        });
+
+        $result = $this->instruction(['drain' => true, 'siphon' => true])
+            ->execute($actor, $target, new ConditionObject());
+
+        $messages = $result->getOutcomeSuccessMessages();
+        $this->assertCount(5, $messages);
+        $this->assertSame('Critique ! Dégâts augmentés ! +3 !', (string) $messages[0]);
+        $this->assertSame('Vous infligez 9 dégâts à Target.', (string) $messages[1]);
+        // A roll of 1 to 3, minus floor(9 / 2) = 4 recovered: the target always recovers here.
+        $this->assertMatchesRegularExpression('/^Target récupère [123] malus\.$/', (string) $messages[2]);
+        $this->assertMatchesRegularExpression('/^Attaque : [123], Dégâts : -4, Bonus : 0$/', $messages[2]->values['malus']->tooltip);
+        $this->assertSame('Actor draine 3 PV.', $messages[3]);
+        $this->assertSame('Actor siphone 3 PM.', $messages[4]);
+        $this->assertCount(1, $malus);
+        $this->assertContains($malus[0], [-3, -2, -1]);
+        $this->assertContains(['pm' => 3], $actorBonus);
+    }
+
+    public function testInepuisableAndMaitreBretteurMoveTheMalus(): void
+    {
+        $actorBonus = [];
+        $targetBonus = [];
+        $actor = $this->player('Actor', ['f' => 10], $actorBonus);
+        $bretteur = $this->attPassive('f');
+        $bretteur->setName('maitre_bretteur');
+        $actor->playerPassiveService->passives = [$bretteur];
+        $actor->playerPassiveService->computedValue = 2;
+        $target = $this->player('Target', ['e' => 4], $targetBonus);
+        $target->playerPassiveService->hasPassive = true; // inepuisable
+
+        $result = $this->instruction()->execute($actor, $target, new ConditionObject());
+
+        // maitre_bretteur adds to the malus, not to the damage: still 9.
+        $this->assertSame(9, $result->getTotalDamages());
+        $this->assertMatchesRegularExpression('/, Bonus : 1$/', $result->getOutcomeSuccessMessages()[2]->values['malus']->tooltip);
     }
 }
