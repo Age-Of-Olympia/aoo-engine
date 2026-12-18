@@ -16,6 +16,9 @@ use App\Entity\Action;
  */
 final class ActionIconView
 {
+    /** @var list<string> */
+    private const TREE_CATEGORIES = ['melee', 'distance', 'magic', 'stealth', 'survival', 'spell'];
+
     /**
      * @param string             $icon       the catalogue icon class
      * @param string|null        $colorToken a palette token, or null for default
@@ -42,5 +45,82 @@ final class ActionIconView
     public function forAction(Action $action, string $tag = 'i', array $classes = []): string
     {
         return $this->render($action->getIcon(), $action->getIconColor(), $tag, $classes);
+    }
+
+    /** Renders the compact source, tree, level and effect-type marks used in the action bar. */
+    public function forActionBar(Action $action): string
+    {
+        $categoryParts = explode('-', (string) $action->getCategory(), 2);
+        $tree = $categoryParts[0];
+        $ormType = $action->getType();
+        $isSpell = $tree === 'spell' || in_array($ormType, ['spell', 'heal'], true);
+        $isTechnique = !$isSpell && (
+            $ormType === 'technique'
+            || ($ormType === 'buff' && in_array($tree, self::TREE_CATEGORIES, true))
+        );
+
+        if (!$isSpell && !$isTechnique) {
+            return $this->forAction($action, 'span');
+        }
+
+        if (!in_array($tree, self::TREE_CATEGORIES, true)) {
+            $tree = $isSpell ? 'spell' : 'technique';
+        }
+
+        $tone = match ($categoryParts[1] ?? '') {
+            'off' => 'offensive',
+            'support' => 'blessing',
+            'buff' => 'defensive',
+            'curse' => 'curse',
+            default => match ($ormType) {
+                'heal' => 'blessing',
+                'buff' => 'defensive',
+                default => null,
+            },
+        };
+
+        $classes = ['action-bar-icon', 'action-bar-icon--tree-' . $tree];
+        if ($tone !== null) {
+            $classes[] = 'action-bar-icon--type-' . $tone;
+        }
+
+        $source = $isSpell ? 'S' : 'T';
+        $sourceLabel = $isSpell ? 'Sort' : 'Technique';
+        $treeLabel = match ($tree) {
+            'melee' => 'Mêlée',
+            'distance' => 'Distance',
+            'magic' => 'Magie',
+            'stealth' => 'Furtivité',
+            'survival' => 'Survie',
+            'spell' => 'Sorts',
+            default => 'Technique',
+        };
+        $toneLabel = match ($tone) {
+            'offensive' => 'offensif',
+            'blessing' => 'bénédiction',
+            'defensive' => 'défensif',
+            'curse' => 'malédiction',
+            default => null,
+        };
+        $ariaLabel = implode(' · ', array_filter([
+            $action->getDisplayName(),
+            $sourceLabel,
+            'Niveau ' . $action->getLevel(),
+            $treeLabel,
+            $toneLabel,
+        ]));
+
+        $classAttr = htmlspecialchars(implode(' ', $classes), ENT_QUOTES, 'UTF-8');
+        $labelAttr = htmlspecialchars($ariaLabel, ENT_QUOTES, 'UTF-8');
+        $glyph = $this->render($action->getIcon(), $action->getIconColor(), 'span', ['action-bar-icon__glyph']);
+        $levelBadge = $action->getLevel() > 0
+            ? '<span class="action-bar-icon__level" aria-hidden="true">' . $action->getLevel() . '</span>'
+            : '';
+
+        return '<span class="' . $classAttr . '" role="img" aria-label="' . $labelAttr . '">'
+            . '<span class="action-bar-icon__plate">' . $glyph . '</span>'
+            . '<span class="action-bar-icon__source" aria-hidden="true">' . $source . '</span>'
+            . $levelBadge
+            . '</span>';
     }
 }

@@ -464,7 +464,7 @@ final class EntityCardView
                 . '</button></a><br/>';
         }
 
-        $icon = (new \App\View\Action\ActionIconView())->forAction($action, 'span');
+        $icon = (new \App\View\Action\ActionIconView())->forActionBar($action);
         $costs = $actionService->getCostsArray(null, $action, $actor);
         if ($costs !== []) {
             $icon = '<span flow="up" tooltip="Coût : ' . implode(', ', $costs) . '">' . $icon . '</span>';

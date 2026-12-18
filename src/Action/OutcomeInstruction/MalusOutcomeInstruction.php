@@ -19,6 +19,7 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
     {
         return new ParameterSchema(
             new ParameterField('rollDivisor', FieldType::INT, 'Diviseur du jet (0 = 1D3 seul)', default: 0),
+            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
         );
     }
 
@@ -37,13 +38,17 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
             );
             $malusText = $baseRoll . ' + ' . $difference . ' (Jet)';
         }
+        $bonusMalus = (int) ($params['bonusMalus'] ?? 0);
+        if ($bonusMalus !== 0) {
+            $malusText = ($malusText ?? (string) $baseRoll) . ' + ' . $bonusMalus . ' (Bonus compétence)';
+        }
 
         $receiver = $this->receiver($actor, $target);
         $reduced = $receiver->playerPassiveService->passiveByRule($receiver->getId(), PassiveRule::MalusTakenReduced);
         if ($reduced !== null) {
             $receiver->playerPassiveService->markTriggered($reduced);
         }
-        $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue());
+        $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue(), $bonusMalus);
         $receiver->put_malus($malusTot);
 
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
@@ -58,8 +63,8 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         return max(0, (int) floor(($actorRoll - $targetRoll) / $divisor));
     }
 
-    public function computeMalusTotal(int $baseRoll, int $difference, int $reduction): int
+    public function computeMalusTotal(int $baseRoll, int $difference, int $reduction, int $bonusMalus = 0): int
     {
-        return $baseRoll + $difference - $reduction;
+        return $baseRoll + $difference + $bonusMalus - $reduction;
     }
 }
