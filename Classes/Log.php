@@ -7,7 +7,7 @@ use App\Interface\ActorInterface;
 class Log{
 
     /** Types d'événements visibles par leur seul propriétaire (récap de tour, passif appris, réception d'un échange). */
-    public const PRIVATE_TYPES = ['turn', 'learn', 'player_exchange_received'];
+    public const PRIVATE_TYPES = ['turn', 'learn', 'player_exchange_received', 'biome', 'element'];
 
     /** Public character events that remain witness-visible on hidden-character plans. */
     public const PUBLIC_CHARACTER_TYPES = ['player_exchange'];

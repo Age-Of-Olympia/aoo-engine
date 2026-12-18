@@ -438,6 +438,41 @@ class LogTest extends TestCase
         $this->assertEmpty($result);
     }
 
+    /** @return array<string, array{string}> */
+    public static function walkerOnlyTypeProvider(): array
+    {
+        return [
+            'biome crossed' => ['biome'],
+            'ground element' => ['element'],
+        ];
+    }
+
+    /** A biome crossed, a ground element stepped on: they concern the walker only, a neighbour never reads them */
+    #[Group('log-get')]
+    #[DataProvider('walkerOnlyTypeProvider')]
+    public function testAStepsOwnEventIsReadByItsWalkerOnly(string $type): void
+    {
+        $this->testDb->insertLog([
+            'type' => $type,
+            'text' => 'Dunes de Sel : Le vent vous jette du sable au visage.',
+            'player_id' => 2,
+            'target_id' => 2,
+            'coords_computed' => '5_5_0_test_plan'
+        ]);
+        $this->testDb->insertLog(['type' => 'move', 'player_id' => 1, 'coords_id' => 2, 'time' => time() - THREE_DAYS - 100]);
+
+        $this->assertEmpty(Log::get($this->player), 'a witness in sight does not read it');
+
+        $this->testDb->insertLog([
+            'type' => $type,
+            'text' => 'Bois : Vous entrez.',
+            'player_id' => $this->player->id,
+            'target_id' => $this->player->id,
+            'coords_computed' => '5_5_0_test_plan'
+        ]);
+        $this->assertCount(1, Log::get($this->player));
+    }
+
     /**
      * L'incognito cache aux AUTRES, pas à soi-même.
      *
