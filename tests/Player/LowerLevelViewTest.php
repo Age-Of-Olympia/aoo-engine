@@ -102,6 +102,18 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('tiles/test_dalle', $planes);
     }
 
+    public function testWithNoOtherLevelTheProjectionStillComesForTheViewersLevelAlone(): void
+    {
+        Modules::force(Module::LevelProjection, true);
+        $view = new LowerLevelView($this->link);
+
+        foreach ([[5, 5, 0, 'nothing built above in sight'], [0, 0, -1, 'underground: what is above stays unknown']] as [$x, $y, $z, $case]) {
+            $planes = $view->planes($this->at($x, $y, $z), 1, 3, 3, null);
+            $this->assertStringContainsString('<template id="level-planes" data-level="' . $z . '"', $planes, $case);
+            $this->assertStringNotContainsString('<svg', $planes, $case);
+        }
+    }
+
     public function testAChangeBelowRedrawsTheBoardsAbove(): void
     {
         $watcher = (int) $this->createRealPlayer('GmPerche')->id;

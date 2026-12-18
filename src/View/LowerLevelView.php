@@ -225,15 +225,17 @@ final class LowerLevelView
     /**
      * The levels below as planes for the projection view (js/hud.js stacks
      * them under the viewer's board): each level cut to the viewer's sight,
-     * unshrunk, framed by a dotted line with its number. '' with nothing to
-     * show or the module off.
+     * unshrunk, framed by a dotted line with its number; above the surface,
+     * the levels above too (above()). The template comes even with no other
+     * level: the projection then tilts the viewer's level alone. '' with the
+     * module off.
      *
      * @param object $center the viewer's cell (x, y, z, plan)
      */
     public function planes(object $center, int $p, int $width, int $height, ?int $viewerId): string
     {
         $z = (int) $center->z;
-        if ($z < 0 || !Modules::on(Module::LevelProjection, $viewerId)) {
+        if (!Modules::on(Module::LevelProjection, $viewerId)) {
             return '';
         }
         $plan = (string) $center->plan;
@@ -253,12 +255,11 @@ final class LowerLevelView
                 . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none"><defs>' . $shared . $level['defs'] . '</defs>' . $level['svg']
                 . self::frame($w, $h, $below) . '</svg>';
         }
-        for ($above = $z + 1; $above <= $z + self::ABOVE; $above++) {
+        // Underground, what is above stays unknown
+        for ($above = $z + 1; $z >= 0 && $above <= $z + self::ABOVE; $above++) {
             $planes .= $this->above($plan, $above, $z, $box, $w, $h, $at, $square, $viewerId);
         }
-        if ($planes === '') {
-            return '';
-        }
+        // With no other level in sight, the template still comes: the projection tilts the viewer's level alone
 
         return '<template id="level-planes" data-level="' . $z . '" data-width="' . $w . '" data-height="' . $h . '">' . $planes . '</template>';
     }

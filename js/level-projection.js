@@ -8,7 +8,8 @@
  * the top plane, cut to the same sight. Only that plane takes clicks: the
  * levels do not interact. The weather gets a plane just above, cut to the
  * viewer's floor. The levels above where something is built come over it,
- * only their edge tiles visible, the rest under mist. Choices live in the
+ * only their edge tiles visible, the rest under mist. With no other level
+ * in sight, the viewer's level tilts alone. Choices live in the
  * browser (localStorage). */
 (function () {
     'use strict';
@@ -84,11 +85,11 @@
         var flat = built.flat || { x: 0, y: 0, size: side };
         var s = flat.size / side;
         built.view.style.height = (map ? map.clientHeight : side) + 'px';
-        /* The stage turns about its centre: moved so that centre lands on the flat sight's */
-        built.stage.style.transform = 'translate3d(' + (flat.x + flat.size / 2 - side / 2) + 'px,' + (flat.y + flat.size / 2 - side / 2) + 'px,0px)'
+        /* Each plane turns about the stage's centre: moved so that centre lands on the flat sight's */
+        var pose = 'translate3d(' + (flat.x + flat.size / 2 - side / 2) + 'px,' + (flat.y + flat.size / 2 - side / 2) + 'px,0px)'
             + ' scale3d(' + s + ',' + s + ',' + s + ') rotateX(0deg) rotateZ(0deg)';
         Array.prototype.forEach.call(built.stage.children, function (p) {
-            p.style.transform = 'translateZ(0px)';
+            p.style.transform = pose + ' translateZ(0px)';
             if (Number(p.dataset.k) >= 1) {
                 p.style.opacity = '0';
             }
@@ -119,9 +120,14 @@
         var height = scale * (2 * half + below + up) + 48;
         built.view.style.height = height + 'px';
         var ty = 24 + scale * (half + up) - w / 2;
-        built.stage.style.transform = 'translate3d(0px,' + ty + 'px,0px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
+        /* No 3D scene: each plane carries the whole tilt and its own height,
+         * and is drawn as a flat layer in page order, the levels below
+         * first. Without perspective it is the same picture, and the
+         * browser has no planes to sort in depth (Firefox would stop
+         * painting them for seconds after a step) */
+        var pose = 'translate3d(0px,' + ty + 'px,0px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
         Array.prototype.forEach.call(built.stage.children, function (p) {
-            p.style.transform = 'translateZ(' + (Number(p.dataset.k) * gap) + 'px)';
+            p.style.transform = pose + ' translateZ(' + (Number(p.dataset.k) * gap) + 'px)';
             p.style.opacity = '';
         });
         placeTags();
@@ -280,9 +286,9 @@
              * already styled the stage), then on again: the tilt starts from it */
             view.classList.add('level-projection--instant');
             flatten();
-            void getComputedStyle(stage).transform;
+            Array.prototype.forEach.call(stage.children, function (p) { void getComputedStyle(p).transform; });
             view.classList.remove('level-projection--instant');
-            void getComputedStyle(stage).transform;
+            Array.prototype.forEach.call(stage.children, function (p) { void getComputedStyle(p).transform; });
         }
         layout(instant ? true : 'smooth');
         return true;
@@ -419,7 +425,7 @@
             }
             apply();
             if (state.on && !built) {
-                aooAlert('Rien à montrer ici : la vue en projection montre les niveaux sous le vôtre, et ceux du dessus où quelque chose est construit.');
+                aooAlert('La vue en projection n\'est pas disponible sur ce plateau : faites un pas, puis réessayez.');
                 state.on = false;
                 save();
             }
