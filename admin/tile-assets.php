@@ -44,8 +44,9 @@ if ($isStateChangingPost) {
                 || !is_uploaded_file((string) $file['tmp_name'])) {
                 throw new RuntimeException('Aucun fichier reçu (ou upload incomplet).');
             }
-            $service->add($layer, $name, (string) $file['tmp_name']);
-            setFlash('success', "Image « {$name} » ajoutée à img/{$layer}/.");
+            $replace = !empty($_POST['replace']);
+            $service->add($layer, $name, (string) $file['tmp_name'], $replace);
+            setFlash('success', $replace ? "Image « {$name} » changée." : "Image « {$name} » ajoutée à img/{$layer}/.");
         } elseif (isset($_POST['asset_delete'])) {
             $name = trim((string) ($_POST['name'] ?? ''));
             $service->delete($layer, $name);
@@ -169,11 +170,17 @@ ob_start();
             <?php if ($inventory['entries'] === []): ?>
                 <div class="alert alert-info mb-0">Aucune image dans cette couche<code class="tech-name">img/<?= e($layer) ?>/</code>.</div>
             <?php else: ?>
-                <datalist id="tile-asset-names">
+                <template id="tile-asset-choices">
                     <?php foreach ($inventory['entries'] as $entry): ?>
-                        <?php if (!$entry['missing']): ?><option value="<?= e($entry['name']) ?>"><?php endif; ?>
+                        <?php if (!$entry['missing']): ?>
+                            <label class="tile-choice" title="<?= e($entry['name']) ?>">
+                                <input type="radio" name="new_name" value="<?= e($entry['name']) ?>" required>
+                                <img src="/img/<?= e($layer) ?>/<?= e($entry['files'][0]) ?>" width="40" height="40" loading="lazy" alt="">
+                                <small><?= e($entry['name']) ?></small>
+                            </label>
+                        <?php endif; ?>
                     <?php endforeach; ?>
-                </datalist>
+                </template>
                 <table class="table table-sm table-striped" data-admin-list data-page-size="50">
                     <thead><tr>
                         <th></th><th>Nom</th><th>Fichier(s)</th><th>Taille</th>
@@ -235,17 +242,31 @@ ob_start();
                                     <details class="row-popover">
                                         <summary class="btn btn-sm btn-outline-secondary"
                                                  title="Poser une autre image sur toutes les cases qui montrent celle-ci">Remplacer</summary>
-                                        <form method="post" class="row-popover-panel d-flex gap-2"
+                                        <form method="post" class="row-popover-panel tile-replace"
                                               data-confirm="Remplacer « <?= e($entry['name']) ?> » sur ses <?= $entry['usage'] ?> case(s), tous plans confondus ?">
                                             <?= $csrf->renderTokenField() ?>
                                             <input type="hidden" name="layer" value="<?= e($layer) ?>">
                                             <input type="hidden" name="name" value="<?= e($entry['name']) ?>">
-                                            <input type="text" class="form-control form-control-sm" name="new_name" list="tile-asset-names"
-                                                   required placeholder="image de remplacement" style="width:11rem;">
-                                            <button type="submit" name="asset_replace" value="1" class="btn btn-sm btn-primary">OK</button>
+                                            <div class="d-flex gap-2 mb-2">
+                                                <input type="search" class="form-control form-control-sm" placeholder="Filtrer les images" data-tile-filter>
+                                                <button type="submit" name="asset_replace" value="1" class="btn btn-sm btn-primary">Remplacer</button>
+                                            </div>
+                                            <div class="tile-choices" data-tile-choices></div>
                                         </form>
                                     </details>
                                 <?php endif; ?>
+                                <details class="row-popover">
+                                    <summary class="btn btn-sm btn-outline-secondary"
+                                             title="Envoyer un autre fichier sous ce nom : les cases qui la montrent prennent la nouvelle image">Changer l'image</summary>
+                                    <form method="post" enctype="multipart/form-data" class="row-popover-panel d-flex gap-2">
+                                        <?= $csrf->renderTokenField() ?>
+                                        <input type="hidden" name="layer" value="<?= e($layer) ?>">
+                                        <input type="hidden" name="new_name" value="<?= e($entry['name']) ?>">
+                                        <input type="hidden" name="replace" value="1">
+                                        <input type="file" name="asset_file" accept="image/png,image/webp,image/gif" required>
+                                        <button type="submit" name="asset_upload" value="1" class="btn btn-sm btn-primary">OK</button>
+                                    </form>
+                                </details>
                                 <?php if (!$entry['missing']): ?>
                                     <details class="row-popover">
                                         <summary class="btn btn-sm btn-outline-secondary">Renommer</summary>
@@ -301,6 +322,34 @@ ob_start();
     </div>
 </div>
 
+<style>
+    .tile-replace { white-space: normal; width: 28rem; }
+    .tile-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.25rem; }
+    .tile-choice { display: flex; flex-direction: column; align-items: center; padding: 0.25rem; border: 2px solid transparent; border-radius: var(--r); cursor: pointer; margin: 0; }
+    .tile-choice input { position: absolute; opacity: 0; pointer-events: none; }
+    .tile-choice small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tile-choice:has(input:checked) { border-color: var(--accent); background: var(--paper-2, rgba(0, 0, 0, 0.04)); }
+</style>
+<script>
+// The images to replace with are shipped once and copied into a panel when it opens
+document.querySelectorAll('form.tile-replace').forEach(form => {
+    form.closest('details').addEventListener('toggle', () => {
+        const choices = form.querySelector('[data-tile-choices]');
+        if (choices.childElementCount > 0) {
+            return;
+        }
+        choices.append(document.getElementById('tile-asset-choices').content.cloneNode(true));
+        const own = form.elements.name.value;
+        choices.querySelector(`input[value="${CSS.escape(own)}"]`)?.closest('label').remove();
+    });
+    form.querySelector('[data-tile-filter]').addEventListener('input', event => {
+        const query = event.target.value.trim().toLowerCase();
+        form.querySelectorAll('.tile-choice').forEach(choice => {
+            choice.style.display = query === '' || choice.title.toLowerCase().includes(query) ? '' : 'none';
+        });
+    });
+});
+</script>
 <?php
 $content = ob_get_clean();
 echo admin_layout('Tuiles & images', $content, ['intro' => 'Les images de chaque couche de la carte et leurs problèmes'

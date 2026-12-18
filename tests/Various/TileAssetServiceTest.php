@@ -128,6 +128,26 @@ class TileAssetServiceTest extends TestCase
         $this->assertFileExists($this->root . '/img/materials/tuile_test_matiere.png');
     }
 
+    public function testAddReplacesAnImageOnlyWhenAsked(): void
+    {
+        $this->writeTruecolorPng('tuile_test_change');
+        $tmp = $this->root . '/upload_source.png';
+        $blue = imagecreatetruecolor(50, 50);
+        imagefill($blue, 0, 0, imagecolorallocate($blue, 0, 0, 255));
+        imagepng($blue, $tmp);
+
+        try {
+            $this->service->add('tiles', 'tuile_test_change', $tmp);
+            $this->fail('an image of that name exists');
+        } catch (RuntimeException) {
+        }
+        $this->service->add('tiles', 'tuile_test_change', $tmp, true);
+        unlink($tmp);
+
+        $written = imagecreatefrompng($this->root . '/img/tiles/tuile_test_change.png');
+        $this->assertSame(255, imagecolorsforindex($written, imagecolorat($written, 25, 25))['blue']);
+    }
+
     public function testAddKeepsWebpAsUploaded(): void
     {
         // 1×1 lossless WebP: the game refers to some tiles by their .webp path

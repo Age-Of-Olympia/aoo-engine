@@ -209,3 +209,40 @@
         try { localStorage.setItem(KEY, select.value); } catch (e) { /* same */ }
     });
 })();
+
+// A row popover opens in the viewport: inside a table's scrolling box it
+// would be cut off, so its panel is placed fixed under its button (above
+// when there is no room below) and closes when the page scrolls.
+(() => {
+    const place = details => {
+        const panel = details.querySelector(':scope > .row-popover-panel');
+        if (!panel) {
+            return;
+        }
+        const button = details.querySelector(':scope > summary').getBoundingClientRect();
+        Object.assign(panel.style, { position: 'fixed', top: 'auto', bottom: 'auto', right: 'auto', left: '0px' });
+        // A lazy panel grows once loaded: it is anchored by the edge next to its button
+        const roomBelow = window.innerHeight - button.bottom - 8;
+        const roomAbove = button.top - 8;
+        const below = panel.offsetHeight <= roomBelow || roomBelow >= roomAbove;
+        if (below) {
+            panel.style.top = (button.bottom + 4) + 'px';
+        } else {
+            panel.style.bottom = (window.innerHeight - button.top + 4) + 'px';
+        }
+        panel.style.maxHeight = (below ? roomBelow : roomAbove) + 'px';
+        panel.style.overflow = 'auto';
+        panel.style.left = Math.max(4, Math.min(button.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - 4)) + 'px';
+    };
+    document.addEventListener('toggle', event => {
+        if (event.target.matches?.('details.row-popover') && event.target.open) {
+            place(event.target);
+        }
+    }, true);
+    document.addEventListener('scroll', event => {
+        if (event.target.closest?.('.row-popover-panel')) {
+            return;
+        }
+        document.querySelectorAll('details.row-popover[open]').forEach(details => { details.open = false; });
+    }, true);
+})();

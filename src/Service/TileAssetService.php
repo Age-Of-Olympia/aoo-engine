@@ -105,13 +105,15 @@ class TileAssetService
     /**
      * Ajoute une image : validée, PNG et GIF convertis en PNG vraies couleurs
      * (les PNG à palette ont produit des fondus noirs — on normalise à
-     * l'entrée), WebP conservé tel quel.
+     * l'entrée), WebP conservé tel quel. With $replace, the image of that
+     * name changes: the cells that show it keep it, with its new look.
      */
-    public function add(string $layer, string $name, string $tmpPath): void
+    public function add(string $layer, string $name, string $tmpPath, bool $replace = false): void
     {
         $this->assertLayer($layer);
         $this->assertName($name);
-        if ($this->existingFiles($layer, $name) !== []) {
+        $existing = $this->existingFiles($layer, $name);
+        if ($existing !== [] && !$replace) {
             throw new RuntimeException("L'image « {$name} » existe déjà dans cette couche.");
         }
         if (!is_file($tmpPath) || filesize($tmpPath) > TileCatalogService::IMAGE_MAX_BYTES) {
@@ -123,6 +125,7 @@ class TileAssetService
         $info = @getimagesize($tmpPath);
         // WebP: no palette mode, maybe animated, referenced by .webp path; store as is
         if (($info['mime'] ?? '') === 'image/webp') {
+            $this->unlinkAll($dir, $existing);
             if (!copy($tmpPath, $dir . '/' . $name . '.webp')) {
                 throw new RuntimeException('Écriture impossible : ' . $dir . '/' . $name . '.webp');
             }
@@ -144,6 +147,7 @@ class TileAssetService
         imagealphablending($image, false);
         imagesavealpha($image, true);
 
+        $this->unlinkAll($dir, $existing);
         if (!imagepng($image, $dir . '/' . $name . '.png')) {
             throw new RuntimeException('Écriture impossible : ' . $dir . '/' . $name . '.png');
         }
@@ -659,5 +663,13 @@ class TileAssetService
             throw new RuntimeException('Dossier non inscriptible : ' . $dir);
         }
         return $dir;
+    }
+
+    /** @param list<string> $files */
+    private function unlinkAll(string $dir, array $files): void
+    {
+        foreach ($files as $file) {
+            unlink($dir . '/' . $file);
+        }
     }
 }

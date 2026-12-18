@@ -12,6 +12,7 @@ use App\Module\Modules;
 use App\Service\CsrfProtectionService;
 use App\Service\Map\BoardChanges;
 use App\Service\Map\MaterialService;
+use App\Service\TileAssetService;
 use Classes\View;
 
 /** The choice of an item left to the game's default */
@@ -34,6 +35,10 @@ if (isset($_POST['material_save'])) {
             $item === DEFAULT_ITEM ? null : $item,
             (string) ($_POST['dug_tile'] ?? '') ?: null
         );
+        $image = $_FILES['image'] ?? null;
+        if (is_array($image) && ($image['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_uploaded_file((string) $image['tmp_name'])) {
+            (new TileAssetService())->add(MaterialService::LAYER, $code, (string) $image['tmp_name'], true);
+        }
         BoardChanges::world();
 
         return 'Matière enregistrée.';
@@ -53,7 +58,7 @@ $tiles = (new OptionCatalog())->tiles();
 $items = array_column(\App\Factory\EntityManagerFactory::getEntityManager()->getConnection()->fetchAllAssociative('SELECT name FROM items ORDER BY name'), 'name', 'name');
 
 /** @param array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string}|null $material null for the creation form */
-$form = static fn (?array $material): string => '<form method="post" class="mb-0">' . $csrf->renderTokenField()
+$form = static fn (?array $material): string => '<form method="post" enctype="multipart/form-data" class="mb-0">' . $csrf->renderTokenField()
     . '<div class="form-row">'
     . ($material === null
         ? '<input type="hidden" name="new" value="1">' . formField('Code', formInput('code', '', 'required pattern="[a-z0-9_]{1,50}" placeholder="argile"'), 'form-group col-md-3')
@@ -63,7 +68,8 @@ $form = static fn (?array $material): string => '<form method="post" class="mb-0
     . formField('Sol de la galerie', formSelect('dug_tile', $tiles, $material['dug_tile'] ?? null, 'caverne (défaut)'), 'form-group col-md-3')
     . '</div><div class="form-row align-items-end">'
     . '<div class="form-group col-md-3">' . formCheckbox('can_dig', $material['can_dig'] ?? true, 'On peut la creuser') . '</div>'
-    . formField('Message si on ne peut pas', formInput('dig_refusal', (string) ($material['dig_refusal'] ?? ''), 'maxlength="255" placeholder="On ne peut pas creuser ici."'), 'form-group col-md-6')
+    . formField('Message si on ne peut pas', formInput('dig_refusal', (string) ($material['dig_refusal'] ?? ''), 'maxlength="255" placeholder="On ne peut pas creuser ici."'), 'form-group col-md-3')
+    . formField($material === null ? 'Image (50 × 50)' : 'Changer l\'image', '<input type="file" name="image" accept="image/png,image/webp,image/gif">', 'form-group col-md-3')
     . '<div class="form-group col-md-3"><button class="btn btn-sm btn-primary" name="material_save" value="1">' . ($material === null ? 'Créer' : 'Enregistrer') . '</button></div>'
     . '</div></form>';
 
@@ -89,5 +95,5 @@ echo admin_layout('Matières', (Modules::on(Module::Materials) ? '' : '<div clas
     'intro' => 'Une matière remplit une case : il faut la creuser pour passer. Peignez-la dans Tiled (couche <code>materials</code>), à n\'importe quel niveau :'
         . ' une montagne en surface, par exemple. Ou choisissez-la comme matière par défaut sous terre d\'un type de biome, page <a href="/admin/biomes.php">Biomes</a>.<br>'
         . 'Un sol peint sous une matière apparaît quand un joueur la creuse.<br>'
-        . 'Image de 50 × 50 : page <a href="/admin/tile-assets.php?layer=materials">Tuiles &amp; images</a>, couche Matières, avec le code comme nom.',
+        . 'Image de 50 × 50, envoyée ici ou page <a href="/admin/tile-assets.php?layer=materials">Tuiles &amp; images</a>, couche Matières, avec le code comme nom.',
 ]);
