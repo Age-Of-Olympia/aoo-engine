@@ -1094,14 +1094,19 @@
      * observed cell's panel and its stored coordinates alone. False when
      * the page has to be reloaded instead. */
     /* Another top biome after the step: its name shows over the board and
-     * fades out. The top bar keeps it; leaving every biome shows nothing. */
+     * fades out. The top bar keeps it; leaving every biome shows nothing.
+     * Fixed over the view, in its upper third: the character stays visible
+     * in the middle, and the board scrolling does not carry it away. */
     function showBiomeBanner(before, after) {
         var name = after.replace(/^\s*·\s*/, '');
-        if (name === '' || after === before) {
+        var view = document.getElementById('game-map');
+        if (name === '' || after === before || !view) {
             return;
         }
+        var rect = view.getBoundingClientRect();
         $('.hud-biome-banner').remove();
-        var banner = $('<div class="hud-biome-banner" role="status"></div>').text(name);
+        var banner = $('<div class="hud-biome-banner" role="status"></div>').text(name)
+            .css({ left: rect.left + rect.width / 2, top: rect.top + rect.height / 3 });
         $('body').append(banner);
         setTimeout(function () {
             banner.remove();
