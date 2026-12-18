@@ -76,6 +76,32 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
         $this->assertStringNotContainsString('scale(', $planes, 'unshrunk: the projection gives the depth');
     }
 
+    public function testALevelAboveShowsOnlyItsEdgeTilesTheRestUnderMist(): void
+    {
+        Modules::force(Module::LevelProjection, true);
+        // At z 2, ground on the sight (x and y from -1 to 1) and past it, with a hole at (-1,1)
+        for ($x = -2; $x <= 2; $x++) {
+            for ($y = -2; $y <= 2; $y++) {
+                if ([$x, $y] !== [-1, 1]) {
+                    $this->link->insert('map_tiles', ['name' => [$x, $y] === [1, 0] ? 'test_sommet' : 'test_roche_' . $x . '_' . $y, 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y, 2)]);
+                }
+            }
+        }
+
+        $planes = (new LowerLevelView($this->link))->planes($this->at(0, 0, 0), 1, 3, 3, null);
+
+        $this->assertStringContainsString('class="level-plane level-plane--above" data-level="2" data-depth="-2"', $planes);
+        $this->assertStringContainsString('>z 2</text>', $planes);
+        $this->assertStringContainsString('tiles/test_roche_0_1', $planes, 'next to the hole: on the edge');
+        $this->assertStringContainsString('tiles/test_roche_-1_0', $planes, 'next to the hole, diagonals count');
+        $this->assertStringNotContainsString('test_roche_1_', $planes, 'on the sight\'s side, its ground goes on past it: not an edge');
+        $this->assertStringNotContainsString('test_sommet', $planes, 'surrounded: under the mist');
+        $this->assertStringNotContainsString('test_roche_2_', $planes, 'past the sight: not drawn');
+        $this->assertStringContainsString('fill="#a8b3c2"', $planes, 'the mist');
+        $this->assertStringContainsString('data-level="1" data-depth="-1"', $planes, 'z 1 too: the fixture floor, alone, all edge');
+        $this->assertStringContainsString('tiles/test_dalle', $planes);
+    }
+
     public function testAChangeBelowRedrawsTheBoardsAbove(): void
     {
         $watcher = (int) $this->createRealPlayer('GmPerche')->id;

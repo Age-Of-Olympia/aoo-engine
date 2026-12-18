@@ -36,6 +36,10 @@ final class LowerLevelView
     private const TEAR = [0.14, 2];
     /** The shadow the edge casts: blur, offset toward the bottom right, opacity */
     private const SHADOW = [3, 7, 0.6];
+    /** Levels above the viewer shown in the projection, at most */
+    private const ABOVE = 2;
+    /** The inside of a level above: an opaque mist, nothing of it shows nor anything under it */
+    private const ABOVE_MIST = '#a8b3c2';
 
     private Connection $db;
 
@@ -229,7 +233,7 @@ final class LowerLevelView
     public function planes(object $center, int $p, int $width, int $height, ?int $viewerId): string
     {
         $z = (int) $center->z;
-        if ($z <= 0 || !Modules::on(Module::LevelProjection, $viewerId)) {
+        if ($z < 0 || !Modules::on(Module::LevelProjection, $viewerId)) {
             return '';
         }
         $plan = (string) $center->plan;
@@ -249,8 +253,66 @@ final class LowerLevelView
                 . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none"><defs>' . $shared . $level['defs'] . '</defs>' . $level['svg']
                 . self::frame($w, $h, $below) . '</svg>';
         }
+        for ($above = $z + 1; $above <= $z + self::ABOVE; $above++) {
+            $planes .= $this->above($plan, $above, $z, $box, $w, $h, $at, $square, $viewerId);
+        }
+        if ($planes === '') {
+            return '';
+        }
 
         return '<template id="level-planes" data-level="' . $z . '" data-width="' . $w . '" data-height="' . $h . '">' . $planes . '</template>';
+    }
+
+    /**
+     * A level above as a plane for the projection: the tiles on the edge of
+     * its ground (outside or around a hole) drawn plainly, the rest under an
+     * opaque mist: one sees where it is, not what is on it. '' where nothing
+     * is built up there in sight.
+     *
+     * @param array{int, int, int, int} $box
+     */
+    private function above(string $plan, int $level, int $z, array $box, int $w, int $h, callable $at, callable $square, ?int $viewerId): string
+    {
+        // One cell more around the sight: a cell on the sight's side is on the edge only if its ground stops there
+        $wider = [$box[0] - 1, $box[1] + 1, $box[2] - 1, $box[3] + 1];
+        $around = $this->cellsWith('map_tiles', $plan, $level, $wider) + $this->cellsWith('map_materials', $plan, $level, $wider);
+        $ground = array_filter($around, static function (string $key) use ($box): bool {
+            [$x, $y] = array_map('intval', explode(',', $key));
+
+            return $x >= $box[0] && $x <= $box[1] && $y >= $box[2] && $y <= $box[3];
+        }, ARRAY_FILTER_USE_KEY);
+        if ($ground === []) {
+            return '';
+        }
+        // A cell with a neighbour (diagonals included) that has no ground is on the edge
+        $edge = [];
+        foreach (array_keys($ground) as $key) {
+            [$x, $y] = array_map('intval', explode(',', (string) $key));
+            foreach ([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as [$dx, $dy]) {
+                if (!isset($around[($x + $dx) . ',' . ($y + $dy)])) {
+                    $edge[$key] = true;
+                    break;
+                }
+            }
+        }
+        $px = View::TILE_PX;
+        $shape = static fn (array $cells): string => implode('', array_map(static function (string $key) use ($square): string {
+            [$x, $y] = array_map('intval', explode(',', $key));
+
+            return $square($x, $y);
+        }, array_keys($cells)));
+        $images = '';
+        foreach ($this->drawn($plan, $level, $box, $viewerId) as [$x, $y, $image]) {
+            if (isset($edge[$x . ',' . $y])) {
+                $images .= '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
+            }
+        }
+
+        return '<svg class="level-plane level-plane--above" data-level="' . $level . '" data-depth="' . ($z - $level) . '" viewBox="0 0 ' . $w . ' ' . $h . '"'
+            . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none">'
+            . '<path d="' . $shape(array_diff_key($ground, $edge)) . '" fill="' . self::ABOVE_MIST . '"/>'
+            . '<path d="' . $shape($edge) . '" fill="' . self::GROUND_BASE . '"/>' . $images
+            . self::frame($w, $h, $level) . '</svg>';
     }
 
     /** The dotted frame of a plane and its number, as the projection draws them for every level, the viewer's included */

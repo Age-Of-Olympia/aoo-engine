@@ -7,7 +7,9 @@
  * cut to the viewer's sight, framed). The viewer's own board joins them as
  * the top plane, cut to the same sight. Only that plane takes clicks: the
  * levels do not interact. The weather gets a plane just above, cut to the
- * viewer's floor. Choices live in the browser (localStorage). */
+ * viewer's floor. The levels above where something is built come over it,
+ * only their edge tiles visible, the rest under mist. Choices live in the
+ * browser (localStorage). */
 (function () {
     'use strict';
 
@@ -74,6 +76,25 @@
         return div;
     }
 
+    /* Flat: the stage as the board lies on the page, every level on it, the
+     * levels above faded out. The CSS transitions carry it to the tilt and back */
+    function flatten() {
+        var map = document.getElementById('game-map');
+        var side = built.view.clientWidth;
+        var flat = built.flat || { x: 0, y: 0, size: side };
+        var s = flat.size / side;
+        built.view.style.height = (map ? map.clientHeight : side) + 'px';
+        /* The stage turns about its centre: moved so that centre lands on the flat sight's */
+        built.stage.style.transform = 'translate3d(' + (flat.x + flat.size / 2 - side / 2) + 'px,' + (flat.y + flat.size / 2 - side / 2) + 'px,0px)'
+            + ' scale3d(' + s + ',' + s + ',' + s + ') rotateX(0deg) rotateZ(0deg)';
+        Array.prototype.forEach.call(built.stage.children, function (p) {
+            p.style.transform = 'translateZ(0px)';
+            if (Number(p.dataset.k) >= 1) {
+                p.style.opacity = '0';
+            }
+        });
+    }
+
     function layout() {
         if (!built) {
             return;
@@ -89,13 +110,15 @@
         var depth = Math.cos(TILT * Math.PI / 180);
         var half = w * 0.707 * depth;
         var below = built.deepest * state.gap * lift;
+        var up = built.highest * state.gap * lift;
         /* The artifact's scale, smaller when the stack would not fit the frame's height */
-        var scale = map ? Math.min(SCALE, (map.clientHeight - 48) / (2 * half + below)) : SCALE;
-        built.view.style.height = (scale * (2 * half + below) + 48) + 'px';
-        var ty = 24 + scale * half - w / 2;
-        built.stage.style.transform = 'translateY(' + ty + 'px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
+        var scale = map ? Math.min(SCALE, (map.clientHeight - 48) / (2 * half + below + up)) : SCALE;
+        built.view.style.height = (scale * (2 * half + below + up) + 48) + 'px';
+        var ty = 24 + scale * (half + up) - w / 2;
+        built.stage.style.transform = 'translate3d(0px,' + ty + 'px,0px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
         Array.prototype.forEach.call(built.stage.children, function (p) {
             p.style.transform = 'translateZ(' + (Number(p.dataset.k) * state.gap) + 'px)';
+            p.style.opacity = '';
         });
         placeTags();
     }
@@ -152,17 +175,35 @@
             return false;
         }
 
+        /* Where the sight lies on screen while the board is flat, from the
+         * board's top left corner: the flat pose of the transitions. The
+         * sight starts at the view box's origin, the ring around it before */
+        var mapBox = (document.getElementById('game-map') || host).getBoundingClientRect();
+        var svgBox = svg.getBoundingClientRect();
+        var vb = svg.viewBox.baseVal;
+        var k = vb && vb.width ? svgBox.width / vb.width : 1;
+        var flat = vb && vb.width ? { x: svgBox.left - mapBox.left - vb.x * k, y: svgBox.top - mapBox.top - vb.y * k, size: w * k } : null;
+
         var view = document.createElement('div');
         view.className = 'level-projection' + (instant ? ' level-projection--instant' : '');
         var stage = document.createElement('div');
         stage.className = 'level-projection-stage';
         view.appendChild(stage);
 
+        /* Levels below go under the viewer's board, levels above (negative depth) over it, after the weather */
         var deepest = 0;
+        var highest = 0;
+        var above = [];
         Array.prototype.forEach.call(template.content.querySelectorAll('svg.level-plane'), function (p) {
             var clone = p.cloneNode(true);
-            deepest = Math.max(deepest, Number(clone.dataset.depth));
-            stage.appendChild(plane(clone, -Number(clone.dataset.depth)));
+            var depth = Number(clone.dataset.depth);
+            deepest = Math.max(deepest, depth);
+            highest = Math.max(highest, -depth);
+            if (depth < 0) {
+                above.push(plane(clone, -depth));
+            } else {
+                stage.appendChild(plane(clone, -depth));
+            }
         });
 
         /* The viewer's board: cut to the sight, an opaque base and a shadow under its floors */
@@ -209,6 +250,7 @@
             }
             stage.appendChild(sky);
         }
+        above.forEach(function (p) { stage.appendChild(p); });
 
         host.insertBefore(view, placeholder);
         var map = document.getElementById('game-map');
@@ -221,12 +263,46 @@
             keepClock(weather, function () { stage.querySelector('.level-projection-weather').appendChild(weather); });
         }
         built = { view: view, stage: stage, svg: svg, placeholder: placeholder, viewBox: viewBox, added: added,
-            weather: weather, weatherHome: weatherHome, deepest: deepest };
+            weather: weather, weatherHome: weatherHome, deepest: deepest, highest: highest, flat: flat };
+        if (!instant) {
+            /* From flat to tilted: the flat pose takes effect first, then the tilt */
+            /* The flat pose at once, transitions off (the weather's clock has
+             * already styled the stage), then on again: the tilt starts from it */
+            view.classList.add('level-projection--instant');
+            flatten();
+            void getComputedStyle(stage).transform;
+            view.classList.remove('level-projection--instant');
+            void getComputedStyle(stage).transform;
+        }
         layout();
         return true;
     }
 
+    var folding = null;
+
+    /* Back to flat, then the board goes home once the transition is over */
+    function fold() {
+        if (!built || folding) {
+            return;
+        }
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            leave();
+            showControls();
+            return;
+        }
+        flatten();
+        folding = setTimeout(function () {
+            folding = null;
+            leave();
+            showControls();
+        }, 900);
+    }
+
     function leave() {
+        if (folding) {
+            clearTimeout(folding);
+            folding = null;
+        }
         if (!built) {
             return;
         }
@@ -313,11 +389,18 @@
         gap.value = state.gap;
         rot.value = state.rot;
         button.addEventListener('click', function () {
+            if (folding) {
+                return;
+            }
             state.on = !built;
             save();
+            if (!state.on) {
+                fold();
+                return;
+            }
             apply();
             if (state.on && !built) {
-                aooAlert('Rien en dessous à montrer ici : la vue en projection montre les niveaux sous le vôtre, en hauteur.');
+                aooAlert('Rien à montrer ici : la vue en projection montre les niveaux sous le vôtre, et ceux du dessus où quelque chose est construit.');
                 state.on = false;
                 save();
             }

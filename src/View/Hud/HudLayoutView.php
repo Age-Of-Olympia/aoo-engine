@@ -21,7 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261218h';
+    public const VERSION = '20261218i';
 
     public static function render(Player $player): void
     {
@@ -99,7 +99,7 @@ final class HudLayoutView
             echo '<button class="hud-layer' . $on . '" data-option="' . $option . '">'
                 . '<span class="hud-layer-dot"></span>' . $label . '</button>';
         }
-        // The projection view: levels below stacked under the board (js/level-projection.js)
+        // The projection view: levels below stacked under the board, levels above over it (js/level-projection.js)
         if (\App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id)) {
             echo '<div class="hud-layers-title hud-layers-title--next">Niveaux</div>'
                 . '<button class="hud-layer" id="hud-projection"><span class="hud-layer-dot"></span>Vue en projection</button>'

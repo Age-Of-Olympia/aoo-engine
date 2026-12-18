@@ -4263,7 +4263,7 @@ body.theme-dark .anim-quality-rates button:hover {
 /* Projection view (js/level-projection.js): the board and the levels below as tilted planes */
 .level-projection { position: relative; width: 100%; transition: height .9s ease; }
 .level-projection-stage { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; transform-style: preserve-3d; transform-origin: 50% 50%; transition: transform .9s ease; }
-.level-plane-wrap { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s ease; pointer-events: none; }
+.level-plane-wrap { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s ease, opacity .9s ease; pointer-events: none; }
 .level-plane-wrap > svg { width: 100%; height: 100%; display: block; overflow: hidden; }
 /* Over the board's zoom (fitDamier sets its size in px): the viewer's board is a plane like the others */
 .level-plane-wrap > #svg-view { pointer-events: auto; width: 100% !important; height: 100% !important; max-width: none !important; overflow: hidden !important; background: transparent !important; box-shadow: none !important; }
