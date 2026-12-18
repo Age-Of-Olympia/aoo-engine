@@ -258,7 +258,7 @@
         const label = button?.textContent ?? '';
         let dirty = 0;
         form.addEventListener('input', () => {
-            const rows = new Set(fields.filter(field => value(field) !== initial.get(field)).map(field => field.closest('tr') ?? field));
+            const rows = new Set(fields.filter(field => value(field) !== initial.get(field)).map(field => field.closest('tr, .settings-field') ?? field));
             form.querySelectorAll('.admin-batch-changed').forEach(row => row.classList.toggle('admin-batch-changed', rows.has(row)));
             rows.forEach(row => row.classList?.add('admin-batch-changed'));
             dirty = rows.size;

@@ -3,9 +3,9 @@
  * Admin dashboard: the entry page, plus the settings that hold for the
  * whole game.
  *
- * Each setting is one form, posted here and redirected after (CSRF, PRG:
- * a refresh must not resubmit), and stored in admin_settings through
- * AdminSettingsService:
+ * One form carries every setting, posted here and redirected after (CSRF,
+ * PRG: a refresh must not resubmit), saved in one transaction, and stored
+ * in admin_settings through AdminSettingsService:
  *   - World (SeasonService, PlanService): current season, main plan
  *     carrying the world map, plan the dead land on.
  *   - Date format (DateFormatService): followed by every display going
@@ -47,8 +47,7 @@ $repairSettings = new \App\Service\AdminSettingsService();
 $seasonService = new SeasonService();
 $tiledExtension = new TiledExtensionService();
 
-/* Each form posts its own marker field; the first one present picks the
- * setting saved. */
+/* One save per setting group, all run by the page's single form */
 $settingForms = [
     'world_settings' => function () use ($seasonService): string {
         $season = (int) ($_POST['game_season'] ?? 0);
@@ -59,8 +58,13 @@ $settingForms = [
         // Both slugs must be real plans: the world map and the death
         // teleport point at them.
         $settings = new AdminSettingsService();
+        // Unchanged, a missing plan stays as it is (the banner above says so) and blocks nothing else
+        $current = [PlanService::SETTING_WORLD => plans()->worldPlan(), PlanService::SETTING_DEATH => plans()->deathPlan()];
         foreach ([PlanService::SETTING_WORLD => 'plan principal', PlanService::SETTING_DEATH => 'plan des morts'] as $key => $label) {
             $slug = trim((string) ($_POST[$key] ?? ''));
+            if ($slug === $current[$key]) {
+                continue;
+            }
             if (!plans()->exists($slug)) {
                 throw new \RuntimeException("Plan inconnu pour le {$label} : {$slug}");
             }
@@ -150,10 +154,17 @@ $settingForms = [
  * super-admin changes what is below them. */
 $canChangeSettings = AdminAuthorizationService::isSuperAdmin();
 
-foreach ($settingForms as $marker => $save) {
-    if ($canChangeSettings && isset($_POST[$marker])) {
-        handleAdminPost('/admin/index.php', $save);
-    }
+if ($canChangeSettings && isset($_POST['settings_save'])) {
+    handleAdminPost('/admin/index.php', static function () use ($settingForms): string {
+        // All or nothing: one refused value keeps every other setting as it was
+        db()->transactional(static function () use ($settingForms): void {
+            foreach ($settingForms as $save) {
+                $save();
+            }
+        });
+
+        return 'Réglages enregistrés.';
+    });
 }
 
 $today = date('Y-m-d');
@@ -187,294 +198,92 @@ ob_start();
     <?php endforeach; ?>
 
     <?php if ($canChangeSettings): ?>
-    <div class="row mt-3">
-    <div class="col-md-6">
-    <div class="card">
-        <div class="card-header"><strong>Réglages du monde</strong></div>
-        <div class="card-body">
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <input type="hidden" name="world_settings" value="1">
-                <?php
-                // Every configured plan except the ephemeral tutorial
-                // instances, labeled with its season.
-                $planChoices = [];
-                foreach (plans()->all() as $slug => $planData) {
-                    if (str_starts_with($slug, 'tut_')) {
-                        continue;
-                    }
-                    $seasonLabel = isset($planData->season) ? 'S' . $planData->season : 'toutes saisons';
-                    $planChoices[$slug] = ($planData->name ?? $slug) . ' (' . $slug . ') — ' . $seasonLabel;
-                }
-                ?>
-                <div class="d-flex gap-3 flex-wrap align-items-end">
-                    <div>
-                        <label class="form-label mb-0">Saison courante</label><br />
-                        <input type="number" name="game_season" min="1" step="1" class="form-select" style="max-width: 100px;"
-                               value="<?= (int) $seasonService->current() ?>" />
-                    </div>
-                    <div>
-                        <label class="form-label mb-0">Plan principal (carte du monde)</label>
-                        <select name="<?= e(PlanService::SETTING_WORLD) ?>" class="form-select" style="max-width: 340px;">
-                            <?= renderSelectOptions($planChoices, plans()->worldPlan()) ?>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="form-label mb-0">Plan des morts</label>
-                        <select name="<?= e(PlanService::SETTING_DEATH) ?>" class="form-select" style="max-width: 340px;">
-                            <?= renderSelectOptions($planChoices, plans()->deathPlan()) ?>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="form-label mb-0">Effet reçu à la mort</label>
-                        <select name="<?= e(EffectService::SETTING_DEATH_EFFECT) ?>" class="form-select" style="max-width: 340px;">
-                            <?= renderSelectOptions((new \App\Action\Schema\OptionCatalog())->effects(), $repairSettings->get(EffectService::SETTING_DEATH_EFFECT), 'Aucun') ?>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    La saison courante est la saison par défaut des listes de plans (carte du monde,
-                    pages Cartes). Le plan principal est celui de la carte du monde ; les personnages
-                    morts sont envoyés sur le plan des morts. Un plan référencé ici ne peut pas être supprimé.
-                    L'effet reçu à la mort ne touche que les personnages des joueurs : intensité et durée
-                    (en tours) valent le rang du personnage avant sa mort.
-                </small>
-            </form>
+    <?php
+    // Every configured plan except the ephemeral tutorial instances, labeled with its season
+    $planChoices = [];
+    foreach (plans()->all() as $slug => $planData) {
+        if (str_starts_with($slug, 'tut_')) {
+            continue;
+        }
+        $planChoices[$slug] = ($planData->name ?? $slug) . ' (' . $slug . ') — ' . (isset($planData->season) ? 'S' . $planData->season : 'toutes saisons');
+    }
+    $settings = new AdminSettingsService();
+    $lootRules = new \App\Service\LootRulesService();
+    $fallRules = new \App\Service\Map\FallRulesService();
+
+    /* One setting: a short label, its control, one line of help; the long
+     * explanation goes in the label's tooltip */
+    $row = static fn (string $label, string $control, string $help = '', string $more = ''): string => '<div class="settings-field">'
+        . '<label' . ($more !== '' ? ' class="settings-more" title="' . e($more) . '"' : '') . '>' . e($label) . '</label>'
+        . '<div>' . $control . '</div>'
+        . ($help !== '' ? '<small class="text-muted">' . $help . '</small>' : '')
+        . '</div>';
+    $number = static fn (string $name, int $value, string $unit = '', string $attrs = 'min="0" max="1000"'): string => '<span class="settings-number">'
+        . '<input type="number" name="' . e($name) . '" class="form-control form-control-sm" ' . $attrs . ' value="' . $value . '">'
+        . ($unit !== '' ? '<span class="text-muted small">' . e($unit) . '</span>' : '') . '</span>';
+    $select = static fn (string $name, array $choices, ?string $current, ?string $placeholder = null): string => '<select name="' . e($name) . '" class="form-select form-select-sm">'
+        . renderSelectOptions($choices, $current, $placeholder) . '</select>';
+    $card = static fn (string $title, string $body): string => '<div class="card settings-card"><div class="card-header py-2"><strong>' . e($title) . '</strong></div>'
+        . '<div class="card-body py-2">' . $body . '</div></div>';
+    $group = static fn (string $title): string => '<p class="settings-group">' . e($title) . '</p>';
+    $repair = static fn (string $name): int => (int) $repairSettings->get($name, (string) \App\Service\RepairService::SETTINGS[$name]);
+    ?>
+    <form method="post" action="index.php" class="admin-batch mt-3">
+        <?= $csrf->renderTokenField() ?>
+        <div class="settings-grid">
+        <?= $card('Monde',
+            $row('Saison courante', $number('game_season', $seasonService->current(), '', 'min="1" step="1"'),
+                '', 'La saison par défaut des listes de plans (carte du monde, pages Cartes).')
+            . $row('Plan principal', $select(PlanService::SETTING_WORLD, $planChoices, plans()->worldPlan()),
+                'Le plan de la carte du monde. On ne peut pas supprimer un plan choisi ici.')
+            . $row('Plan des morts', $select(PlanService::SETTING_DEATH, $planChoices, plans()->deathPlan()),
+                '', 'Les personnages morts sont envoyés sur ce plan.')
+            . $row('Effet reçu à la mort', $select(EffectService::SETTING_DEATH_EFFECT, (new \App\Action\Schema\OptionCatalog())->effects(), $settings->get(EffectService::SETTING_DEATH_EFFECT), 'Aucun'),
+                'Pour les personnages des joueurs. Intensité et durée : le rang du personnage avant sa mort.')) ?>
+        <?= $card('Affichage',
+            $row('Format des dates', $select('date_format', DateFormatService::FORMATS, $dateFormat->current()),
+                'Aujourd\'hui : « ' . e($dateFormat->format($today)) . ' ».',
+                'Sert aux dates affichées aux joueurs (chroniques de l\'accueil...) ; la saisie dans l\'admin reste en JJ/MM/AAAA.')
+            . $row('Langue du jeu', $select('game_language', GameLanguageService::LANGUAGES, $gameLanguage->current()), '', 'Langue indiquée dans chaque page du jeu.')) ?>
+        <?= $card('Outils',
+            $row('Version minimale de l\'extension Tiled', '<input type="text" name="tiled_min_extension" pattern="v?[0-9]+(\.[0-9]+){0,2}" class="form-control form-control-sm settings-version" value="' . e($tiledExtension->minimum()) . '">',
+                'Le jeu refuse les versions plus anciennes. À changer seulement <strong>après</strong> la <a href="' . e(TiledExtensionService::DOWNLOAD_URL) . '">publication de l\'extension</a>.',
+                'Une extension trop ancienne ne parle pas le même protocole et provoque des erreurs sans message. Tant que le zip n\'est pas en ligne, plus personne ne peut utiliser Tiled. Les extensions antérieures à la v' . TiledExtensionService::FIRST_VERSIONED . ' n\'indiquent pas leur version : le jeu les refuse toujours.')
+            . $row('Taille maximale d\'un bundle', $number('import_bundle_max_mb', (int) $settings->get('import_bundle_max_mb', '200'), 'Mo', 'min="1" step="1"'),
+                'Le serveur accepte au plus ' . e(iniSizeLabel((string) ini_get('upload_max_filesize'))) . ' par fichier et ' . e(iniSizeLabel((string) ini_get('post_max_size'))) . ' par envoi.',
+                'Pour le fichier .json de la page Administration → Import / export. Au-delà de la limite du serveur, ce réglage ne sert à rien.')) ?>
+        <?= $card('Mort et chutes',
+            $group('Butin à la mort')
+            . $row('Chance par défaut', $number(\App\Service\LootRulesService::DEFAULT_CHANCE, $lootRules->get(\App\Service\LootRulesService::DEFAULT_CHANCE), '%', 'min="0" max="100"'),
+                'Pour un objet qui n\'a pas sa propre chance.',
+                'À la mort d\'un joueur, chaque objet tombe selon sa chance : celle de l\'objet (menu des objets), sinon la chance par défaut. Un coffre détruit répand son contenu de la même façon.')
+            . $row('Objet équipé (joueur)', $number(\App\Service\LootRulesService::PLAYER_EQUIPPED_SHARE, $lootRules->get(\App\Service\LootRulesService::PLAYER_EQUIPPED_SHARE), '% de cette chance', 'min="0" max="100"'),
+                '', 'Avec 30 % et 50 %, une épée équipée tombe 15 fois sur 100.')
+            . $row('PNJ : non équipé', $number(\App\Service\LootRulesService::NPC_CARRIED_CHANCE, $lootRules->get(\App\Service\LootRulesService::NPC_CARRIED_CHANCE), '%', 'min="0" max="100"'),
+                '', 'Pour un PNJ, seules ces deux valeurs comptent, quelle que soit la chance de l\'objet.')
+            . $row('PNJ : équipé', $number(\App\Service\LootRulesService::NPC_EQUIPPED_CHANCE, $lootRules->get(\App\Service\LootRulesService::NPC_EQUIPPED_CHANCE), '%', 'min="0" max="100"'))
+            . $group('Chutes')
+            . $row('Dégâts par niveau', $number(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL, $fallRules->get(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL)),
+                'Le jeu retire un jet d\'Agilité et l\'Endurance.',
+                'Module « Niveaux : chutes ». Avec 40, une chute de 1 niveau fait peu de mal à un personnage agile, 2 niveaux font très mal, 3 laissent rarement debout, 4 tuent. Le champ « Dégâts de chute » d\'un effet modifie ensuite les dégâts.')
+            . $row('Si on tombe sur quelqu\'un', $number(\App\Service\Map\FallRulesService::LANDED_ON, $fallRules->get(\App\Service\Map\FallRulesService::LANDED_ON), '% pour lui, en moins pour celui qui tombe'))) ?>
+        <?= $card('Ressources et artisanat',
+            $row('PV d\'une ressource', $number('harvest_default_pv', $harvestDefaults->pv(), '', 'min="1" max="10000"'),
+                'Valeur proposée quand on crée un type récoltable.', 'Nombre de coups pour abattre un arbre. Un type existant garde sa valeur.')
+            . $row('Décrépitude', $number('decay_rate_default', $decayDefaults->rate(), 'PV par tour, après', 'min="1" max="1000"') . ' ' . $number('decay_grace_turns', $decayDefaults->graceTurns(), 'tours sans usage'),
+                'Seulement les constructions des joueurs.',
+                'Celles posées avec Tiled ne s\'usent pas. Utiliser une construction repousse le début de l\'usure ; marcher sur une route la répare. Un type peut avoir ses propres valeurs. À zéro PV, la construction disparaît. Le jeu relit ces valeurs à chaque usage.')
+            . $group('Atelier')
+            . $row('Réparation', $number('repair_full_share', $repair('repair_full_share'), '% de la valeur, pour un objet à 1 PV'),
+                '', 'Le prix suit les PV qui manquent. Prix des ressources : le prix de chaque objet. Le jeu relit ces valeurs à chaque devis.')
+            . $row('Paiement en or', $number('repair_gold_margin', $repair('repair_gold_margin'), '% de la facture, si tout est payé en or'))
+            . $row('Recyclage', $number('recycle_share', $repair('recycle_share'), '% des ingrédients rendus', 'min="0" max="100"'), '', 'Quand on recycle un objet brisé.')
+            . $row('École de guerre', '<label class="mb-0"><input type="checkbox" name="' . e(PlayerCaracsService::SETTING_FREE_REASSIGN) . '" '
+                . ($settings->get(PlayerCaracsService::SETTING_FREE_REASSIGN) === '1' ? 'checked' : '') . '> Réassignation gratuite</label>',
+                '', 'Cochée : réassigner un rang ne coûte aucune pièce d\'or, par exemple en début de saison.')) ?>
         </div>
-    </div>
-
-    </div>
-    <div class="col-md-6">
-    <div class="card">
-        <div class="card-header"><strong>Options générales</strong></div>
-        <div class="card-body">
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Format d'affichage des dates dans le jeu</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <select name="date_format" class="form-select" style="max-width: 340px;">
-                        <?= renderSelectOptions(DateFormatService::FORMATS, $dateFormat->current()) ?>
-                    </select>
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <div class="form-text">
-                    Aujourd'hui s'affiche : « <?= e($dateFormat->format($today)) ?> ».
-                    Sert aux dates affichées aux joueurs (chroniques de l'accueil…) ;
-                    la saisie dans l'admin reste en JJ/MM/AAAA.
-                   <code class="tech-name">DateFormatService</code>
-                </div>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Langue du jeu</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <select name="game_language" class="form-select" style="max-width: 340px;">
-                        <?= renderSelectOptions(GameLanguageService::LANGUAGES, $gameLanguage->current()) ?>
-                    </select>
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <div class="form-text">
-                    Déclarée par chaque page du jeu.
-                   <code class="tech-name">GameLanguageService</code>
-                </div>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Points de vie d'une ressource récoltable</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <input type="number" name="harvest_default_pv" min="1" max="10000"
-                           class="form-select" style="max-width: 120px;"
-                           value="<?= (int) $harvestDefaults->pv() ?>" />
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    Nombre de coups pour abattre un arbre. Valeur par défaut à la
-                    <strong>création</strong> d'un type récoltable ; un type existant conserve sa valeur.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <input type="hidden" name="loot_rules" value="1" />
-                <label class="form-label mb-0">Butin à la mort</label>
-                <?php $lootRules = new \App\Service\LootRulesService(); ?>
-                <?php foreach ([
-                    \App\Service\LootRulesService::DEFAULT_CHANCE => '% : chance par défaut qu\'un objet tombe',
-                    \App\Service\LootRulesService::PLAYER_EQUIPPED_SHARE => '% de cette chance pour un objet équipé (joueur)',
-                    \App\Service\LootRulesService::NPC_CARRIED_CHANCE => '% : objet non équipé d\'un PNJ',
-                    \App\Service\LootRulesService::NPC_EQUIPPED_CHANCE => '% : objet équipé d\'un PNJ',
-                ] as $name => $label): ?>
-                    <div class="d-flex gap-2 align-items-center">
-                        <input type="number" name="<?= $name ?>" min="0" max="100"
-                               class="form-select" style="max-width: 100px;"
-                               value="<?= $lootRules->get($name) ?>" />
-                        <span class="text-muted"><?= e($label) ?></span>
-                    </div>
-                <?php endforeach; ?>
-                <button type="submit" class="btn btn-sm btn-primary mt-2">Enregistrer</button>
-                <small class="form-text text-muted">
-                    À la mort d'un <strong>joueur</strong>, chaque objet tombe selon sa chance : celle de
-                    l'objet (menu des objets), sinon la chance par défaut. Un objet équipé n'en garde que
-                    le pourcentage indiqué : avec 30 % et 50 %, une épée équipée tombe 15 fois sur 100.
-                    Pour un <strong>PNJ</strong>, seules les deux dernières valeurs comptent, quelle que
-                    soit la chance de l'objet. Un coffre détruit répand son contenu selon la chance des
-                    objets, comme un joueur.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <input type="hidden" name="fall_rules" value="1" />
-                <label class="form-label mb-0">Chutes</label>
-                <?php $fallRules = new \App\Service\Map\FallRulesService(); ?>
-                <?php foreach ([
-                    \App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL => 'dégâts par niveau de chute',
-                    \App\Service\Map\FallRulesService::LANDED_ON => '% des dégâts pour celui qui reçoit le personnage, en moins pour celui qui tombe',
-                ] as $name => $label): ?>
-                    <div class="d-flex gap-2 align-items-center">
-                        <input type="number" name="<?= $name ?>" min="0" max="1000"
-                               class="form-select" style="max-width: 100px;"
-                               value="<?= $fallRules->get($name) ?>" />
-                        <span class="text-muted"><?= e($label) ?></span>
-                    </div>
-                <?php endforeach; ?>
-                <button type="submit" class="btn btn-sm btn-primary mt-2">Enregistrer</button>
-                <small class="form-text text-muted">
-                    Avec le module « Niveaux : chutes ». Le personnage subit ces dégâts par niveau, moins un jet
-                    d'Agilité et son Endurance : avec 40, une chute de 1 niveau fait peu de mal à un personnage agile,
-                    2 niveaux font très mal, 3 laissent rarement debout, 4 tuent. Les effets portés modifient ensuite
-                    les dégâts (champ « Dégâts de chute » d'un effet : Léger à 50 % les divise par deux).
-                    Tomber sur quelqu'un partage les dégâts : avec 50 %, chacun en prend la moitié.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Décrépitude des constructions</label>
-                <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <input type="number" name="decay_rate_default" min="1" max="1000"
-                           class="form-select" style="max-width: 100px;"
-                           value="<?= (int) $decayDefaults->rate() ?>" />
-                    <span class="text-muted">PV par tour, après</span>
-                    <input type="number" name="decay_grace_turns" min="0" max="1000"
-                           class="form-select" style="max-width: 100px;"
-                           value="<?= (int) $decayDefaults->graceTurns() ?>" />
-                    <span class="text-muted">tour(s) sans usage</span>
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    Les constructions des <strong>joueurs</strong> se dégradent ; celles posées avec Tiled, non.
-                    Utiliser une construction repousse le début de l'usure ; marcher sur une route la
-                    répare. Un mur ne s'entretient qu'en le réparant. Un type peut définir ses propres
-                    valeurs. À zéro PV, la construction est détruite.
-                    <strong>Lu à chaque usage</strong> : un changement s'applique progressivement,
-                    sans migration.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Atelier : réparation et recyclage</label>
-                <?php $repairField = static function (string $name, string $label) use ($repairSettings): void { ?>
-                    <div class="d-flex gap-2 align-items-center">
-                        <input type="number" name="<?= $name ?>" min="0" max="1000"
-                               class="form-select" style="max-width: 100px;"
-                               value="<?= (int) $repairSettings->get($name, (string) \App\Service\RepairService::SETTINGS[$name]) ?>" />
-                        <span class="text-muted"><?= $label ?></span>
-                    </div>
-                <?php }; ?>
-                <?php $repairField('repair_full_share', '% de la valeur de l\'objet pour le réparer à 1 PV (au prorata des PV manquants)'); ?>
-                <?php $repairField('repair_gold_margin', '% de la facture (ressources + ressource raciale) quand tout est payé en or'); ?>
-                <?php $repairField('recycle_share', '% des ingrédients rendus au recyclage d\'un objet brisé (100 au maximum)'); ?>
-                <button type="submit" class="btn btn-sm btn-primary mt-2">Enregistrer</button>
-                <small class="form-text text-muted">
-                    Prix des ressources : le prix de chaque objet<code class="tech-name">price</code>.
-                    Points de vie d'un objet : sa durabilité maximale<code class="tech-name">durability_max</code>.
-                    <strong>Lu à chaque devis.</strong>
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <input type="hidden" name="reassign_settings" value="1" />
-                <label class="form-label mb-0">École de guerre : réassignation</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <div class="form-check mb-0">
-                        <input type="checkbox" class="form-check-input" id="reassign-free"
-                               name="<?= PlayerCaracsService::SETTING_FREE_REASSIGN ?>"
-                               <?= (new AdminSettingsService())->get(PlayerCaracsService::SETTING_FREE_REASSIGN) === '1' ? 'checked' : '' ?> />
-                        <label class="form-check-label" for="reassign-free">Réassignation gratuite</label>
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    Cochée : réassigner un rang ne coûte aucune pièce d'or, par exemple en début de saison.
-                    Décochée : le joueur paie le prix du rang.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Version minimale de l'extension Tiled</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <input type="text" name="tiled_min_extension" pattern="v?[0-9]+(\.[0-9]+){0,2}"
-                           class="form-select" style="max-width: 120px;"
-                           value="<?= e($tiledExtension->minimum()) ?>" />
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    Les extensions plus anciennes que ce numéro sont refusées par les endpoints Tiled, avec un
-                    message qui indique quoi télécharger : une extension trop ancienne utilise un protocole
-                    différent et produit des erreurs silencieuses. À relever <strong>après</strong> la publication de la
-                    <a href="<?= e(TiledExtensionService::DOWNLOAD_URL) ?>">release correspondante</a>,
-                    jamais avant : tant que le zip n'est pas en ligne, tout le monde est bloqué.
-                    Avant la v<?= e(TiledExtensionService::FIRST_VERSIONED) ?>, une extension
-                    n'annonçait pas sa version : elle est refusée dans tous les cas.
-                </small>
-            </form>
-
-            <hr />
-
-            <form method="post" action="index.php">
-                <?= $csrf->renderTokenField() ?>
-                <label class="form-label mb-0">Taille maximale d'un bundle importé (Mo)</label>
-                <div class="d-flex gap-2 align-items-center">
-                    <input type="number" name="import_bundle_max_mb" min="1" step="1"
-                           class="form-select" style="max-width: 120px;"
-                           value="<?= (int) (new AdminSettingsService())->get('import_bundle_max_mb', '200') ?>" />
-                    <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-                </div>
-                <small class="form-text text-muted">
-                    Taille maximale du fichier .json accepté par Administration → Import / export.
-                    Le serveur accepte au plus <?= e(iniSizeLabel((string) ini_get('upload_max_filesize'))) ?> par fichier
-                   <code class="tech-name">upload_max_filesize</code> et
-                    <?= e(iniSizeLabel((string) ini_get('post_max_size'))) ?> par envoi
-                   <code class="tech-name">post_max_size</code> ; un réglage plus élevé n'a pas d'effet.
-                </small>
-            </form>
-        </div>
-    </div>
-    </div>
-    </div>
+        <div class="admin-save-bar"><button type="submit" class="btn btn-primary" name="settings_save" value="1">Enregistrer</button></div>
+    </form>
     <?php endif; ?>
 
 </div>
