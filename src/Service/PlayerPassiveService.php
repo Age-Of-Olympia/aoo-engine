@@ -117,18 +117,16 @@ class PlayerPassiveService
         $this->triggered[$passive->getId()] = $passive;
     }
 
-    /** Whether the player holds a usable passive with $rule; if so it is noted as taking effect. */
-    public function triggerByRule(int $playerId, PassiveRule $rule): bool
+    /** The player's passive with $rule, whose value is the rule's number; the caller marks it triggered. */
+    public function passiveByRule(int $playerId, PassiveRule $rule): ?ActionPassive
     {
         foreach ($this->getPassivesByPlayerId($playerId) as $passive) {
             if ($passive->getRule() === $rule) {
-                $this->markTriggered($passive);
-
-                return true;
+                return $passive;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

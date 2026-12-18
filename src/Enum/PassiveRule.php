@@ -17,9 +17,9 @@ enum PassiveRule: string
     public function label(): string
     {
         return match ($this) {
-            self::RangedDodgeAgility => 'Esquive des tirs à 85% Agi et 15% CC',
-            self::RangedDodgeShield => 'Esquive des tirs à 85% CC et 15% Agi, avec un bouclier',
-            self::MalusTakenReduced => 'Malus subis réduits de 1',
+            self::RangedDodgeAgility => 'Esquive des tirs : l\'Agi compte autant de fois que la valeur, la CC une fois (6 = 85% Agi)',
+            self::RangedDodgeShield => 'Esquive des tirs avec un bouclier : la CC compte autant de fois que la valeur, l\'Agi une fois (6 = 85% CC)',
+            self::MalusTakenReduced => 'Malus subis réduits de la valeur',
             self::MalusDealtIncreased => 'Malus infligés augmentés de la valeur',
             self::LastStand => 'Encaisse quand il reste au plus la valeur en PV',
         };

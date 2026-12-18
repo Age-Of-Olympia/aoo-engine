@@ -39,8 +39,11 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         }
 
         $receiver = $this->receiver($actor, $target);
-        $reduced = $receiver->playerPassiveService->triggerByRule($receiver->getId(), PassiveRule::MalusTakenReduced);
-        $malusTot = $this->computeMalusTotal($baseRoll, $difference, $reduced);
+        $reduced = $receiver->playerPassiveService->passiveByRule($receiver->getId(), PassiveRule::MalusTakenReduced);
+        if ($reduced !== null) {
+            $receiver->playerPassiveService->markTriggered($reduced);
+        }
+        $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue());
         $receiver->put_malus($malusTot);
 
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
@@ -55,10 +58,8 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         return max(0, (int) floor(($actorRoll - $targetRoll) / $divisor));
     }
 
-    public function computeMalusTotal(int $baseRoll, int $difference, bool $reduced): int
+    public function computeMalusTotal(int $baseRoll, int $difference, int $reduction): int
     {
-        $total = $baseRoll + $difference;
-
-        return $reduced ? $total - 1 : $total;
+        return $baseRoll + $difference - $reduction;
     }
 }

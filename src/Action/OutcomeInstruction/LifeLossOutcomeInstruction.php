@@ -239,8 +239,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     {
         $attackMalus = random_int(1, 3);
         $recovered = $this->computeRecoverMalus($damage);
-        if ($target->playerPassiveService->triggerByRule($target->getId(), PassiveRule::MalusTakenReduced)) {
-            $malusBonus--;
+        $reduced = $target->playerPassiveService->passiveByRule($target->getId(), PassiveRule::MalusTakenReduced);
+        if ($reduced !== null) {
+            $target->playerPassiveService->markTriggered($reduced);
+            $malusBonus -= (int) $reduced->getValue();
         }
 
         $change = $attackMalus - $recovered + $malusBonus;

@@ -278,7 +278,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $durCuire->setRule(PassiveRule::LastStand);
         $target->playerPassiveService->passives = [$durCuire];
         $target->playerPassiveService->computedValue = 100;
-        $target->playerPassiveService->rules = [PassiveRule::MalusTakenReduced]; // must not be asked
+        $target->playerPassiveService->rulePassives = [PassiveServiceStub::rulePassive(PassiveRule::MalusTakenReduced, 1)]; // must not be asked
         $target->expects($this->never())->method('put_malus');
 
         $result = $this->instruction()->execute($actor, $target, new ConditionObject());
@@ -331,7 +331,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor->playerPassiveService->passives = [$bretteur];
         $actor->playerPassiveService->computedValue = 2;
         $target = $this->player('Target', ['e' => 4], $targetBonus);
-        $target->playerPassiveService->rules = [PassiveRule::MalusTakenReduced];
+        $target->playerPassiveService->rulePassives = [PassiveServiceStub::rulePassive(PassiveRule::MalusTakenReduced, 1)];
 
         $result = $this->instruction()->execute($actor, $target, new ConditionObject());
 

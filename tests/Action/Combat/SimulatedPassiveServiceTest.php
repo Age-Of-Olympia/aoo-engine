@@ -37,8 +37,8 @@ class SimulatedPassiveServiceTest extends TestCase
         $service = new SimulatedPassiveService([$passive], $this->player());
 
         $this->assertCount(1, $service->getPassivesByPlayerId(1));
-        $this->assertTrue($service->triggerByRule(1, PassiveRule::MalusTakenReduced));
-        $this->assertFalse($service->triggerByRule(1, PassiveRule::LastStand));
+        $this->assertSame($passive, $service->passiveByRule(1, PassiveRule::MalusTakenReduced));
+        $this->assertNull($service->passiveByRule(1, PassiveRule::LastStand));
     }
 
     public function testComputesAValueLookedUpByIdOrByName(): void

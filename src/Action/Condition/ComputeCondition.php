@@ -275,10 +275,10 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
     private function rangedDefense(ActorInterface $target, int $cc, int $agi): int
     {
         $value = RollDefense::rangedValue($cc, $agi);
-        $value = $this->passiveDefense($target, PassiveRule::RangedDodgeAgility, $value, (int) floor(6 / 7 * $agi + 1 / 7 * $cc));
+        $value = $this->passiveDefense($target, PassiveRule::RangedDodgeAgility, $value, $agi, $cc);
 
         if (self::wearsShield($target)) {
-            $value = $this->passiveDefense($target, PassiveRule::RangedDodgeShield, $value, (int) floor(6 / 7 * $cc + 1 / 7 * $agi));
+            $value = $this->passiveDefense($target, PassiveRule::RangedDodgeShield, $value, $cc, $agi);
         }
 
         return $value;
@@ -295,8 +295,21 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         return false;
     }
 
-    private function passiveDefense(ActorInterface $target, PassiveRule $rule, int $current, int $withPassive): int
+    /** The passive's value is the weight of $main against $other. */
+    private function passiveDefense(ActorInterface $target, PassiveRule $rule, int $current, int $main, int $other): int
     {
-        return $withPassive !== $current && $target->playerPassiveService->triggerByRule($target->getId(), $rule) ? $withPassive : $current;
+        $passive = $target->playerPassiveService->passiveByRule($target->getId(), $rule);
+        if ($passive === null) {
+            return $current;
+        }
+
+        $withPassive = RollDefense::weightedValue($passive->getValue(), $main, $other);
+        if ($withPassive === $current) {
+            return $current;
+        }
+
+        $target->playerPassiveService->markTriggered($passive);
+
+        return $withPassive;
     }
 }

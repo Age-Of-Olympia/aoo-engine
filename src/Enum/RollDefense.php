@@ -21,4 +21,10 @@ enum RollDefense
     {
         return (int) floor(max(3 / 4 * $cc + 1 / 4 * $agi, 1 / 4 * $cc + 3 / 4 * $agi));
     }
+
+    /** $main counts $weight times, $other once: a weight of 6 gives 6/7 and 1/7. */
+    public static function weightedValue(float $weight, int $main, int $other): int
+    {
+        return (int) floor($weight / ($weight + 1) * $main + 1 / ($weight + 1) * $other);
+    }
 }

@@ -76,6 +76,23 @@ class MalusOutcomeInstructionCharacterizationTest extends TestCase
         $instruction->execute($actor, $target, (new ConditionObject())->setActorRoll(37)->setTargetRoll(15));
     }
 
+    public function testTheReductionIsThePassiveValue(): void
+    {
+        $instruction = new MalusOutcomeInstruction();
+        $instruction->setParameters([]);
+
+        $targetPassives = new PassiveServiceStub();
+        $targetPassives->rulePassives = [PassiveServiceStub::rulePassive(\App\Enum\PassiveRule::MalusTakenReduced, 5)];
+        $actor = $this->player('Actor', new PassiveServiceStub());
+        $target = $this->player('Target', $targetPassives);
+
+        // 1D3 minus 5
+        $target->expects($this->once())->method('put_malus')
+            ->with($this->logicalAnd($this->greaterThanOrEqual(-4), $this->lessThanOrEqual(-2)));
+
+        $instruction->execute($actor, $target, new ConditionObject());
+    }
+
     public function testRollDifferenceIsFlooredByDivisor(): void
     {
         $instruction = new MalusOutcomeInstruction();
@@ -94,13 +111,13 @@ class MalusOutcomeInstructionCharacterizationTest extends TestCase
     {
         $instruction = new MalusOutcomeInstruction();
 
-        $this->assertSame(4, $instruction->computeMalusTotal(2, 2, false));
+        $this->assertSame(4, $instruction->computeMalusTotal(2, 2, 0));
     }
 
     public function testInepuisablePassiveReducesMalusByOne(): void
     {
         $instruction = new MalusOutcomeInstruction();
 
-        $this->assertSame(1, $instruction->computeMalusTotal(2, 0, true));
+        $this->assertSame(1, $instruction->computeMalusTotal(2, 0, 1));
     }
 }

@@ -14,6 +14,7 @@ use Classes\Dice;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Action\Mock\PassiveServiceStub;
 use Tests\Action\Mock\PlayerMock;
 
 /**
@@ -113,7 +114,11 @@ class ComputeTypesBaselineTest extends TestCase
             $target->coords = (object) ['x' => $distance, 'y' => 0, 'z' => 0, 'plan' => 'test_plan'];
         }
         if ($situation === 'reflexes' || $situation === 'covered') {
-            $target->playerPassiveService->rules = [PassiveRule::RangedDodgeAgility, PassiveRule::RangedDodgeShield];
+            // Catalogue weight: 6 counts the main characteristic 6/7 and the other 1/7.
+            $target->playerPassiveService->rulePassives = [
+                PassiveServiceStub::rulePassive(PassiveRule::RangedDodgeAgility, 6),
+                PassiveServiceStub::rulePassive(PassiveRule::RangedDodgeShield, 6),
+            ];
         }
         if ($situation === 'covered') {
             // Couverture needs an item of subtype bouclier, whatever its name.

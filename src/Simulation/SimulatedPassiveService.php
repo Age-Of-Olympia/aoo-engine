@@ -62,15 +62,15 @@ final class SimulatedPassiveService
     {
     }
 
-    public function triggerByRule(int $playerId, PassiveRule $rule): bool
+    public function passiveByRule(int $playerId, PassiveRule $rule): ?ActionPassive
     {
         foreach ($this->passives as $passive) {
             if ($passive->getRule() === $rule) {
-                return true;
+                return $passive;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

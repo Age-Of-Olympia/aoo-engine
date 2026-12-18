@@ -7,8 +7,8 @@ class PassiveServiceStub
     /** @var array<int, object> */
     public array $passives = [];
 
-    /** @var list<\App\Enum\PassiveRule> rules the player's passives switch on */
-    public array $rules = [];
+    /** @var list<\App\Entity\ActionPassive> passives found by their rule */
+    public array $rulePassives = [];
 
     /** Value returned for a passive resolved by its (integer) id. */
     public int $computedValue = 0;
@@ -40,8 +40,24 @@ class PassiveServiceStub
     {
     }
 
-    public function triggerByRule(int $playerId, \App\Enum\PassiveRule $rule): bool
+    public function passiveByRule(int $playerId, \App\Enum\PassiveRule $rule): ?\App\Entity\ActionPassive
     {
-        return in_array($rule, $this->rules, true);
+        foreach ($this->rulePassives as $passive) {
+            if ($passive->getRule() === $rule) {
+                return $passive;
+            }
+        }
+
+        return null;
+    }
+
+    /** A passive with $rule and $value, as the catalogue holds it. */
+    public static function rulePassive(\App\Enum\PassiveRule $rule, float $value): \App\Entity\ActionPassive
+    {
+        $passive = new \App\Entity\ActionPassive();
+        $passive->setRule($rule);
+        $passive->setValue($value);
+
+        return $passive;
     }
 }
