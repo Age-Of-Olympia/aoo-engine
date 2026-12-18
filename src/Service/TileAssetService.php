@@ -118,10 +118,7 @@ class TileAssetService
             throw new RuntimeException('Fichier absent ou trop volumineux (max 4 Mo).');
         }
 
-        $dir = $this->root . '/img/' . TiledMapService::layerImageDir($layer);
-        if (!is_dir($dir) || !is_writable($dir)) {
-            throw new RuntimeException('Dossier non inscriptible : ' . $dir);
-        }
+        $dir = $this->writableDir(TiledMapService::layerImageDir($layer));
 
         $info = @getimagesize($tmpPath);
         // WebP: no palette mode, maybe animated, referenced by .webp path; store as is
@@ -177,10 +174,7 @@ class TileAssetService
         // Re-encoded through GD, so only pixels reach the disk
         $snapshot = $png === '' ? null : $this->decodePng($png);
 
-        $dir = $this->root . '/img/' . TiledMapService::layerImageDir($layer);
-        if (!is_dir($dir) || !is_writable($dir)) {
-            throw new RuntimeException('Dossier non inscriptible : ' . $dir);
-        }
+        $dir = $this->writableDir(TiledMapService::layerImageDir($layer));
         foreach ($existing as $file) {
             unlink($dir . '/' . $file);
         }
@@ -298,10 +292,7 @@ class TileAssetService
         }
         $this->assertNoPlanGround($fromLayer, $name);
 
-        $targetDir = $this->root . '/img/' . $toLayer;
-        if (!is_dir($targetDir) || !is_writable($targetDir)) {
-            throw new RuntimeException('Dossier non inscriptible : ' . $targetDir);
-        }
+        $targetDir = $this->writableDir($toLayer);
 
         foreach ($files as $file) {
             if (!rename($this->root . '/img/' . $fromLayer . '/' . $file, $targetDir . '/' . $file)) {
@@ -655,5 +646,18 @@ class TileAssetService
     {
         $this->entityManager ??= EntityManagerFactory::getEntityManager();
         return $this->entityManager->getConnection();
+    }
+
+    /** A layer's image folder, created on first use: img/ is not deployed, so a new layer has none */
+    private function writableDir(string $folder): string
+    {
+        $dir = $this->root . '/img/' . $folder;
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        if (!is_dir($dir) || !is_writable($dir)) {
+            throw new RuntimeException('Dossier non inscriptible : ' . $dir);
+        }
+        return $dir;
     }
 }

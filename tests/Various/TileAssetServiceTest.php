@@ -116,6 +116,18 @@ class TileAssetServiceTest extends TestCase
         $this->assertEqualsWithDelta(174, $pixel['red'], 2);
     }
 
+    public function testAddCreatesAMissingLayerFolder(): void
+    {
+        // img/ is not deployed: a new layer has no folder on the server yet
+        $tmp = $this->root . '/upload_source.png';
+        imagepng(imagecreatetruecolor(50, 50), $tmp);
+
+        $this->service->add('materials', 'tuile_test_matiere', $tmp);
+        unlink($tmp);
+
+        $this->assertFileExists($this->root . '/img/materials/tuile_test_matiere.png');
+    }
+
     public function testAddKeepsWebpAsUploaded(): void
     {
         // 1×1 lossless WebP: the game refers to some tiles by their .webp path
