@@ -58,13 +58,12 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
 
     /**
      * The actor's fields from the schema; a defence on cc and agi asks for
-     * those two instead of the row's target trait. Pure rolls have always
-     * asked for the row's trait.
+     * those two instead of the row's target trait, as the roll reads them.
      */
     public function simulationInputs(array $params): array
     {
         $fields = SchemaSimulationInputs::derive(static::parameterSchema(), $params);
-        if ($this->defense === RollDefense::Trait || $this->pure) {
+        if ($this->defense === RollDefense::Trait) {
             return $fields;
         }
 
@@ -271,7 +270,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         return (int) max(array_map(static fn (string $trait) => $target->caracs->{$trait}, $traits));
     }
 
-    /** Each passive, when it triggers, replaces the value, even with a lower one. */
+    /** Each passive, when it triggers, replaces the value with a higher one. */
     private function rangedDefense(ActorInterface $target, int $cc, int $agi): int
     {
         $value = RollDefense::rangedValue($cc, $agi);
@@ -304,7 +303,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         $withPassive = RollDefense::weightedValue($passive->getValue(), $main, $other);
-        if ($withPassive === $current) {
+        if ($withPassive <= $current) {
             return $current;
         }
 
