@@ -278,7 +278,7 @@ $editId = (int) ($_GET['edit'] ?? 0);
 $biomes = $service->biomes($plan);
 $edited = null;
 $rows = [];
-$dug = (new \App\Service\Map\DigLimitService())->dugByBiome();
+$limits = new \App\Service\Map\DigLimitService();
 foreach ($biomes as $biome) {
     if ($biome['id'] === $editId) {
         $edited = $biome;
@@ -286,7 +286,7 @@ foreach ($biomes as $biome) {
     $rows[] = '<tr><td><span class="badge" style="background:' . e($biome['color']) . '">&nbsp;</span> '
         . e($biome['name']) . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
         . '<td>' . $biome['cells'] . '</td>'
-        . '<td class="small">' . implode('<br>', array_map(static fn (int $z, int $cells): string => 'z ' . $z . ' : ' . $cells, array_keys($dug[$biome['id']] ?? []), $dug[$biome['id']] ?? [])) . '</td>'
+        . '<td class="small">' . implode('<br>', array_map(static fn (int $z, int $cells): string => 'z ' . $z . ' : ' . $cells, array_keys($dug = $limits->countedByLevel($biome['id'], $biome['plan'])), $dug)) . '</td>'
         . '<td>' . $biome['stack_order'] . '</td><td class="text-nowrap">'
         . '<a class="btn btn-sm btn-outline-primary" href="?' . e(http_build_query(['plan' => $plan, 'edit' => $biome['id']])) . '#biome-form">Modifier</a> '
         . biome_form($token, 'delete_biome', '<button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>',
@@ -391,7 +391,7 @@ if ($edited) {
 }
 
 $content .= formCard('Biomes', $loneWarnings . $filter
-    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Creusées par les joueurs', 'Empilement', ''], $rows))
+    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Galeries (creusées ou dessinées)', 'Empilement', ''], $rows))
     . '<hr><h5>' . ($edited ? 'Modifier ' . e($edited['name']) : 'Nouveau biome') . '</h5>' . $form
     . ($edited ? biome_form($token, 'reseed_biome', '<button class="btn btn-sm btn-outline-secondary mt-2" type="submit" title="Tire une nouvelle graine : le prochain coup de pinceau de biome dessine d\'autres plaques">Nouveau tirage du pinceau</button>', ['id' => $edited['id'], 'plan_filter' => $plan, 'edit' => $edited['id']]) : ''))
     . $populationsCard

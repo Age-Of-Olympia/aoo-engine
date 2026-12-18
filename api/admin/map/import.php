@@ -15,6 +15,9 @@
  * `version` doit être celle reçue au pull : si le plan a changé entre-temps
  * (autre admin), l'import répond 409 sans rien écrire.
  *
+ * Réponse : `digWarnings`, les endroits du niveau où les galeries dépassent
+ * déjà une limite de creusage (DigLimitService::breaches), sans refus.
+ *
  * Garanties (voir TiledMapService) : transactionnel, lignes des joueurs
  * (player_id) intouchables, état runtime (damages, endTime) préservé sur
  * les lignes inchangées, map_items jamais concerné.
@@ -63,5 +66,7 @@ try {
 if ($biomeReport !== null) {
     $result['biomes'] = $biomeReport;
 }
+// Warned, never refused: the map maker decides
+$result['digWarnings'] = (new \App\Service\Map\DigLimitService())->breaches($plan, $z);
 
 tiledSucceed($result);

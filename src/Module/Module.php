@@ -70,7 +70,7 @@ enum Module: string
                 . ' Pour qu\'elle arrête les tirs, activer aussi "Cases pleines : obstacles". Désactivé : le sous-sol est en roche noire.',
             self::SolidGround => 'Une case à creuser (matière, ou case sans sol sous terre) est un obstacle : elle arrête les tirs et les poussées, et on ne peut rien'
                 . ' y construire avant de la creuser. Désactivé : les tirs la traversent.',
-            self::DigLimits => 'Le jeu interdit de creuser quand les joueurs ont déjà creusé trop de cases autour (limite réglée sur la matière)'
+            self::DigLimits => 'Le jeu interdit de creuser quand il y a déjà trop de galeries autour, creusées par les joueurs ou dessinées dans Tiled (limite réglée sur la matière)'
                 . ' ou dans le biome à ce niveau (part maximum réglée sur le type de biome). Les murs construits par les joueurs augmentent la limite locale. Les admins suivent les mêmes règles.',
             self::LevelFalls => 'En hauteur, un pas vers une case sans sol fait tomber le personnage jusqu\'au premier sol en dessous,'
                 . ' après confirmation. Une poussée fait tomber sans confirmation. Les dégâts : un nombre par niveau (réglé sur l\'accueil de'

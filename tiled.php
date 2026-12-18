@@ -146,6 +146,12 @@ $data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_
     . '; window.tiledBiomeLevels = ' . json_encode($biomeLevels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_FORCE_OBJECT)
     . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
 
+/* Where this level already passes a digging limit: sent with the view so
+ * the warning follows each change; warned, never refused */
+$digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $player->coords->plan, (int) $player->coords->z);
+$data .= '<script>window.tiledDigWarnings = ' . json_encode($digWarnings, JSON_HEX_TAG | JSON_HEX_APOS)
+    . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
+
 // View-only mode: return just the map view HTML for AJAX refresh
 if(!empty($_GET['view_only'])){
     echo $data;
@@ -157,6 +163,8 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 
 <style>
+    .dig-warnings{background:#fff3cd;border:1px solid #d9a400;color:#6b4e00;border-radius:4px;padding:2px 8px;cursor:pointer}
+    .dig-warnings[hidden]{display:none}
     /* Emprise d\'un objet de décor, entourée sur le damier.
        Elle n\'était visible nulle part : on posait et on effaçait des
        morceaux sans jamais voir la figure. Le liseré plein dit ce qui est
@@ -557,6 +565,7 @@ echo '
             ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon son biome (celui du dessus là où plusieurs se chevauchent ; une case rayée appartient à chacun de ses biomes)">🗺️ Biomes</button>'
                 . '<span id="biome-legend" class="biome-legend" hidden></span>'
             : '') .'
+        <button id="dig-warnings" type="button" class="dig-warnings" hidden></button>
     </div>
 
     <div id="tool-div">';
@@ -626,6 +635,21 @@ echo '
 </div>
 
 <div id="admin-coords"></div>
+
+<script>
+/* The digging limits this level already passes: a button that says how many, the list on a click */
+window.showDigWarnings = function () {
+    const button = document.getElementById("dig-warnings");
+    const lines = window.tiledDigWarnings || [];
+    button.hidden = lines.length === 0;
+    button.textContent = "⚠ Limites de creusage dépassées (" + lines.length + ")";
+    button.title = lines.join("\n");
+};
+document.getElementById("dig-warnings").addEventListener("click", function () {
+    aooAlert("Les galeries de ce niveau dépassent déjà les limites de creusage. Les joueurs ne pourront pas creuser à ces endroits.\n\n" + (window.tiledDigWarnings || []).join("\n"));
+});
+window.showDigWarnings();
+</script>
 
 <script>
 // Close ajax-data box when clicking the X button

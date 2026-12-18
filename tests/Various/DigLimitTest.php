@@ -55,7 +55,7 @@ class DigLimitTest extends LegacyPlayerFixtureTestCase
             "UPDATE players p JOIN coords c ON c.id = p.coords_id SET p.coords_id = ? WHERE c.plan = ? AND p.player_type = 'real'",
             [$this->coordsIdOn('gaia', 0, 0), self::PLAN]
         );
-        foreach (['players_logs', 'map_materials', 'dug_cells', 'entity_cells'] as $table) {
+        foreach (['players_logs', 'map_materials', 'map_tiles', 'dug_cells', 'entity_cells'] as $table) {
             $this->link->executeStatement("DELETE t FROM {$table} t JOIN coords c ON c.id = t.coords_id WHERE c.plan = ?", [self::PLAN]);
         }
         $this->purgePlan($this->link, self::PLAN);
@@ -111,7 +111,7 @@ class DigLimitTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('Le sol est trop instable pour creuser ici.', $this->limits->refusal($this->at(8, -1)));
         $this->assertNull($this->limits->refusal($this->at(8, -2)), 'another level');
         $this->assertNull($this->limits->refusal($this->at(15, -1)), 'outside the mountain');
-        $this->assertSame([-1 => 2], $this->limits->dugByBiome()[(int) $this->link->fetchOne("SELECT id FROM biomes WHERE name = 'Mont' AND plan_id = (SELECT id FROM plans WHERE slug = ?)", [self::PLAN])]);
+        $this->assertSame([-1 => 2], $this->limits->countedByLevel((int) $this->link->fetchOne("SELECT id FROM biomes WHERE name = 'Mont' AND plan_id = (SELECT id FROM plans WHERE slug = ?)", [self::PLAN]), self::PLAN));
 
         Modules::force(Module::DigLimits, false);
         $this->assertNull($this->limits->refusal($this->at(8, -1)), 'module off: no limit');
@@ -126,19 +126,69 @@ class DigLimitTest extends LegacyPlayerFixtureTestCase
         $digger->get_caracs();
         $dig = fn (int $x) => (new ActionExecutorService($this->actionOrSkip('creuser'), $digger, $digger, input: ['digX' => (string) $x, 'digY' => '0']))->executeAction();
 
-        $this->assertTrue($dig(4)->isSuccess());
+        // The drawn cell under the digger is a gallery in the rock: it counts
+        $this->assertTrue($dig(4)->isSuccess(), 'the drawn cell and this one: two of the two allowed');
         $this->assertSame((int) $digger->id, (int) $this->link->fetchOne('SELECT player_id FROM dug_cells WHERE coords_id = ?', [$this->coordsIdOn(self::PLAN, 4, 0, -1)]));
-        $this->assertTrue($dig(6)->isSuccess(), 'two dug of the two allowed');
-
-        // One step east, the next cell would be the third
-        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, 6, 0, -1), $digger->id]);
-        $digger->getCoords();
         $maxA = \App\Factory\PlayerFactory::legacy((int) $digger->id)->getRemaining('a');
-        $refused = $dig(7);
+        $refused = $dig(6);
 
         $this->assertTrue($refused->isBlocked());
         $this->assertSame($maxA, \App\Factory\PlayerFactory::legacy((int) $digger->id)->getRemaining('a'));
-        $this->assertNull($this->link->fetchOne('SELECT 1 FROM dug_cells WHERE coords_id = ?', [$this->coordsIdOn(self::PLAN, 7, 0, -1)]) ?: null);
+        $this->assertNull($this->link->fetchOne('SELECT 1 FROM dug_cells WHERE coords_id = ?', [$this->coordsIdOn(self::PLAN, 6, 0, -1)]) ?: null);
+    }
+
+    public function testADrawnGalleryCountsLikeADugCellAndAWideCaveOnlyAtItsCorners(): void
+    {
+        $this->marlBand();
+        $this->drawn(21, 0, 0);
+        $this->dug(20, 0);
+        $this->assertSame('La marne s\'éboule.', $this->limits->refusal($this->at(22, 0)), 'a gallery drawn in the marl and a dug cell: the two allowed');
+
+        // A 5 × 5 cave under the mountain's row: open around its middle, walled at its corners
+        foreach (range(40, 44) as $x) {
+            foreach (range(0, 4) as $y) {
+                $this->drawn($x, $y, -1);
+            }
+        }
+        $this->assertEqualsCanonicalizing(['40,0', '44,0', '40,4', '44,4'],
+            array_keys($this->limits->counted(self::PLAN, -1, array_merge(...array_map(static fn (int $x): array => array_map(static fn (int $y): array => [$x, $y], range(0, 4)), range(40, 44))))));
+    }
+
+    public function testTheMapMakerIsWarnedWhereAMapPassesALimit(): void
+    {
+        $this->marlBand();
+        $this->assertSame([], $this->limits->breaches(self::PLAN, 0));
+        foreach ([21, 23, 25] as $x) {
+            $this->drawn($x, 0, 0);
+        }
+        $this->assertSame(['z 0 : trop de galeries dans la marne autour de 1 case, par exemple en 23,0 (au plus 2 par carré de 5 × 5).'], $this->limits->breaches(self::PLAN, 0));
+
+        // The mountain allows 2 of its 10 cells on a level: 3 drawn galleries
+        foreach ([1, 4, 7] as $x) {
+            $this->drawn($x, 0, -1);
+        }
+        $this->assertSame(['z -1 : le biome Mont a 3 galeries, pour 2 permises (20 % de ses cases).'], $this->limits->breaches(self::PLAN, -1));
+
+        Modules::force(Module::DigLimits, false);
+        $this->assertSame([], $this->limits->breaches(self::PLAN, -1), 'module off: no warning');
+    }
+
+    /** Marl on the rows y -1 to 1, x 20 to 30: a cell opened in the middle row is a gallery */
+    private function marlBand(): void
+    {
+        foreach (range(20, 30) as $x) {
+            foreach ([-1, 0, 1] as $y) {
+                $this->materials->paint('test_limite', $this->coordsIdOn(self::PLAN, $x, $y, 0));
+            }
+        }
+    }
+
+    /** A cell opened in Tiled: a floor, no material, never dug */
+    private function drawn(int $x, int $y, int $z): void
+    {
+        $coordsId = $this->coordsIdOn(self::PLAN, $x, $y, $z);
+        $this->link->delete('map_materials', ['coords_id' => $coordsId]);
+        $this->link->insert('map_tiles', ['name' => 'caverne', 'coords_id' => $coordsId]);
     }
 
     /** A cell dug by a player: open on a floor, remembered */
