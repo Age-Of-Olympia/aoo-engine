@@ -82,8 +82,6 @@ final class LowerLevelView
         $square = static fn (int $x, int $y): string => 'M' . (($x - (int) $center->x + $p) * $px) . ' ' . (((int) $center->y - $y + $p) * $px) . 'h' . $px . 'v' . $px . 'h-' . $px . 'z';
         $shapeOf = static fn (string $d): string => $d === '' ? '' : '<path d="' . $d . '" fill="#fff"/>';
 
-        $tear = '<feTurbulence type="fractalNoise" baseFrequency="' . self::TEAR[0] . '" numOctaves="2" seed="7" result="noise"/>'
-            . '<feDisplacementMap in="SourceGraphic" in2="noise" scale="' . self::TEAR[1] . '" xChannelSelector="R" yChannelSelector="G" result="torn"/>';
         $voidCells = '';
         $floorCells = '';
         for ($x = $box[0]; $x <= $box[1]; $x++) {
@@ -96,14 +94,11 @@ final class LowerLevelView
             }
         }
         $region = 'x="-10%" y="-10%" width="120%" height="120%"';
-        $defs = '<filter id="lower-tear" ' . $region . '>' . $tear . '</filter>'
-            . '<filter id="lower-shadow" ' . $region . '>' . $tear
-            . '<feGaussianBlur in="torn" stdDeviation="' . self::SHADOW[0] . '"/><feOffset dx="' . self::SHADOW[1] . '" dy="' . self::SHADOW[1] . '"/></filter>'
+        $defs = self::tearFilters('lower', $region)
             . '<mask id="lower-void" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="9000" height="9000"><g filter="url(#lower-tear)">' . $shapeOf($voidCells) . '</g></mask>'
             . '<mask id="lower-floor" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="9000" height="9000">' . $shapeOf($floorCells) . '</mask>';
 
-        [, $gridBlur] = self::FOG[1];
-        $defs .= '<filter id="lower-grid-fog" ' . $region . '><feGaussianBlur stdDeviation="' . $gridBlur . '"/></filter>';
+        $defs .= self::gridFogFilter('lower', $region);
         $levels = '';
         $groundAt = [];
         $fullAt = [];
@@ -111,56 +106,15 @@ final class LowerLevelView
         $cx = ($p + 0.5) * $px;
         $cy = ($p + 0.5) * $px;
         for ($below = 0; $below < $z; $below++) {
-            $depth = min($z - $below, max(array_keys(self::FOG)));
-            [$contrast, $blur] = self::FOG[$depth];
             // Shrunk about the viewer, a level needs a wider box to fill the board
             $scale = round(self::SCALE ** ($z - $below), 4);
             $grow = (int) ceil(max($width, $height) / 2 * (1 / $scale - 1));
             $wide = [$box[0] - $grow, $box[1] + $grow, $box[2] - $grow, $box[3] + $grow];
             $shrink = ' transform="translate(' . $cx . ' ' . $cy . ') scale(' . $scale . ') translate(' . -$cx . ' ' . -$cy . ')"';
-            $fade = static fn (float $mist): string => 'type="linear" slope="' . $contrast . '" intercept="' . round((1 - $contrast) * $mist, 3) . '"';
-            $defs .= '<filter id="lower-fog-' . $below . '" ' . $region . ' color-interpolation-filters="sRGB"><feComponentTransfer>'
-                . '<feFuncR ' . $fade(self::MIST[0]) . '/><feFuncG ' . $fade(self::MIST[1]) . '/><feFuncB ' . $fade(self::MIST[2]) . '/>'
-                . '</feComponentTransfer><feGaussianBlur stdDeviation="' . $blur . '"/></filter>';
-
-            /* A level above the surface has ground only where a floor or a
-             * material is: it hides what lies under it there (an opaque sky
-             * under its tiles, as on the viewer's level), shows the levels
-             * further down elsewhere, along a torn edge that casts its shadow */
-            $full = $this->cellsWith('map_materials', $plan, $below, $wide);
-            $ground = $below === 0 ? null : $this->cellsWith('map_tiles', $plan, $below, $wide) + $full;
-            [$groundAt[$below], $fullAt[$below], $scaleAt[$below]] = [$ground, $full, $scale];
-            $cells = [];
-            for ($x = $wide[0]; $x <= $wide[1]; $x++) {
-                for ($y = $wide[2]; $y <= $wide[3]; $y++) {
-                    if ($ground === null || isset($ground[$x . ',' . $y])) {
-                        $cells[] = [$x, $y];
-                    }
-                }
-            }
-            $mask = '';
-            $base = '';
-            if ($ground !== null) {
-                $shape = $shapeOf(implode('', array_map(static fn (array $c): string => $square($c[0], $c[1]), $cells)));
-                $defs .= '<mask id="lower-ground-' . $below . '" maskUnits="userSpaceOnUse" x="-9000" y="-9000" width="20000" height="20000"><g filter="url(#lower-tear)">' . $shape . '</g></mask>';
-                $levels .= '<g' . $shrink . '><g style="filter: url(#lower-shadow)" opacity="' . self::SHADOW[2] . '">' . str_replace('#fff', '#000', $shape) . '</g></g>';
-                $mask = ' mask="url(#lower-ground-' . $below . ')"';
-                // Opaque under its ground: one solid shape, then the sky its transparent tiles show, as on the viewer's level
-                $base = str_replace('#fff', self::GROUND_BASE, $shape)
-                    . implode('', array_map(static fn (array $c): string => '<image ' . $at($c[0], $c[1]) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="img/tiles/sky.webp"/>', $cells));
-            }
-
-            $levels .= '<g' . $shrink . $mask . '><g style="filter: url(#lower-fog-' . $below . ')">' . $base;
-            // A pixel wider: shrunk, the images land between pixels and would leave seams between them
-            foreach ($this->drawn($plan, $below, $wide, $viewerId) as [$x, $y, $image]) {
-                $levels .= '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
-            }
-            // Its own grid on its ground, under a lighter mist: every level shows its cells
-            $levels .= '</g><g style="filter: url(#lower-grid-fog)" opacity="' . self::GRID_OPACITY . '">';
-            foreach ($cells as [$x, $y]) {
-                $levels .= '<image ' . $at($x, $y) . ' width="' . $px . '" height="' . $px . '" href="img/ui/view/grid.webp"/>';
-            }
-            $levels .= '</g></g>';
+            $level = $this->level('lower', $plan, $below, $z - $below, $wide, $shrink, $at, $square, $shapeOf, $viewerId);
+            $defs .= $level['defs'];
+            $levels .= $level['svg'];
+            [$groundAt[$below], $fullAt[$below], $scaleAt[$below]] = [$level['ground'], $level['full'], $scale];
         }
         $shadow = '<g style="filter: url(#lower-shadow)" opacity="' . self::SHADOW[2] . '">' . str_replace('#fff', '#000', $shapeOf($floorCells)) . '</g>';
 
@@ -183,6 +137,131 @@ final class LowerLevelView
         return '<defs>' . $defs . '</defs>'
             . '<g class="lower-level" pointer-events="none" mask="url(#lower-void)" data-center="' . $cx . ',' . $cy . '"'
             . ' data-landings="' . htmlspecialchars((string) json_encode($landings), ENT_QUOTES) . '">' . $levels . $shadow . '</g>';
+    }
+
+    /**
+     * One level below, in the box: its ground (an opaque base under its
+     * tiles), materials, elements and characters under the mist of its
+     * depth, its own grid, and above the surface the torn edge of its
+     * ground with the shadow it casts. The ids carry the prefix, so the flat
+     * layer and the projection planes live on one page.
+     *
+     * @param array{int, int, int, int} $box
+     * @return array{defs: string, svg: string, ground: ?array<string, true>, full: array<string, true>}
+     */
+    private function level(string $prefix, string $plan, int $below, int $depth, array $box, string $transform, callable $at, callable $square, callable $shapeOf, ?int $viewerId): array
+    {
+        $px = View::TILE_PX;
+        $region = 'x="-10%" y="-10%" width="120%" height="120%"';
+        [$contrast, $blur] = self::FOG[min($depth, max(array_keys(self::FOG)))];
+        $fade = static fn (float $mist): string => 'type="linear" slope="' . $contrast . '" intercept="' . round((1 - $contrast) * $mist, 3) . '"';
+        $defs = '<filter id="' . $prefix . '-fog-' . $below . '" ' . $region . ' color-interpolation-filters="sRGB"><feComponentTransfer>'
+            . '<feFuncR ' . $fade(self::MIST[0]) . '/><feFuncG ' . $fade(self::MIST[1]) . '/><feFuncB ' . $fade(self::MIST[2]) . '/>'
+            . '</feComponentTransfer><feGaussianBlur stdDeviation="' . $blur . '"/></filter>';
+
+        /* A level above the surface has ground only where a floor or a
+         * material is: it hides what lies under it there (an opaque base
+         * under its tiles, as on the viewer's level), shows the levels further
+         * down elsewhere, along a torn edge that casts its shadow */
+        $full = $this->cellsWith('map_materials', $plan, $below, $box);
+        $ground = $below === 0 ? null : $this->cellsWith('map_tiles', $plan, $below, $box) + $full;
+        $cells = [];
+        for ($x = $box[0]; $x <= $box[1]; $x++) {
+            for ($y = $box[2]; $y <= $box[3]; $y++) {
+                if ($ground === null || isset($ground[$x . ',' . $y])) {
+                    $cells[] = [$x, $y];
+                }
+            }
+        }
+        $svg = '';
+        $mask = '';
+        $base = '';
+        if ($ground !== null) {
+            $shape = $shapeOf(implode('', array_map(static fn (array $c): string => $square($c[0], $c[1]), $cells)));
+            $defs .= '<mask id="' . $prefix . '-ground-' . $below . '" maskUnits="userSpaceOnUse" x="-9000" y="-9000" width="20000" height="20000">'
+                . '<g filter="url(#' . $prefix . '-tear)">' . $shape . '</g></mask>';
+            $svg .= '<g' . $transform . '><g style="filter: url(#' . $prefix . '-shadow)" opacity="' . self::SHADOW[2] . '">' . str_replace('#fff', '#000', $shape) . '</g></g>';
+            $mask = ' mask="url(#' . $prefix . '-ground-' . $below . ')"';
+            // Opaque under its ground: one solid shape, then the sky its transparent tiles show, as on the viewer's level
+            $base = str_replace('#fff', self::GROUND_BASE, $shape)
+                . implode('', array_map(static fn (array $c): string => '<image ' . $at($c[0], $c[1]) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="img/tiles/sky.webp"/>', $cells));
+        }
+
+        $svg .= '<g' . $transform . $mask . '><g style="filter: url(#' . $prefix . '-fog-' . $below . ')">' . $base;
+        // A pixel wider: shrunk, the images land between pixels and would leave seams between them
+        foreach ($this->drawn($plan, $below, $box, $viewerId) as [$x, $y, $image]) {
+            $svg .= '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
+        }
+        // Its own grid on its ground, under a lighter mist: every level shows its cells
+        $svg .= '</g><g style="filter: url(#' . $prefix . '-grid-fog)" opacity="' . self::GRID_OPACITY . '">';
+        foreach ($cells as [$x, $y]) {
+            $svg .= '<image ' . $at($x, $y) . ' width="' . $px . '" height="' . $px . '" href="img/ui/view/grid.webp"/>';
+        }
+        $svg .= '</g></g>';
+
+        return ['defs' => $defs, 'svg' => $svg, 'ground' => $ground, 'full' => $full];
+    }
+
+    private static function gridFogFilter(string $prefix, string $region): string
+    {
+        return '<filter id="' . $prefix . '-grid-fog" ' . $region . '><feGaussianBlur stdDeviation="' . self::FOG[1][1] . '"/></filter>';
+    }
+
+    /** The torn edge of a ground, and the shadow it casts */
+    private static function tearFilters(string $prefix, string $region): string
+    {
+        $tear = '<feTurbulence type="fractalNoise" baseFrequency="' . self::TEAR[0] . '" numOctaves="2" seed="7" result="noise"/>'
+            . '<feDisplacementMap in="SourceGraphic" in2="noise" scale="' . self::TEAR[1] . '" xChannelSelector="R" yChannelSelector="G" result="torn"/>';
+
+        return '<filter id="' . $prefix . '-tear" ' . $region . '>' . $tear . '</filter>'
+            . '<filter id="' . $prefix . '-shadow" ' . $region . '>' . $tear
+            . '<feGaussianBlur in="torn" stdDeviation="' . self::SHADOW[0] . '"/><feOffset dx="' . self::SHADOW[1] . '" dy="' . self::SHADOW[1] . '"/></filter>';
+    }
+
+    /**
+     * The levels below as planes for the projection view (js/hud.js stacks
+     * them under the viewer's board): each level cut to the viewer's sight,
+     * unshrunk, framed by a dotted line with its number. '' with nothing to
+     * show or the module off.
+     *
+     * @param object $center the viewer's cell (x, y, z, plan)
+     */
+    public function planes(object $center, int $p, int $width, int $height, ?int $viewerId): string
+    {
+        $z = (int) $center->z;
+        if ($z <= 0 || !Modules::on(Module::LevelProjection, $viewerId)) {
+            return '';
+        }
+        $plan = (string) $center->plan;
+        $px = View::TILE_PX;
+        $box = [(int) $center->x - $p, (int) $center->x - $p + $width - 1, (int) $center->y + $p - $height + 1, (int) $center->y + $p];
+        $at = static fn (int $x, int $y): string => 'x="' . (($x - (int) $center->x + $p) * $px) . '" y="' . (((int) $center->y - $y + $p) * $px) . '"';
+        $square = static fn (int $x, int $y): string => 'M' . (($x - (int) $center->x + $p) * $px) . ' ' . (((int) $center->y - $y + $p) * $px) . 'h' . $px . 'v' . $px . 'h-' . $px . 'z';
+        $shapeOf = static fn (string $d): string => $d === '' ? '' : '<path d="' . $d . '" fill="#fff"/>';
+        $region = 'x="-10%" y="-10%" width="120%" height="120%"';
+        [$w, $h] = [$width * $px, $height * $px];
+
+        $planes = '';
+        for ($below = $z - 1; $below >= 0; $below--) {
+            $level = $this->level('proj', $plan, $below, $z - $below, $box, '', $at, $square, $shapeOf, $viewerId);
+            $shared = $below === $z - 1 ? self::tearFilters('proj', $region) . self::gridFogFilter('proj', $region) : '';
+            $planes .= '<svg class="level-plane" data-level="' . $below . '" data-depth="' . ($z - $below) . '" viewBox="0 0 ' . $w . ' ' . $h . '"'
+                . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none"><defs>' . $shared . $level['defs'] . '</defs>' . $level['svg']
+                . self::frame($w, $h, $below) . '</svg>';
+        }
+
+        return '<template id="level-planes" data-level="' . $z . '">' . $planes . '</template>';
+    }
+
+    /** The dotted frame of a plane and its number, as the projection draws them for every level, the viewer's included */
+    public static function frame(int $w, int $h, int $level): string
+    {
+        $k = $w / 1050;
+
+        return '<rect x="' . 3 * $k . '" y="' . 3 * $k . '" width="' . ($w - 6 * $k) . '" height="' . ($h - 6 * $k) . '" fill="none" stroke="#c9d6e2"'
+            . ' stroke-opacity=".6" stroke-width="' . 5 * $k . '" stroke-dasharray="' . 22 * $k . ' ' . 14 * $k . '"/>'
+            // The number keeps a readable size on a small board: a share of the side, not the artifact's 30 on 1050
+            . '<text x="' . round($w * 0.025, 1) . '" y="' . round($w * 0.08, 1) . '" class="level-plane-tag" style="font-size:' . round($w * 0.06, 1) . 'px;stroke-width:' . round($w * 0.012, 1) . 'px">z ' . $level . '</text>';
     }
 
     /** The attribute that keeps the board's grid off the empty cells of the last board rendered */

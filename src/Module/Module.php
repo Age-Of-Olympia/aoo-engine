@@ -24,6 +24,7 @@ enum Module: string
     case DigLimits = 'dig_limits';
     case LevelFalls = 'level_falls';
     case LevelLowerView = 'level_lower_view';
+    case LevelProjection = 'level_projection';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
 
@@ -42,6 +43,7 @@ enum Module: string
             self::DigLimits => 'Limites de creusage',
             self::LevelFalls => 'Niveaux : chutes',
             self::LevelLowerView => 'Niveaux : vue du dessous',
+            self::LevelProjection => 'Niveaux : vue en projection',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -76,6 +78,9 @@ enum Module: string
                 . ' Désactivé : seuls les volants peuvent aller sur une case sans sol.',
             self::LevelLowerView => 'En hauteur, une case sans sol montre ce qu\'il y a en dessous : le sol, les éléments et les personnages'
                 . ' du premier niveau qui a un sol, plus petits et plus sombres selon la profondeur. On ne peut pas agir dessus.',
+            self::LevelProjection => 'En hauteur, le bouton « Vue en projection » de l\'affichage du plateau incline la vue : le niveau du joueur'
+                . ' et ceux du dessous s\'empilent comme des étages, chacun limité à la perception, avec son cadre et son numéro.'
+                . ' On règle l\'écartement et la rotation. On ne peut agir que sur son propre niveau.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
@@ -90,6 +95,7 @@ enum Module: string
             self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather,
             self::BiomesBuilding => self::Biomes,
             self::DigLimits => self::Materials,
+            self::LevelProjection => self::LevelLowerView,
             default => null,
         };
     }

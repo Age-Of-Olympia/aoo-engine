@@ -21,7 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261218c';
+    public const VERSION = '20261218d';
 
     public static function render(Player $player): void
     {
@@ -99,6 +99,15 @@ final class HudLayoutView
             echo '<button class="hud-layer' . $on . '" data-option="' . $option . '">'
                 . '<span class="hud-layer-dot"></span>' . $label . '</button>';
         }
+        // The projection view: levels below stacked under the board (js/level-projection.js)
+        if (\App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id)) {
+            echo '<div class="hud-layers-title hud-layers-title--next">Niveaux</div>'
+                . '<button class="hud-layer" id="hud-projection"><span class="hud-layer-dot"></span>Vue en projection</button>'
+                . '<div id="hud-projection-controls" hidden>'
+                . '<label>Écartement<input type="range" id="hud-projection-gap" min="30" max="260" value="150"></label>'
+                . '<label>Rotation<input type="range" id="hud-projection-rot" min="0" max="359" value="45"></label>'
+                . '</div>';
+        }
         echo '<div class="hud-layers-title hud-layers-title--next">Animations</div>' . AnimationQualityView::render();
         echo '</div></div>';
 
@@ -114,5 +123,8 @@ final class HudLayoutView
 
         echo '<script src="js/zoom-gestures.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/hud.js?v=' . self::VERSION . '"></script>';
+        if (\App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id)) {
+            echo '<script src="js/level-projection.js?v=' . self::VERSION . '"></script>';
+        }
     }
 }

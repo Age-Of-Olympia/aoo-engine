@@ -60,6 +60,22 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('', (new LowerLevelView($this->link))->render($this->at(0, 0, 1), 1, 3, 3, null), 'module off');
     }
 
+    public function testTheProjectionGetsOnePlanePerLevelBelowCutToTheSight(): void
+    {
+        $view = new LowerLevelView($this->link);
+        $this->assertSame('', $view->planes($this->at(0, 0, 1), 1, 3, 3, null), 'module off');
+
+        Modules::force(Module::LevelProjection, true);
+        $planes = $view->planes($this->at(0, 0, 1), 1, 3, 3, null);
+        $this->assertStringContainsString('<template id="level-planes" data-level="1">', $planes);
+        $this->assertSame(1, substr_count($planes, 'class="level-plane"'), 'one level below z 1');
+        $this->assertStringContainsString('viewBox="0 0 150 150"', $planes, 'the sight, three cells a side, no ring');
+        $this->assertStringContainsString('tiles/test_herbe', $planes);
+        $this->assertStringContainsString('stroke-dasharray', $planes, 'the dotted frame');
+        $this->assertStringContainsString('>z 0</text>', $planes);
+        $this->assertStringNotContainsString('scale(', $planes, 'unshrunk: the projection gives the depth');
+    }
+
     public function testAChangeBelowRedrawsTheBoardsAbove(): void
     {
         $watcher = (int) $this->createRealPlayer('GmPerche')->id;

@@ -765,8 +765,16 @@
         }
         var doc = new DOMParser().parseFromString('<!doctype html><body>' + data.board, 'text/html');
         movedBiome = '';
+        /* A tilted board goes flat for the redraw, and tilts again on the new one */
+        var projection = window.levelProjection;
+        if (projection) {
+            projection.beforeRedraw();
+        }
         if (!applyMovedPage(doc)) {
             return;
+        }
+        if (projection) {
+            projection.afterRedraw();
         }
         var biomeLines = data.biome || [];
 
@@ -831,7 +839,8 @@
     window.hudSlideBoard = function (target) {
         var svg = document.getElementById('svg-view');
         var avatar = document.getElementById('current-player-avatar');
-        if (!svg || !avatar || boardSlide) {
+        /* No slide on a tilted board (js/level-projection.js) */
+        if (!svg || !avatar || boardSlide || (window.levelProjection && window.levelProjection.isOn())) {
             return;
         }
         var to = target.split(',');
@@ -979,10 +988,37 @@
             img.replaceWith(old);
         });
 
+        /* The same weather after the step: the layer already running stays,
+         * so its animation does not start over at every step */
+        /* The weather's motion and image: the browser rewrites the style
+         * string it applied, and the HUD moves a running animation out of it */
+        var skyKey = function (sky) {
+            var layer = sky.querySelector('div');
+            return (sky.querySelector('style') || {}).textContent + '|' + (layer ? layer.style.backgroundImage : '');
+        };
+        var oldSky = current.querySelector('.view-mask');
+        /* Taken out of the page, an element restarts its animations: their
+         * place is noted here and given back once the layer is in again */
+        var skyClock = oldSky && oldSky.getAnimations
+            ? oldSky.getAnimations({ subtree: true }).map(function (a) { return a.currentTime; }) : [];
+        var skyAt = performance.now();
+
         if (fresh.isEqualNode(freshMap)) {
             current.replaceChildren.apply(current, Array.prototype.slice.call(fresh.childNodes));
         } else {
             current.innerHTML = freshMap.innerHTML;
+        }
+
+        var newSky = current.querySelector('.view-mask');
+        if (oldSky && newSky && skyKey(oldSky) === skyKey(newSky)) {
+            oldSky.setAttribute('style', newSky.getAttribute('style') || '');
+            newSky.replaceWith(oldSky);
+            var late = performance.now() - skyAt;
+            oldSky.getAnimations({ subtree: true }).forEach(function (a, i) {
+                if (skyClock[i] !== null && skyClock[i] !== undefined) {
+                    a.currentTime = skyClock[i] + late;
+                }
+            });
         }
     }
 

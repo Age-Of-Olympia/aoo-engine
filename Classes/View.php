@@ -650,6 +650,8 @@ class View{
              * loop echoes it once the floors are done). */
             $lowerView = new \App\View\LowerLevelView();
             $lowerLayer = $this->tiled ? '' : $lowerView->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
+            // The same levels as planes for the projection view, drawn after the board
+            $levelPlanes = $this->tiled ? '' : $lowerView->planes($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
 
             // Cells full of a material, over whatever ground is under them
             $full = $this->echoMaterials();
@@ -1685,6 +1687,9 @@ class View{
                 ';
             }
         }
+
+        // The projection view's planes, read by js/hud.js when the player tilts the board
+        echo $levelPlanes;
 
         echo '
         </div>
