@@ -195,7 +195,7 @@ final class ActionParameterValidator
     private function traitValue(ParameterField $field, string $value): string
     {
         if (!$this->isTrait($value)) {
-            throw new InvalidArgumentException("Trait inconnu pour « {$field->label} » : {$value}.");
+            throw new InvalidArgumentException("Caractéristique inconnue pour « {$field->label} » : {$value}.");
         }
 
         return $value;
@@ -220,7 +220,7 @@ final class ActionParameterValidator
         // A single trait or a "/"-joined set of traits (e.g. "cc/agi" = max of cc and agi)
         foreach (explode('/', $value) as $part) {
             if (!$this->isTrait($part)) {
-                throw new InvalidArgumentException("Trait ou entier attendu pour « {$field->label} » : {$value}.");
+                throw new InvalidArgumentException("Caractéristique ou entier attendu pour « {$field->label} » : {$value}.");
             }
         }
 

@@ -208,7 +208,7 @@ final class PassiveWorkbenchView
             }
         }
 
-        return '<label class="wb-field wb-field--wide"><span>Traits</span>'
+        return '<label class="wb-field wb-field--wide"><span>Caractéristiques</span>'
             . '<select class="form-control" name="passive[traits][]" multiple size="6">'
             . $this->optionsMulti($options, $current) . '</select></label>';
     }

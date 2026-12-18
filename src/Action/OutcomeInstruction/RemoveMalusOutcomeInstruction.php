@@ -21,8 +21,8 @@ class RemoveMalusOutcomeInstruction extends OutcomeInstruction implements HasPar
     public static function parameterSchema(): ParameterSchema
     {
         return new ParameterSchema(
-            new ParameterField('actorCarac', FieldType::TRAIT, 'Trait source', default: 0),
-            new ParameterField('caracDivisor', FieldType::INT, 'Diviseur du trait', default: 1),
+            new ParameterField('actorCarac', FieldType::TRAIT, 'Caractéristique source', default: 0),
+            new ParameterField('caracDivisor', FieldType::INT, 'Diviseur de la caractéristique', default: 1),
             new ParameterField('fixedMalus', FieldType::INT, 'Malus fixe', default: 0),
         );
     }

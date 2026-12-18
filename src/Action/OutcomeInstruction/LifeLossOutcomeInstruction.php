@@ -30,8 +30,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         // The target reads defense + defense-bonus; everything else is the actor.
         // A bonus set to a fixed number (or a [trait, divisor] pair) is handled there.
         return new ParameterSchema(
-            new ParameterField('actorDamagesTrait', FieldType::TRAIT, "Trait d'attaque", required: true),
-            new ParameterField('targetDamagesTrait', FieldType::TRAIT, 'Trait de défense', required: true, side: 'target'),
+            new ParameterField('actorDamagesTrait', FieldType::TRAIT, "Caractéristique d'attaque", required: true),
+            new ParameterField('targetDamagesTrait', FieldType::TRAIT, 'Caractéristique de défense', required: true, side: 'target'),
             new ParameterField('bonusDamagesTrait', FieldType::TRAIT_OR_INT, 'Bonus de dégâts'),
             new ParameterField('bonusTargetTraitDamages', FieldType::TRAIT_OR_INT, 'Bonus de dégâts dépendant de l\'état de la cible'),
             new ParameterField('bonusDefenseTrait', FieldType::TRAIT_OR_INT, 'Bonus de défense', side: 'target'),

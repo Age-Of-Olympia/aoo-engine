@@ -21,12 +21,12 @@ class ManaLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     {
         return new ParameterSchema(
             new ParameterField('lossType', FieldType::ENUM, 'Type de perte', default: 'fixed', options: [
-                'carac' => 'Depuis un trait',
+                'carac' => 'Depuis une caractéristique',
                 'fixed' => 'Montant fixe',
                 'lifeloss' => 'Depuis les dégâts',
                 'difference' => 'Différence de jet',
             ]),
-            new ParameterField('value', FieldType::TRAIT_OR_INT, 'Valeur / trait', default: 0, help: 'Trait si lossType=carac, entier si fixed'),
+            new ParameterField('value', FieldType::TRAIT_OR_INT, 'Valeur ou caractéristique', default: 0, help: 'Une caractéristique si lossType=carac, un entier si fixed'),
             new ParameterField('typeDivisor', FieldType::INT, 'Diviseur', default: 1),
         );
     }

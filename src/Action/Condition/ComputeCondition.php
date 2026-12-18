@@ -45,8 +45,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
     public static function parameterSchema(): ParameterSchema
     {
         return new ParameterSchema(
-            new ParameterField('actorRollType', FieldType::TRAIT, "Trait du jet de l'acteur", required: true),
-            new ParameterField('targetRollType', FieldType::TRAIT_OR_INT, 'Trait du jet de la cible', required: true, side: 'target'),
+            new ParameterField('actorRollType', FieldType::TRAIT, "Caractéristique du jet de l'acteur", required: true),
+            new ParameterField('targetRollType', FieldType::TRAIT_OR_INT, 'Caractéristique du jet de la cible', required: true, side: 'target'),
             new ParameterField('actorRollBonus', FieldType::INT, 'Bonus au jet acteur', default: 0),
             new ParameterField('targetRollBonus', FieldType::INT, 'Bonus au jet cible', default: 0),
             new ParameterField('actorAdvantage', FieldType::BOOL, 'Avantage acteur', default: false),

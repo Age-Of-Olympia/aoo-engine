@@ -18,7 +18,7 @@ class TileTypeOutcomeInstruction extends OutcomeInstruction implements HasParame
     {
         return new ParameterSchema(
             new ParameterField('type', FieldType::STRING, 'Type de tuile', default: 'routes'),
-            new ParameterField('carac', FieldType::TRAIT, 'Trait bonifié', default: 'mvt'),
+            new ParameterField('carac', FieldType::TRAIT, 'Caractéristique bonifiée', default: 'mvt'),
             new ParameterField('value', FieldType::INT, 'Valeur du bonus', default: 1),
         );
     }
