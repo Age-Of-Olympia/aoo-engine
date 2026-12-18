@@ -92,25 +92,27 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière, construction et creusage</a></div>';
 $rows = [];
+$deletes = '';
 foreach ($types as $type) {
-    $rows[] = '<tr><td>'
-        . biome_form($token, 'save_type', '<div class="d-flex gap-2">'
-            . formInput('name', $type['name'], 'class="form-control form-control-sm" pattern="' . BiomeAdminService::TYPE_NAME_PATTERN . '" required')
-            . formInput('label', $type['label'], 'class="form-control form-control-sm" required')
-            . formInput('color', $type['color'], 'type="color" class="form-control form-control-sm" style="width:4em"')
-            . formInput('patch_scale', (string) $type['patch_scale'], 'type="number" min="1" max="' . BiomeAdminService::MAX_PATCH_SCALE
-                . '" class="form-control form-control-sm" style="width:5em" title="Taille des plaques du pinceau, en cases"')
-            . formInput('edge_width', (string) $type['edge_width'], 'type="number" min="0" max="' . BiomeAdminService::MAX_EDGE_WIDTH
-                . '" class="form-control form-control-sm" style="width:5em" title="Lisière du pinceau, en cases (0 : bord droit)"')
-            . '<button class="btn btn-sm btn-primary" type="submit">Enregistrer</button></div>'
-            . $paletteSummary($type),
-            ['id' => $type['id']])
+    $n = static fn (string $field): string => 'type[' . $type['id'] . '][' . $field . ']';
+    $rows[] = '<tr><td><div class="d-flex gap-2">'
+        . formInput($n('name'), $type['name'], 'class="form-control form-control-sm" pattern="' . BiomeAdminService::TYPE_NAME_PATTERN . '" required')
+        . formInput($n('label'), $type['label'], 'class="form-control form-control-sm" required')
+        . formInput($n('color'), $type['color'], 'type="color" class="form-control form-control-sm" style="width:4em"')
+        . formInput($n('patch_scale'), (string) $type['patch_scale'], 'type="number" min="1" max="' . BiomeAdminService::MAX_PATCH_SCALE
+            . '" class="form-control form-control-sm" style="width:5em" title="Taille des plaques du pinceau, en cases"')
+        . formInput($n('edge_width'), (string) $type['edge_width'], 'type="number" min="0" max="' . BiomeAdminService::MAX_EDGE_WIDTH
+            . '" class="form-control form-control-sm" style="width:5em" title="Lisière du pinceau, en cases (0 : bord droit)"')
+        . '</div>' . $paletteSummary($type)
         . '</td><td>' . $type['biomes'] . '</td><td>'
+        // The button belongs to its own form, after the table: forms do not nest
         . ($type['biomes'] === 0
-            ? biome_form($token, 'delete_type', '<button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>',
-                ['id' => $type['id']], 'data-confirm="' . e('Supprimer le type ' . $type['label'] . ' ?') . '"')
+            ? '<button class="btn btn-sm btn-outline-danger" type="submit" form="type-delete-' . $type['id'] . '" data-confirm="' . e('Supprimer le type ' . $type['label'] . ' ?') . '">Supprimer</button>'
             : '')
         . '</td></tr>';
+    if ($type['biomes'] === 0) {
+        $deletes .= biome_form($token, 'delete_type', '', ['id' => $type['id']], 'id="type-delete-' . $type['id'] . '"');
+    }
 }
 $addType = biome_form($token, 'save_type', '<div class="d-flex flex-wrap gap-2 align-items-end">'
     . formField('Nom technique', formInput('name', '', 'placeholder="foret" required'), 'mb-0')
@@ -119,7 +121,8 @@ $addType = biome_form($token, 'save_type', '<div class="d-flex flex-wrap gap-2 a
     . '<button class="btn btn-primary" type="submit">Ajouter le type</button></div>', ['id' => 0]);
 $content .= formCard('Types de biome', ($types === []
         ? '<p class="text-muted">Aucun type pour l\'instant.</p>'
-        : renderTable(['Nom technique, libellé, couleur, taille des plaques, lisière et sols', 'Biomes', ''], $rows))
+        : biome_form($token, 'save_types', renderTable(['Nom technique, libellé, couleur, taille des plaques, lisière et sols', 'Biomes', ''], $rows)
+            . '<div class="admin-save-bar"><button type="submit" class="btn btn-primary">Enregistrer</button></div>', [], 'class="admin-batch"') . $deletes)
     . '<p class="text-muted small">Les deux cases à côté de la couleur règlent le pinceau de biome, en cases : la taille des plaques,'
     . ' puis la lisière (jusqu\'où le sol d\'à côté entre dans le biome ; 0 : bord droit).</p>'
     . '<hr>' . $addType);
