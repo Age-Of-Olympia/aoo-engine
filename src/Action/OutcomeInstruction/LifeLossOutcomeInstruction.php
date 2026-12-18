@@ -164,10 +164,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $crit = (random_int(1, 100) <= DMG_CRIT || ($params['autoCrit'] ?? false)) ? 3 : 0;
         $total += $crit;
 
-        // An effect's factor wins; without one, a triggered passive (PassiveRule::LastStand) takes a quarter off.
+        // An effect's factor wins; without one, a triggered passive (PassiveRule::LastStand) gives the Encaisse effect's.
         $takenFactor = $effectService->damageTakenFactor($target->getEffects());
         if ($takenFactor >= 1 && $encaisse) {
-            $takenFactor = 0.75;
+            $takenFactor = $effectService->getEffectByName('encaisse')?->getDamageTakenFactor() ?? 1.0;
         }
         $beforeReduction = null;
         if ($takenFactor < 1) {

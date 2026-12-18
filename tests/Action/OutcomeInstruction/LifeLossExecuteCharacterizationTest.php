@@ -245,7 +245,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         );
     }
 
-    public function testDurCuireTakesAQuarterOffUnderItsThreshold(): void
+    public function testDurCuireTakesTheEncaisseFactorUnderItsThreshold(): void
     {
         $actorBonus = [];
         $targetBonus = [];
@@ -258,7 +258,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
 
         $result = $this->instruction()->execute($actor, $target, new ConditionObject());
 
-        // 9 before, minus floor(9 / 4) = 7
+        // 9 before, times the catalogue Encaisse factor 0.75: 7
         $this->assertSame(7, $result->getTotalDamages());
         $this->assertSame(
             'F vs E : 10 - 4 = 9 - 2 (Encaisse)',
