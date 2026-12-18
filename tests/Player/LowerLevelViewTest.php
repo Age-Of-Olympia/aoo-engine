@@ -67,7 +67,7 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
 
         Modules::force(Module::LevelProjection, true);
         $planes = $view->planes($this->at(0, 0, 1), 1, 3, 3, null);
-        $this->assertStringContainsString('<template id="level-planes" data-level="1">', $planes);
+        $this->assertStringContainsString('<template id="level-planes" data-level="1" data-width="150" data-height="150">', $planes, 'with the size of the sight');
         $this->assertSame(1, substr_count($planes, 'class="level-plane"'), 'one level below z 1');
         $this->assertStringContainsString('viewBox="0 0 150 150"', $planes, 'the sight, three cells a side, no ring');
         $this->assertStringContainsString('tiles/test_herbe', $planes);
