@@ -85,11 +85,12 @@ foreach(StructureTypeService::names() as $name){
 /* Le champ ne porte plus des « damages » : une ressource posée est debout,
    et le seul réglage qui reste est de la poser déjà sèche (-2), pour qu'elle
    repousse à son heure au lieu d'être récoltable tout de suite. */
-echo '<div>État : <input type="text" id="resources-params" placeholder="-2 = épuisée" /></div>';
+echo '<div><label><input type="checkbox" onchange="document.getElementById(\'resources-params\').value = this.checked ? \'-2\' : \'\'"> Poser épuisée (elle repoussera plus tard)</label>'
+    . '<input type="hidden" id="resources-params" value="" /></div>';
 
 if($hidden > 0){
 
-    echo '<p style="font-size: 0.85em; color: var(--muted, #999);">'. $hidden .' obstacle(s) masqué(s) — devenus des bâtiments.</p>';
+    echo '<p style="font-size: 0.85em; color: var(--muted, #999);">'. $hidden .' obstacle(s) : posez-les maintenant depuis la palette Bâtiments.</p>';
 }
 
 echo '

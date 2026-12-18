@@ -13,6 +13,7 @@ echo '
     data-type="dialogs"
     data-params="dialog"
     data-name="question"
+    title="Dialogue" alt="Dialogue"
     src="img/dialogs/question.png"
     />
     
@@ -21,6 +22,7 @@ echo '
     data-type="eraser"
     data-params="eraser"
     data-name="erase"
+    title="Gomme : vide toute la case" alt="Gomme"
     src="img/tools/eraser.png"
     />
     
@@ -29,6 +31,7 @@ echo '
     data-type="harvest_mode"
     data-params="harvest_mode"
     data-name="harvest_mode"
+    title="Épuiser une ressource ou la faire repousser" alt="Épuiser"
     src="img/tools/scythe.png"
     />
     
@@ -37,11 +40,12 @@ echo '
     data-type="infos"
     data-params="info"
     data-name="info"
+    title="Inspecter la case" alt="Inspecter"
     src="img/tools/glass.png"
     />    
 ';
 
-echo '<div>Params: <input type="text" id="dialogs-params" /></div>';
+echo '<div>Réglage : <input type="text" id="dialogs-params" /></div>';
 
 echo '
 </div>

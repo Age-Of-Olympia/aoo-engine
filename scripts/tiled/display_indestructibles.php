@@ -18,7 +18,7 @@ try {
 }
 
 echo '<details open>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Tiles (indestructibles, passables)</h3></summary>';
+echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Sols (indestructibles, on y marche)</h3></summary>';
 
 echo '
 <div>

@@ -1,7 +1,7 @@
 <?php
 
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Elements (ajoute un effet, passables)</h3></summary>';
+echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Éléments (donnent un effet, on y marche)</h3></summary>';
 
 echo '
 <div>

@@ -119,7 +119,7 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
 }
 
 
-$ui = new Ui(title:"Tiled");
+$ui = new Ui(title:"Éditeur de carte");
 
 
 /** Fewest cells shown around the editor on each side; a character who sees farther keeps their Perception */
@@ -149,7 +149,9 @@ $data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_
 /* Where this level already passes a digging limit: sent with the view so
  * the warning follows each change; warned, never refused */
 $digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $player->coords->plan, (int) $player->coords->z);
+$where = $player->coords->plan . ' · z ' . $player->coords->z . ' · centre ' . $player->coords->x . ',' . $player->coords->y;
 $data .= '<script>window.tiledDigWarnings = ' . json_encode($digWarnings, JSON_HEX_TAG | JSON_HEX_APOS)
+    . '; window.tiledWhere = ' . json_encode($where, JSON_HEX_TAG | JSON_HEX_APOS)
     . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
 
 // View-only mode: return just the map view HTML for AJAX refresh
@@ -165,6 +167,8 @@ echo '
 <style>
     .dig-warnings{background:#fff3cd;border:1px solid #d9a400;color:#6b4e00;border-radius:4px;padding:2px 8px;cursor:pointer}
     .dig-warnings[hidden]{display:none}
+    .biome-legend[hidden]{display:none}
+    .tiled-where{font-weight:bold;padding:2px 6px;white-space:nowrap}
     /* Emprise d\'un objet de décor, entourée sur le damier.
        Elle n\'était visible nulle part : on posait et on effaçait des
        morceaux sans jamais voir la figure. Le liseré plein dit ce qui est
@@ -558,6 +562,7 @@ echo '
 <div class="top-toolbar">
     <div class="back-button">
         <a href="index.php"><button>← Retour</button></a>
+        <span id="tiled-where" class="tiled-where" title="Plan, niveau et case au centre de la vue. Pour aller ailleurs : clic droit sur une case, puis TP."></span>
         <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
         <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
         <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
@@ -594,7 +599,7 @@ echo '
 
     <!-- Tool palette sidebar on the right -->
     <div class="tool-sidebar">
-        <h2>🎨 Palette de Tuiles</h2>';
+        <h2>🎨 Palette</h2>';
 
 /* Images hidden from the palettes in admin → Tuiles & images: one query,
    then an isset() per thumbnail. Without the table, the palette stays whole. */
@@ -618,7 +623,7 @@ include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_buildings.php';
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_elements.php';
 
-foreach (['materials' => 'Matières (pleines, à creuser)', 'marks' => 'Marques (sans effet, au-dessus des éléments)', 'routes' => 'Route'] as $layer => $title) {
+foreach (['materials' => 'Matières (pleines, à creuser)', 'marks' => 'Marques (sans effet, au-dessus des éléments)', 'routes' => 'Routes'] as $layer => $title) {
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_palette.php';
 }
 
@@ -644,6 +649,7 @@ window.showDigWarnings = function () {
     button.hidden = lines.length === 0;
     button.textContent = "⚠ Limites de creusage dépassées (" + lines.length + ")";
     button.title = lines.join("\n");
+    document.getElementById("tiled-where").textContent = window.tiledWhere || "";
 };
 document.getElementById("dig-warnings").addEventListener("click", function () {
     aooAlert("Les galeries de ce niveau dépassent déjà les limites de creusage. Les joueurs ne pourront pas creuser à ces endroits.\n\n" + (window.tiledDigWarnings || []).join("\n"));
@@ -703,7 +709,7 @@ $modalView->displayModal('tile-info','info-display');
 
 <script src="js/admin-tools.js?v=20261218"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261108"></script>
+<script src="js/tiled.js?v=20261218"></script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script>
 /* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or
@@ -953,10 +959,10 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     async function askLevels(biome) {
-        const ask = (which, value) => aooPrompt(which + " niveau z de « " + biome.name + " » (vide : sans limite)", value === null ? "" : value);
-        const zMin = await ask("Premier", biome.z_min);
+        const ask = (which, value) => aooPrompt("Niveau z le plus " + which + " de « " + biome.name + " » (vide : aucune limite)", value === null ? "" : value);
+        const zMin = await ask("bas", biome.z_min);
         if (zMin === null) return;
-        const zMax = await ask("Dernier", biome.z_max);
+        const zMax = await ask("haut", biome.z_max);
         if (zMax === null) return;
         if (![zMin, zMax].every(z => /^\s*(-?\d+)?\s*$/.test(z))) {
             aooAlert("Un niveau z est un nombre entier.");

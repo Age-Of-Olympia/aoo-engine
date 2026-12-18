@@ -68,7 +68,7 @@ union
    (coords.shade). Sans cette ligne, une case ombrée n'aurait plus rien à
    dire d'elle-même : on ne saurait ni qu'elle l'est, ni de combien. */
 select id as coords_id, 'ombre' as type, CONVERT(CONCAT('niveau ', shade) USING utf8mb4) as name,
-       '« −1 niveau » éclaircit d\'un cran' as params
+       '« Éclaircir » retire un cran d\'ombre' as params
 from coords where id = ? and shade > 0";
 $res = $db->exe($sql, array_fill(0, substr_count($sql, '?'), $coordsId));
 

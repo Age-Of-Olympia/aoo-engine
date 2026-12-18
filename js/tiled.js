@@ -1,5 +1,18 @@
 /* The board after an edit, at the same scroll: the new board has the same
    size (zoom included, tiled.php), so the view does not jump */
+/* What the server says after a paint: shown unless it only names the layer */
+var TILED_PLAIN_ANSWER = /^(tiles|elements|marks|triggers|dialogs|matière|route|ombre|foregrounds \(\d+ morceaux\)|((plante|ressource|bâtiment|dieu) #\d+\s*)+)$/;
+function showTiledMessage(answer){
+  var text = $('<div>').html(answer || '').text().trim();
+  if (text === '' || TILED_PLAIN_ANSWER.test(text)) {
+    return;
+  }
+  var box = document.getElementById('ajax-data');
+  $(box).find('.tiled-message').remove();
+  $('<div class="tiled-message">').text(text).appendTo(box);
+  box.classList.add('has-content');
+}
+
 function replaceBoard(viewHtml){
   var container = document.getElementById('map-view-container');
   var left = container.scrollLeft, top = container.scrollTop;
@@ -132,7 +145,7 @@ function displayInfo(infosJson){
       /* L'ombre se retire CRAN PAR CRAN : elle se pose ainsi (re-cliquer
          fonce), elle doit se defaire ainsi. Le bouton le dit, sans quoi on
          croirait effacer toute l'ombre d'un coup. */
-      let label = item.type === 'ombre' ? '−1 niveau' : 'Supprimer';
+      let label = item.type === 'ombre' ? 'Éclaircir' : 'Supprimer';
       let line;
 
       /* La ligne « objet » parle de la FIGURE, pas de la case : elle porte
@@ -188,8 +201,8 @@ $(document).off('click.objectComplete').on('click.objectComplete', '.object-comp
     'type': 'object_complete',
     'src': $btn.data('name')
   }, function (data) {
-    $btn.replaceWith('<span>' + data + '</span>');
-    if (typeof reloadMapView === 'function') { reloadMapView(); }
+    $btn.replaceWith($('<span>').text($('<div>').html(data).text()));
+    $.get('tiled.php', {view_only: 1}, replaceBoard);
   });
 });
 
@@ -352,7 +365,8 @@ $(document).ready(function(){
   document.addEventListener('wheel', function (e) {
       var $selected = $('.selected');
       var type = $selected.data('type');
-      if (!$selected.length || (type !== 'tiles' && type !== 'elements')) {
+      // Over the board only, and Ctrl + wheel stays the zoom
+      if (!$selected.length || (type !== 'tiles' && type !== 'elements') || e.ctrlKey || !e.target.closest('#map-view-container')) {
           return;
       }
       e.preventDefault();
@@ -431,6 +445,20 @@ $(document).ready(function(){
       }
 
 
+      /* The biome brush repaints the whole biome: asked once per click,
+         the click replayed once accepted */
+      if ($selected.data('type') === 'biome_brush' && !window.tiledBrushConfirmed) {
+          var $cell = $(this);
+          aooConfirm('Repeindre tout le biome de cette case sur ce niveau ? Le pinceau remplace le sol posé à la main dans ce biome.').then(function (ok) {
+              if (ok) {
+                  window.tiledBrushConfirmed = true;
+                  $cell.trigger('click');
+              }
+          });
+          return false;
+      }
+      window.tiledBrushConfirmed = false;
+
       // Store current selection before AJAX
       var selectedToolName = $selected.data('name');
       var selectedToolSrc = $selected.attr('src');
@@ -447,6 +475,7 @@ $(document).ready(function(){
           }, // serializes the form's elements.
           success: function(data)
           {
+            showTiledMessage(data);
             // Reload only the map view instead of the entire page
             $.ajax({
               type: "GET",
@@ -548,9 +577,10 @@ $(document).ready(function(){
   });
 
 
-  $(document).on('click', function(e) {
-      if (!["map", "modal-bg", "closeButton", "modal-content", "modal"].some(cls => $(e.target).hasClass(cls)) 
-        && $(e.target).attr('type') !== 'text' ) {
+  /* The brush stays until Escape or a click on the chosen tool again:
+     opening a palette section or typing a setting keeps it */
+  $(document).on('keydown', function(e) {
+      if (e.key === 'Escape') {
           $customCursor.hide();
           $('.custom-cursor--object').hide().empty();
           $('body').off('mousemove');

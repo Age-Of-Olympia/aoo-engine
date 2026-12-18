@@ -7,11 +7,11 @@ use App\Service\RaceService;
    pas une ligne map_*. La gomme et « info » savent les retirer. */
 
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Bâtiments (entités — murs, statues, coffres…)</h3></summary>';
+echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Bâtiments (murs, statues, coffres…)</h3></summary>';
 
 echo '
 <div>
-<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Chaque pose crée une entité (PV de son type, attaquable). Propriétaire, faction et dialogue se règlent dans admin → Bâtiments.</p>
+<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Chaque bâtiment posé a les PV de son type et peut être attaqué. On règle le propriétaire, la faction et le dialogue dans Administration → Bâtiments.</p>
 ';
 
 /* L'emprise du type accompagne l'outil (data-figure) : le curseur d'objet

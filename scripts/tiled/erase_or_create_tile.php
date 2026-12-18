@@ -224,6 +224,9 @@ if($_POST['type'] == 'eraser'){
     );
     if($_POST['type'] === 'tiles'){
         $values['rotation'] = $rotation;
+        /* Tiles stack on purpose (a rune or a ladder over a cave floor), but
+           the same tile twice on a cell is a click too many: it replaces itself */
+        $db->exe('DELETE FROM map_tiles WHERE coords_id = ? AND name = ?', [(int) $coordsId, (string) $_POST['src']]);
     }
 
     echo $_POST['type'];
