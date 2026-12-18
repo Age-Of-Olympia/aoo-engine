@@ -4,6 +4,7 @@ namespace App\Action\OutcomeInstruction;
 
 use App\Action\Combat\DamageCalculator;
 use App\Action\Combat\DamageModifiers;
+use App\Action\Combat\DamageRoll;
 use App\Action\Condition\ConditionObject;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
@@ -43,260 +44,214 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         );
     }
 
-    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult {
-
-        // e.g. { "actorDamagesTrait": "f", "targetDamagesTrait": "e", "bonusDamagesTrait" : "pui", "distance" : true, "autoCrit": true, "targetIgnore": ["tronc"], "actorIgnore": false }
-        
-        // Initialisation des paramètres
-        $totalDamages = 0;
-        $malus = random_int(1,3);
-        $outcomeSuccessMessages = array();
-        
-        // Récupération des paramètres
+    public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
+    {
         $params = $this->getParameters();
-        $declaredActorTraitDamages = $params['actorDamagesTrait'] ?? 0;
-        $actorTraitDamages = ($conditionObject->getIsMagical() === true) ? 'pui' : $declaredActorTraitDamages;
-        $actorTraitsForPassives = [$actorTraitDamages];
-        // A magical hit uses Pui for damage; non-spell attack passives may also match the declared attack trait.
-        if (
-            $actorTraitDamages !== $declaredActorTraitDamages
-            && $this->isNonSpellAttackAction($conditionObject)
-        ) {
-            $actorTraitsForPassives[] = $declaredActorTraitDamages;
-        }
-        $targetTraitDamagesTaken = $params['targetDamagesTrait'] ?? 0;
-        $bonusTraitDamagesParameters = $params['bonusDamagesTrait'] ?? 0;
-        $bonusTargetTraitDamagesParameters = $params['bonusTargetTraitDamages'] ?? 0;
-        $isDrain = $params["drain"] ?? false;
-        $isSiphon = $params["siphon"] ?? false;
-        $bonusTraitDamages = (is_array($bonusTraitDamagesParameters) ? floor($actor->caracs->{$bonusTraitDamagesParameters[0]}/$bonusTraitDamagesParameters[1]) : $bonusTraitDamagesParameters) ?? 0;
-        $bonusTargetTraitDamages = $this->targetStateBonus($target, $bonusTargetTraitDamagesParameters);
-        $bonusTraitDefense = $params['bonusDefenseTrait'] ?? 0;
-        $distanceInfluence = $params['distance'] ?? false;
-        $sautInfluence = $params['saut'] ?? false;
-        $targetIgnore = $params['targetIgnore'] ?? false;
-        $actorIgnore = $params['actorIgnore'] ?? false;
-        $autoCrit = $params['autoCrit'] ?? false;
+        $declaredActorTrait = $params['actorDamagesTrait'] ?? 0;
+        $actorTrait = ($conditionObject->getIsMagical() === true) ? 'pui' : $declaredActorTrait;
+        $targetTrait = $params['targetDamagesTrait'] ?? 0;
 
-        // Modificateurs de dégâts portés par les effets (catalogue :
-        // damage_dealt_mod côté attaquant — ex-agressivite/faiblesse —,
-        // damage_taken_mod côté cible — ex-fragilite/armure).
+        // Read before the ignored equipment comes off: it can be the weapon itself.
+        $demolition = $this->demolition($actor, $target);
+        $this->ignoreEquipment($target, $params['targetIgnore'] ?? false);
+        $this->ignoreEquipment($actor, $params['actorIgnore'] ?? false);
+
+        [$passiveDamages, $malusBonus] = $this->collectActorDamageBonuses(
+            $actor,
+            $conditionObject,
+            $this->traitsForPassives($actorTrait, $declaredActorTrait, $conditionObject)
+        );
+        [$passiveDefense, $encaisse] = $this->collectTargetDefenseBonuses($target, $conditionObject, $targetTrait);
+
+        if (empty($actorTrait) || empty($targetTrait)) {
+            return new OutcomeResult(true, outcomeSuccessMessages: [], outcomeFailureMessages: [], totalDamages: 0);
+        }
+
+        $damage = $this->rollDamage($actor, $target, $params, $actorTrait, $targetTrait, $passiveDamages, $passiveDefense, $encaisse, $demolition);
+        $target->putBonus(['pv' => -$damage->total]);
+        $wearLines = $this->wear($actor, $target);
+
+        $messages = [];
+        if ($damage->crit > 0) {
+            $messages[] = new RuleMessage('Critique ! Dégâts augmentés ! +{ajout} !', ['ajout' => $damage->crit], isAlert: true);
+        }
+        $messages[] = new RuleMessage('Vous infligez {degats} dégâts à {cible}.', [
+            'degats' => new MessagePart((string) $damage->total, $damage->tooltip(), style: TextStyle::Underlined),
+            'cible' => $target->data->name,
+        ]);
+        // A structure never dodges, so it takes no malus.
+        if (!$this->isStructure($target)) {
+            $messages[] = $this->applyMalus($target, $damage->total, $malusBonus);
+        }
+
+        $conditionObject->setLifeloss($damage->total);
+
+        if ($params['drain'] ?? false) {
+            $drain = $this->computeLeech($damage->total);
+            $actor->putBonus(['pv' => $drain]);
+            $messages[] = $actor->data->name . ' draine ' . $drain . ' PV.';
+        }
+        if ($params['siphon'] ?? false) {
+            $siphon = $this->computeLeech($damage->total);
+            $actor->putBonus(['pm' => $siphon]);
+            $messages[] = $actor->data->name . ' siphone ' . $siphon . ' PM.';
+        }
+
+        $actor->put_assist($target, $damage->total);
+
+        return new OutcomeResult(true, outcomeSuccessMessages: [...$messages, ...$wearLines], outcomeFailureMessages: [], totalDamages: $damage->total);
+    }
+
+    /**
+     * Attack against defence, then distance, the minimum of 1, the critical hit,
+     * the reduction and the demolition, in that order.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function rollDamage(
+        ActorInterface $actor,
+        ActorInterface $target,
+        array $params,
+        string $actorTrait,
+        string $targetTrait,
+        int $passiveDamages,
+        int $passiveDefense,
+        bool $encaisse,
+        int $demolition,
+    ): DamageRoll {
+        $bonusDamagesParam = $params['bonusDamagesTrait'] ?? 0;
+        // [trait, divisor]: one point per divisor points of the actor's trait
+        $bonusDamagesTrait = is_array($bonusDamagesParam)
+            ? floor($actor->caracs->{$bonusDamagesParam[0]} / $bonusDamagesParam[1])
+            : $bonusDamagesParam;
+        $bonusDefenseTrait = $params['bonusDefenseTrait'] ?? 0;
+
+        $attack = is_numeric($actorTrait) ? $actorTrait : $actor->caracs->{$actorTrait};
+        $defense = is_numeric($targetTrait) ? $targetTrait : $target->caracs->{$targetTrait};
+        $bonusDamages = (is_numeric($bonusDamagesTrait) ? $bonusDamagesTrait : $actor->caracs->{$bonusDamagesTrait})
+            + $this->targetStateBonus($target, $params['bonusTargetTraitDamages'] ?? 0);
+        $bonusDefense = is_numeric($bonusDefenseTrait) ? $bonusDefenseTrait : $target->caracs->{$bonusDefenseTrait};
+
         $effectService = new \App\Service\EffectService();
         $dealtMods = $effectService->modifierContributions($actor->getEffects(), 'getDamageDealtMod');
         $takenMods = $effectService->modifierContributions($target->getEffects(), 'getDamageTakenMod');
 
-        // Demolition: the weapon's anti-structure bonus (pickaxe, ram…) lands
-        // on top of the final damage when the target is a structure, so no
-        // defense, floor or damage absorption can swallow it.
-        $demolition = 0;
-        if (\App\Enum\EntityCategory::fromPlayerType($target->data->player_type ?? 'real') === \App\Enum\EntityCategory::Structure) {
-            $demolition = max(0, (int) ($actor->emplacements->main1->data->demolition ?? 0));
-        }
-        $actorEffetAgressivite = $dealtMods['pos'];
-        $actorEffetFaiblesse = $dealtMods['neg'];
-        $targetEffetFragilite = $takenMods['pos'];
-        $targetEffetArmure = $takenMods['neg'];
+        $total = (new DamageCalculator())->rawDamage((int) $attack, (int) $defense, new DamageModifiers(
+            bonusDamages: (int) $bonusDamages,
+            othersDamages: $passiveDamages,
+            agressivite: $dealtMods['pos'],
+            faiblesse: $dealtMods['neg'],
+            bonusDefense: (int) $bonusDefense,
+            othersDefense: $passiveDefense,
+            armure: $takenMods['neg'],
+            fragilite: $takenMods['pos'],
+        ));
 
-        if ($targetIgnore != false) {
-            $this->updatePlayerCaracsWithIgnores($targetIgnore, $target);
+        $cellsLost = null;
+        $cellsGained = null;
+        if (($params['distance'] ?? false) || ($params['saut'] ?? false)) {
+            $cellCount = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords()) - 1;
+            if ($params['distance'] ?? false) {
+                $cellsLost = $cellCount;
+                $total -= $cellsLost;
+            }
+            if ($params['saut'] ?? false) {
+                $cellsGained = (int) floor(0.5 * $cellCount);
+                $total += $cellsGained;
+            }
+        }
+        $total = max(1, $total);
+
+        $crit = (random_int(1, 100) <= DMG_CRIT || ($params['autoCrit'] ?? false)) ? 3 : 0;
+        $total += $crit;
+
+        // An effect's factor wins; without one, a triggered passive (dur_cuire) takes a quarter off.
+        $takenFactor = $effectService->damageTakenFactor($target->getEffects());
+        if ($takenFactor >= 1 && $encaisse) {
+            $takenFactor = 0.75;
+        }
+        $beforeReduction = null;
+        if ($takenFactor < 1) {
+            $beforeReduction = $total;
+            $total = $this->computeDamageTaken($total, $takenFactor);
         }
 
-        if ($actorIgnore != false) {
-            $this->updatePlayerCaracsWithIgnores($actorIgnore, $actor);
-        }
-            
-        [$othersDamages, $malusBonus] = $this->collectActorDamageBonuses(
-            $actor,
-            $conditionObject,
-            $actorTraitsForPassives
+        return new DamageRoll(
+            actorTrait: $actorTrait,
+            targetTrait: $targetTrait,
+            attack: (int) $attack,
+            defense: (int) $defense,
+            // Shown at zero or more when the target has a defence bonus; the damage still counts it.
+            bonusDamages: (int) ($bonusDefense > 0 ? max($bonusDamages, 0) : $bonusDamages),
+            bonusDamagesTrait: is_numeric($bonusDamagesTrait) ? null : $bonusDamagesTrait,
+            passiveDamages: $passiveDamages,
+            bonusDefense: (int) $bonusDefense,
+            bonusDefenseTrait: is_numeric($bonusDefenseTrait) ? null : $bonusDefenseTrait,
+            dealtMods: $dealtMods,
+            takenMods: $takenMods,
+            cellsLost: $cellsLost,
+            cellsGained: $cellsGained,
+            crit: $crit,
+            beforeReduction: $beforeReduction,
+            demolition: $demolition,
+            total: $total + $demolition,
         );
-        [$othersDefense, $encaisse] = $this->collectTargetDefenseBonuses($target, $conditionObject, $targetTraitDamagesTaken);
+    }
 
-        // Calcul des dégâts
-        if(!empty($actorTraitDamages) && !empty($targetTraitDamagesTaken)){
-            $actorDamages = (is_numeric($actorTraitDamages)) ? $actorTraitDamages : $actor->caracs->{$actorTraitDamages};
-            $targetDefense = (is_numeric($targetTraitDamagesTaken)) ? $targetTraitDamagesTaken : $target->caracs->{$targetTraitDamagesTaken};
-            $bonusDamages = ((is_numeric($bonusTraitDamages)) ? $bonusTraitDamages : $actor->caracs->{$bonusTraitDamages}) + $bonusTargetTraitDamages;
-            $bonusDefense = (is_numeric($bonusTraitDefense)) ? $bonusTraitDefense : $target->caracs->{$bonusTraitDefense};
-            
-            $modifiers = new DamageModifiers(
-                bonusDamages: (int) $bonusDamages,
-                othersDamages: (int) $othersDamages,
-                agressivite: (int) $actorEffetAgressivite,
-                faiblesse: (int) $actorEffetFaiblesse,
-                bonusDefense: (int) $bonusDefense,
-                othersDefense: (int) $othersDefense,
-                armure: (int) $targetEffetArmure,
-                fragilite: (int) $targetEffetFragilite,
-            );
-
-            //minimum damages seulement si l'adversaire à une defense bonus (clamp d'affichage du bonus)
-            if($bonusDefense > 0){
-                $bonusDamages = max($bonusDamages, 0);
-            }
-
-            $totalDamages = (new DamageCalculator())->rawDamage((int) $actorDamages, (int) $targetDefense, $modifiers);
-
-            $cellCount = 0;
-            if ($distanceInfluence) {
-                $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
-                $cellCount = $distance - 1;
-                $totalDamages = $totalDamages - $cellCount;
-            }
-            if ($sautInfluence) {
-                $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
-                $cellCount = $distance - 1;
-                $totalDamages = $totalDamages + floor(0.5 * $cellCount);
-            }
-            if($totalDamages < 1){
-                $totalDamages = 1;
-            }
-
-            //CRIT
-            if(random_int(1,100) <= DMG_CRIT || $autoCrit){ 
-                    $critAdd = 3;
-                    $totalDamages += $critAdd;
-                    $outcomeSuccessMessages[] = new RuleMessage('Critique ! Dégâts augmentés ! +{ajout} !', ['ajout' => $critAdd], isAlert: true);
-            }
-    
-            //TANK ? (facteur sur les dégâts subis — catalogue, ex-encaisse ;
-            // $encaisse peut déjà venir d'un PASSIF, qui garde son 0.75)
-            $takenFactor = $effectService->damageTakenFactor($target->getEffects());
-            $beforeEncaisseDmg = $totalDamages;
-            if($takenFactor >= 1 && $encaisse){
-                $takenFactor = 0.75;
-            }
-            if($takenFactor < 1){
-                $encaisse = true;
-                $totalDamages = $this->computeDamageTaken((int) $totalDamages, $takenFactor);
-            }
-            $totalDamages += $demolition;
-            $target->putBonus(array('pv'=>-$totalDamages));
-
-            /* Wear: the blow wears the weapon that lands it and the
-             * protections that take it RIGHT AWAY — a die roll cannot be
-             * deferred to the turn boundary. WearService is not intercepted
-             * by the SimulationGuard, so the guard belongs here. */
-            if (!$actor->isSimulated() && !$target->isSimulated()) {
-                $wear = new \App\Service\WearService();
-                $wearRecap = $wear->wearWeaponOnAttack($actor->id);
-                foreach ($wear->wearProtectionOnHit($target->id) as $line) {
-                    $wearRecap[] = new RuleMessage('{porteur} : ' . $line->sentence, ['porteur' => $target->data->name] + $line->values);
-                }
-            }
-
-            // Gestion des logs
-            $bonusDamagesText = '';
-            $othersDamagesText = '';
-            $agresssiviteDamagesText = '';
-            $faiblesseDamagesText = '';
-            $fragiliteDamagesText = '';
-            $armureDamagesText = '';
-            
-            if ($bonusDamages > 0) {
-                $bonusText = '';
-                if (!is_numeric($bonusTraitDamages)) {
-                    $bonusText = ' '.CARACS[$bonusTraitDamages];
-                }
-                $bonusDamagesText = ' + ' . $bonusDamages. ' (Bonus'.$bonusText.')';
-            }
-            if ($othersDamages > 0) {
-                $othersDamagesText = ' + ' . $othersDamages. ' (Bonus compétence)';
-            }
-            if ($bonusDamages < 0) {
-                $bonusText = '';
-                if (!is_numeric($bonusTraitDamages)) {
-                    $bonusText = ' '.CARACS[$bonusTraitDamages];
-                }
-                $bonusDamagesText = ' - ' . abs($bonusDamages). ' (Bonus'.$bonusText.')';
-            }
-            $bonusDefenseText = "";
-            if ($bonusDefense > 0) {
-                $bonusText = '';
-                if (!is_numeric($bonusTraitDefense)) {
-                    $bonusText = ' '.CARACS[$bonusTraitDefense];
-                }
-                $bonusDefenseText = ' - ' . $bonusDefense. ' (Bonus défense'.$bonusText.')';
-            }
-            if ($bonusDefense < 0) {
-                $bonusText = '';
-                if (!is_numeric($bonusTraitDefense)) {
-                    $bonusText = ' '.CARACS[$bonusTraitDefense];
-                }
-                $bonusDefenseText = ' + ' . abs($bonusDefense). ' (Bonus défense'.$bonusText.')';
-            }
-            if($actorEffetAgressivite > 0){
-                $agresssiviteDamagesText = ' + ' . $actorEffetAgressivite . ' (' . implode(' + ', $dealtMods['posLabels']) . ')';
-            }
-            if($actorEffetFaiblesse > 0){
-                $faiblesseDamagesText = ' - ' . $actorEffetFaiblesse . ' (' . implode(' + ', $dealtMods['negLabels']) . ')';
-            }
-            if($targetEffetFragilite > 0){
-                $fragiliteDamagesText = ' + ' . $targetEffetFragilite . ' (' . implode(' + ', $takenMods['posLabels']) . ')';
-            }
-            if($targetEffetArmure > 0){
-                $armureDamagesText = ' - ' . $targetEffetArmure . ' (' . implode(' + ', $takenMods['negLabels']) . ')';
-            }
-            $distanceText = "";
-            if ($distanceInfluence) {
-                $distanceText = ' - '. $cellCount. ' (Distance)';
-            }
-            if ($sautInfluence) {
-                $distanceText = ' + '. floor(0.5 * $cellCount) . ' (Distance)';
-            }
-
-            $encaisseText = $encaisse ? ' = ' . $beforeEncaisseDmg . ' - ' . ($beforeEncaisseDmg - $totalDamages + $demolition) . ' (Encaisse)' : '';
-            $demolitionText = $demolition > 0 ? ' + ' . $demolition . ' (Démolition)' : '';
-            $breakdown = CARACS[$actorTraitDamages] . ' vs ' . CARACS[$targetTraitDamagesTaken] . ' : '
-                . $actorDamages . $bonusDamagesText . $agresssiviteDamagesText . $fragiliteDamagesText . $othersDamagesText
-                . ' - ' . $targetDefense . $bonusDefenseText . $faiblesseDamagesText . $armureDamagesText
-                . $distanceText . $encaisseText . $demolitionText;
-
-            $outcomeSuccessMessages[] = new RuleMessage('Vous infligez {degats} dégâts à {cible}.', [
-                'degats' => new MessagePart((string) $totalDamages, $breakdown, style: TextStyle::Underlined),
-                'cible' => $target->data->name,
-            ]);
-
-            // Une structure n'a pas de malus (elle n'esquive jamais) :
-            // ni écriture, ni ligne « subit/récupère X malus » au récap.
-            if (\App\Enum\EntityCategory::fromPlayerType($target->data->player_type ?? 'real') !== \App\Enum\EntityCategory::Structure) {
-                $recoverMalus = $this->computeRecoverMalus((int) $totalDamages);
-
-                if($target->playerPassiveService->triggerByName($target->getId(),"inepuisable")){
-                    $malusBonus--;
-                }
-
-                $malusChange = $malus - $recoverMalus + $malusBonus;
-                $target->put_malus($malusChange);
-                $outcomeSuccessMessages[] = new RuleMessage($malusChange > 0 ? '{cible} subit {nombre} {malus}.' : '{cible} récupère {nombre} {malus}.', [
-                    'cible' => $target->data->name,
-                    'nombre' => abs($malusChange),
-                    'malus' => new MessagePart('malus', 'Attaque : ' . $malus . ', Dégâts : -' . $recoverMalus . ', Bonus : ' . $malusBonus, style: TextStyle::Underlined),
-                ]);
-            }
-
-            $conditionObject->setLifeloss($totalDamages);
-
-            if($isDrain){
-                $drain = $this->computeLeech((int) $totalDamages);
-                $actor->putBonus(array('pv'=>$drain));
-                $outcomeSuccessMessages[] = $actor->data->name . ' draine ' . $drain . ' PV.';
-            }
-
-            if($isSiphon){
-                $siphon = $this->computeLeech((int) $totalDamages);
-                $actor->putBonus(array('pm'=>$siphon));
-                $outcomeSuccessMessages[] = $actor->data->name . ' siphone ' . $siphon . ' PM.';
-            }
-
-            // put assist
-            $actor->put_assist($target, $totalDamages);
-
-            array_push($outcomeSuccessMessages, ...($wearRecap ?? []));
-
+    /** The weapon's anti-structure bonus (pickaxe, ram...): added last, so nothing reduces it. */
+    private function demolition(ActorInterface $actor, ActorInterface $target): int
+    {
+        if (!$this->isStructure($target)) {
+            return 0;
         }
 
-        return new OutcomeResult(true, outcomeSuccessMessages:$outcomeSuccessMessages, outcomeFailureMessages: array(), totalDamages:$totalDamages);
+        return max(0, (int) ($actor->emplacements->main1->data->demolition ?? 0));
+    }
+
+    private function isStructure(ActorInterface $target): bool
+    {
+        return \App\Enum\EntityCategory::fromPlayerType($target->data->player_type ?? 'real') === \App\Enum\EntityCategory::Structure;
+    }
+
+    /**
+     * The hit wears the weapon and the protections that take it right away: a
+     * die roll cannot wait for the next turn. WearService writes without the
+     * SimulationGuard, hence the check here.
+     *
+     * @return list<RuleMessage>
+     */
+    private function wear(ActorInterface $actor, ActorInterface $target): array
+    {
+        if ($actor->isSimulated() || $target->isSimulated()) {
+            return [];
+        }
+
+        $wear = new \App\Service\WearService();
+        $lines = $wear->wearWeaponOnAttack($actor->id);
+        foreach ($wear->wearProtectionOnHit($target->id) as $line) {
+            $lines[] = new RuleMessage('{porteur} : ' . $line->sentence, ['porteur' => $target->data->name] + $line->values);
+        }
+
+        return $lines;
+    }
+
+    /** The attack adds 1 to 3 malus, the damage takes half of itself off, the passives move it. */
+    private function applyMalus(ActorInterface $target, int $damage, int $malusBonus): RuleMessage
+    {
+        $attackMalus = random_int(1, 3);
+        $recovered = $this->computeRecoverMalus($damage);
+        if ($target->playerPassiveService->triggerByName($target->getId(), 'inepuisable')) {
+            $malusBonus--;
+        }
+
+        $change = $attackMalus - $recovered + $malusBonus;
+        $target->put_malus($change);
+
+        return new RuleMessage($change > 0 ? '{cible} subit {nombre} {malus}.' : '{cible} récupère {nombre} {malus}.', [
+            'cible' => $target->data->name,
+            'nombre' => abs($change),
+            'malus' => new MessagePart('malus', 'Attaque : ' . $attackMalus . ', Dégâts : -' . $recovered . ', Bonus : ' . $malusBonus, style: TextStyle::Underlined),
+        ]);
     }
 
     /**
@@ -316,6 +271,20 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         return (int) floor($missing / $per);
     }
 
+    /**
+     * A magical hit uses Pui for damage; non-spell attack passives may also match the declared attack trait.
+     *
+     * @return list<mixed>
+     */
+    private function traitsForPassives(mixed $actorTrait, mixed $declaredActorTrait, ConditionObject $conditionObject): array
+    {
+        if ($actorTrait !== $declaredActorTrait && $this->isNonSpellAttackAction($conditionObject)) {
+            return [$actorTrait, $declaredActorTrait];
+        }
+
+        return [$actorTrait];
+    }
+
     private function isNonSpellAttackAction(ConditionObject $conditionObject): bool
     {
         $action = $conditionObject->getAction();
@@ -328,8 +297,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     /**
      * Attack-passive bonuses the actor contributes to a hit.
      *
-     * @return array{0: int, 1: int} [othersDamages, malusBonus]
      * @param list<mixed> $actorTraits
+     * @return array{0: int, 1: int} [othersDamages, malusBonus]
      */
     private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, array $actorTraits): array
     {
@@ -342,12 +311,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             else if($actorPassive->getName() == "escarmoucheur" && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)){
                 $malusBonus += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
             }
-            else if (
-                array_intersect($actorTraits, $actorPassive->getTraits()) !== []
-                && ($actorPassive->getType() == "att" || $actorPassive->getType() == "mixte")
-                && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor, $actorPassive, $conditionObject)
-            ) {
-
+            else if (array_intersect($actorTraits, $actorPassive->getTraits()) !== [] && ($actorPassive->getType() == "att" || $actorPassive->getType() == "mixte" ) && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)) {
                 $othersDamages += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
             }
         }
@@ -401,8 +365,18 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         return (int) floor($damage / 3);
     }
 
-    private function updatePlayerCaracsWithIgnores(array $ignore, ActorInterface $player)
+    /**
+     * The hit is computed without the listed equipment: the caracs are read with
+     * it taken off, then it goes back on.
+     *
+     * @param list<string>|false $ignore slots or item kinds, false for none
+     */
+    private function ignoreEquipment(ActorInterface $player, array|false $ignore): void
     {
+        if (empty($ignore)) {
+            return;
+        }
+
         $itemToEquip = \App\Service\EquipmentSlotService::wornItems($player->getEmplacements(), $ignore);
         foreach($itemToEquip as $item){
             // unequip

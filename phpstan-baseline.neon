@@ -439,24 +439,6 @@ parameters:
 			path: src/Action/OutcomeInstruction/ApplyStatusOutcomeInstruction.php
 
 		-
-			message: '#^Expression on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.expr
-			count: 1
-			path: src/Action/OutcomeInstruction/LifeLossOutcomeInstruction.php
-
-		-
-			message: '#^Method App\\Action\\OutcomeInstruction\\LifeLossOutcomeInstruction\:\:updatePlayerCaracsWithIgnores\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Action/OutcomeInstruction/LifeLossOutcomeInstruction.php
-
-		-
-			message: '#^Method App\\Action\\OutcomeInstruction\\LifeLossOutcomeInstruction\:\:updatePlayerCaracsWithIgnores\(\) has parameter \$ignore with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Action/OutcomeInstruction/LifeLossOutcomeInstruction.php
-
-		-
 			message: '#^Method App\\Action\\OutcomeInstruction\\OutcomeResult\:\:__construct\(\) has parameter \$outcomeFailureMessages with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
