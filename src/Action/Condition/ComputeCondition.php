@@ -10,6 +10,7 @@ use App\Action\Schema\SchemaSimulationInputs;
 use App\Action\Schema\SimulationField;
 use App\Entity\ActionCondition;
 use App\Enum\FieldType;
+use App\Enum\PassiveRule;
 use App\Enum\RollDefense;
 use App\Enum\RollReach;
 use App\Interface\ActorInterface;
@@ -274,10 +275,10 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
     private function rangedDefense(ActorInterface $target, int $cc, int $agi): int
     {
         $value = RollDefense::rangedValue($cc, $agi);
-        $value = $this->passiveDefense($target, 'reflexes_fulgurants', $value, (int) floor(6 / 7 * $agi + 1 / 7 * $cc));
+        $value = $this->passiveDefense($target, PassiveRule::RangedDodgeAgility, $value, (int) floor(6 / 7 * $agi + 1 / 7 * $cc));
 
-        if ($target->playerPassiveService->hasPassiveByPlayerIdByName($target->getId(), 'couverture') && self::wearsShield($target)) {
-            $value = $this->passiveDefense($target, 'couverture', $value, (int) floor(6 / 7 * $cc + 1 / 7 * $agi));
+        if (self::wearsShield($target)) {
+            $value = $this->passiveDefense($target, PassiveRule::RangedDodgeShield, $value, (int) floor(6 / 7 * $cc + 1 / 7 * $agi));
         }
 
         return $value;
@@ -294,8 +295,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         return false;
     }
 
-    private function passiveDefense(ActorInterface $target, string $passiveName, int $current, int $withPassive): int
+    private function passiveDefense(ActorInterface $target, PassiveRule $rule, int $current, int $withPassive): int
     {
-        return $withPassive !== $current && $target->playerPassiveService->triggerByName($target->getId(), $passiveName) ? $withPassive : $current;
+        return $withPassive !== $current && $target->playerPassiveService->triggerByRule($target->getId(), $rule) ? $withPassive : $current;
     }
 }

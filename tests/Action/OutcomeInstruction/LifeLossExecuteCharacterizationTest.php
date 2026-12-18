@@ -7,11 +7,13 @@ use App\Action\MeleeAction;
 use App\Action\SpellAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Action\Mock\PassiveServiceStub;
+
 
 /**
  * Black-box characterization of LifeLoss::execute() — pins the damage pipeline
@@ -251,7 +253,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor = $this->player('Actor', ['f' => 10], $actorBonus);
         $target = $this->player('Target', ['e' => 4], $targetBonus);
         $durCuire = $this->defPassive('e');
-        $durCuire->setName('dur_cuire');
+        $durCuire->setRule(PassiveRule::LastStand);
         $target->playerPassiveService->passives = [$durCuire];
         $target->playerPassiveService->computedValue = 100; // threshold above the 99 PV left
 
@@ -274,10 +276,10 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $target = $this->player('Target', ['e' => 4], $targetBonus);
         $target->data->player_type = 'building';
         $durCuire = $this->defPassive('e');
-        $durCuire->setName('dur_cuire');
+        $durCuire->setRule(PassiveRule::LastStand);
         $target->playerPassiveService->passives = [$durCuire];
         $target->playerPassiveService->computedValue = 100;
-        $target->playerPassiveService->hasPassive = true; // inepuisable must not be asked
+        $target->playerPassiveService->rules = [PassiveRule::MalusTakenReduced]; // must not be asked
         $target->expects($this->never())->method('put_malus');
 
         $result = $this->instruction()->execute($actor, $target, new ConditionObject());
@@ -326,15 +328,15 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $targetBonus = [];
         $actor = $this->player('Actor', ['f' => 10], $actorBonus);
         $bretteur = $this->attPassive('f');
-        $bretteur->setName('maitre_bretteur');
+        $bretteur->setRule(PassiveRule::MalusDealtIncreased);
         $actor->playerPassiveService->passives = [$bretteur];
         $actor->playerPassiveService->computedValue = 2;
         $target = $this->player('Target', ['e' => 4], $targetBonus);
-        $target->playerPassiveService->hasPassive = true; // inepuisable
+        $target->playerPassiveService->rules = [PassiveRule::MalusTakenReduced];
 
         $result = $this->instruction()->execute($actor, $target, new ConditionObject());
 
-        // maitre_bretteur adds to the malus, not to the damage: still 9.
+        // malus_inflige_augmente adds to the malus, not to the damage: still 9.
         $this->assertSame(9, $result->getTotalDamages());
         $this->assertMatchesRegularExpression('/, Bonus : 1$/', $result->getOutcomeSuccessMessages()[2]->values['malus']->tooltip);
     }

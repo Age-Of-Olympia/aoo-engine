@@ -64,6 +64,7 @@ final class PassiveExporter implements ObjectExporterInterface
             'race' => $this->str($entity, 'race'),
             'triggerTemplate' => $this->str($entity, 'triggerTemplate'),
             'learnTemplate' => $this->str($entity, 'learnTemplate'),
+            'rule' => $entity->getRule()?->value,
             'level' => (int) ($this->raw($entity, 'level') ?? 0),
             'value' => $value !== null ? (float) $value : 0.0,
             'traits' => is_array($traits) ? $traits : [],

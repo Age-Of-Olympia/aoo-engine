@@ -3,6 +3,7 @@
 namespace App\Service\ImportExport;
 
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Factory\EntityManagerFactory;
 use App\Service\Action\ActionPassiveCatalogService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -113,6 +114,9 @@ final class PassiveImporter extends AbstractObjectImporter
         }
         if (array_key_exists('learnTemplate', $object)) {
             $passive->setLearnTemplate(is_string($object['learnTemplate']) && $object['learnTemplate'] !== '' ? $object['learnTemplate'] : null);
+        }
+        if (array_key_exists('rule', $object)) {
+            $passive->setRule(is_string($object['rule']) ? PassiveRule::tryFrom($object['rule']) : null);
         }
     }
 

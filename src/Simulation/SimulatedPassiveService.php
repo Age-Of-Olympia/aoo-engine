@@ -4,6 +4,7 @@ namespace App\Simulation;
 
 use App\Action\Combat\PassiveValueCalculator;
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use Classes\Player;
 
 /**
@@ -37,17 +38,6 @@ final class SimulatedPassiveService
         return $this->passives;
     }
 
-    public function hasPassiveByPlayerIdByName(int $playerId, string $name): bool
-    {
-        foreach ($this->passives as $passive) {
-            if ($passive->getName() === $name) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public function getComputedValueByPlayerIdById(int $playerId, $id): int
     {
         $passive = $this->findPassive($id);
@@ -72,9 +62,15 @@ final class SimulatedPassiveService
     {
     }
 
-    public function triggerByName(int $playerId, string $name): bool
+    public function triggerByRule(int $playerId, PassiveRule $rule): bool
     {
-        return $this->hasPassiveByPlayerIdByName($playerId, $name);
+        foreach ($this->passives as $passive) {
+            if ($passive->getRule() === $rule) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

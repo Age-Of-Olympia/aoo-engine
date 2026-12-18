@@ -5,6 +5,7 @@ namespace App\Action\OutcomeInstruction;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
+use App\Enum\PassiveRule;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
@@ -38,8 +39,8 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         }
 
         $receiver = $this->receiver($actor, $target);
-        $inepuisable = $receiver->playerPassiveService->triggerByName($receiver->getId(), "inepuisable");
-        $malusTot = $this->computeMalusTotal($baseRoll, $difference, $inepuisable);
+        $reduced = $receiver->playerPassiveService->triggerByRule($receiver->getId(), PassiveRule::MalusTakenReduced);
+        $malusTot = $this->computeMalusTotal($baseRoll, $difference, $reduced);
         $receiver->put_malus($malusTot);
 
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
@@ -54,10 +55,10 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         return max(0, (int) floor(($actorRoll - $targetRoll) / $divisor));
     }
 
-    public function computeMalusTotal(int $baseRoll, int $difference, bool $inepuisable): int
+    public function computeMalusTotal(int $baseRoll, int $difference, bool $reduced): int
     {
         $total = $baseRoll + $difference;
 
-        return $inepuisable ? $total - 1 : $total;
+        return $reduced ? $total - 1 : $total;
     }
 }

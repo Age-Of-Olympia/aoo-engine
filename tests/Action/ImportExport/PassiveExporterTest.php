@@ -32,6 +32,7 @@ class PassiveExporterTest extends TestCase
             'race' => 'Elfe',
             'triggerTemplate' => '{actor} a profité de {passive}.',
             'learnTemplate' => null,
+            'rule' => null,
             'level' => 3,
             'value' => 2.0,
             'traits' => ['ct', 'agi'],

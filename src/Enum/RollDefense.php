@@ -9,7 +9,7 @@ enum RollDefense
     case Trait;
     /** The best of cc and agi. */
     case Melee;
-    /** Three quarters of cc or agi plus a quarter of the other, the better blend; reflexes_fulgurants and couverture change it. */
+    /** Three quarters of cc or agi plus a quarter of the other, the better blend; the PassiveRule ranged dodges change it. */
     case Ranged;
 
     public static function meleeValue(int $cc, int $agi): int

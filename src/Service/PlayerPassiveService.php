@@ -8,6 +8,7 @@ use App\Action\Condition\ConditionObject;
 use App\Factory\EntityManagerFactory;
 use App\Entity\PlayerPassive;
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Interface\ActorInterface;
 use Classes\Player;
 use Classes\Db;
@@ -116,20 +117,18 @@ class PlayerPassiveService
         $this->triggered[$passive->getId()] = $passive;
     }
 
-    /** Whether the player holds the passive named $name; if so it is noted as taking effect. */
-    public function triggerByName(int $playerId, string $name): bool
+    /** Whether the player holds a usable passive with $rule; if so it is noted as taking effect. */
+    public function triggerByRule(int $playerId, PassiveRule $rule): bool
     {
-        $passive = $this->entityManager->getRepository(ActionPassive::class)->findOneBy(['name' => $name]);
-        if ($passive === null || !$this->hasPassiveByPlayerId($playerId, $passive->getId())) {
-            return false;
-        }
-        $prerequisites = \App\Service\WarSchool\SkillPrerequisiteService::forPlayer($playerId);
-        if (!$prerequisites->areOwnedPassivePrerequisitesMet($passive)) {
-            return false;
-        }
-        $this->markTriggered($passive);
+        foreach ($this->getPassivesByPlayerId($playerId) as $passive) {
+            if ($passive->getRule() === $rule) {
+                $this->markTriggered($passive);
 
-        return true;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -220,25 +219,6 @@ class PlayerPassiveService
         $repo = $this->entityManager->getRepository(PlayerPassive::class);
     
         $passive = $this->entityManager->getReference(ActionPassive::class, $passiveId);
-
-        $result = $repo->findOneBy([
-            'playerId' => $playerId,
-            'passive'  => $passive
-        ]);
-
-        return $result !== null;
-    }
-
-    public function hasPassiveByPlayerIdByName(int $playerId, string $name): bool
-    {
-        $repo = $this->entityManager->getRepository(PlayerPassive::class);
-    
-        $actionPassiveRepo = $this->entityManager->getRepository(ActionPassive::class);
-        $passive = $actionPassiveRepo->findOneBy(['name' => $name]);
-
-        if (!$passive) {
-            return false;
-        }
 
         $result = $repo->findOneBy([
             'playerId' => $playerId,

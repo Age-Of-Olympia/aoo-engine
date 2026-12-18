@@ -6,6 +6,8 @@ use App\Trait\RendersOptionsTrait;
 use App\Action\Combat\PassiveValueCalculator;
 use App\Action\Schema\OptionCatalog;
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
+
 
 /**
  * The passive workbench body: a filterable list of passives on the left and the
@@ -110,6 +112,7 @@ final class PassiveWorkbenchView
             . $this->input('name', 'Nom (clé)', $passive->getName())
             . $this->input('displayName', 'Nom affiché', $passive->getDisplayName())
             . $this->select('type', 'Type', $this->withCurrent(self::TYPES, $passive->getType()), $passive->getType())
+            . $this->select('rule', 'Règle de combat', ['' => '—'] + PassiveRule::choices(), (string) $passive->getRule()?->value)
             . $this->caracSelect($passive->getCarac())
             . $this->input('value', 'Valeur', (string) $passive->getValue(), 'number', '0.01')
             . $this->input('level', 'Niveau', (string) $passive->getLevel(), 'number')

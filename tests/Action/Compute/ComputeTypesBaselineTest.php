@@ -8,6 +8,7 @@ use App\Action\Condition\ConditionRegistry;
 use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Service\Action\SimulationFormBuilder;
 use Classes\Dice;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -112,7 +113,7 @@ class ComputeTypesBaselineTest extends TestCase
             $target->coords = (object) ['x' => $distance, 'y' => 0, 'z' => 0, 'plan' => 'test_plan'];
         }
         if ($situation === 'reflexes' || $situation === 'covered') {
-            $target->playerPassiveService->hasPassive = true; // reflexes_fulgurants and couverture
+            $target->playerPassiveService->rules = [PassiveRule::RangedDodgeAgility, PassiveRule::RangedDodgeShield];
         }
         if ($situation === 'covered') {
             // Couverture needs an item of subtype bouclier, whatever its name.

@@ -7,7 +7,8 @@ class PassiveServiceStub
     /** @var array<int, object> */
     public array $passives = [];
 
-    public bool $hasPassive = false;
+    /** @var list<\App\Enum\PassiveRule> rules the player's passives switch on */
+    public array $rules = [];
 
     /** Value returned for a passive resolved by its (integer) id. */
     public int $computedValue = 0;
@@ -18,11 +19,6 @@ class PassiveServiceStub
     public function getPassivesByPlayerId(int $playerId): array
     {
         return $this->passives;
-    }
-
-    public function hasPassiveByPlayerIdByName(int $playerId, string $name): bool
-    {
-        return $this->hasPassive;
     }
 
     public function checkPassiveConditionsByPlayerById(object $player, object $passive, object $conditionObject): bool
@@ -44,8 +40,8 @@ class PassiveServiceStub
     {
     }
 
-    public function triggerByName(int $playerId, string $name): bool
+    public function triggerByRule(int $playerId, \App\Enum\PassiveRule $rule): bool
     {
-        return $this->hasPassive;
+        return in_array($rule, $this->rules, true);
     }
 }

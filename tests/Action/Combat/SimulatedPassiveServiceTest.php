@@ -3,6 +3,7 @@
 namespace Tests\Action\Combat;
 
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Simulation\SimulatedPassiveService;
 use App\Simulation\SimulatedPlayer;
 use PHPUnit\Framework\Attributes\Group;
@@ -29,13 +30,15 @@ class SimulatedPassiveServiceTest extends TestCase
         return new SimulatedPlayer(1, ['cc' => 12], [], (object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
     }
 
-    public function testReturnsTheGivenPassivesAndAnswersNameChecks(): void
+    public function testReturnsTheGivenPassivesAndAnswersRuleChecks(): void
     {
-        $service = new SimulatedPassiveService([$this->passive(7, 'griffes', 'fixed', 3.0)], $this->player());
+        $passive = $this->passive(7, 'griffes', 'fixed', 3.0);
+        $passive->setRule(PassiveRule::MalusTakenReduced);
+        $service = new SimulatedPassiveService([$passive], $this->player());
 
         $this->assertCount(1, $service->getPassivesByPlayerId(1));
-        $this->assertTrue($service->hasPassiveByPlayerIdByName(1, 'griffes'));
-        $this->assertFalse($service->hasPassiveByPlayerIdByName(1, 'berserker'));
+        $this->assertTrue($service->triggerByRule(1, PassiveRule::MalusTakenReduced));
+        $this->assertFalse($service->triggerByRule(1, PassiveRule::LastStand));
     }
 
     public function testComputesAValueLookedUpByIdOrByName(): void

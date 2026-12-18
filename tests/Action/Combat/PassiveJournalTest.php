@@ -145,16 +145,16 @@ class PassiveJournalTest extends LegacyPlayerFixtureTestCase
 
     public function testInepuisableIsNotedWhenItTakesAMalusOff(): void
     {
-        $row = $this->link->fetchAssociative("SELECT id, category, prerequisites FROM action_passives WHERE name = 'inepuisable'");
+        $row = $this->link->fetchAssociative("SELECT id, category, prerequisites, rule FROM action_passives WHERE name = 'inepuisable'");
         if ($row !== false) {
             $id = (int) $row['id'];
             // The catalog row sits high in a skill tree the fixture target does not climb
-            $this->link->update('action_passives', ['category' => null, 'prerequisites' => null], ['id' => $id]);
+            $this->link->update('action_passives', ['category' => null, 'prerequisites' => null, 'rule' => 'malus_subi_reduit'], ['id' => $id]);
             $this->restoreInepuisable = $row;
         } else {
             $this->link->insert('action_passives', [
                 'name' => 'inepuisable', 'traits' => json_encode(['malus']), 'type' => 'malus',
-                'carac' => '', 'value' => 1, 'level' => 1, 'display_name' => 'Inépuisables', 'text' => 'test',
+                'carac' => '', 'value' => 1, 'level' => 1, 'display_name' => 'Inépuisables', 'text' => 'test', 'rule' => 'malus_subi_reduit',
             ]);
             $id = (int) $this->link->lastInsertId();
             $this->passiveIds[] = $id;

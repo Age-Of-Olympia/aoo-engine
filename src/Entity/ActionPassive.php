@@ -1,6 +1,7 @@
 <?php
 namespace App\Entity;
 
+use App\Enum\PassiveRule;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -47,6 +48,10 @@ class ActionPassive
 
     #[ORM\Column(type: "string", length: 255, nullable: true)]
     protected ?string $prerequisites = null;
+
+    /** Combat rule the passive switches on; null = its value only. */
+    #[ORM\Column(type: "string", length: 50, nullable: true, enumType: PassiveRule::class)]
+    protected ?PassiveRule $rule = null;
 
     /** Public journal line when the passive takes effect during an action; empty = none. */
     #[ORM\Column(type: "text", name: "trigger_template", nullable: true)]
@@ -224,5 +229,15 @@ class ActionPassive
             default:
                 return "Inconnue";
         }
+    }
+
+    public function getRule(): ?PassiveRule
+    {
+        return $this->rule;
+    }
+
+    public function setRule(?PassiveRule $rule): void
+    {
+        $this->rule = $rule;
     }
 }

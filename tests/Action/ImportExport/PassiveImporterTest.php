@@ -3,6 +3,7 @@
 namespace Tests\Action\ImportExport;
 
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Service\ImportExport\PassiveExporter;
 use App\Service\ImportExport\PassiveImporter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -94,6 +95,7 @@ class PassiveImporterTest extends TestCase
 
         $rebuilt = $this->persistedPassive();
         $this->assertSame((new PassiveExporter())->toArray($rebuilt), $exported);
+        $this->assertSame(PassiveRule::LastStand, $rebuilt->getRule());
     }
 
     // -------------------------------------------------------------------------
@@ -135,6 +137,7 @@ class PassiveImporterTest extends TestCase
         $passive->setValue(2.0);
         $passive->setTraits(['ct', 'agi']);
         $passive->setConditions(['weapon' => 'bow']);
+        $passive->setRule(PassiveRule::LastStand);
 
         return $passive;
     }

@@ -12,6 +12,7 @@ use App\Action\AttackAction;
 use App\Action\CurseSpellAction;
 use App\Action\SpellAction;
 use App\Enum\FieldType;
+use App\Enum\PassiveRule;
 use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
@@ -165,7 +166,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $crit = (random_int(1, 100) <= DMG_CRIT || ($params['autoCrit'] ?? false)) ? 3 : 0;
         $total += $crit;
 
-        // An effect's factor wins; without one, a triggered passive (dur_cuire) takes a quarter off.
+        // An effect's factor wins; without one, a triggered passive (PassiveRule::LastStand) takes a quarter off.
         $takenFactor = $effectService->damageTakenFactor($target->getEffects());
         if ($takenFactor >= 1 && $encaisse) {
             $takenFactor = 0.75;
@@ -240,7 +241,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     {
         $attackMalus = random_int(1, 3);
         $recovered = $this->computeRecoverMalus($damage);
-        if ($target->playerPassiveService->triggerByName($target->getId(), 'inepuisable')) {
+        if ($target->playerPassiveService->triggerByRule($target->getId(), PassiveRule::MalusTakenReduced)) {
             $malusBonus--;
         }
 
@@ -305,10 +306,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $othersDamages = 0;
         $malusBonus = 0;
         foreach ($actor->playerPassiveService->getPassivesByPlayerId($actor->getId()) as $actorPassive) {
-            if($actorPassive->getName() == "maitre_bretteur" && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)){
-                $malusBonus += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
-            }
-            else if($actorPassive->getName() == "escarmoucheur" && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)){
+            if($actorPassive->getRule() === PassiveRule::MalusDealtIncreased && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)){
                 $malusBonus += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
             }
             else if (array_intersect($actorTraits, $actorPassive->getTraits()) !== [] && ($actorPassive->getType() == "att" || $actorPassive->getType() == "mixte" ) && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)) {
@@ -330,7 +328,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $encaisse = false;
         foreach ($target->playerPassiveService->getPassivesByPlayerId($target->getId()) as $targetPassive) {
             if (in_array($targetTraitDamagesTaken, $targetPassive->getTraits()) && ($targetPassive->getType() == "def" || $targetPassive->getType() == "mixte" ) && $target->playerPassiveService->checkPassiveConditionsByPlayerById($target,$targetPassive,$conditionObject)) {
-                if($targetPassive->getName() === "dur_cuire"){
+                if($targetPassive->getRule() === PassiveRule::LastStand){
                     // The threshold is read, not applied: the passive only takes effect under it.
                     if($target->getRemaining('pv') <= $target->playerPassiveService->getComputedValueByPlayerIdById($target->id,$targetPassive->getId(),false)){
                         $encaisse = true;

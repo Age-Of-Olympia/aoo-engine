@@ -3,6 +3,7 @@
 namespace App\Service\Action;
 
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Factory\EntityManagerFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -48,6 +49,7 @@ final class ActionPassiveSaveService
         $passive->setLearnTemplate(trim((string) ($fields['learnTemplate'] ?? '')) ?: null);
         $passive->setTraits($this->parseTraits($fields['traits'] ?? []));
         $passive->setConditions($this->buildConditions($fields));
+        $passive->setRule(PassiveRule::tryFrom((string) ($fields['rule'] ?? '')));
 
         $this->entityManager->flush();
     }

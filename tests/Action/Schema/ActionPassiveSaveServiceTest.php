@@ -3,6 +3,7 @@
 namespace Tests\Action\Schema;
 
 use App\Entity\ActionPassive;
+use App\Enum\PassiveRule;
 use App\Service\Action\ActionPassiveSaveService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -30,6 +31,7 @@ class ActionPassiveSaveServiceTest extends TestCase
             'name' => 'griffes', 'displayName' => 'Griffes', 'type' => 'att', 'carac' => 'fixed',
             'value' => '2.5', 'level' => '3', 'race' => 'animal', 'category' => 'melee',
             'prerequisites' => '', 'text' => 'Inflige des dégâts', 'traits' => 'f, e', 'conditions' => '{"x":1}',
+            'rule' => 'malus_subi_reduit',
         ], $overrides);
     }
 
@@ -48,6 +50,17 @@ class ActionPassiveSaveServiceTest extends TestCase
         $this->assertSame(3, $passive->getLevel());
         $this->assertSame(['f', 'e'], $passive->getTraits());
         $this->assertSame(['x' => 1], $passive->getConditions());
+        $this->assertSame(PassiveRule::MalusTakenReduced, $passive->getRule());
+    }
+
+    public function testNoRuleClearsTheRule(): void
+    {
+        $passive = new ActionPassive();
+        $passive->setRule(PassiveRule::LastStand);
+
+        (new ActionPassiveSaveService($this->entityManagerFinding($passive)))->saveFields(1, $this->fields(['rule' => '']));
+
+        $this->assertNull($passive->getRule());
     }
 
     public function testTraitsFromTheMultiSelectArriveAsAnArray(): void
