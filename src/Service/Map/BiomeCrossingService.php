@@ -53,7 +53,7 @@ final class BiomeCrossingService
      */
     public function cross(int $characterId, ?int $left, ?int $reached): array
     {
-        if (!Modules::on(Module::BiomesCrossing, $characterId) || $left === $reached) {
+        if ($left === $reached || !$this->crossingOn($characterId, $left, $reached)) {
             return [];
         }
         $biomes = $this->biomesAt(array_values(array_filter([$left, $reached], static fn (?int $id): bool => $id !== null)));
@@ -103,18 +103,36 @@ final class BiomeCrossingService
      * effects it wears until it leaves a biome it stands in. One with a
      * duration runs out by itself.
      */
+    /** On for this character on the plan of the cell left or of the cell reached (a passage can change plan) */
+    private function crossingOn(int $characterId, ?int $left, ?int $reached): bool
+    {
+        $ids = array_values(array_filter([$left, $reached], static fn (?int $id): bool => $id !== null));
+        $plans = $ids === [] ? [] : $this->db->fetchFirstColumn(
+            'SELECT DISTINCT plan FROM coords WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
+            $ids
+        );
+        foreach ($plans === [] ? [null] : $plans as $plan) {
+            if (Modules::on(Module::BiomesCrossing, $characterId, $plan === null ? null : (string) $plan)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function endStrandedEffects(): void
     {
         $worn = $this->db->fetchAllAssociative(
-            'SELECT pe.player_id, pe.name, p.coords_id FROM players_effects pe JOIN players p ON p.id = pe.player_id
-             WHERE pe.endTime < 0 AND p.coords_id IS NOT NULL'
+            'SELECT pe.player_id, pe.name, p.coords_id, c.plan FROM players_effects pe JOIN players p ON p.id = pe.player_id
+             JOIN coords c ON c.id = p.coords_id
+             WHERE pe.endTime < 0'
         );
         $biomes = $this->biomesAt(array_values(array_unique(array_map('intval', array_column($worn, 'coords_id')))));
         $effects = new PlayerEffectService();
         foreach ($worn as $row) {
             foreach ($biomes[(int) $row['coords_id']] ?? [] as $biome) {
                 if ($biome['enter_effect'] === $row['name'] && $biome['ends_on_exit']
-                    && !Modules::on(Module::BiomesCrossing, (int) $row['player_id'])) {
+                    && !Modules::on(Module::BiomesCrossing, (int) $row['player_id'], (string) $row['plan'])) {
                     $effects->removeEffectByPlayerId((int) $row['player_id'], (string) $row['name']);
                 }
             }

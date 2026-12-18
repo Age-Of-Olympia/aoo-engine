@@ -48,7 +48,7 @@ if(($_POST['type'] ?? '') === 'goto_self'){
 }
 
 /* An outline drawn on the board, for a biome of the plan on screen or a new one */
-if(($_POST['type'] ?? '') === 'biome_outline' && \App\Module\Modules::on(\App\Module\Module::Biomes)){
+if(($_POST['type'] ?? '') === 'biome_outline' && \App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)){
     try {
         $saved = (new BiomeAdminService())->saveOutline(
             (string) $here->plan,
@@ -196,7 +196,7 @@ $biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $h
     'xMin' => (int) $here->x - $biomeReach, 'xMax' => (int) $here->x + $biomeReach,
     'yMin' => (int) $here->y - $biomeReach, 'yMax' => (int) $here->y + $biomeReach,
 ]);
-$biomeLevels = \App\Module\Modules::on(\App\Module\Module::Biomes)
+$biomeLevels = \App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)
     ? (new BiomeAdminService())->levelsOnPlan((string) $here->plan)
     : [];
 $data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_TAG | JSON_HEX_APOS)
@@ -664,7 +664,7 @@ echo '
             <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
             <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
             <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
-            '. (\App\Module\Modules::on(\App\Module\Module::Biomes)
+            '. (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)
                 ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon le biome qui s\'y applique (celui du dessus là où plusieurs se chevauchent)">🗺️ Biomes</button>'
                 : '') .'
             <button id="dig-warnings" type="button" class="dig-warnings" hidden></button>
@@ -683,7 +683,7 @@ include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_mass_tools.php';
 
 echo '</div>
 </div>
-'. (\App\Module\Modules::on(\App\Module\Module::Biomes) ? '<div id="biome-legend" class="biome-legend" hidden></div>' : '') .'
+'. (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan) ? '<div id="biome-legend" class="biome-legend" hidden></div>' : '') .'
 
 <div class="tiled-container">
     <!-- Map view on the left -->
@@ -712,7 +712,7 @@ try {
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_indestructibles.php';
 
-if (\App\Module\Modules::on(\App\Module\Module::Biomes)) {
+if (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)) {
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_biome_brush.php';
 }
 

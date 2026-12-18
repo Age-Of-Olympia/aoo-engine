@@ -97,7 +97,7 @@ final class WeatherService
     /** @return string|null the code the biomes of the cell set, '' for none; null when they set nothing */
     private function ofBiomes(object $coords, int $viewerId): ?string
     {
-        if (!Modules::on(Module::BiomesWeather, $viewerId)) {
+        if (!Modules::on(Module::BiomesWeather, $viewerId, (string) $coords->plan)) {
             return null;
         }
         $biomes = $this->conn->fetchAllAssociative(

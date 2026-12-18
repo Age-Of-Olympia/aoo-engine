@@ -40,7 +40,7 @@ final class BoardChanges
         $marks = implode(',', array_fill(0, count($coordsIds), '?'));
         $res = (new Db())->exe(
             'SELECT DISTINCT b.player_id FROM coords c
-               JOIN board_views b ON b.plan = c.plan AND ' . self::levelsSeeing('b.z', 'c.z') . '
+               JOIN board_views b ON b.plan = c.plan AND ' . self::levelsSeeing('b.z', 'c.z', 'b.plan') . '
                 AND b.x_min <= c.x + ? AND b.x_max >= c.x - ? AND b.y_min <= c.y + ? AND b.y_max >= c.y - ?
               WHERE c.id IN (' . $marks . ')',
             array_merge(array($reach, $reach, $reach, $reach), $coordsIds)
@@ -65,7 +65,7 @@ final class BoardChanges
         $reach = self::reach();
         $res = (new Db())->exe(
             'SELECT player_id FROM board_views
-              WHERE plan = ? AND ' . self::levelsSeeing('z', (string) $z) . ' AND x_min <= ? AND x_max >= ? AND y_min <= ? AND y_max >= ?',
+              WHERE plan = ? AND ' . self::levelsSeeing('z', (string) $z, 'plan') . ' AND x_min <= ? AND x_max >= ? AND y_min <= ? AND y_max >= ?',
             array($plan, $maxX + $reach, $minX - $reach, $maxY + $reach, $minY - $reach)
         );
 
@@ -76,11 +76,19 @@ final class BoardChanges
      * The boards that show a change on a level: those on it and, when the
      * level below shows through empty cells, those above the surface over it.
      */
-    private static function levelsSeeing(string $boardZ, string $changeZ): string
+    private static function levelsSeeing(string $boardZ, string $changeZ, string $boardPlan): string
     {
-        return \App\Module\Modules::on(\App\Module\Module::LevelLowerView)
-            ? '(' . $boardZ . ' = ' . $changeZ . ' OR (' . $boardZ . ' > ' . $changeZ . ' AND ' . $boardZ . ' > 0))'
-            : $boardZ . ' = ' . $changeZ;
+        $above = $boardZ . ' > ' . $changeZ . ' AND ' . $boardZ . ' > 0';
+        $plans = \App\Module\Modules::onlyOnPlans(\App\Module\Module::LevelLowerView);
+        if ($plans === null) {
+            return '(' . $boardZ . ' = ' . $changeZ . ' OR (' . $above . '))';
+        }
+        // On some plans only: their slugs, checked when saved, inline (letters, digits, _ and -)
+        $slugs = array_filter($plans, static fn (string $plan): bool => preg_match('/^[\w-]+$/', $plan) === 1);
+
+        return $slugs === []
+            ? $boardZ . ' = ' . $changeZ
+            : '(' . $boardZ . ' = ' . $changeZ . ' OR (' . $boardPlan . " IN ('" . implode("','", $slugs) . "') AND " . $above . '))';
     }
 
     /** Every board drawn on this plan: its configuration changed (background, visibility, shade…). */

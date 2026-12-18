@@ -49,23 +49,29 @@ final class BiomeGrowthService
     /** @return list<int> the coords ids where something grew */
     public function growNight(): array
     {
-        if (!Modules::on(Module::BiomesGrowth)) {
+        if (!Modules::used(Module::BiomesGrowth)) {
             return [];
         }
 
         $grown = [];
         $populations = $this->db->fetchAllAssociative(
-            'SELECT bp.biome_id, NULL AS level_type_id, bp.chance, bp.density, bp.z_min, bp.z_max, r.name AS race
+            'SELECT bp.biome_id, NULL AS level_type_id, bp.chance, bp.density, bp.z_min, bp.z_max, r.name AS race, pl.slug AS plan
              FROM biome_populations bp JOIN races r ON r.id = bp.race_id
+             JOIN biomes pb ON pb.id = bp.biome_id JOIN plans pl ON pl.id = pb.plan_id
              UNION ALL
-             SELECT b.id, l.level_type_id, tp.chance, tp.density, COALESCE(l.z_min, ?), COALESCE(l.z_max, ?), r.name
+             SELECT b.id, l.level_type_id, tp.chance, tp.density, COALESCE(l.z_min, ?), COALESCE(l.z_max, ?), r.name, pl.slug
              FROM biome_levels l
              JOIN biomes b ON b.biome_type_id = l.biome_type_id
+             JOIN plans pl ON pl.id = b.plan_id
              JOIN biome_type_populations tp ON tp.biome_type_id = l.level_type_id
              JOIN races r ON r.id = tp.race_id',
             [self::LOWEST_LEVEL, self::HIGHEST_LEVEL]
         );
         foreach ($populations as $population) {
+            // Only where the module is on: everywhere, or on the biome's plan
+            if (!Modules::on(Module::BiomesGrowth, null, (string) $population['plan'])) {
+                continue;
+            }
             $ground = $this->groundCells($population);
             $room = self::capOf($population, count($ground)) - $this->count($population);
             if ($room <= 0) {

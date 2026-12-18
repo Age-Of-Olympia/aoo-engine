@@ -43,7 +43,7 @@ final class DigLimitService
      */
     public function refusal(object $cell): ?string
     {
-        if (!Modules::on(Module::DigLimits)) {
+        if (!Modules::on(Module::DigLimits, null, (string) $cell->plan)) {
             return null;
         }
         $material = (new MaterialService($this->db))->at($cell);
@@ -110,7 +110,7 @@ final class DigLimitService
      */
     public function breaches(string $plan, int $z): array
     {
-        if (!Modules::on(Module::DigLimits)) {
+        if (!Modules::on(Module::DigLimits, null, $plan)) {
             return [];
         }
         $open = array_map(static fn (array $c): array => [(int) $c[0], (int) $c[1]], $this->db->fetchAllNumeric(

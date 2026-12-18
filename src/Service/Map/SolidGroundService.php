@@ -35,7 +35,7 @@ final class SolidGroundService
      */
     public function solidAmong(string $plan, int $z, array $cells): array
     {
-        return Modules::on(Module::SolidGround) ? $this->fullAmong($plan, $z, $cells) : [];
+        return Modules::on(Module::SolidGround, null, $plan) ? $this->fullAmong($plan, $z, $cells) : [];
     }
 
     /**

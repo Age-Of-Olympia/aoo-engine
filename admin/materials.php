@@ -145,7 +145,7 @@ foreach ($service->all() as $code => $material) {
     }
 }
 
-echo admin_layout('Matières', (Modules::on(Module::Materials) ? '' : '<div class="alert alert-warning">Le module Matières à creuser est désactivé : les joueurs ne voient pas les matières.'
+echo admin_layout('Matières', (Modules::used(Module::Materials) ? '' : '<div class="alert alert-warning">Le module Matières à creuser est désactivé : les joueurs ne voient pas les matières.'
         . ' On l\'active dans <a href="/admin/modules.php">Administration › Modules</a>.</div>')
     . formCard('Nouvelle matière', $create)
     . ($rows === [] ? '' : '<form method="post" enctype="multipart/form-data" class="admin-batch">' . $csrf->renderTokenField()

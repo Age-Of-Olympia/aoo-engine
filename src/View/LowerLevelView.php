@@ -61,7 +61,7 @@ final class LowerLevelView
     {
         $this->empty = [];
         $z = (int) $center->z;
-        if ($z <= 0 || !Modules::on(Module::LevelLowerView, $viewerId)) {
+        if ($z <= 0 || !Modules::on(Module::LevelLowerView, $viewerId, (string) $center->plan)) {
             return '';
         }
         $plan = (string) $center->plan;
@@ -235,7 +235,7 @@ final class LowerLevelView
     public function planes(object $center, int $p, int $width, int $height, ?int $viewerId): string
     {
         $z = (int) $center->z;
-        if (!Modules::on(Module::LevelProjection, $viewerId)) {
+        if (!Modules::on(Module::LevelProjection, $viewerId, (string) $center->plan)) {
             return '';
         }
         $plan = (string) $center->plan;

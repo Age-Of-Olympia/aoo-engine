@@ -339,7 +339,7 @@ class TiledMapService
             ],
             'zConfig'    => $this->planConfig->readZLevel($plan, $z),
             // A plan's biomes are the same at every z: each level carries them, the extension reads one
-            'biomes'     => Modules::on(Module::Biomes) ? (new BiomeAdminService())->zonesOf($plan) : null,
+            'biomes'     => Modules::on(Module::Biomes, null, $plan) ? (new BiomeAdminService())->zonesOf($plan) : null,
         ];
     }
 

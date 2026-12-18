@@ -54,7 +54,7 @@ if ($biomes !== null && (!is_array($biomes) || !is_array($biomes['zones'] ?? nul
 
 try {
     $biomeReport = null;
-    if ($biomes !== null && Modules::on(Module::Biomes)) {
+    if ($biomes !== null && Modules::on(Module::Biomes, null, $plan)) {
         $biomeReport = (new BiomeAdminService())->pushZones($plan, $biomes['zones'], (string) ($biomes['version'] ?? ''));
     }
     $result = (new TiledMapService())->applyPush($plan, $z, $layers, $version, $planConfig, $zConfig);

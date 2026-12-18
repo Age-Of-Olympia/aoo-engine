@@ -1931,7 +1931,7 @@ class View{
 
         $coordsTaken = View::get_coords_taken($goCoords);
 
-        if(\App\Module\Modules::on(\App\Module\Module::Materials)){
+        if(\App\Module\Modules::on(\App\Module\Module::Materials, null, isset($goCoords->plan) ? (string) $goCoords->plan : null)){
 
             $res = (new Db())->exe(
                 'SELECT c.x, c.y FROM map_materials m INNER JOIN coords c ON c.id = m.coords_id WHERE c.z = ? AND c.plan = ?',

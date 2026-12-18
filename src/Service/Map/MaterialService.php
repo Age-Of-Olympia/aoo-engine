@@ -82,7 +82,7 @@ final class MaterialService
      */
     public function codesIn(string $plan, int $z, array $area): array
     {
-        return Modules::on(Module::Materials)
+        return Modules::on(Module::Materials, null, $plan)
             ? $this->paintedIn($plan, $z, $area) + (new BiomeRulesService($this->db))->materialsIn($plan, $z, $area)
             : [];
     }
@@ -95,7 +95,7 @@ final class MaterialService
      */
     public function paintedIn(string $plan, int $z, array $area): array
     {
-        if (!Modules::on(Module::Materials)) {
+        if (!Modules::on(Module::Materials, null, $plan)) {
             return [];
         }
 

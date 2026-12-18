@@ -21,7 +21,7 @@ require_once __DIR__ . '/_common.php';
 
 tiledRequireAdmin();
 
-if (!Modules::on(Module::Biomes)) {
+if (!Modules::used(Module::Biomes)) {
     tiledFail(403, 'Le module biomes est désactivé sur cette instance');
 }
 

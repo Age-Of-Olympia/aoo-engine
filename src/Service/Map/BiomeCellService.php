@@ -114,7 +114,7 @@ final class BiomeCellService
      */
     public function namesAt(string $plan, int $x, int $y, int $z, int $viewerId): array
     {
-        if (!Modules::on(Module::BiomesDisplay, $viewerId)) {
+        if (!Modules::on(Module::BiomesDisplay, $viewerId, $plan)) {
             return [];
         }
         $coverage = $this->coverage($plan, $z, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
@@ -137,7 +137,7 @@ final class BiomeCellService
     public function coverage(string $plan, int $z, array $area): array
     {
         $coverage = ['biomes' => [], 'cells' => []];
-        if (!Modules::on(Module::Biomes)) {
+        if (!Modules::on(Module::Biomes, null, $plan)) {
             return $coverage;
         }
 

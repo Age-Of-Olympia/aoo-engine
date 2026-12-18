@@ -100,7 +100,8 @@ final class HudLayoutView
                 . '<span class="hud-layer-dot"></span>' . $label . '</button>';
         }
         // The projection view: levels below stacked under the board, levels above over it (js/level-projection.js)
-        if (\App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id)) {
+        $projection = \App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id, (string) $player->getCoords()->plan);
+        if ($projection) {
             echo '<div class="hud-layers-title hud-layers-title--next">Niveaux</div>'
                 . '<button class="hud-layer" id="hud-projection"><span class="hud-layer-dot"></span>Vue en projection</button>'
                 . '<div id="hud-projection-controls" hidden>'
@@ -123,7 +124,7 @@ final class HudLayoutView
 
         echo '<script src="js/zoom-gestures.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/hud.js?v=' . self::VERSION . '"></script>';
-        if (\App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id)) {
+        if ($projection) {
             echo '<script src="js/level-projection.js?v=' . self::VERSION . '"></script>';
         }
     }

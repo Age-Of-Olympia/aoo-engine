@@ -35,7 +35,7 @@ final class BiomeRulesService
      */
     public function materialsIn(string $plan, int $z, array $area): array
     {
-        if (!Modules::on(Module::Biomes)) {
+        if (!Modules::on(Module::Biomes, null, $plan)) {
             return [];
         }
         $materials = [];
@@ -55,7 +55,7 @@ final class BiomeRulesService
     /** @param object $coords x, y, z, plan */
     public function buildRefusal(object $coords): ?string
     {
-        if (!Modules::on(Module::BiomesBuilding)) {
+        if (!Modules::on(Module::BiomesBuilding, null, (string) $coords->plan)) {
             return null;
         }
         foreach ($this->typesAt($coords) as [$typeId]) {
@@ -77,7 +77,7 @@ final class BiomeRulesService
      */
     public function digShareAt(object $coords): ?array
     {
-        if (!Modules::on(Module::Biomes)) {
+        if (!Modules::on(Module::Biomes, null, (string) $coords->plan)) {
             return null;
         }
         foreach ($this->typesAt($coords) as [$typeId, $biomeId]) {

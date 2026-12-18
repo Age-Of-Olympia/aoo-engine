@@ -75,7 +75,7 @@ function crossing_fields(array $values, array $effects, bool $forBiome): string
 }
 
 $content = '';
-if (!Modules::on(Module::Biomes)) {
+if (!Modules::used(Module::Biomes)) {
     $content .= '<div class="alert alert-warning">Le module Biomes est désactivé : les biomes n\'ont aucun effet en jeu.'
         . ' On l\'active dans <a href="/admin/modules.php">Administration › Modules</a>.</div>';
 }

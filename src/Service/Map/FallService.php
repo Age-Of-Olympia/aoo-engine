@@ -43,7 +43,7 @@ final class FallService
     /** Whether going there makes one fall: an empty cell above the surface, with the module on */
     public function isEmpty(object $coords): bool
     {
-        if (!Modules::on(Module::LevelFalls) || (int) $coords->z <= 0) {
+        if (!Modules::on(Module::LevelFalls, null, (string) $coords->plan) || (int) $coords->z <= 0) {
             return false;
         }
 

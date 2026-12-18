@@ -63,6 +63,42 @@ class ModulesTest extends TestCase
         $this->assertFalse(Modules::on(Module::Tutorial));
     }
 
+    public function testAModuleOnSomePlansIsOnForEveryoneThereOnly(): void
+    {
+        Modules::save(Module::Tutorial, false, [], ['gaia']);
+
+        $this->assertTrue(Modules::on(Module::Tutorial, null, 'gaia'));
+        $this->assertTrue(Modules::on(Module::Tutorial, 8, 'gaia'), 'everyone on the plan');
+        $this->assertFalse(Modules::on(Module::Tutorial, 8, 'olympia'));
+        $this->assertFalse(Modules::on(Module::Tutorial), 'no plan given: off');
+        $this->assertSame(['gaia'], Modules::plans(Module::Tutorial));
+        $this->assertTrue(Modules::used(Module::Tutorial), 'its admin tools show');
+    }
+
+    public function testAChildFollowsItsParentPlanByPlan(): void
+    {
+        Modules::force(Module::Materials, false, [], ['gaia']);
+        Modules::force(Module::DigLimits, true);
+
+        $this->assertTrue(Modules::on(Module::DigLimits, null, 'gaia'));
+        $this->assertFalse(Modules::on(Module::DigLimits, null, 'olympia'), 'its parent is off there');
+        $this->assertSame(['gaia'], Modules::onlyOnPlans(Module::Materials));
+        $this->assertSame(['gaia'], Modules::onlyOnPlans(Module::DigLimits), 'on for everyone, so wherever its parent is');
+
+        Modules::force(Module::Materials, false);
+        $this->assertFalse(Modules::used(Module::DigLimits), 'a parent used nowhere');
+    }
+
+    public function testParsePlansKeepsKnownPlansOnceAndRefusesTheOthers(): void
+    {
+        $this->assertSame(['gaia'], Modules::parsePlans(' gaia, gaia '));
+        $this->assertSame([], Modules::parsePlans(''));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Plan inconnu : nulle_part.');
+        Modules::parsePlans('gaia nulle_part');
+    }
+
     public function testParsePlayersKeepsPositiveIdsOnce(): void
     {
         $this->assertSame([12, 40, 7], Modules::parsePlayers(" 12, 40 7;12\n-3, abc, 0"));
