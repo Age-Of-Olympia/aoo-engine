@@ -25,6 +25,7 @@ echo '
 ';
 
 $hiddenTransitions = 0;
+$transitionThumbnails = [];
 
 foreach(File::scan_dir('img/tiles/') as $file){
 
@@ -56,7 +57,7 @@ foreach(File::scan_dir('img/tiles/') as $file){
     }
 
 
-    echo '<img
+    $thumbnail = '<img
         class="map tile select-name"
         data-type="tiles"
         data-name="'. $e .'"
@@ -64,17 +65,29 @@ foreach(File::scan_dir('img/tiles/') as $file){
         width="50"
         loading="lazy"
     />';
+    // The generated transitions go in their own folded group, under the real grounds
+    if(str_starts_with($e, 'trans_')){
+        $transitionThumbnails[] = $thumbnail;
+    } else {
+        echo $thumbnail;
+    }
 }
 
 echo '
 </div>
 ';
 
+if(!empty($transitionThumbnails)){
+
+    echo '<details class="palette-transitions"><summary style="cursor: pointer; margin: 6px 0;">Transitions (' . count($transitionThumbnails) . ')</summary><div>'
+        . implode('', $transitionThumbnails) . '</div></details>';
+}
+
 if($hiddenTransitions > 0){
 
     echo '<p style="font-size: 11px; color: var(--muted, #888); margin: 4px 0;">'
-        . $hiddenTransitions . ' fondus de transition masqués (biomes absents de ce niveau z) — '
-        . 'poser un biome et générer ses transitions les fait apparaître au rechargement.</p>';
+        . $hiddenTransitions . ' transitions masquées : leurs biomes ne sont pas sur ce niveau. '
+        . 'Posez un biome et générez ses transitions pour les voir au prochain chargement.</p>';
 }
 
 echo '

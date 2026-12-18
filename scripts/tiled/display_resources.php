@@ -10,10 +10,9 @@ echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 s
 
 echo '
 <div>
-<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Les obstacles et le décor (murs, statues, coffres…) sont des entités : ils se posent dans la palette Bâtiments ci-dessous.</p>
+<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Les obstacles et le décor (murs, statues, coffres…) se trouvent dans la palette Bâtiments, plus bas.</p>
 ';
 
-$hidden = 0;
 $shown = [];
 
 foreach(File::scan_dir('img/walls/', $without=".png") as $e){
@@ -34,7 +33,6 @@ foreach(File::scan_dir('img/walls/', $without=".png") as $e){
     // Only the types still laid as resources on this plan are offered
     if(!ResourcePaletteService::isAuthorable($e, $player->coords->plan)){
 
-        $hidden++;
         continue;
     }
 
@@ -88,10 +86,7 @@ foreach(StructureTypeService::names() as $name){
 echo '<div><label><input type="checkbox" onchange="document.getElementById(\'resources-params\').value = this.checked ? \'-2\' : \'\'"> Poser épuisée (elle repoussera plus tard)</label>'
     . '<input type="hidden" id="resources-params" value="" /></div>';
 
-if($hidden > 0){
 
-    echo '<p style="font-size: 0.85em; color: var(--muted, #999);">'. $hidden .' obstacle(s) : posez-les maintenant depuis la palette Bâtiments.</p>';
-}
 
 echo '
 </div>

@@ -12,6 +12,32 @@ $player->getCoords();
 
 AdminAuthorizationService::DoAdminCheck();
 
+/* Undo: the cells each change touches are copied first, in this session */
+$_SESSION['tiled_undo'] ??= [];
+$undo = new \App\Service\Map\TiledUndoService($_SESSION['tiled_undo']);
+$undoType = static fn (): string => ($_POST['type'] ?? '') === 'foregrounds' && ($_POST['src'] ?? '') === 'ombre' ? 'shade' : (string) ($_POST['type'] ?? '');
+if(($_POST['type'] ?? '') === 'undo'){
+    exit($undo->undo());
+}
+
+/* « Aller » in the toolbar: the admin's character moves to that plan, level
+   and cell, without biome entry or exit; the page then reloads around it */
+if(($_POST['type'] ?? '') === 'goto'){
+    $plan = trim((string) ($_POST['plan'] ?? ''));
+    if(!plans()->exists($plan)){
+        http_response_code(400);
+        exit('Plan inconnu : ' . $plan);
+    }
+    $coords = clone $player->coords;
+    $coords->plan = $plan;
+    $coords->z = (int) ($_POST['z'] ?? 0);
+    $coords->x = (int) ($_POST['x'] ?? 0);
+    $coords->y = (int) ($_POST['y'] ?? 0);
+    $coords->coordsId = View::get_coords_id($coords);
+    $player->go($coords, \App\Service\Map\BiomeEvents::None);
+    exit('ok');
+}
+
 /* The biome legend's « Niveaux » button; an empty answer: saved */
 if(!empty($_POST['biome_levels'])){
     try {
@@ -29,6 +55,7 @@ if(!empty($_POST['biome_levels'])){
 if(!empty($_POST['delete'])){
     $coordsId = $_POST['coord-id'];
     $type = $_POST['type'];
+    $undo->record(in_array($type, \App\Service\Map\TiledUndoService::TABLES, true) ? 'delete' : 'delete_entity', [(int) $coordsId]);
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_case.php';
     exit();
 }
@@ -60,6 +87,8 @@ if(!empty($_POST['zone']) && !empty($_POST['type']) && !empty($_POST['src'])){
     }
     
     
+    $undo->record($undoType(), array_map('intval', $allCoords));
+
     // Create or erase tile for each in the coords zone
     foreach ($allCoords as $coordsId) {
        include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_or_create_tile.php';
@@ -101,6 +130,7 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
        ou la retirer en entier. Ils travaillent sur l'OBJET, pas sur la case —
        c'est ce qui manquait pour reprendre les 38 exemplaires incomplets. */
     if ($_POST['type'] === 'object_complete') {
+        $undo->record('object_complete', [(int) $coordsId]);
         $placed = (new SceneryObjectService())->complete($coordsId, (string) $_POST['src']);
         \App\Service\Map\BoardChanges::cellId((int) $coordsId);
 
@@ -108,18 +138,18 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
     }
     
     if($_POST['type'] == 'harvest_mode'){
-        //TODO here update to -1 if -2 or 0 update to -2 if needed
+        $undo->record('harvest_mode', [(int) $coordsId]);
         include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/tile_harvest_mode.php';
         exit('harvest');
     }
 
+    $undo->record($undoType(), [(int) $coordsId]);
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_or_create_tile.php';
 
     exit();
 }
 
 
-$ui = new Ui(title:"Éditeur de carte");
 
 
 /** Fewest cells shown around the editor on each side; a character who sees farther keeps their Perception */
@@ -152,12 +182,28 @@ $digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $play
 $where = $player->coords->plan . ' · z ' . $player->coords->z . ' · centre ' . $player->coords->x . ',' . $player->coords->y;
 $data .= '<script>window.tiledDigWarnings = ' . json_encode($digWarnings, JSON_HEX_TAG | JSON_HEX_APOS)
     . '; window.tiledWhere = ' . json_encode($where, JSON_HEX_TAG | JSON_HEX_APOS)
+    . '; window.tiledUndoNext = ' . json_encode($undo->next(), JSON_HEX_TAG | JSON_HEX_APOS)
     . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
 
 // View-only mode: return just the map view HTML for AJAX refresh
 if(!empty($_GET['view_only'])){
     echo $data;
     exit();
+}
+
+// The page head comes after the refresh branch: a refreshed board brings no second copy of the page's scripts
+$ui = new Ui(title:"Éditeur de carte");
+
+// Every plan but the tutorials' private copies, for the « Aller » control
+$gotoPlans = [];
+foreach (plans()->all() as $slug => $planData) {
+    if (!str_starts_with($slug, 'tut_')) {
+        $gotoPlans[$slug] = ($planData->name ?? $slug) . ' (' . $slug . ')';
+    }
+}
+$gotoOptions = '';
+foreach ($gotoPlans as $slug => $label) {
+    $gotoOptions .= '<option value="' . htmlspecialchars($slug) . '"' . ($slug === (string) $player->coords->plan ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
 }
 
 
@@ -169,10 +215,18 @@ echo '
     .dig-warnings[hidden]{display:none}
     .biome-legend[hidden]{display:none}
     .tiled-where{font-weight:bold;padding:2px 6px;white-space:nowrap}
+    .tiled-goto{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+    .tiled-goto select{max-width:170px}
+    .tiled-goto input[type=number]{width:3.5em}
+    .tiled-goto #goto-xy{width:5.5em}
+    .palette-search{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:4px 8px}
+    .palette-search-empty{font-size:.85em;opacity:.7}
+    .palette-hidden{display:none !important}
     /* Emprise d\'un objet de décor, entourée sur le damier.
        Elle n\'était visible nulle part : on posait et on effaçait des
        morceaux sans jamais voir la figure. Le liseré plein dit ce qui est
        posé, le liseré d\'alerte les cases où il MANQUE un morceau. */
+    .case.zone-pick { fill: rgba(255, 196, 0, 0.35); stroke: #d99a00; stroke-width: 2; }
     .case.scenery-outline {
         outline: 2px solid rgba(60, 130, 220, 0.9);
         outline-offset: -2px;
@@ -562,7 +616,16 @@ echo '
 <div class="top-toolbar">
     <div class="back-button">
         <a href="index.php"><button>← Retour</button></a>
-        <span id="tiled-where" class="tiled-where" title="Plan, niveau et case au centre de la vue. Pour aller ailleurs : clic droit sur une case, puis TP."></span>
+        <span id="tiled-where" class="tiled-where" hidden></span>
+        <span class="tiled-goto" title="Plan, niveau et case au centre de la vue">
+            <select id="goto-plan" aria-label="Plan">' . $gotoOptions . '</select>
+            <button type="button" id="goto-z-down" title="Niveau du dessous">▼</button>
+            <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $player->coords->z . '" aria-label="Niveau z"></span>
+            <button type="button" id="goto-z-up" title="Niveau du dessus">▲</button>
+            <input type="text" id="goto-xy" value="' . (int) $player->coords->x . ',' . (int) $player->coords->y . '" aria-label="Case x,y" title="Case au centre : x,y">
+            <button type="button" id="goto-apply">Aller</button>
+        </span>
+        <button type="button" id="tiled-undo" disabled>↶ Annuler</button>
         <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
         <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
         <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
@@ -599,7 +662,9 @@ echo '
 
     <!-- Tool palette sidebar on the right -->
     <div class="tool-sidebar">
-        <h2>🎨 Palette</h2>';
+        <h2>🎨 Palette</h2>
+        <input type="search" id="palette-search" class="palette-search" placeholder="Chercher dans la palette (nom de l\'image)" autocomplete="off">
+        <p id="palette-search-empty" class="palette-search-empty" hidden>Aucune image ne correspond.</p>';
 
 /* Images hidden from the palettes in admin → Tuiles & images: one query,
    then an isset() per thumbnail. Without the table, the palette stays whole. */
@@ -650,11 +715,58 @@ window.showDigWarnings = function () {
     button.textContent = "⚠ Limites de creusage dépassées (" + lines.length + ")";
     button.title = lines.join("\n");
     document.getElementById("tiled-where").textContent = window.tiledWhere || "";
+    const undoButton = document.getElementById("tiled-undo");
+    undoButton.disabled = !window.tiledUndoNext;
+    undoButton.title = window.tiledUndoNext ? "Annuler : " + window.tiledUndoNext + " (Ctrl + Z)" : "Rien à annuler";
 };
+
+/* Undo the last change: the server says what it took back, the board follows */
+const tiledUndo = function () {
+    if (!window.tiledUndoNext) {
+        return;
+    }
+    $.post("tiled.php", {type: "undo"}, function (answer) {
+        showTiledMessage(answer);
+        $.get("tiled.php", {view_only: 1}, replaceBoard);
+    });
+};
+document.getElementById("tiled-undo").addEventListener("click", tiledUndo);
+document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !e.target.closest("input, textarea, select")) {
+        e.preventDefault();
+        tiledUndo();
+    }
+});
 document.getElementById("dig-warnings").addEventListener("click", function () {
     aooAlert("Les galeries de ce niveau dépassent déjà les limites de creusage. Les joueurs ne pourront pas creuser à ces endroits.\n\n" + (window.tiledDigWarnings || []).join("\n"));
 });
 window.showDigWarnings();
+
+/* « Aller » : move there, then reload the whole page (the palette depends on the plan and level) */
+(function () {
+    const go = function () {
+        const xy = document.getElementById("goto-xy").value.split(",").map(function (v) { return v.trim(); });
+        if (xy.length !== 2 || !/^-?\d+$/.test(xy[0]) || !/^-?\d+$/.test(xy[1]) || !/^-?\d+$/.test(document.getElementById("goto-z").value)) {
+            aooAlert("Indiquez la case en x,y et le niveau en nombres entiers, par exemple 4,-2.");
+            return;
+        }
+        $.post("tiled.php", {type: "goto", plan: document.getElementById("goto-plan").value, z: document.getElementById("goto-z").value, x: xy[0], y: xy[1]})
+            .done(function () { location.reload(); })
+            .fail(function (r) { aooAlert(r.responseText || "Déplacement impossible."); });
+    };
+    const step = function (delta) {
+        const z = document.getElementById("goto-z");
+        z.value = (parseInt(z.value, 10) || 0) + delta;
+        go();
+    };
+    document.getElementById("goto-apply").addEventListener("click", go);
+    document.getElementById("goto-plan").addEventListener("change", go);
+    document.getElementById("goto-z-down").addEventListener("click", function () { step(-1); });
+    document.getElementById("goto-z-up").addEventListener("click", function () { step(1); });
+    ["goto-z", "goto-xy"].forEach(function (id) {
+        document.getElementById(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { go(); } });
+    });
+})();
 </script>
 
 <script>

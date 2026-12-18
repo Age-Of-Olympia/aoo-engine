@@ -13,6 +13,30 @@ function showTiledMessage(answer){
   box.classList.add('has-content');
 }
 
+/* Palette search: the thumbnails whose name holds every word typed, accents
+   aside; the sections with a match open, the others hide */
+function filterPalette(query){
+  var fold = function (text) { return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  var words = fold(query).split(/[\s_-]+/).filter(Boolean);
+  var $sidebar = $('.tool-sidebar');
+  var shown = 0;
+  $sidebar.find('img.map').each(function () {
+    var name = fold([$(this).data('name'), $(this).data('element'), this.title].join(' ').replace(/_/g, ' '));
+    var match = words.every(function (word) { return name.indexOf(word) !== -1; });
+    $(this).toggleClass('palette-hidden', words.length > 0 && !match);
+    shown += match ? 1 : 0;
+  });
+  $sidebar.find('details').each(function () {
+    if (!this.dataset.openBefore) { this.dataset.openBefore = this.open ? '1' : '0'; }
+    var hasMatch = $(this).find('img.map:not(.palette-hidden)').length > 0;
+    $(this).toggleClass('palette-hidden', words.length > 0 && !hasMatch);
+    this.open = words.length > 0 ? hasMatch : this.dataset.openBefore === '1';
+    if (words.length === 0) { delete this.dataset.openBefore; }
+  });
+  $('#palette-search-empty').prop('hidden', words.length === 0 || shown > 0);
+}
+$(document).on('input', '#palette-search', function () { filterPalette(this.value); });
+
 function replaceBoard(viewHtml){
   var container = document.getElementById('map-view-container');
   var left = container.scrollLeft, top = container.scrollTop;
