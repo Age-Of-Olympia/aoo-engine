@@ -10,7 +10,7 @@ echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 s
 
 echo '
 <div>
-<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Les obstacles et le décor (murs, statues, coffres…) se trouvent dans la palette Bâtiments, plus bas.</p>
+<p class="palette-note">Les obstacles et le décor (murs, statues, coffres…) se trouvent dans la palette Bâtiments, plus bas.</p>
 ';
 
 $shown = [];

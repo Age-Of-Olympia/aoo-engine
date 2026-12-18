@@ -48,17 +48,17 @@ foreach(TriggerPaletteService::playableNames() as $e){
 }
 
 
-echo '<div>Réglage : <input type="text" id="triggers-params" /></div>';
+echo '<div><label>Paramètre <input type="text" id="triggers-params" /></label></div>';
 
 /* The prefilled template shows one format only; the variants are listed
    next to the palette that asks for them. */
-echo '<div style="font-size: 0.85em; opacity: 0.8; margin-top: 4px;">'
+echo '<details class="palette-note"><summary>Formats du paramètre</summary>'
     . '<code>tp</code> : <code>x,y,z,plan</code> ; mettez <code>-</code> à la place d\'une valeur pour garder celle du joueur.'
     . ' En cinquième, une condition facultative :'
     . ' <code>x,y,z,plan,item:clef:1</code> ; si le personnage ne la remplit pas, le jeu refuse le passage.<br />'
     . '<code>need</code> : <code>item:nom:n,spell:nom</code> — le personnage doit remplir chacun d\'eux.<br />'
     . '<code>grow</code> : le nom de la plante qui pousse là.'
-    . '</div>';
+    . '</details>';
 
 
 echo '

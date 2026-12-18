@@ -686,6 +686,7 @@ function addOutlineCorner(cell, e) {
 
 window.drawOutline = function () {
   document.querySelectorAll('.biome-outline-draft').forEach(function (node) { node.remove(); });
+  syncToolPanels();
   const corners = window.tiledOutline;
   const count = document.getElementById('biome-outline-count');
   const pick = window.tiledOutlinePick;
@@ -788,4 +789,32 @@ $(function () {
       }).fail(function (r) { aooAlert(r.responseText || 'Enregistrement impossible.'); });
     });
   });
+});
+
+/* What only one tool needs shows with it: the dialogue name with the
+   Dialogue tool, the outline's controls with the outline tool (or while a
+   draft is on the board) */
+function syncToolPanels() {
+  const selected = $('.map.selected').first();
+  const type = selected.data('type');
+  const dialog = document.getElementById('dialogs-params-row');
+  if (dialog) { dialog.hidden = type !== 'dialogs'; }
+  const outline = document.getElementById('biome-outline-controls');
+  if (outline) { outline.hidden = type !== 'biome_outline' && window.tiledOutline.length === 0; }
+}
+$(document).on('click', '.map', function () { setTimeout(syncToolPanels, 0); });
+$(document).on('keydown', function (e) { if (e.key === 'Escape') { setTimeout(syncToolPanels, 0); } });
+
+/* The board's height follows the toolbar and the legend row above it */
+$(function () {
+  const top = function () {
+    const legend = document.getElementById('biome-legend');
+    const toolbar = document.querySelector('.top-toolbar');
+    const height = (toolbar ? toolbar.offsetHeight : 50) + (legend && !legend.hidden ? legend.offsetHeight : 0);
+    document.documentElement.style.setProperty('--tiled-top', height + 'px');
+  };
+  top();
+  new ResizeObserver(top).observe(document.body);
+  const legend = document.getElementById('biome-legend');
+  if (legend) { new MutationObserver(top).observe(legend, {attributes: true, childList: true, subtree: true}); }
 });

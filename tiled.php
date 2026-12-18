@@ -248,6 +248,12 @@ echo '
     .tiled-goto #goto-xy{width:5.5em}
     .palette-search{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:4px 8px}
     .palette-search-empty{font-size:.85em;opacity:.7}
+    .tool-sidebar [hidden], .top-toolbar [hidden]{display:none !important}
+    .tb-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+    .tb-group{display:inline-flex;align-items:center;gap:4px;padding-left:8px;margin-left:4px;border-left:1px solid rgba(0,0,0,.25)}
+    .palette-note{font-size:.85em;color:var(--muted,#777);margin:4px 0}
+    .palette-note[title]{cursor:help}
+    details.palette-note summary{cursor:pointer}
     .palette-hidden{display:none !important}
     /* Emprise d\'un objet de décor, entourée sur le damier.
        Elle n\'était visible nulle part : on posait et on effaçait des
@@ -320,7 +326,7 @@ echo '
     /* Main layout container - perfectly fits remaining screen */
     .tiled-container {
         display: flex;
-        height: calc(100vh - 50px); /* Account for compact toolbar */
+        height: calc(100vh - var(--tiled-top, 50px)); /* The toolbar and the legend row, measured by the page */
         overflow: hidden;
     }
 
@@ -641,10 +647,10 @@ echo '
 
 <!-- Top toolbar for global/zone tools -->
 <div class="top-toolbar">
-    <div class="back-button">
+    <div class="back-button tb-row">
         <a href="index.php"><button>← Retour</button></a>
         <span id="tiled-where" class="tiled-where" hidden></span>
-        <span class="tiled-goto" title="Plan, niveau et case au centre de la vue">
+        <span class="tb-group tiled-goto" title="Plan, niveau et case au centre de la vue">
             <select id="goto-plan" aria-label="Plan">' . $gotoOptions . '</select>
             <button type="button" id="goto-z-down" title="Niveau du dessous">▼</button>
             <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $here->z . '" aria-label="Niveau z"></span>
@@ -653,29 +659,31 @@ echo '
             <button type="button" id="goto-apply">Aller</button>
             <button type="button" id="goto-self" title="Revenir sur la case de votre personnage">Mon personnage</button>
         </span>
-        <button type="button" id="tiled-undo" disabled>↶ Annuler</button>
-        <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
-        <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
-        <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
-        '. (\App\Module\Modules::on(\App\Module\Module::Biomes)
-            ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon son biome (celui du dessus là où plusieurs se chevauchent ; une case rayée appartient à chacun de ses biomes)">🗺️ Biomes</button>'
-                . '<span id="biome-legend" class="biome-legend" hidden></span>'
-            : '') .'
-        <button id="dig-warnings" type="button" class="dig-warnings" hidden></button>
+        <span class="tb-group"><button type="button" id="tiled-undo" disabled>↶ Annuler</button></span>
+        <span class="tb-group" title="Affichage">
+            <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
+            <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
+            <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
+            '. (\App\Module\Modules::on(\App\Module\Module::Biomes)
+                ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon le biome qui s\'y applique (celui du dessus là où plusieurs se chevauchent)">🗺️ Biomes</button>'
+                : '') .'
+            <button id="dig-warnings" type="button" class="dig-warnings" hidden></button>
+        </span>
     </div>
 
-    <div id="tool-div">';
+    <div id="tool-div" class="tb-group">';
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_tools.php';
 
 echo '</div>
 
-    <div class="zone-tools-container">';
+    <div class="zone-tools-container tb-group">';
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_mass_tools.php';
 
 echo '</div>
 </div>
+'. (\App\Module\Modules::on(\App\Module\Module::Biomes) ? '<div id="biome-legend" class="biome-legend" hidden></div>' : '') .'
 
 <div class="tiled-container">
     <!-- Map view on the left -->
@@ -852,7 +860,7 @@ $modalView->displayModal('tile-info','info-display');
 
 <script src="js/admin-tools.js?v=20261218"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261218e"></script>
+<script src="js/tiled.js?v=20261219a"></script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script>
 /* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or
@@ -927,8 +935,8 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 /* Tiled editor: tint each cell with the colour of its top biome, draw the
-   borders where the top biome changes, stripe the cells under several
-   biomes and list the biomes on screen. The data comes with the view (window.tiledBiomes); the view
+   borders where the top biome changes, each in its biome's colour, and list
+   the biomes on screen. The data comes with the view (window.tiledBiomes); the view
    calls paintBiomes again after each AJAX refresh of the board. */
 document.addEventListener("DOMContentLoaded", function() {
     const button = document.getElementById("toggle-biomes");
@@ -938,42 +946,16 @@ document.addEventListener("DOMContentLoaded", function() {
     const BORDER_WIDTH = 3;
     let on = false;
 
-    const STRIPE_WIDTH = 6;
-
+    /* The cell takes the colour of the biome that applies there, its top
+       one; the cell panel lists every biome under it */
     function paintCell(rect, biomeIds, biomes) {
         if (!on || !biomeIds) {
             rect.setAttribute("fill", "transparent");
             rect.removeAttribute("fill-opacity");
             return;
         }
-        rect.setAttribute("fill", biomeIds.length > 1
-            ? "url(#" + stripes(rect.ownerSVGElement, biomeIds, biomes) + ")"
-            : biomes[biomeIds[0]].color);
+        rect.setAttribute("fill", biomes[biomeIds[0]].color);
         rect.setAttribute("fill-opacity", "0.45");
-    }
-
-    /* A cell under several biomes belongs to each of
-       them: diagonal stripes of their colours, one pattern per set of biomes */
-    function stripes(svg, biomeIds, biomes) {
-        const id = "biome-stripes-" + biomeIds.join("-");
-        if (svg.getElementById(id)) return id;
-        const defs = svg.querySelector("defs") || svg.insertBefore(document.createElementNS(SVG_NS, "defs"), svg.firstChild);
-        const pattern = document.createElementNS(SVG_NS, "pattern");
-        pattern.setAttribute("id", id);
-        pattern.setAttribute("patternUnits", "userSpaceOnUse");
-        pattern.setAttribute("width", STRIPE_WIDTH * biomeIds.length);
-        pattern.setAttribute("height", STRIPE_WIDTH);
-        pattern.setAttribute("patternTransform", "rotate(45)");
-        biomeIds.forEach(function(biomeId, i) {
-            const band = document.createElementNS(SVG_NS, "rect");
-            band.setAttribute("x", STRIPE_WIDTH * i);
-            band.setAttribute("width", STRIPE_WIDTH);
-            band.setAttribute("height", STRIPE_WIDTH);
-            band.setAttribute("fill", biomes[biomeId].color);
-            pattern.appendChild(band);
-        });
-        defs.appendChild(pattern);
-        return id;
     }
 
     /* Where the top biome changes between two cells, a line on their shared
@@ -989,8 +971,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 const neighbourKey = (x + dx) + "," + (y + dy);
                 const neighbourTop = (cells[neighbourKey] || [])[0];
                 if (!rects.has(neighbourKey) || neighbourTop === ids[0]) return;
-                const color = borderColor(biomes[ids[0]].color, biomes[neighbourTop === undefined ? ids[0] : neighbourTop].color);
-                rect.parentNode.appendChild(side(rect, {x: dx * axes.x, y: dy * axes.y}, color));
+                side(rect, {x: dx * axes.x, y: dy * axes.y}, biomes[ids[0]].color).forEach(line => rect.parentNode.appendChild(line));
             });
         });
     }
@@ -1010,43 +991,27 @@ document.addEventListener("DOMContentLoaded", function() {
         return {x: 1, y: -1};
     }
 
-    /* Opposite hue of the two biomes' mix, fully saturated: it stands out
-       against both tints, where a plain RGB inversion of a mid tone is grey. */
-    function borderColor(colorA, colorB) {
-        const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-        const [r, g, b] = rgb(colorA).map((channel, i) => (channel + rgb(colorB)[i]) / 2);
-        const max = Math.max(r, g, b);
-        const delta = max - Math.min(r, g, b);
-        /* Hue in sixths of the circle, from whichever channel is strongest */
-        let sixths = 0;
-        if (delta > 0 && max === r) {
-            sixths = ((g - b) / delta) % 6;
-        } else if (delta > 0 && max === g) {
-            sixths = (b - r) / delta + 2;
-        } else if (delta > 0) {
-            sixths = (r - g) / delta + 4;
-        }
-        return "hsl(" + Math.round(sixths * 60 + 180) + ", 100%, 50%)";
-    }
-
-    /* The cell's whole side in screen direction `toward` */
+    /* The cell's whole side in screen direction `toward`, just inside the
+       cell: on a border, each biome's line runs on its own side of it, in
+       its legend colour, over a dark line that keeps it readable */
     function side(rect, toward, color) {
         const box = boxOf(rect);
-        const centre = {x: box.x + box.size / 2, y: box.y + box.size / 2};
-        const sideX = centre.x + toward.x * box.size / 2;
-        const sideY = centre.y + toward.y * box.size / 2;
-        return line(toward.x !== 0
+        const inset = BORDER_WIDTH / 2 + 1;
+        const sideX = box.x + box.size / 2 + toward.x * (box.size / 2 - inset);
+        const sideY = box.y + box.size / 2 + toward.y * (box.size / 2 - inset);
+        const ends = toward.x !== 0
             ? {x1: sideX, x2: sideX, y1: box.y, y2: box.y + box.size}
-            : {x1: box.x, x2: box.x + box.size, y1: sideY, y2: sideY}, color);
+            : {x1: box.x, x2: box.x + box.size, y1: sideY, y2: sideY};
+        return [line(ends, "rgba(0, 0, 0, 0.55)", BORDER_WIDTH + 2), line(ends, color, BORDER_WIDTH)];
     }
 
-    function line(ends, color) {
+    function line(ends, color, width) {
         const element = document.createElementNS(SVG_NS, "line");
         Object.entries(ends).forEach(([name, value]) => element.setAttribute(name, value));
         element.setAttribute("class", "biome-border");
         element.setAttribute("stroke", color);
-        element.setAttribute("stroke-width", BORDER_WIDTH);
-        element.setAttribute("stroke-linecap", "round");
+        element.setAttribute("stroke-width", width);
+        element.setAttribute("stroke-linecap", "square");
         element.setAttribute("pointer-events", "none");
         return element;
     }
@@ -1063,23 +1028,15 @@ document.addEventListener("DOMContentLoaded", function() {
             chip.style.setProperty("--biome-color", biomes[id].color);
             chip.textContent = biomes[id].name;
             /* A type found by default on this level has no levels of its own */
-            if (levels[id]) addLevels(chip, levels[id]);
+            if (levels[id]) {
+                chip.classList.add("biome-chip--levels");
+                chip.title = "Niveaux : " + levelsText(levels[id]) + ". Cliquer pour les changer.";
+                chip.addEventListener("click", () => askLevels(levels[id]));
+            } else {
+                chip.title = "Type de ce niveau sous les biomes du dessus";
+            }
             return chip;
         }));
-        const elsewhere = Object.entries(levels).filter(([id, biome]) =>
-            !shownIds.has(id) && (biome.z_min !== null || biome.z_max !== null));
-        if (elsewhere.length > 0) {
-            const group = document.createElement("span");
-            group.textContent = "Limités à certains niveaux, hors de cette vue : ";
-            elsewhere.forEach(function([, biome]) {
-                const chip = document.createElement("span");
-                chip.className = "biome-chip";
-                chip.textContent = biome.name;
-                addLevels(chip, biome);
-                group.appendChild(chip);
-            });
-            legend.appendChild(group);
-        }
         legend.hidden = !on || legend.childElementCount === 0;
     }
 
@@ -1089,16 +1046,6 @@ document.addEventListener("DOMContentLoaded", function() {
         if (biome.z_min === null) return "z " + biome.z_max + " et moins";
         if (biome.z_max === null) return "z " + biome.z_min + " et plus";
         return "z " + biome.z_min + " à " + biome.z_max;
-    }
-
-    function addLevels(chip, biome) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "biome-levels";
-        button.title = "Changer les niveaux de ce biome";
-        button.textContent = levelsText(biome);
-        button.addEventListener("click", () => askLevels(biome));
-        chip.appendChild(button);
     }
 
     async function askLevels(biome) {
@@ -1128,7 +1075,7 @@ document.addEventListener("DOMContentLoaded", function() {
             const biomeIds = data.cells[rect.dataset.coords];
             rects.set(rect.dataset.coords, rect);
             paintCell(rect, biomeIds, data.biomes);
-            if (on && biomeIds) biomeIds.forEach(id => shownIds.add(id));
+            if (on && biomeIds) shownIds.add(biomeIds[0]);
         });
         if (on) drawBorders(rects, data.cells, data.biomes);
         fillLegend(shownIds, data.biomes);
@@ -1147,16 +1094,13 @@ document.addEventListener("DOMContentLoaded", function() {
     color: #fff;
 }
 .biome-legend {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin-left: 6px;
-    vertical-align: middle;
+    padding: 3px 15px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
 }
-.biome-levels {
-    margin-left: 6px;
-    padding: 0 4px;
-    font-size: 11px;
+.biome-chip--levels {
     cursor: pointer;
 }
 .biome-chip {

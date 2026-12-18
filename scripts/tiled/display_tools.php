@@ -45,7 +45,7 @@ echo '
     />    
 ';
 
-echo '<div>Réglage : <input type="text" id="dialogs-params" /></div>';
+echo '<div id="dialogs-params-row" hidden><label>Dialogue <input type="text" id="dialogs-params" placeholder="nom du dialogue" /></label></div>';
 
 echo '
 </div>

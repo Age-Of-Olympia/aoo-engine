@@ -11,7 +11,7 @@ echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 s
 
 echo '
 <div>
-<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Chaque bâtiment posé a les PV de son type et peut être attaqué. On règle le propriétaire, la faction et le dialogue dans Administration → Bâtiments.</p>
+<p class="palette-note" title="Chaque bâtiment posé a les PV de son type et peut être attaqué. On règle le propriétaire, la faction et le dialogue dans Administration → Bâtiments.">Propriétaire, faction et dialogue : Administration → Bâtiments.</p>
 ';
 
 /* L'emprise du type accompagne l'outil (data-figure) : le curseur d'objet
@@ -79,7 +79,7 @@ foreach ((new BuildingService())->gods() as $godId => $godName) {
     echo '<option value="'. $godId .'">'. htmlspecialchars($godName, ENT_QUOTES) .' (#'. $godId .')</option>';
 }
 echo '</select></div>';
-echo '<p style="font-size: 0.85em; color: var(--muted, #999); margin: 5px 0;">Seuls les dieux avec l\'option <code>prayable</code> sont proposés (admin → Joueurs → Accès &amp; options).</p>';
+echo '<p class="palette-note" title="Seuls les dieux avec l\'option prayable sont proposés (Administration → Joueurs → Accès et options).">Dieux proposés : ceux qui ont l\'option <code>prayable</code>.</p>';
 
 echo '
 </div>

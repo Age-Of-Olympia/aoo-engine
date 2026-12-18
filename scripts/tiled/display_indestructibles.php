@@ -85,9 +85,8 @@ if(!empty($transitionThumbnails)){
 
 if($hiddenTransitions > 0){
 
-    echo '<p style="font-size: 11px; color: var(--muted, #888); margin: 4px 0;">'
-        . $hiddenTransitions . ' transitions masquées : leurs biomes ne sont pas sur ce niveau. '
-        . 'Posez un biome et générez ses transitions pour les voir au prochain chargement.</p>';
+    echo '<p class="palette-note" title="Leurs biomes ne sont pas sur ce niveau. Posez un biome et générez ses transitions pour les voir au prochain chargement.">'
+        . $hiddenTransitions . ' transitions cachées : leurs biomes manquent à ce niveau.</p>';
 }
 
 echo '
