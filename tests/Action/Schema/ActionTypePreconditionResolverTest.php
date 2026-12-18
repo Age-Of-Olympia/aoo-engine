@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Schema;
 
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Entity\ActionTypePrecondition;
 use App\Service\Action\ActionTypePreconditionResolver;
@@ -24,7 +24,7 @@ class ActionTypePreconditionResolverTest extends TestCase
             $this->config('attack', 'Dodge', 0),
         ];
 
-        $resolved = $this->resolver($configs, MeleeAction::class)->resolve($this->melee());
+        $resolved = $this->resolver($configs)->resolve($this->melee());
 
         $this->assertSame(
             ['Plan', 'Dodge', 'NoBerserk'],
@@ -39,7 +39,7 @@ class ActionTypePreconditionResolverTest extends TestCase
             $this->config('attack', 'First', 0),
         ];
 
-        $resolved = $this->resolver($configs, MeleeAction::class)->resolve($this->melee());
+        $resolved = $this->resolver($configs)->resolve($this->melee());
 
         $this->assertSame(
             ['First', 'Second'],
@@ -52,7 +52,7 @@ class ActionTypePreconditionResolverTest extends TestCase
         $action = $this->melee();
         $config = $this->config('', 'Plan', 0, ['plan' => 'enfers'], blocking: true);
 
-        $resolved = $this->resolver([$config], MeleeAction::class)->resolve($action);
+        $resolved = $this->resolver([$config])->resolve($action);
 
         $this->assertCount(1, $resolved);
         $condition = $resolved[0];
@@ -92,9 +92,9 @@ class ActionTypePreconditionResolverTest extends TestCase
             ->setBlocking($blocking);
     }
 
-    private function melee(): MeleeAction
+    private function melee(): Action
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
 
         return $action;
@@ -103,7 +103,7 @@ class ActionTypePreconditionResolverTest extends TestCase
     /**
      * @param array<int, ActionTypePrecondition> $configs
      */
-    private function resolver(array $configs, string $actionClass): ActionTypePreconditionResolver
+    private function resolver(array $configs): ActionTypePreconditionResolver
     {
         $repo = $this->createMock(EntityRepository::class);
         $repo->method('findBy')->willReturn($configs);

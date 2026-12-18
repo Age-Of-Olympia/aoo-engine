@@ -2,10 +2,10 @@
 
 namespace Tests\Action\Compute;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ComputeCondition;
 use App\Enum\RollReach;
-use App\Action\TechniqueAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionPassive;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,7 +26,7 @@ class TechniqueThresholdPassiveTest extends TestCase
         $target->caracs->fm = 1;
         $target->coords = (object) ['x' => 3, 'y' => 0, 'z' => 0, 'plan' => 'test_plan'];
 
-        $action = new TechniqueAction();
+        $action = new Action('technique');
         $action->setName('technique');
         $condition = new ActionCondition();
         $condition->setConditionType('TechniqueCompute');

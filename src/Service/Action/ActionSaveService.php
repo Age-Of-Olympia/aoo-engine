@@ -206,11 +206,9 @@ final class ActionSaveService
     }
 
     /**
-     * Rebascule une action vers un autre type STI — le discriminateur
-     * `type` décide de la classe PHP (ciblage, instructions héritées via
-     * ActionTypeRegistry). Doctrine ne réécrit jamais un discriminateur :
-     * UPDATE SQL direct, puis clear() pour que l'EntityManager recharge
-     * l'action sous sa nouvelle classe. Conditions et outcomes sont
+     * Rebascule une action vers un autre type : le type décide du ciblage
+     * et des instructions héritées (ActionTypeRegistry). Conditions et
+     * outcomes sont
      * conservés tels quels : à revoir après bascule (les défauts du
      * nouveau type ne sont PAS réappliqués). No-op si inchangé.
      */
@@ -219,19 +217,15 @@ final class ActionSaveService
         $action = EntityFinder::orFail($this->entityManager, Action::class, $actionId, 'Action');
 
         $type = trim($type);
-        $metadata = $this->entityManager->getClassMetadata(Action::class);
-        if (!isset(ActionTypeRegistry::concreteOnly($metadata->discriminatorMap)[$type])) {
+        if (!isset((new ActionTypeRegistry())->concreteTypes()[$type])) {
             throw new \InvalidArgumentException("Type d'action inconnu : {$type}.");
         }
-        if ($type === (string) $this->entityManager->getClassMetadata(get_class($action))->discriminatorValue) {
+        if ($type === $action->getType()) {
             return;
         }
 
-        $this->entityManager->getConnection()->executeStatement(
-            'UPDATE ' . $metadata->getTableName() . ' SET type = ? WHERE id = ?',
-            [$type, $actionId]
-        );
-        $this->entityManager->clear();
+        $action->setType($type);
+        $this->entityManager->flush();
     }
 
     /**

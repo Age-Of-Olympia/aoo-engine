@@ -2,9 +2,7 @@
 
 namespace Tests\Action;
 
-use App\Action\BuffAction;
-use App\Action\HealAction;
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTarget;
@@ -24,7 +22,7 @@ final class ActionTargetingTest extends TestCase
     public function testABuffForTheTargetIsUsableOnSelfAndOnATarget(): void
     {
         // The "coup précis" case: a support buff castable on yourself or an ally.
-        $buff = new BuffAction();
+        $buff = new Action('buff');
         $buff->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
         $this->assertSame(ActionTargeting::BOTH, $this->targeting->scopeOf($buff));
@@ -35,7 +33,7 @@ final class ActionTargetingTest extends TestCase
     public function testABuffWithASelfOutcomeStaysSelfOnly(): void
     {
         // The stealth-buff case (camouflage, discrétion): apply_to says self.
-        $buff = new BuffAction();
+        $buff = new Action('buff');
         $buff->addOutcome($this->successOutcome(OutcomeTarget::Self));
 
         $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf($buff));
@@ -45,7 +43,7 @@ final class ActionTargetingTest extends TestCase
     public function testAMinimumDistanceKeepsAHealOffItsCaster(): void
     {
         // The "brancardier" case: a heal for others only.
-        $heal = new HealAction();
+        $heal = new Action('heal');
         $heal->addCondition((new ActionCondition())->setConditionType('RequiresDistance')->setParameters(['min' => 1]));
         $heal->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
@@ -57,7 +55,7 @@ final class ActionTargetingTest extends TestCase
     public function testABuffForStructuresIsNotUsableOnSelf(): void
     {
         // The "consacrer" case: it blesses an altar.
-        $buff = new BuffAction();
+        $buff = new Action('buff');
         $buff->addCondition($this->targetType(['structure']));
         $buff->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
@@ -66,7 +64,7 @@ final class ActionTargetingTest extends TestCase
 
     public function testHealWithASelfSuccessOutcomeTargetsSelf(): void
     {
-        $heal = new HealAction();
+        $heal = new Action('heal');
         $heal->addOutcome($this->successOutcome(OutcomeTarget::Self));
 
         $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf($heal));
@@ -76,7 +74,7 @@ final class ActionTargetingTest extends TestCase
     {
         // The "attaque sautée" case: target damage on success, self-damage on a
         // missed jump. The failure outcome must not add self-aim.
-        $attack = new MeleeAction();
+        $attack = new Action('melee');
         $attack->addOutcome($this->successOutcome(OutcomeTarget::Target));
         $attack->addOutcome((new ActionOutcome())->setApplyTo(OutcomeTarget::Self)->setTrigger(OutcomeTrigger::Failure));
 
@@ -86,7 +84,7 @@ final class ActionTargetingTest extends TestCase
 
     public function testOnlySelfSuccessOutcomesIsSelf(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->addOutcome($this->successOutcome(OutcomeTarget::Self));
 
         $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf($action));
@@ -94,7 +92,7 @@ final class ActionTargetingTest extends TestCase
 
     public function testAnAttackThatAlsoHelpsItsCasterStillAimsAtOthersOnly(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->addOutcome($this->successOutcome(OutcomeTarget::Self));
         $action->addOutcome($this->successOutcome(OutcomeTarget::Target));
 
@@ -105,22 +103,22 @@ final class ActionTargetingTest extends TestCase
     {
         // A no-success-outcome, non-buff action (e.g. a technique modifier) must
         // not surface a button anywhere.
-        $this->assertSame(ActionTargeting::NONE, $this->targeting->scopeOf(new MeleeAction()));
-        $this->assertFalse($this->targeting->canTargetSelf(new MeleeAction()));
-        $this->assertFalse($this->targeting->canTargetOther(new MeleeAction()));
+        $this->assertSame(ActionTargeting::NONE, $this->targeting->scopeOf(new Action('melee')));
+        $this->assertFalse($this->targeting->canTargetSelf(new Action('melee')));
+        $this->assertFalse($this->targeting->canTargetOther(new Action('melee')));
     }
 
     public function testABuffWithNoSuccessOutcomesFallsBackToSelf(): void
     {
         // Missing data, not an override: a buff row with no success outcomes yet
         // still acts on its caster.
-        $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf(new BuffAction()));
+        $this->assertSame(ActionTargeting::SELF, $this->targeting->scopeOf(new Action('buff')));
     }
 
     public function testASelfOnlyTargetTypeIsShownOnTheCastersCard(): void
     {
         // Discrétion, exploration: TargetType self names no entity kind.
-        $buff = new BuffAction();
+        $buff = new Action('buff');
         $buff->addOutcome($this->successOutcome(OutcomeTarget::Self));
         $buff->addCondition($this->targetType(['self']));
 
@@ -130,7 +128,7 @@ final class ActionTargetingTest extends TestCase
 
     public function testACharacterTargetTypeStillKeepsStructuresOut(): void
     {
-        $buff = new BuffAction();
+        $buff = new Action('buff');
         $buff->addCondition($this->targetType(['character']));
 
         $this->assertTrue($this->targeting->canTargetEntity($buff, 'real'));

@@ -105,8 +105,7 @@ final class ActionImporter extends AbstractObjectImporter
         }
 
         $type = is_string($object['type'] ?? null) ? $object['type'] : '';
-        $class = $this->typeRegistry->classForTypeKey($type);
-        if ($class === null) {
+        if (!isset($this->typeRegistry->assignableTypes()[$type])) {
             $report->reject($name, "Type d'action inconnu : « {$type} ».");
             return null;
         }
@@ -123,8 +122,8 @@ final class ActionImporter extends AbstractObjectImporter
 
         $existing = $this->catalog->findByName($name);
         if ($existing !== null) {
-            $currentType = $this->typeRegistry->typeKeysForAction($existing)[0] ?? null;
-            if ($currentType !== null && $currentType !== $type) {
+            $currentType = $existing->getType();
+            if ($currentType !== $type) {
                 $report->reject($name, "Changement de type interdit ({$currentType} → {$type}).");
                 return null;
             }
@@ -205,9 +204,7 @@ final class ActionImporter extends AbstractObjectImporter
         /** @var array{name: string, type: string, existing: ?Action, object: array<string, mixed>, conditions: array<int, array<string, mixed>>, outcomes: array<int, array<string, mixed>>} $plan */
         $action = $plan['existing'];
         if ($action === null) {
-            /** @var class-string<Action> $class */
-            $class = $this->typeRegistry->classForTypeKey($plan['type']);
-            $action = new $class();
+            $action = new Action($plan['type']);
             $action->setName($plan['name']);
             $this->entityManager->persist($action);
         }

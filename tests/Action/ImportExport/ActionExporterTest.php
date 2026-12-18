@@ -2,7 +2,7 @@
 
 namespace Tests\Action\ImportExport;
 
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionOutcome;
@@ -106,7 +106,7 @@ class ActionExporterTest extends TestCase
     {
         // Mirrors real rows (e.g. the "distance" action) where actions.text is
         // NULL despite the NOT NULL schema, leaving the typed property unset.
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('distance');
         $action->setIcon('ra-arrow-cluster');
         $action->setDisplayName('Attaquer');
@@ -143,9 +143,9 @@ class ActionExporterTest extends TestCase
         $this->assertSame('melee', $all[0]['type']);
     }
 
-    private function meleeAction(): MeleeAction
+    private function meleeAction(): Action
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
         $action->setIcon('sword');
         $action->setDisplayName('Attaquer');

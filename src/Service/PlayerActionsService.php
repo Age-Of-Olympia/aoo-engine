@@ -82,7 +82,7 @@ class PlayerActionsService
         // and counts toward NUMBER_MAX_COMP). Defensive spells are buff/heal
         // classes, not just spell/technique — without them the owned heals were
         // invisible and uncapped (#264).
-        if ($action !== null && in_array($action->getOrmType(), ['spell', 'technique', 'buff', 'heal'], true)) {
+        if ($action !== null && in_array($action->getType(), ['spell', 'technique', 'buff', 'heal'], true)) {
             $values['type'] = 'sort';
         }
 

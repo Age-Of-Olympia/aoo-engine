@@ -2,7 +2,6 @@
 
 namespace Tests\Action\ImportExport;
 
-use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\Action;
 use App\Entity\ActionCondition;
@@ -124,7 +123,7 @@ class ActionImporterPreviewTest extends TestCase
         ], $overrides);
     }
 
-    private function sampleAction(): MeleeAction
+    private function sampleAction(): Action
     {
         $action = $this->meleeNamed('attaquer');
 
@@ -144,9 +143,9 @@ class ActionImporterPreviewTest extends TestCase
         return $action;
     }
 
-    private function meleeNamed(string $name): MeleeAction
+    private function meleeNamed(string $name): Action
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName($name);
         $action->setIcon('sword');
         $action->setDisplayName('Attaquer');

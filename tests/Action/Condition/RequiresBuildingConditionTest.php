@@ -2,10 +2,10 @@
 
 namespace Tests\Action\Condition;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ConditionResult;
 use App\Action\Condition\RequiresBuildingCondition;
-use App\Action\CraftAction;
 use App\Entity\ActionCondition;
 use App\Service\BuildingService;
 use Classes\Player;
@@ -22,7 +22,7 @@ class RequiresBuildingConditionTest extends LegacyPlayerFixtureTestCase
     /** @param array<string, mixed> $params */
     private function checkFor(Player $actor, array $params): ConditionResult
     {
-        $action = new CraftAction();
+        $action = new Action('craft');
         $action->setName('fabriquer');
         $condition = (new ActionCondition())->setParameters($params)->setAction($action);
 

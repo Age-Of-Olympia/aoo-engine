@@ -149,7 +149,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSavesTheActionDescriptionAndLevelTrimmed(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setText('Ancien texte');
         $action->setLevel(2);
         $em = $this->entityManager($action);
@@ -164,7 +164,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSaveDetailsIsANoOpWhenUnchanged(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setText('Inchangé');
         $action->setLevel(3);
         $em = $this->entityManager($action);
@@ -178,7 +178,7 @@ class ActionSaveServiceTest extends TestCase
     {
         // `text`/`level` left uninitialized (legacy NULL in NOT NULL columns): the
         // guard must treat them as unset and write the new values instead of throwing.
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $em = $this->entityManager($action);
         $em->expects($this->once())->method('flush');
 
@@ -191,7 +191,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSavesTheActionRaceTrimmed(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setRace('elfe');
         $em = $this->entityManager($action);
         $em->expects($this->once())->method('flush');
@@ -204,7 +204,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSaveRaceClearsTheRestrictionWithAnEmptyValue(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setRace('nain');
         $em = $this->entityManager($action);
         $em->expects($this->once())->method('flush');
@@ -217,7 +217,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSaveRaceIsANoOpWhenUnchanged(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setRace('nain');
         $em = $this->entityManager($action);
         $em->expects($this->never())->method('flush');
@@ -230,7 +230,7 @@ class ActionSaveServiceTest extends TestCase
     {
         // A never-set race is null; saving "" (the "all races" choice) must
         // normalise null to "" for the comparison and skip the flush.
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $em = $this->entityManager($action);
         $em->expects($this->never())->method('flush');
 
@@ -240,7 +240,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSaveIconColorStoresAPaletteTokenAndRejectsAnythingElse(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $service = new ActionSaveService($this->entityManager($action), null, null, $this->createMock(OutcomeInstructionService::class));
 
         $service->saveIconColor(1, 'rouge');
@@ -253,7 +253,7 @@ class ActionSaveServiceTest extends TestCase
 
     public function testSaveIconAcceptsAShippedGlyphOrEmptyAndRefusesAnUnknownOne(): void
     {
-        $action = new \App\Action\SearchAction();
+        $action = new Action('search');
         $action->setIcon('ra-prayer');
         $service = new ActionSaveService($this->entityManager($action), null, null, $this->createMock(OutcomeInstructionService::class));
 

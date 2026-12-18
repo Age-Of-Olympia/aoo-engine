@@ -33,13 +33,13 @@ $actions = $catalogService->listActions();
 
 // Order the list to match the "Types d'action" rail: by the type's depth-first
 // position in the type tree, then by name. (Sorted here, not in listActions(),
-// because the tree order is the PHP class hierarchy — not expressible in SQL —
+// because the tree order is the type hierarchy — not expressible in SQL —
 // and other callers of listActions() keep the catalogue order.)
 $typeRegistry = new ActionTypeRegistry();
 $typeOrder = $typeRegistry->typeOrderIndex();
 $ranked = [];
 foreach ($actions as $item) {
-    $typeKey = $typeRegistry->typeKeysForAction($item)[0] ?? '';
+    $typeKey = $item->getType();
     $ranked[] = ['idx' => $typeOrder[$typeKey] ?? PHP_INT_MAX, 'name' => $item->getName(), 'action' => $item];
 }
 usort($ranked, static fn (array $a, array $b): int => [$a['idx'], $a['name']] <=> [$b['idx'], $b['name']]);
@@ -148,12 +148,11 @@ if ($action === null) {
         . formSelect('race', (new OptionCatalog())->races(), $currentRace !== '' ? $currentRace : null, '—',
             'class="form-control" title="Restreint l\'action à une race ; — = toutes"') . '</label>';
 
-    // Type STI — le discriminateur, donc la classe PHP de l'action
-    // (ciblage, instructions héritées). Rebasculable, mais engageant :
+    // Type de l'action (ciblage, instructions héritées). Rebasculable,
+    // mais engageant :
     // confirmation au changement, les conditions/outcomes en place sont
     // conservés et à revoir sous le nouveau type.
-    $currentType = (string) \App\Factory\EntityManagerFactory::getEntityManager()
-        ->getClassMetadata(get_class($action))->discriminatorValue;
+    $currentType = $action->getType();
     echo '<label class="wb-field"><span>Type</span>'
         . formSelect('type', array_map(TechnicalLabels::actionType(...), array_combine(array_keys($actionTypes), array_keys($actionTypes))),
             $currentType !== '' ? $currentType : null, null,

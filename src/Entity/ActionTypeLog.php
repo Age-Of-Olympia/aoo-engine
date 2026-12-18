@@ -9,8 +9,8 @@ use Doctrine\ORM\Mapping as ORM;
  * "technique") rather than a single action — the data-driven replacement for the
  * getLogMessages() methods that used to be hardcoded per Action subclass.
  *
- * An action inherits the template of the closest type in its class ancestry that
- * has a row (a SpellAction has no "spell" row, so it falls back to "technique").
+ * An action inherits the template of the closest type in its type ancestry that
+ * has a row (a spell has no "spell" row, so it falls back to "technique").
  * Templates support the placeholders {actor}, {target}, {action} and {weapon};
  * see {@see \App\Service\Action\ActionLogResolver}.
  */

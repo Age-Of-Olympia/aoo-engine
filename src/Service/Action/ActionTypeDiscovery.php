@@ -2,25 +2,23 @@
 
 namespace App\Service\Action;
 
-use App\Entity\Action;
 use App\Entity\OutcomeInstruction;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\Persistence\Proxy;
 use InvalidArgumentException;
 
 /**
- * The types of the two STI hierarchies (actions, outcome instructions) are
- * the files of their folder: drop a class in, it exists. This is the one
- * place that reads the folder and derives the discriminator key (the
- * lowercased short name without the suffix); Doctrine's map is filled from
- * it at metadata load, and every other consumer asks it instead of
- * scanning again.
+ * The types of the outcome instruction STI hierarchy are the files of its
+ * folder: drop a class in, it exists (action types are rows of
+ * action_types). This is the one place that reads the folder and derives
+ * the discriminator key (the lowercased short name without the suffix);
+ * Doctrine's map is filled from it at metadata load, and every other
+ * consumer asks it instead of scanning again.
  */
 final class ActionTypeDiscovery
 {
     /** @var array<class-string, array{dir: string, suffix: string, namespace: string}> */
     private const ROOTS = [
-        Action::class => ['dir' => 'Action', 'suffix' => 'Action', 'namespace' => 'App\\Action\\'],
         OutcomeInstruction::class => ['dir' => 'Action/OutcomeInstruction', 'suffix' => 'OutcomeInstruction', 'namespace' => 'App\\Action\\OutcomeInstruction\\'],
     ];
 
@@ -85,8 +83,8 @@ final class ActionTypeDiscovery
         foreach (self::typeMap($root) as $key => $class) {
             $metadata->discriminatorMap[$key] = $class;
             // Root queries filter on `type IN (...)` built from subClasses:
-            // only the concrete classes, an abstract grouping type (attack)
-            // is not a mapped entity and has no rows.
+            // only the concrete classes, an abstract one is not a mapped
+            // entity and has no rows.
             if (!(new \ReflectionClass($class))->isAbstract() && !in_array($class, $metadata->subClasses, true)) {
                 $metadata->subClasses[] = $class;
             }

@@ -139,7 +139,7 @@ foreach($ownedSpells as $e){
     }
 
     // heal/buff/spell sont des sorts ; seul 'technique' est une technique (#287)
-    $type = in_array($spell->getOrmType(), ['spell', 'heal', 'buff'], true) ? "Sort" : "Technique";
+    $type = in_array($spell->getType(), ['spell', 'heal', 'buff'], true) ? "Sort" : "Technique";
 
     // Effets posés par le sort (instructions applystatus) : icône + nom + tooltip explicatif
     $effectBadges = [];

@@ -2,6 +2,7 @@
 
 namespace Tests\Action\Schema;
 
+use App\Entity\Action;
 use App\Service\Action\ActionTypeRegistry;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -70,8 +71,8 @@ class ActionTypeTreeBaselineTest extends TestCase
 
     public function testFlagsOfEveryConcreteType(): void
     {
-        foreach ((new ActionTypeRegistry())->concreteTypes() as $key => $class) {
-            $action = new $class();
+        foreach (array_keys((new ActionTypeRegistry())->concreteTypes()) as $key) {
+            $action = new Action($key);
             $this->assertSame(in_array($key, self::ANTI_BERSERK, true), $action->activateAntiBerserk(), $key);
             $this->assertSame($key === 'steal', $action->hideOnSuccess(), $key);
             $this->assertFalse($action->refreshScreen(), $key);

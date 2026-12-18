@@ -2,7 +2,7 @@
 
 namespace Tests\Action\View;
 
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Action\Schema\OptionCatalog;
 use App\Action\Schema\SimulationField;
 use App\Service\Action\ActionTargeting;
@@ -25,7 +25,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testRendersTheDerivedFieldsAndEffectWidget(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -53,7 +53,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testActionPointsRemainingDefaultsToThree(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -64,7 +64,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testEnergieDefaultsToTheRealMaxForTheActionPoints(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -79,7 +79,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testRepopulatesSubmittedValues(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -95,7 +95,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testDistanceIsAlwaysShownEvenWithoutADistanceCondition(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -108,7 +108,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testSelfActionDefaultsDistanceToZeroAndDisablesTheTargetPanel(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('soin');
         $action->setDisplayName('Soin');
 
@@ -120,7 +120,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testSelfActionKeepsTheTargetPanelEditableWhenItReadsTargetState(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('regeneration');
         $action->setDisplayName('Régénération');
 
@@ -140,7 +140,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testTargetActionDefaultsDistanceToOne(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 
@@ -152,7 +152,7 @@ class SimulationFormViewTest extends TestCase
 
     public function testRunsAreCappedAtAHundred(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->setDisplayName('Attaquer');
 

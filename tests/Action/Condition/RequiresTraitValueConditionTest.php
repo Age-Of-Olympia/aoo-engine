@@ -2,9 +2,9 @@
 
 namespace Tests\Action\Condition;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\RequiresTraitValueCondition;
-use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +16,7 @@ class RequiresTraitValueConditionTest extends TestCase
     /** @param array<string, mixed> $params */
     private function condition(array $params): ActionCondition
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('test');
 
         return (new ActionCondition())->setParameters($params)->setAction($action);

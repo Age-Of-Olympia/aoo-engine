@@ -2,8 +2,6 @@
 
 namespace Tests\Action\OutcomeInstruction;
 
-use App\Action\MeleeAction;
-use App\Action\StealAction;
 use App\Entity\Action;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -18,8 +16,8 @@ class AutomaticOutcomeInstructionsTest extends TestCase
     public static function actions(): array
     {
         return [
-            'attack' => [new MeleeAction()],
-            'non-attack' => [new StealAction()],
+            'attack' => [new Action('melee')],
+            'non-attack' => [new Action('steal')],
         ];
     }
 

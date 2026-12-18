@@ -2,9 +2,8 @@
 
 namespace Tests\Action\OutcomeInstruction;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
-use App\Action\MeleeAction;
-use App\Action\SpellAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionPassive;
 use App\Enum\PassiveRule;
@@ -131,7 +130,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor->playerPassiveService->computedValue = 5;
         $target = $this->player('Target', ['e' => 4], $targetBonus);
 
-        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new MeleeAction()));
+        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new Action('melee')));
 
         // Pui 10 - 4, + 5 from the F passive, + 3 crit
         $this->assertContains(['pv' => -14], $targetBonus);
@@ -146,7 +145,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor->playerPassiveService->computedValue = 5;
         $target = $this->player('Target', ['e' => 4], $targetBonus);
 
-        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new SpellAction()));
+        $this->instruction()->execute($actor, $target, (new ConditionObject())->setIsMagical(true)->setAction(new Action('spell')));
 
         // Pui 10 - 4, + 3 crit
         $this->assertContains(['pv' => -9], $targetBonus);

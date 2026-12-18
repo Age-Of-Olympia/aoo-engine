@@ -2,7 +2,6 @@
 
 namespace Tests\Action\ImportExport;
 
-use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\Action;
 use App\Entity\ActionCondition;
@@ -71,7 +70,7 @@ class ActionImporterCommitTest extends TestCase
         $this->assertSame([], $report->rejected());
 
         $action = $this->persistedAction();
-        $this->assertInstanceOf(MeleeAction::class, $action);
+        $this->assertSame('melee', $action->getType());
         $this->assertSame('attaquer', $action->getName());
         $this->assertSame('sword', $action->getIcon());
         $this->assertSame('Frappe', $action->getText());
@@ -249,7 +248,7 @@ class ActionImporterCommitTest extends TestCase
         ], $overrides);
     }
 
-    private function sampleAction(): MeleeAction
+    private function sampleAction(): Action
     {
         $action = $this->meleeNamed('attaquer');
         $action->setRace('hs');
@@ -278,9 +277,9 @@ class ActionImporterCommitTest extends TestCase
         return $action;
     }
 
-    private function meleeNamed(string $name): MeleeAction
+    private function meleeNamed(string $name): Action
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName($name);
         $action->setIcon('sword');
         $action->setDisplayName('Attaquer');

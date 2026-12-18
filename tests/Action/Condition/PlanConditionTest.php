@@ -2,9 +2,9 @@
 
 namespace Tests\Action\Condition;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\PlanCondition;
-use App\Action\SearchAction;
 use App\Entity\ActionCondition;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,7 +26,7 @@ class PlanConditionTest extends TestCase
      */
     private function condition(string $actionName, array $params): ActionCondition
     {
-        $action = new SearchAction();
+        $action = new Action('search');
         $action->setName($actionName);
 
         return (new ActionCondition())->setParameters($params)->setAction($action);

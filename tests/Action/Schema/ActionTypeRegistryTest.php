@@ -2,10 +2,7 @@
 
 namespace Tests\Action\Schema;
 
-use App\Action\CurseSpellAction;
-use App\Action\HealAction;
-use App\Action\MeleeAction;
-use App\Action\StealAction;
+use App\Entity\Action;
 use App\Service\Action\ActionTypeRegistry;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -25,16 +22,16 @@ class ActionTypeRegistryTest extends TestCase
 
     public function testActionInheritsItsConcreteThenAbstractTypeKeys(): void
     {
-        // MeleeAction extends AttackAction extends Action.
-        $keys = (new ActionTypeRegistry())->typeKeysForAction(new MeleeAction());
+        // melee sits under attack.
+        $keys = (new ActionTypeRegistry())->typeKeysForAction(new Action('melee'));
 
         $this->assertSame(['melee', 'attack'], $keys);
     }
 
     public function testActionWithNoAbstractParentResolvesToItselfOnly(): void
     {
-        // StealAction extends Action directly.
-        $keys = (new ActionTypeRegistry())->typeKeysForAction(new StealAction());
+        // steal has no parent.
+        $keys = (new ActionTypeRegistry())->typeKeysForAction(new Action('steal'));
 
         $this->assertSame(['steal'], $keys);
     }
@@ -51,11 +48,11 @@ class ActionTypeRegistryTest extends TestCase
     {
         $registry = new ActionTypeRegistry();
 
-        $this->assertTrue($registry->isA(new MeleeAction(), 'melee'));
-        $this->assertTrue($registry->isA(new MeleeAction(), 'attack'));
-        $this->assertTrue($registry->isA(new HealAction(), 'buff'));
-        $this->assertFalse($registry->isA(new CurseSpellAction(), 'spell')); // a sibling, not a child
-        $this->assertFalse($registry->isA(new MeleeAction(), 'distance'));
+        $this->assertTrue($registry->isA(new Action('melee'), 'melee'));
+        $this->assertTrue($registry->isA(new Action('melee'), 'attack'));
+        $this->assertTrue($registry->isA(new Action('heal'), 'buff'));
+        $this->assertFalse($registry->isA(new Action('cursespell'), 'spell')); // a sibling, not a child
+        $this->assertFalse($registry->isA(new Action('melee'), 'distance'));
     }
 
     public function testATypeWithItsDescendants(): void

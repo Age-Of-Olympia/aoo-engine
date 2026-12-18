@@ -2,9 +2,9 @@
 
 namespace Tests\Action\OutcomeInstruction;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\TeleportOutcomeInstruction;
-use App\Action\StealAction;
 use App\Entity\ActionOutcome;
 use App\Service\Map\EntityLocationService;
 use PHPUnit\Framework\Attributes\Group;
@@ -29,7 +29,7 @@ class TeleportOutcomeUnknownPlanTest extends LegacyPlayerFixtureTestCase
     {
         $instruction = new TeleportOutcomeInstruction();
         $instruction->setParameters(['coords' => $coords]);
-        $action = new StealAction();
+        $action = new Action('steal');
         $action->setName('tp_test');
         $instruction->setOutcome((new ActionOutcome())->setAction($action));
 

@@ -9,7 +9,7 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Resolves the outcomes an action inherits from its type: those owned by each
- * type key in the action's class ancestry (a MeleeAction inherits "melee" and
+ * type key in the action's type ancestry (a melee action inherits "melee" and
  * "attack").
  *
  * Order: broadest ancestor first (e.g. "attack" before "melee"), then by id

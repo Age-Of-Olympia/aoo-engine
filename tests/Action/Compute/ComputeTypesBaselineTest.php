@@ -2,10 +2,10 @@
 
 namespace Tests\Action\Compute;
 
+use App\Entity\Action;
 use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ConditionRegistry;
-use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionPassive;
 use App\Enum\PassiveRule;
@@ -58,7 +58,7 @@ class ComputeTypesBaselineTest extends TestCase
     {
         $fields = [];
         foreach (array_keys(self::SIMULATOR_FIELDS) as $type) {
-            $action = new MeleeAction();
+            $action = new Action('melee');
             $condition = new ActionCondition();
             $condition->setConditionType($type);
             $condition->setParameters(['actorRollType' => 'force', 'targetRollType' => 'agi']);
@@ -79,7 +79,7 @@ class ComputeTypesBaselineTest extends TestCase
         $agile = str_starts_with($scenario, 'agile-');
         $situation = $agile ? substr($scenario, strlen('agile-')) : $scenario;
 
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
         $condition = new ActionCondition();
         $condition->setConditionType($type);

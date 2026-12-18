@@ -4,12 +4,10 @@ namespace App\Service\Action;
 
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
-use ReflectionClass;
 
 /**
- * The action types: key, parent, label and flags come from the action_types
- * table. Only the key => class map Doctrine instantiates still comes from the
- * classes (ActionTypeDiscovery).
+ * The action types, read from the action_types table: key, parent, label,
+ * grouping type and flags. An action carries its key in actions.type.
  */
 final class ActionTypeRegistry
 {
@@ -27,26 +25,17 @@ final class ActionTypeRegistry
     }
 
     /**
-     * The types an action can be created as or switched to: the map without
-     * its abstract grouping classes ("attack"), which have no rows.
+     * The types an action can be created as or switched to, key => label:
+     * every type but the grouping ones ("attack").
      *
-     * @return array<string, class-string>
+     * @return array<string, string>
      */
     public function concreteTypes(): array
     {
-        return self::concreteOnly($this->typeMap());
-    }
-
-    /**
-     * The same rule on any key => class map, e.g. the one an EntityManager
-     * reports for the Action metadata.
-     *
-     * @param array<string, class-string> $map
-     * @return array<string, class-string>
-     */
-    public static function concreteOnly(array $map): array
-    {
-        return array_filter($map, static fn (string $class): bool => (new ReflectionClass($class))->isInstantiable());
+        return array_map(
+            static fn (array $row): string => $row['label'],
+            array_filter(self::rows(), static fn (array $row): bool => !$row['is_abstract'])
+        );
     }
 
     /**
@@ -57,7 +46,7 @@ final class ActionTypeRegistry
      */
     public function typeKeysForAction(Action $action): array
     {
-        return $this->ancestryForTypeKey(ActionTypeDiscovery::typeOf($action));
+        return $this->ancestryForTypeKey($action->getType());
     }
 
     /** Whether $action is of type $typeKey or of a type under it. */
@@ -138,11 +127,6 @@ final class ActionTypeRegistry
         }
     }
 
-    public function classForTypeKey(string $key): ?string
-    {
-        return $this->typeMap()[$key] ?? null;
-    }
-
     /**
      * The type hierarchy as a tree of {@see ActionTypeNode} (attack →
      * melee/distance/technique → …). Roots are the types without a parent.
@@ -207,13 +191,5 @@ final class ActionTypeRegistry
         }
 
         return self::$rows = $rows;
-    }
-
-    /**
-     * @return array<string, class-string>
-     */
-    private function typeMap(): array
-    {
-        return ActionTypeDiscovery::typeMap(Action::class);
     }
 }

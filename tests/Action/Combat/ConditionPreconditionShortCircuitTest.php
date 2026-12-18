@@ -2,7 +2,7 @@
 
 namespace Tests\Action\Combat;
 
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Entity\ActionConditionPrecondition;
 use App\Service\Action\ActionLogResolver;
@@ -38,7 +38,7 @@ class ConditionPreconditionShortCircuitTest extends TestCase
 
     public function testAFailedPreconditionBlocksAndSkipsTheRoll(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
         $compute = new ActionCondition();
         $compute->setConditionType('MeleeCompute');
@@ -94,7 +94,7 @@ class ConditionPreconditionShortCircuitTest extends TestCase
      */
     public function testANonBlockingPreconditionFailsWithoutRefusingTheAction(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
         $compute = new ActionCondition();
         $compute->setConditionType('MeleeCompute');

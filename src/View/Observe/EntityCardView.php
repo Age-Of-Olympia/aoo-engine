@@ -429,10 +429,10 @@ final class EntityCardView
                 $byCategory['utility'][] = $actionName;
                 continue;
             }
-            $ormType = $actionData->getOrmType();
-            if ($ormType === 'heal') {
+            $type = $actionData->getType();
+            if ($type === 'heal') {
                 $byCategory['heal'][] = $actionName;
-            } elseif (in_array($ormType, $offensiveTypes)) {
+            } elseif (in_array($type, $offensiveTypes)) {
                 $byCategory['offensive'][] = $actionName;
             } else {
                 $byCategory['utility'][] = $actionName;

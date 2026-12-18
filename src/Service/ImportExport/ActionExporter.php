@@ -4,7 +4,6 @@ namespace App\Service\ImportExport;
 
 use App\Interface\ObjectExporterInterface;
 use App\Factory\OutcomeInstructionFactory;
-use App\Service\Action\ActionTypeDiscovery;
 use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Entity\ActionOutcome;
@@ -63,7 +62,7 @@ final class ActionExporter implements ObjectExporterInterface
         // payload faithfully records "no value" instead of crashing the export.
         return [
             'name' => $this->scalar($entity, 'name'),
-            'type' => ActionTypeDiscovery::typeOf($entity),
+            'type' => $entity->getType(),
             'icon' => $this->scalar($entity, 'icon'),
             'iconColor' => $this->scalar($entity, 'iconColor'),
             'displayName' => $this->scalar($entity, 'displayName'),

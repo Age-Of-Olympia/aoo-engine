@@ -2,11 +2,11 @@
 
 namespace Tests\Action\Compute;
 
+use App\Entity\Action;
 use App\Action\Combat\RollDetail;
 use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
-use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use App\Entity\ActionPassive;
 use PHPUnit\Framework\Attributes\Group;
@@ -36,7 +36,7 @@ class ComputePureConditionCharacterizationTest extends TestCase
      */
     private function pureAttackCondition(array $extraParams = []): ActionCondition
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
 
         $condition = new ActionCondition();

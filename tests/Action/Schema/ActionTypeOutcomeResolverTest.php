@@ -3,9 +3,7 @@
 namespace Tests\Action\Schema;
 
 use App\Action\Condition\ConditionObject;
-use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\ApplyStatusOutcomeInstruction;
-use App\Action\SpellAction;
 use App\Entity\Action;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTarget;
@@ -53,7 +51,7 @@ class ActionTypeOutcomeResolverTest extends TestCase
      */
     public static function attacks(): array
     {
-        return ['melee' => [new MeleeAction()], 'spell' => [new SpellAction()]];
+        return ['melee' => [new Action('melee')], 'spell' => [new Action('spell')]];
     }
 
     #[DataProvider('attacks')]
@@ -97,7 +95,7 @@ class ActionTypeOutcomeResolverTest extends TestCase
     public function testTheActionGetsACopyAndTheStoredOutcomeIsLeftAlone(): void
     {
         $stored = $this->adrenaline('attack', OutcomeTarget::Self);
-        $action = new MeleeAction();
+        $action = new Action('melee');
 
         [$resolved] = $this->resolver([$stored])->resolve($action);
         $instruction = $resolved->getInstructions()->first();
@@ -117,7 +115,7 @@ class ActionTypeOutcomeResolverTest extends TestCase
         $resolved = $this->resolver([
             $this->adrenaline('melee', OutcomeTarget::Self),
             $this->adrenaline('attack', OutcomeTarget::Target),
-        ])->resolve(new MeleeAction());
+        ])->resolve(new Action('melee'));
 
         $this->assertSame(
             [OutcomeTarget::Target, OutcomeTarget::Self],
@@ -127,6 +125,6 @@ class ActionTypeOutcomeResolverTest extends TestCase
 
     public function testAnotherTypesOutcomesAreNotInherited(): void
     {
-        $this->assertSame([], $this->resolver([$this->adrenaline('buff', OutcomeTarget::Self)])->resolve(new MeleeAction()));
+        $this->assertSame([], $this->resolver([$this->adrenaline('buff', OutcomeTarget::Self)])->resolve(new Action('melee')));
     }
 }

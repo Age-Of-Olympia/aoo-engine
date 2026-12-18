@@ -2,8 +2,8 @@
 
 namespace Tests\Action\Schema;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionRegistry;
-use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use App\Service\Action\SimulationFormBuilder;
 use App\Service\OutcomeInstructionService;
@@ -31,7 +31,7 @@ class SimulationFormBuilderTest extends TestCase
 
     public function testFieldsAreDerivedFromTheActionsConditions(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         $action->addCondition($this->condition('RequiresDistance', ['max' => 1]));
         $action->addCondition($this->condition('RequiresWeaponType', ['type' => ['melee']]));
@@ -52,7 +52,7 @@ class SimulationFormBuilderTest extends TestCase
     {
         // "Vol à la tire" rolls against agi, but the melee defense reads max(cc, agi):
         // the form must ask for cc too, or the simulated target's cc is unset.
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('steal');
         $action->addCondition($this->condition('MeleeCompute', ['actorRollType' => 'agi', 'targetRollType' => 'agi']));
 
@@ -64,7 +64,7 @@ class SimulationFormBuilderTest extends TestCase
 
     public function testAnActionWithNoDeclaringConditionsYieldsNoFields(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('bare');
         $action->addCondition($this->condition('NoBerserk', []));
 

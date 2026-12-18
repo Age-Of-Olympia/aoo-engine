@@ -2,7 +2,7 @@
 
 namespace Tests\Action;
 
-use App\Action\SearchAction;
+use App\Entity\Action;
 use App\Entity\ActionCondition;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
@@ -28,7 +28,7 @@ class ExecutorCostsSurviveAThrowTest extends LegacyPlayerFixtureTestCase
 
         // A detached action whose outcome phase explodes after the
         // conditions queued their costs.
-        $action = new class extends SearchAction {
+        $action = new class ('search') extends Action {
             public function getOnSuccessOutcomes(bool $success = true): Collection
             {
                 throw new \RuntimeException('boom');

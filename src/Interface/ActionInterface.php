@@ -11,8 +11,8 @@ interface ActionInterface
 {
     public function getId(): ?int;
     public function setId(int $id): self;
-    public function getOrmType(): string;
-    public function setOrmType(string $ormType): void;
+    public function getType(): string;
+    public function setType(string $type): void;
     public function getName(): string;
     public function getText(): string;
     public function getIcon(): string;

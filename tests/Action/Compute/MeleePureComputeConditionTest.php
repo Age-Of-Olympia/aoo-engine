@@ -2,9 +2,9 @@
 
 namespace Tests\Action\Compute;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ComputeCondition;
-use App\Action\MeleeAction;
 use App\Entity\ActionCondition;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +24,7 @@ class MeleePureComputeConditionTest extends TestCase
 
     private function condition(): ActionCondition
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('attaquer');
 
         $condition = new ActionCondition();

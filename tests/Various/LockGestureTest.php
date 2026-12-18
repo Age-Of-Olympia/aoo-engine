@@ -127,11 +127,7 @@ class LockGestureTest extends LegacyPlayerFixtureTestCase
             $this->markTestSkipped('actions fermer/ouvrir not seeded (run migrations).');
         }
 
-        $this->assertInstanceOf(
-            \App\Action\GestureAction::class,
-            $action,
-            'the lock is a gesture: the type no XP rule binds to'
-        );
+        $this->assertSame('gesture', $action->getType(), 'the lock is a gesture: the type no XP rule binds to');
 
         $anyone = $this->createRealPlayer('GmSansXp');
         $xp = (new \App\Service\Action\ActionXpResolver())->calculate($action, true, $anyone, $anyone);

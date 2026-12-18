@@ -24,12 +24,12 @@ foreach($raceService->getPlayableRaceNames() as $race){
     foreach($raceJson->actionsPack as $actionName){
         $actionData = $actionService->getActionByName($actionName);
 
-        if($actionData->getOrmType() != 'spell' || $actionData->getOrmType() != 'technique'){
+        if($actionData->getType() != 'spell' || $actionData->getType() != 'technique'){
             continue;
         }
 
         $type = "Technique";
-        if ($actionData->getOrmType() == 'spell') {
+        if ($actionData->getType() == 'spell') {
             $type = "Sort";
         }
 

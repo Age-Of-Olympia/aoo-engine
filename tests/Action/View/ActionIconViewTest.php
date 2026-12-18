@@ -2,7 +2,7 @@
 
 namespace Tests\Action\View;
 
-use App\Action\SearchAction;
+use App\Entity\Action;
 use App\View\Action\ActionIconPalette;
 use App\View\Action\ActionIconView;
 use PHPUnit\Framework\Attributes\Group;
@@ -44,7 +44,7 @@ class ActionIconViewTest extends TestCase
 
     public function testForActionReadsTheActionsIconAndColour(): void
     {
-        $action = new SearchAction();
+        $action = new Action('search');
         $action->setIcon('ra-shield');
         $action->setIconColor('rouge');
 

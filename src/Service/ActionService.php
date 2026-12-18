@@ -5,7 +5,6 @@ namespace App\Service;
 use App\Database\QueryCounter;
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
-use App\Service\Action\ActionTypeDiscovery;
 use App\Service\Action\ActionTypeRegistry;
 use Doctrine\DBAL\ArrayParameterType;
 use App\Interface\ActionInterface;
@@ -30,16 +29,12 @@ class ActionService
         $this->entityManager = EntityManagerFactory::getEntityManager();
     }
 
-    /** The action named so, hydrated as its concrete subclass, or null. */
+    /** The action named so, or null. */
     public function getActionByName(string $name): ?Action
     {
         $this->forgetIfWritten();
         if (!array_key_exists($name, self::$byName)) {
-            $action = $this->entityManager->getRepository(Action::class)->findOneBy(['name' => $name]);
-            if ($action !== null) {
-                $action->setOrmType(ActionTypeDiscovery::typeOf($action));
-            }
-            self::$byName[$name] = $action;
+            self::$byName[$name] = $this->entityManager->getRepository(Action::class)->findOneBy(['name' => $name]);
         }
 
         return self::$byName[$name];
@@ -67,7 +62,6 @@ class ActionService
             self::$byName[$name] = null;
         }
         foreach ($actions as $action) {
-            $action->setOrmType(ActionTypeDiscovery::typeOf($action));
             self::$byName[$action->getName()] = $action;
         }
     }

@@ -16,7 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * ({@see ActionTypeLog}) — the data-driven replacement for the per-subclass
  * getLogMessages() methods.
  *
- * The template is taken from the closest type in the action's class ancestry
+ * The template is taken from the closest type in the action's type ancestry
  * that has a row (e.g. a spell has no "spell" row → it inherits "technique").
  * Placeholders: {actor}, {target}, {action} (display name), {weapon} (the
  * " avec <arme>" clause, empty for animals / bare hands) and {item} (the item

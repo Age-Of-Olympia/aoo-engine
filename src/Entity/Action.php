@@ -2,16 +2,14 @@
 namespace App\Entity;
 
 use App\Interface\ActionInterface;
+use App\Service\Action\ActionTypeRegistry;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 
 #[ORM\Entity]
 #[ORM\Table(name: "actions")]
-#[ORM\InheritanceType('SINGLE_TABLE')]
-#[ORM\DiscriminatorColumn(name: 'type', type: 'string')]
-// The discriminator map is the src/Action folder: see ActionTypeDiscovery.
-abstract class Action implements ActionInterface
+class Action implements ActionInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -80,10 +78,14 @@ abstract class Action implements ActionInterface
 
     protected bool $refreshScreen = false;
     protected bool $hideOnSuccess = false;
-    protected string $ormType;
 
-    public function __construct()
+    /** A key of action_types: its parents, label and flags live there. */
+    #[ORM\Column(type: "string", length: 50)]
+    protected string $type;
+
+    public function __construct(string $type)
     {
+        $this->type = $type;
         $this->actionConditions = new ArrayCollection();
         $this->outcomes    = new ArrayCollection();
         $this->automaticOutcomeInstructions = new ArrayCollection();
@@ -105,14 +107,14 @@ abstract class Action implements ActionInterface
         return $this;
     }
 
-    public function getOrmType(): string
+    public function getType(): string
     {
-        return $this->ormType;
+        return $this->type;
     }
 
-    public function setOrmType(string $ormType): void
+    public function setType(string $type): void
     {
-        $this->ormType = $ormType;
+        $this->type = $type;
     }
 
     public function getName(): string
@@ -360,8 +362,9 @@ abstract class Action implements ActionInterface
     }
 
 
+    /** Set by an outcome during this execution, or always for some types (steal). */
     public function hideOnSuccess(): bool {
-        return $this->hideOnSuccess;
+        return $this->hideOnSuccess || (new ActionTypeRegistry())->hasFlag($this->type, 'hide_on_success');
     }
 
     public function setHideOnSuccess(bool $hide): void {
@@ -377,6 +380,6 @@ abstract class Action implements ActionInterface
     }
 
     public function activateAntiBerserk(): bool {
-        return false;
+        return (new ActionTypeRegistry())->hasFlag($this->type, 'anti_berserk');
     }
 }

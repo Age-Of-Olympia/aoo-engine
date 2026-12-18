@@ -2,8 +2,6 @@
 
 namespace Tests\Action\Combat;
 
-use App\Action\PrayAction;
-use App\Action\RunAction;
 use App\Entity\Action;
 use App\Entity\ActionTypePrecondition;
 use App\Service\Action\ActionLogResolver;
@@ -38,21 +36,21 @@ class EnfersPreconditionTest extends TestCase
 
     public function testActionWithoutOwnConditionsIsBlockedInTheEnfers(): void
     {
-        $results = $this->execute($this->action(RunAction::class, 'courir'), 'enfers');
+        $results = $this->execute($this->action('run', 'courir'), 'enfers');
 
         $this->assertTrue($results->isBlocked());
     }
 
     public function testTheSameActionIsAllowedOutsideTheEnfers(): void
     {
-        $results = $this->execute($this->action(RunAction::class, 'courir'), 'gaia');
+        $results = $this->execute($this->action('run', 'courir'), 'gaia');
 
         $this->assertFalse($results->isBlocked());
     }
 
     public function testPrierIsWhitelistedInsideTheEnfers(): void
     {
-        $results = $this->execute($this->action(PrayAction::class, 'prier'), 'enfers');
+        $results = $this->execute($this->action('pray', 'prier'), 'enfers');
 
         $this->assertFalse($results->isBlocked());
     }
@@ -82,10 +80,9 @@ class EnfersPreconditionTest extends TestCase
         return (object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => $plan];
     }
 
-    private function action(string $class, string $name): Action
+    private function action(string $type, string $name): Action
     {
-        /** @var Action $action */
-        $action = new $class();
+        $action = new Action($type);
         $action->setName($name);
 
         return $action;

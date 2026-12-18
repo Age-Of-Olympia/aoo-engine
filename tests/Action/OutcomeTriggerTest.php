@@ -2,7 +2,7 @@
 
 namespace Tests\Action;
 
-use App\Action\MeleeAction;
+use App\Entity\Action;
 use App\Entity\ActionOutcome;
 use App\Enum\OutcomeTrigger;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,7 +13,7 @@ class OutcomeTriggerTest extends TestCase
 {
     public function testAnActionRunsTheOutcomesOfItsResultAndTheAlwaysOnes(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         foreach (OutcomeTrigger::cases() as $trigger) {
             $action->addOutcome((new ActionOutcome())->setTrigger($trigger));
         }

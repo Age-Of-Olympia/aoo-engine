@@ -17,14 +17,14 @@ final class ActionCreateService
     }
 
     /**
-     * The action types that can be created, discriminator => display label.
+     * The action types that can be created, key => display label.
      *
      * @return array<string, string>
      */
     public function availableTypes(): array
     {
         $types = [];
-        foreach (array_keys(ActionTypeRegistry::concreteOnly($this->entityManager->getClassMetadata(Action::class)->discriminatorMap)) as $type) {
+        foreach (array_keys((new ActionTypeRegistry())->concreteTypes()) as $type) {
             $types[(string) $type] = ucfirst((string) $type);
         }
 
@@ -32,14 +32,13 @@ final class ActionCreateService
     }
 
     /**
-     * Create a new, empty action of the given STI type. text is NOT NULL on the
+     * Create a new, empty action of the given type. text is NOT NULL on the
      * table so it defaults to ''; the icon (a catalogue icon class, e.g.
      * ra-crossed-swords) and category are optional.
      */
     public function create(string $type, string $name, string $displayName, int $level, ?string $category = null, string $icon = '', ?string $iconColor = null): Action
     {
-        $map = ActionTypeRegistry::concreteOnly($this->entityManager->getClassMetadata(Action::class)->discriminatorMap);
-        if (!isset($map[$type])) {
+        if (!isset((new ActionTypeRegistry())->concreteTypes()[$type])) {
             throw new InvalidArgumentException("Type d'action inconnu : {$type}.");
         }
 
@@ -51,9 +50,7 @@ final class ActionCreateService
         $icon = trim($icon);
         (new IconCatalog())->assertKnown($icon);
 
-        $class = $map[$type];
-        /** @var Action $action */
-        $action = new $class();
+        $action = new Action($type);
         $action->setName($name);
         $action->setDisplayName(trim($displayName) !== '' ? trim($displayName) : $name);
         $action->setLevel($level);

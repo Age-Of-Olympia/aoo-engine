@@ -2,10 +2,8 @@
 
 namespace Tests\Action\Schema;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
-use App\Action\ConsumeAction;
-use App\Action\MeleeAction;
-use App\Action\SpellAction;
 use App\Entity\ActionTypeLog;
 use App\Service\Action\ActionLogResolver;
 use Classes\Item;
@@ -37,9 +35,9 @@ class ActionLogResolverTest extends TestCase
         return (new ActionTypeLog())->setTypeKey($typeKey)->setActorTemplate($actor)->setTargetTemplate($target);
     }
 
-    private function spell(string $displayName): SpellAction
+    private function spell(string $displayName): Action
     {
-        $action = new SpellAction();
+        $action = new Action('spell');
         $action->setDisplayName($displayName);
 
         return $action;
@@ -67,7 +65,7 @@ class ActionLogResolverTest extends TestCase
 
     public function testWeaponPlaceholderAddsTheMainHandClause(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $rows = [$this->log('attack', '{actor} a attaqué {target}{weapon}.', '{target} a été attaqué par {actor}{weapon}.')];
 
         $result = $this->resolver($rows)->resolve($action, $this->player('Dorna', 'humain', 'Gladius'), $this->player('Thyrias'));
@@ -78,7 +76,7 @@ class ActionLogResolverTest extends TestCase
 
     public function testAnimalsFightWithoutAWeaponClause(): void
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $rows = [$this->log('attack', '{actor} a attaqué {target}{weapon}.', null)];
 
         $result = $this->resolver($rows)->resolve($action, $this->player('Loup', 'animal', 'Croc'), $this->player('Thyrias'));
@@ -117,7 +115,7 @@ class ActionLogResolverTest extends TestCase
         $potion = $this->createMock(Item::class);
         $potion->data = (object) ['name' => 'Potion de soin'];
 
-        $result = $this->resolver($rows)->resolve(new ConsumeAction(), $this->player('Dorna'), $this->player('Dorna'), (new ConditionObject())->setPickedItem($potion));
+        $result = $this->resolver($rows)->resolve(new Action('consume'), $this->player('Dorna'), $this->player('Dorna'), (new ConditionObject())->setPickedItem($potion));
 
         $this->assertSame('Dorna a consommé Potion de soin.', $result['actor']);
     }

@@ -12,7 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * Resolves the preconditions an action inherits, as ready-to-run (transient)
  * {@see ActionCondition} objects. It collects the configured
  * {@see ActionTypePrecondition} rows for the global key ('') plus every type key
- * in the action's class ancestry (a MeleeAction inherits "melee" and "attack"),
+ * in the action's type ancestry (a melee action inherits "melee" and "attack"),
  * and rebuilds an ActionCondition for each.
  *
  * Order: global first, then broadest ancestor (e.g. "attack" before "melee"),

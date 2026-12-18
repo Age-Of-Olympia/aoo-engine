@@ -2,8 +2,7 @@
 
 namespace Tests\Action\Schema;
 
-use App\Action\SpellAction;
-use App\Action\TrainAction;
+use App\Entity\Action;
 use App\Entity\ActionTypeXp;
 use App\Service\Action\ActionXpResolver;
 use App\Service\Action\Xp\XpCalculatorRegistry;
@@ -48,7 +47,7 @@ class ActionXpResolverTest extends TestCase
         $target = $this->player(['rank' => 4, 'faction' => '', 'secretFaction' => '', 'isInactive' => false]);
 
         // SpellAction's ancestry is spell -> technique -> attack; the attack row applies.
-        $result = $this->resolver([$config])->calculate(new SpellAction(), true, $actor, $target);
+        $result = $this->resolver([$config])->calculate(new Action('spell'), true, $actor, $target);
 
         $this->assertSame(4, $result['actor']); // 5 - diff 1 - 0
     }
@@ -58,7 +57,7 @@ class ActionXpResolverTest extends TestCase
         $config = (new ActionTypeXp())->setTypeKey('attack')->setMode(XpCalculatorRegistry::MODE_FIXED)
             ->setParams(['actorSuccess' => 7, 'actorFail' => 0, 'targetSuccess' => 0, 'targetFail' => 0]);
 
-        $result = $this->resolver([$config])->calculate(new SpellAction(), true, $this->player([]), $this->player([]));
+        $result = $this->resolver([$config])->calculate(new Action('spell'), true, $this->player([]), $this->player([]));
 
         $this->assertSame(7, $result['actor']);
     }
@@ -75,10 +74,10 @@ class ActionXpResolverTest extends TestCase
         $actor->expects($this->once())->method('putEnergie')->with(-1);
         $target->expects($this->once())->method('putEnergie')->with(-1);
 
-        $xp = $resolver->calculate(new TrainAction(), true, $actor, $target);
+        $xp = $resolver->calculate(new Action('train'), true, $actor, $target);
         $this->assertSame(['actor' => 4, 'target' => 2], $xp);
 
-        $resolver->applyMutations(new TrainAction(), true, $actor, $target);
+        $resolver->applyMutations(new Action('train'), true, $actor, $target);
     }
 
     public function testApplyMutationsIsANoOpForRulesThatOnlyComputeXp(): void
@@ -91,12 +90,12 @@ class ActionXpResolverTest extends TestCase
         $actor->expects($this->never())->method('putEnergie');
         $target->expects($this->never())->method('putEnergie');
 
-        $this->resolver([$config])->applyMutations(new SpellAction(), true, $actor, $target);
+        $this->resolver([$config])->applyMutations(new Action('spell'), true, $actor, $target);
     }
 
     public function testATypeWithNoConfiguredRuleGrantsNoXp(): void
     {
-        $result = $this->resolver([])->calculate(new SpellAction(), true, $this->player([]), $this->player([]));
+        $result = $this->resolver([])->calculate(new Action('spell'), true, $this->player([]), $this->player([]));
 
         $this->assertSame(['actor' => 0, 'target' => 0], $result);
     }

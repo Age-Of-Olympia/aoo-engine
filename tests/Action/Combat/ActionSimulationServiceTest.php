@@ -2,10 +2,9 @@
 
 namespace Tests\Action\Combat;
 
+use App\Entity\Action;
 use App\Action\ActionResults;
 use App\Action\Condition\ConditionRegistry;
-use App\Action\BuffAction;
-use App\Action\MeleeAction;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionCondition;
 use App\Enum\RollDefense;
@@ -149,7 +148,7 @@ class ActionSimulationServiceTest extends TestCase
         $xp = (new ActionTypeXp())->setTypeKey('melee')->setMode('attack')
             ->setParams(['base' => 5, 'min' => 2, 'reducedXp' => 1, 'diffCap' => 3, 'targetFail' => 2]);
 
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('frapper');
         $input = new SimulationInput(
             actorCaracs: ['cc' => 10],
@@ -186,9 +185,9 @@ class ActionSimulationServiceTest extends TestCase
 
     /* --- the real engine, driven through SimulatedPlayer (the fix) --- */
 
-    private function meleeWith(ActionCondition ...$conditions): MeleeAction
+    private function meleeWith(ActionCondition ...$conditions): Action
     {
-        $action = new MeleeAction();
+        $action = new Action('melee');
         $action->setName('melee');
         foreach ($conditions as $condition) {
             $action->addCondition($condition);
@@ -238,7 +237,7 @@ class ActionSimulationServiceTest extends TestCase
         // Slot order is gladius(main1), bouclier(main2), casque(tete), then
         // bottes(pieds). The boots are the 4th normal item and are dropped,
         // so their spellMalus must NOT fire AntiSpell.
-        $action = new BuffAction();
+        $action = new Action('buff');
         $action->setName('sort');
         $action->setDisplayName('Sort');
         $action->addCondition($this->condition('SpellCompute', ['actorRollType' => 'cc', 'targetRollType' => 'cc']));
@@ -343,7 +342,7 @@ class ActionSimulationServiceTest extends TestCase
     {
         // BuffAction (not an AttackAction) carries the LifeLoss instruction without
         // the adrenaline/object-effect auto-instructions, isolating the damage path.
-        $action = new BuffAction();
+        $action = new Action('buff');
         $action->setName('drain');
         $action->setDisplayName('Drain');
         $action->addAutomaticOutcomeInstruction(
@@ -376,7 +375,7 @@ class ActionSimulationServiceTest extends TestCase
             ->setTrigger(OutcomeTrigger::Always)
             ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi', 'autoCrit' => true]));
 
-        $action = new BuffAction();
+        $action = new Action('buff');
         $action->setName('drain');
         $action->setDisplayName('Drain');
         $input = new SimulationInput(actorCaracs: ['cc' => 20], targetCaracs: ['agi' => 2]);
@@ -398,7 +397,7 @@ class ActionSimulationServiceTest extends TestCase
             ->setTypeKey('buff')
             ->setTrigger(OutcomeTrigger::Failure)
             ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi']));
-        $action = new BuffAction();
+        $action = new Action('buff');
         $action->setName('drain');
         $action->setDisplayName('Drain');
 
@@ -419,7 +418,7 @@ class ActionSimulationServiceTest extends TestCase
             ->setTrigger(OutcomeTrigger::Always)
             ->addInstruction($this->lifeLoss(['actorDamagesTrait' => 'cc', 'targetDamagesTrait' => 'agi']));
 
-        $action = new BuffAction();
+        $action = new Action('buff');
         $action->setName('drain');
         $action->setDisplayName('Drain');
         $action->addAutomaticOutcomeInstruction(
@@ -443,7 +442,7 @@ class ActionSimulationServiceTest extends TestCase
         // Doctrine builds entities without calling the constructor, leaving the
         // transient automaticOutcomeInstructions collection uninitialized — the
         // shape simulate() reads from a DB-loaded action in the admin panel.
-        $action = (new \ReflectionClass(BuffAction::class))->newInstanceWithoutConstructor();
+        $action = (new \ReflectionClass(Action::class))->newInstanceWithoutConstructor();
 
         $this->assertCount(0, $action->getAutomaticOutcomeInstructions());
     }

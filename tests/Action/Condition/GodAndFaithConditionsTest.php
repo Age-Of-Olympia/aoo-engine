@@ -2,11 +2,11 @@
 
 namespace Tests\Action\Condition;
 
+use App\Entity\Action;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\RequiresFaithCondition;
 use App\Action\Condition\RequiresGodAffiliationCondition;
 use App\Action\Condition\TargetRaceCondition;
-use App\Action\SearchAction;
 use App\Entity\ActionCondition;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\Group;
@@ -34,7 +34,7 @@ class GodAndFaithConditionsTest extends TestCase
     /** @param array<string, mixed> $params */
     private function condition(array $params): ActionCondition
     {
-        $action = new SearchAction();
+        $action = new Action('search');
         $action->setName('gm_test');
 
         return (new ActionCondition())->setParameters($params)->setAction($action);
