@@ -5,6 +5,7 @@ use App\Entity\ActionCondition;
 use App\Interface\ActorInterface;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
+use App\Service\Map\DigLimitService;
 use App\Service\Map\MaterialService;
 use App\Service\Map\SolidGroundService;
 
@@ -44,6 +45,10 @@ class DigSiteCondition extends BaseCondition implements HasParameterSchemaInterf
         $refusal = (new MaterialService())->digRefusal($cell);
         if ($refusal !== null) {
             return new ConditionResult(false, array(), [$refusal], blocking: true);
+        }
+        $limit = (new DigLimitService())->refusal($cell);
+        if ($limit !== null) {
+            return new ConditionResult(false, array(), [$limit], blocking: true);
         }
 
         return new ConditionResult(true, array(), array());

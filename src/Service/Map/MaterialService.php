@@ -16,7 +16,7 @@ use RuntimeException;
  * filled too, by the default of its biome, else by plain rock: diggable,
  * one stone.
  *
- * @phpstan-type Material array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string}
+ * @phpstan-type Material array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string, dig_local_max: ?int, dig_square: int, dig_wall_bonus: int, dig_limit_refusal: ?string}
  */
 final class MaterialService
 {
@@ -24,7 +24,7 @@ final class MaterialService
     public const LAYER = 'materials';
 
     /** What fills a cell nothing describes */
-    private const PLAIN_ROCK = ['code' => '', 'label' => 'La roche', 'can_dig' => true, 'dig_refusal' => null, 'dig_item' => null, 'dug_tile' => null];
+    private const PLAIN_ROCK = ['code' => '', 'label' => 'La roche', 'can_dig' => true, 'dig_refusal' => null, 'dig_item' => null, 'dug_tile' => null, 'dig_local_max' => null, 'dig_square' => 5, 'dig_wall_bonus' => 2, 'dig_limit_refusal' => null];
 
     private Connection $db;
 
@@ -41,8 +41,10 @@ final class MaterialService
     {
         if ($this->catalog === null) {
             $this->catalog = [];
-            foreach ($this->db->fetchAllAssociative('SELECT code, label, can_dig, dig_refusal, dig_item, dug_tile FROM materials ORDER BY label') as $row) {
-                $this->catalog[(string) $row['code']] = ['can_dig' => (bool) $row['can_dig']] + $row;
+            foreach ($this->db->fetchAllAssociative('SELECT code, label, can_dig, dig_refusal, dig_item, dug_tile, dig_local_max, dig_square, dig_wall_bonus, dig_limit_refusal FROM materials ORDER BY label') as $row) {
+                $local = $row['dig_local_max'] === null ? null : (int) $row['dig_local_max'];
+                $this->catalog[(string) $row['code']] = ['can_dig' => (bool) $row['can_dig'], 'dig_local_max' => $local,
+                    'dig_square' => (int) $row['dig_square'], 'dig_wall_bonus' => (int) $row['dig_wall_bonus']] + $row;
             }
         }
 
@@ -114,7 +116,18 @@ final class MaterialService
     }
 
     /** Create a material, or replace its settings. */
-    public function save(string $code, string $label, bool $canDig, ?string $digRefusal, ?string $digItem, ?string $dugTile): void
+    public function save(
+        string $code,
+        string $label,
+        bool $canDig,
+        ?string $digRefusal,
+        ?string $digItem,
+        ?string $dugTile,
+        ?int $digLocalMax = null,
+        ?string $digLimitRefusal = null,
+        int $digSquare = 5,
+        int $digWallBonus = 2
+    ): void
     {
         // The code is a file name and a Tiled tile name
         if (preg_match('/^[a-z0-9_]{1,50}$/', $code) !== 1) {
@@ -124,15 +137,27 @@ final class MaterialService
         if ($label === '' || mb_strlen($label) > 100) {
             throw new InvalidArgumentException('Le nom est obligatoire (100 caractères au plus).');
         }
+        // Odd, so the square has a centre
+        if ($digSquare < 1 || $digSquare > 15 || $digSquare % 2 === 0) {
+            throw new InvalidArgumentException('Côté du carré : un nombre impair de 1 à 15.');
+        }
+        if ($digLocalMax !== null && ($digLocalMax < 0 || $digLocalMax > $digSquare ** 2)) {
+            throw new InvalidArgumentException('Limite locale : de 0 à ' . $digSquare ** 2 . ' cases.');
+        }
+        if ($digWallBonus < 0 || $digWallBonus > 255) {
+            throw new InvalidArgumentException('Cases gagnées par mur : de 0 à 255.');
+        }
         if ((string) $digItem !== '' && $this->db->fetchOne('SELECT 1 FROM items WHERE name = ?', [$digItem]) === false) {
             throw new InvalidArgumentException('Objet inconnu : ' . $digItem . '.');
         }
 
         $this->db->executeStatement(
-            'INSERT INTO materials (code, label, can_dig, dig_refusal, dig_item, dug_tile) VALUES (?, ?, ?, ?, ?, ?)
+            'INSERT INTO materials (code, label, can_dig, dig_refusal, dig_item, dug_tile, dig_local_max, dig_square, dig_wall_bonus, dig_limit_refusal)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE label = VALUES(label), can_dig = VALUES(can_dig), dig_refusal = VALUES(dig_refusal),
-                 dig_item = VALUES(dig_item), dug_tile = VALUES(dug_tile)',
-            [$code, $label, (int) $canDig, $digRefusal, $digItem, $dugTile]
+                 dig_item = VALUES(dig_item), dug_tile = VALUES(dug_tile), dig_local_max = VALUES(dig_local_max),
+                 dig_square = VALUES(dig_square), dig_wall_bonus = VALUES(dig_wall_bonus), dig_limit_refusal = VALUES(dig_limit_refusal)',
+            [$code, $label, (int) $canDig, $digRefusal, $digItem, $dugTile, $digLocalMax, $digSquare, $digWallBonus, $digLimitRefusal]
         );
         $this->catalog = null;
     }
@@ -175,7 +200,10 @@ final class MaterialService
                 continue;
             }
             try {
-                $this->save($code, (string) $text('label'), (bool) ($material['can_dig'] ?? true), $text('dig_refusal'), $text('dig_item'), $text('dug_tile'));
+                $local = $text('dig_local_max');
+                $this->save($code, (string) $text('label'), (bool) ($material['can_dig'] ?? true), $text('dig_refusal'), $text('dig_item'), $text('dug_tile'),
+                    $local === null ? null : (int) $local, $text('dig_limit_refusal'),
+                    (int) ($text('dig_square') ?? 5), (int) ($text('dig_wall_bonus') ?? 2));
             } catch (InvalidArgumentException) {
                 // Not worth stopping a plan: its cells stay plain rock
             }

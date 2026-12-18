@@ -15,7 +15,7 @@ use Doctrine\DBAL\Connection;
 final class BiomeRulesService
 {
     /** The settings, columns of biome_types; NULL is not set */
-    public const COLUMNS = ['material', 'can_build', 'build_refusal'];
+    public const COLUMNS = ['material', 'can_build', 'build_refusal', 'dig_share_max'];
 
     private Connection $db;
 
@@ -40,7 +40,7 @@ final class BiomeRulesService
         }
         $materials = [];
         foreach ($this->typesOver($plan, $z, $area) as $cell => $typeIds) {
-            foreach ($typeIds as $typeId) {
+            foreach ($typeIds as [$typeId]) {
                 $material = $this->types()[$typeId]['material'];
                 if ($material !== null) {
                     $materials[$cell] = (string) $material;
@@ -58,7 +58,7 @@ final class BiomeRulesService
         if (!Modules::on(Module::BiomesBuilding)) {
             return null;
         }
-        foreach ($this->typesAt($coords) as $typeId) {
+        foreach ($this->typesAt($coords) as [$typeId]) {
             $type = $this->types()[$typeId];
             if ($type['can_build'] !== null) {
                 return (bool) $type['can_build'] ? null : ((string) $type['build_refusal'] ?: 'On ne peut pas construire ici.');
@@ -68,7 +68,29 @@ final class BiomeRulesService
         return null;
     }
 
-    /** @return list<int> */
+    /**
+     * The most dug share of the biome on this level, from the topmost type
+     * of the cell that sets one, with the drawn biome it applies to.
+     *
+     * @param object $coords x, y, z, plan
+     * @return array{biome: int, percent: int}|null
+     */
+    public function digShareAt(object $coords): ?array
+    {
+        if (!Modules::on(Module::Biomes)) {
+            return null;
+        }
+        foreach ($this->typesAt($coords) as [$typeId, $biomeId]) {
+            $percent = $this->types()[$typeId]['dig_share_max'];
+            if ($percent !== null) {
+                return ['biome' => $biomeId, 'percent' => (int) $percent];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{int, int}> type id and drawn biome id, the top one first */
     private function typesAt(object $coords): array
     {
         [$x, $y] = [(int) $coords->x, (int) $coords->y];
@@ -77,17 +99,18 @@ final class BiomeRulesService
     }
 
     /**
-     * The types of each cell on that level, the top one first; the type a
-     * biome's type names on the level comes just above it.
+     * The types of each cell on that level, the top one first, each with
+     * its drawn biome; the type a biome's type names on the level comes just
+     * above it.
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
-     * @return array<string, list<int>> keyed "x,y"
+     * @return array<string, list<array{int, int}>> keyed "x,y"
      */
     private function typesOver(string $plan, int $z, array $area): array
     {
         $types = [];
         foreach ($this->db->fetchAllAssociative(
-            'SELECT bc.x, bc.y, b.biome_type_id, l.level_type_id
+            'SELECT bc.x, bc.y, b.id, b.biome_type_id, l.level_type_id
              FROM biome_cells bc
              JOIN plans p ON p.id = bc.plan_id
              JOIN biomes b ON b.id = bc.biome_id AND ' . BiomeCellService::onLevelSql('b', (string) $z) . '
@@ -98,9 +121,9 @@ final class BiomeRulesService
         ) as $row) {
             $cell = $row['x'] . ',' . $row['y'];
             if ($row['level_type_id'] !== null) {
-                $types[$cell][] = (int) $row['level_type_id'];
+                $types[$cell][] = [(int) $row['level_type_id'], (int) $row['id']];
             }
-            $types[$cell][] = (int) $row['biome_type_id'];
+            $types[$cell][] = [(int) $row['biome_type_id'], (int) $row['id']];
         }
 
         return $types;

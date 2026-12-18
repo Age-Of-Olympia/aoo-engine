@@ -21,6 +21,7 @@ enum Module: string
     case BiomesBuilding = 'biomes_building';
     case Materials = 'materials';
     case SolidGround = 'solid_ground';
+    case DigLimits = 'dig_limits';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
 
@@ -36,6 +37,7 @@ enum Module: string
             self::BiomesBuilding => 'Biomes : construction',
             self::Materials => 'Matières à creuser',
             self::SolidGround => 'Cases pleines : obstacles',
+            self::DigLimits => 'Limites de creusage',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -62,6 +64,8 @@ enum Module: string
                 . ' Pour qu\'elle arrête les tirs, activer aussi "Cases pleines : obstacles". Désactivé : le sous-sol est en roche noire.',
             self::SolidGround => 'Une case à creuser (matière, ou case sans sol sous terre) est un obstacle : elle arrête les tirs et les poussées, et on ne peut rien'
                 . ' y construire avant de la creuser. Désactivé : les tirs la traversent.',
+            self::DigLimits => 'Le jeu interdit de creuser quand les joueurs ont déjà creusé trop de cases autour (limite réglée sur la matière)'
+                . ' ou dans le biome à ce niveau (part maximum réglée sur le type de biome). Les murs construits par les joueurs augmentent la limite locale. Les admins suivent les mêmes règles.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
@@ -75,6 +79,7 @@ enum Module: string
         return match ($this) {
             self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather,
             self::BiomesBuilding => self::Biomes,
+            self::DigLimits => self::Materials,
             default => null,
         };
     }
@@ -83,7 +88,7 @@ enum Module: string
     public function hasTesters(): bool
     {
         return !in_array($this, [
-            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround,
+            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround, self::DigLimits,
         ], true);
     }
 }

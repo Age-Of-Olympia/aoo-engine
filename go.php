@@ -165,6 +165,13 @@ if((new \App\Service\Map\SolidGroundService())->isFull($goCoords)){
         refuseStep($digRefusal);
     }
 
+    // Too much dug around, or in the biome: admins too, walls raise the local limit
+    $digLimit = (new \App\Service\Map\DigLimitService())->refusal($goCoords);
+    if($digLimit !== null){
+
+        refuseStep($digLimit);
+    }
+
     /* Creuser sans Pioche inflige un malus : confirmation AVANT
      * de dépenser quoi que ce soit — annuler ne creuse pas. La
      * confirmation re-poste le même déplacement avec le drapeau. */

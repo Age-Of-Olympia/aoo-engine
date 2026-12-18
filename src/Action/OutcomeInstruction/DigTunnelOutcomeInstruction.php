@@ -70,6 +70,7 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
         }
 
         $messages = [];
+        $limits = new \App\Service\Map\DigLimitService();
 
         // La bascule visuelle et la confirmation sont côté go.php ; ici la
         // règle : sans Pioche en main, l'effort laisse un malus.
@@ -98,6 +99,7 @@ class DigTunnelOutcomeInstruction extends OutcomeInstruction implements HasParam
             $db->insert('map_tiles', ['name' => $tile, 'coords_id' => $coordsId]);
         }
 
+        $limits->record($coordsId, $actor->getId());
         array_unshift($messages, 'Vous creusez la galerie' . $found . '.');
 
         return new OutcomeResult(true, outcomeSuccessMessages: $messages, outcomeFailureMessages: array());

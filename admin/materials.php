@@ -33,7 +33,11 @@ if (isset($_POST['material_save'])) {
             !empty($_POST['can_dig']),
             trim((string) ($_POST['dig_refusal'] ?? '')) ?: null,
             $item === DEFAULT_ITEM ? null : $item,
-            (string) ($_POST['dug_tile'] ?? '') ?: null
+            (string) ($_POST['dug_tile'] ?? '') ?: null,
+            trim((string) ($_POST['dig_local_max'] ?? '')) === '' ? null : (int) $_POST['dig_local_max'],
+            trim((string) ($_POST['dig_limit_refusal'] ?? '')) ?: null,
+            (int) ($_POST['dig_square'] ?? 5),
+            (int) ($_POST['dig_wall_bonus'] ?? 2)
         );
         $image = $_FILES['image'] ?? null;
         if (is_array($image) && ($image['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_uploaded_file((string) $image['tmp_name'])) {
@@ -57,7 +61,7 @@ $usage = $service->usage();
 $tiles = (new OptionCatalog())->tiles();
 $items = array_column(\App\Factory\EntityManagerFactory::getEntityManager()->getConnection()->fetchAllAssociative('SELECT name FROM items ORDER BY name'), 'name', 'name');
 
-/** @param array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string}|null $material null for the creation form */
+/** @param array{code: string, label: string, can_dig: bool, dig_refusal: ?string, dig_item: ?string, dug_tile: ?string, dig_local_max: ?int, dig_square: int, dig_wall_bonus: int, dig_limit_refusal: ?string}|null $material null for the creation form */
 $form = static fn (?array $material): string => '<form method="post" enctype="multipart/form-data" class="mb-0">' . $csrf->renderTokenField()
     . '<div class="form-row">'
     . ($material === null
@@ -68,8 +72,17 @@ $form = static fn (?array $material): string => '<form method="post" enctype="mu
     . formField('Sol de la galerie', formSelect('dug_tile', $tiles, $material['dug_tile'] ?? null, 'caverne (défaut)'), 'form-group col-md-3')
     . '</div><div class="form-row align-items-end">'
     . '<div class="form-group col-md-3">' . formCheckbox('can_dig', $material['can_dig'] ?? true, 'On peut la creuser') . '</div>'
-    . formField('Message si on ne peut pas', formInput('dig_refusal', (string) ($material['dig_refusal'] ?? ''), 'maxlength="255" placeholder="On ne peut pas creuser ici."'), 'form-group col-md-3')
+    . formField('Message si on ne peut pas', formInput('dig_refusal', (string) ($material['dig_refusal'] ?? ''), 'maxlength="255" placeholder="On ne peut pas creuser ici."'), 'form-group col-md-6')
     . formField($material === null ? 'Image (50 × 50)' : 'Changer l\'image', '<input type="file" name="image" accept="image/png,image/webp,image/gif">', 'form-group col-md-3')
+    . '</div><div class="form-row align-items-end">'
+    . formField('Limite locale', formInput('dig_local_max', (string) ($material['dig_local_max'] ?? ''), 'type="number" min="0" max="225" placeholder="sans limite"'), 'form-group col-md-3',
+        'Nombre maximum de cases creusées dans le carré autour de la case.')
+    . formField('Côté du carré', formInput('dig_square', (string) ($material['dig_square'] ?? 5), 'type="number" min="1" max="15" step="2" required'), 'form-group col-md-3',
+        'Nombre impair : 5 donne un carré de 5 × 5.')
+    . formField('Cases gagnées par mur', formInput('dig_wall_bonus', (string) ($material['dig_wall_bonus'] ?? 2), 'type="number" min="0" max="255" required'), 'form-group col-md-3',
+        'Chaque mur construit par un joueur dans le carré augmente la limite locale de ce nombre.')
+    . '</div><div class="form-row align-items-end">'
+    . formField('Message si une limite est atteinte', formInput('dig_limit_refusal', (string) ($material['dig_limit_refusal'] ?? ''), 'maxlength="255" placeholder="Le sol est trop instable pour creuser ici."'), 'form-group col-md-9')
     . '<div class="form-group col-md-3"><button class="btn btn-sm btn-primary" name="material_save" value="1">' . ($material === null ? 'Créer' : 'Enregistrer') . '</button></div>'
     . '</div></form>';
 

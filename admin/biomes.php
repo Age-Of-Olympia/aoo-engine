@@ -90,7 +90,7 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
     . ' — <a href="' . $paletteLink($type['id']) . '">Palette</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Météo, entrée et sortie</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a>'
-    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière et construction</a></div>';
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière, construction et creusage</a></div>';
 $rows = [];
 foreach ($types as $type) {
     $rows[] = '<tr><td>'
@@ -205,7 +205,7 @@ foreach ($types as $type) {
         continue;
     }
     $rules = $service->rules($type['id']);
-    $content .= '<div id="rules">' . formCard('Matière et construction : ' . $type['label'],
+    $content .= '<div id="rules">' . formCard('Matière, construction et creusage : ' . $type['label'],
         biome_form($token, 'save_rules', formField('Matière par défaut sous terre',
             formSelect('material', array_column((new MaterialService())->all(), 'label', 'code'), $rules['material'], 'Non réglée (biome en dessous, sinon roche noire)'), 'form-group',
             'Elle remplit les cases sans sol. Une matière peinte dans Tiled la remplace. Pour la matière sous une forêt, réglez le type présent sous elle (Caverne).'
@@ -215,7 +215,11 @@ foreach ($types as $type) {
                 [BiomeAdminService::NOT_SET => 'Non réglé (biome en dessous, sinon autorisé)', '1' => 'Autorisé', '0' => 'Interdit'],
                 isset($rules['can_build']) ? (string) $rules['can_build'] : BiomeAdminService::NOT_SET), 'form-group col-md-4')
             . formField('Message du refus', formInput('build_refusal', (string) $rules['build_refusal'], 'maxlength="255" placeholder="On ne peut pas construire ici."'), 'form-group col-md-8')
-            . '</div><button class="btn btn-primary" type="submit">Enregistrer</button>'
+            . '</div>'
+            . formField('Part maximum creusée par les joueurs (%)', formInput('dig_share_max', (string) $rules['dig_share_max'], 'type="number" min="0" max="100" placeholder="sans limite"'), 'form-group',
+                'Sur chaque niveau, la part des cases d\'un biome que les joueurs peuvent creuser. Vide : le biome en dessous décide, sinon pas de limite.'
+                . ' Le message du refus se règle sur la matière, page <a href="/admin/materials.php">Matières</a>.')
+            . '<button class="btn btn-primary" type="submit">Enregistrer</button>'
             . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
             ['id' => $type['id'], 'plan_filter' => $plan, 'rules' => $type['id']])
     ) . '</div>';
@@ -271,13 +275,16 @@ $editId = (int) ($_GET['edit'] ?? 0);
 $biomes = $service->biomes($plan);
 $edited = null;
 $rows = [];
+$dug = (new \App\Service\Map\DigLimitService())->dugByBiome();
 foreach ($biomes as $biome) {
     if ($biome['id'] === $editId) {
         $edited = $biome;
     }
     $rows[] = '<tr><td><span class="badge" style="background:' . e($biome['color']) . '">&nbsp;</span> '
         . e($biome['name']) . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
-        . '<td>' . $biome['cells'] . '</td><td>' . $biome['stack_order'] . '</td><td class="text-nowrap">'
+        . '<td>' . $biome['cells'] . '</td>'
+        . '<td class="small">' . implode('<br>', array_map(static fn (int $z, int $cells): string => 'z ' . $z . ' : ' . $cells, array_keys($dug[$biome['id']] ?? []), $dug[$biome['id']] ?? [])) . '</td>'
+        . '<td>' . $biome['stack_order'] . '</td><td class="text-nowrap">'
         . '<a class="btn btn-sm btn-outline-primary" href="?' . e(http_build_query(['plan' => $plan, 'edit' => $biome['id']])) . '#biome-form">Modifier</a> '
         . biome_form($token, 'delete_biome', '<button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>',
             ['id' => $biome['id'], 'plan_filter' => $plan],
@@ -381,7 +388,7 @@ if ($edited) {
 }
 
 $content .= formCard('Biomes', $loneWarnings . $filter
-    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Empilement', ''], $rows))
+    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Creusées par les joueurs', 'Empilement', ''], $rows))
     . '<hr><h5>' . ($edited ? 'Modifier ' . e($edited['name']) : 'Nouveau biome') . '</h5>' . $form
     . ($edited ? biome_form($token, 'reseed_biome', '<button class="btn btn-sm btn-outline-secondary mt-2" type="submit" title="Tire une nouvelle graine : le prochain coup de pinceau de biome dessine d\'autres plaques">Nouveau tirage du pinceau</button>', ['id' => $edited['id'], 'plan_filter' => $plan, 'edit' => $edited['id']]) : ''))
     . $populationsCard

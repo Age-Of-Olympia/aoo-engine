@@ -92,8 +92,9 @@ handleAdminPost($redirect, static function (): string {
                 'material' => $text('material'),
                 'can_build' => $canBuild === BiomeAdminService::NOT_SET ? null : $canBuild,
                 'build_refusal' => $text('build_refusal'),
+                'dig_share_max' => $text('dig_share_max') === null ? null : max(0, min(100, (int) $text('dig_share_max'))),
             ]);
-            return 'Matière et construction enregistrées.';
+            return 'Matière, construction et creusage enregistrés.';
         case 'save_levels':
             $levels = [];
             foreach ((array) ($_POST['level_type'] ?? []) as $line => $typeId) {
