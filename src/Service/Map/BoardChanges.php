@@ -40,7 +40,7 @@ final class BoardChanges
         $marks = implode(',', array_fill(0, count($coordsIds), '?'));
         $res = (new Db())->exe(
             'SELECT DISTINCT b.player_id FROM coords c
-               JOIN board_views b ON b.plan = c.plan AND b.z = c.z
+               JOIN board_views b ON b.plan = c.plan AND ' . self::levelsSeeing('b.z', 'c.z') . '
                 AND b.x_min <= c.x + ? AND b.x_max >= c.x - ? AND b.y_min <= c.y + ? AND b.y_max >= c.y - ?
               WHERE c.id IN (' . $marks . ')',
             array_merge(array($reach, $reach, $reach, $reach), $coordsIds)
@@ -65,11 +65,22 @@ final class BoardChanges
         $reach = self::reach();
         $res = (new Db())->exe(
             'SELECT player_id FROM board_views
-              WHERE plan = ? AND z = ? AND x_min <= ? AND x_max >= ? AND y_min <= ? AND y_max >= ?',
-            array($plan, $z, $maxX + $reach, $minX - $reach, $maxY + $reach, $minY - $reach)
+              WHERE plan = ? AND ' . self::levelsSeeing('z', (string) $z) . ' AND x_min <= ? AND x_max >= ? AND y_min <= ? AND y_max >= ?',
+            array($plan, $maxX + $reach, $minX - $reach, $maxY + $reach, $minY - $reach)
         );
 
         self::notify(self::ids($res));
+    }
+
+    /**
+     * The boards that show a change on a level: those on it and, when the
+     * level below shows through empty cells, those above the surface over it.
+     */
+    private static function levelsSeeing(string $boardZ, string $changeZ): string
+    {
+        return \App\Module\Modules::on(\App\Module\Module::LevelLowerView)
+            ? '(' . $boardZ . ' = ' . $changeZ . ' OR (' . $boardZ . ' > ' . $changeZ . ' AND ' . $boardZ . ' > 0))'
+            : $boardZ . ' = ' . $changeZ;
     }
 
     /** Every board drawn on this plan: its configuration changed (background, visibility, shade…). */

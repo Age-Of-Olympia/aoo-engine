@@ -645,6 +645,12 @@ class View{
             }
 
 
+            // Above the surface, the level below shows through the empty cells, under this level's floors
+            if(!$this->tiled){
+
+                echo (new \App\View\LowerLevelView())->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
+            }
+
             // Cells full of a material, over whatever ground is under them
             $full = $this->echoMaterials();
 

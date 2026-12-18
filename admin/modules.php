@@ -37,8 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ));
         }
         $touched = static fn (Module ...$modules): bool => array_filter($modules, static fn (Module $m): bool => in_array($m, $changed, true)) !== [];
-        if ($touched(Module::Biomes, Module::BiomesWeather, Module::Materials)) {
-            // The cached boards show the weather and the material
+        if ($touched(Module::Biomes, Module::BiomesWeather, Module::Materials, Module::LevelLowerView)) {
+            // The cached boards show the weather, the material and the level below
             BoardChanges::world();
         }
         if ($touched(Module::Biomes, Module::BiomesCrossing)) {
