@@ -339,11 +339,8 @@ ob_start();
                 <label class="form-label mb-0">Chutes</label>
                 <?php $fallRules = new \App\Service\Map\FallRulesService(); ?>
                 <?php foreach ([
-                    \App\Service\Map\FallRulesService::LEVEL_1 => '% des PV max perdus pour une chute de 1 niveau',
-                    \App\Service\Map\FallRulesService::LEVEL_2 => '% pour 2 niveaux',
-                    \App\Service\Map\FallRulesService::LEVEL_3 => '% pour 3 niveaux',
-                    \App\Service\Map\FallRulesService::LEVEL_4 => '% pour 4 niveaux et plus',
-                    \App\Service\Map\FallRulesService::LANDED_ON => '% de ces dégâts pour celui qui reçoit le personnage',
+                    \App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL => 'dégâts par niveau de chute',
+                    \App\Service\Map\FallRulesService::LANDED_ON => '% des dégâts pour celui qui reçoit le personnage, en moins pour celui qui tombe',
                 ] as $name => $label): ?>
                     <div class="d-flex gap-2 align-items-center">
                         <input type="number" name="<?= $name ?>" min="0" max="1000"
@@ -354,8 +351,11 @@ ob_start();
                 <?php endforeach; ?>
                 <button type="submit" class="btn btn-sm btn-primary mt-2">Enregistrer</button>
                 <small class="form-text text-muted">
-                    Avec le module « Niveaux : chutes ». À 100 % ou plus, la chute tue. Les effets portés
-                    modifient ces dégâts (champ « Dégâts de chute » d'un effet : Léger à 50 % les divise par deux).
+                    Avec le module « Niveaux : chutes ». Le personnage subit ces dégâts par niveau, moins un jet
+                    d'Agilité et son Endurance : avec 40, une chute de 1 niveau fait peu de mal à un personnage agile,
+                    2 niveaux font très mal, 3 laissent rarement debout, 4 tuent. Les effets portés modifient ensuite
+                    les dégâts (champ « Dégâts de chute » d'un effet : Léger à 50 % les divise par deux).
+                    Tomber sur quelqu'un partage les dégâts : avec 50 %, chacun en prend la moitié.
                 </small>
             </form>
 

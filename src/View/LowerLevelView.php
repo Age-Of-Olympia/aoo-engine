@@ -105,6 +105,9 @@ final class LowerLevelView
         [, $gridBlur] = self::FOG[1];
         $defs .= '<filter id="lower-grid-fog" ' . $region . '><feGaussianBlur stdDeviation="' . $gridBlur . '"/></filter>';
         $levels = '';
+        $groundAt = [];
+        $fullAt = [];
+        $scaleAt = [];
         $cx = ($p + 0.5) * $px;
         $cy = ($p + 0.5) * $px;
         for ($below = 0; $below < $z; $below++) {
@@ -124,7 +127,9 @@ final class LowerLevelView
              * material is: it hides what lies under it there (an opaque sky
              * under its tiles, as on the viewer's level), shows the levels
              * further down elsewhere, along a torn edge that casts its shadow */
-            $ground = $below === 0 ? null : $this->cellsWith('map_tiles', $plan, $below, $wide) + $this->cellsWith('map_materials', $plan, $below, $wide);
+            $full = $this->cellsWith('map_materials', $plan, $below, $wide);
+            $ground = $below === 0 ? null : $this->cellsWith('map_tiles', $plan, $below, $wide) + $full;
+            [$groundAt[$below], $fullAt[$below], $scaleAt[$below]] = [$ground, $full, $scale];
             $cells = [];
             for ($x = $wide[0]; $x <= $wide[1]; $x++) {
                 for ($y = $wide[2]; $y <= $wide[3]; $y++) {
@@ -159,8 +164,25 @@ final class LowerLevelView
         }
         $shadow = '<g style="filter: url(#lower-shadow)" opacity="' . self::SHADOW[2] . '">' . str_replace('#fff', '#000', $shapeOf($floorCells)) . '</g>';
 
+        /* Where a jump from each empty cell lands, for the board to show it at
+         * its place in the shrunk level: "x,y" => [level, scale]. None when
+         * rock with no floor stops the fall (FallService::landing refuses it) */
+        $landings = [];
+        foreach (array_keys($this->empty) as $key) {
+            for ($below = $z - 1; $below >= 0; $below--) {
+                if (isset($fullAt[$below][$key])) {
+                    break;
+                }
+                if ($groundAt[$below] === null || isset($groundAt[$below][$key])) {
+                    $landings[$key] = [$below, $scaleAt[$below]];
+                    break;
+                }
+            }
+        }
+
         return '<defs>' . $defs . '</defs>'
-            . '<g class="lower-level" pointer-events="none" mask="url(#lower-void)">' . $levels . $shadow . '</g>';
+            . '<g class="lower-level" pointer-events="none" mask="url(#lower-void)" data-center="' . $cx . ',' . $cy . '"'
+            . ' data-landings="' . htmlspecialchars((string) json_encode($landings), ENT_QUOTES) . '">' . $levels . $shadow . '</g>';
     }
 
     /** The attribute that keeps the board's grid off the empty cells of the last board rendered */

@@ -71,8 +71,8 @@ enum Module: string
             self::DigLimits => 'Le jeu interdit de creuser quand les joueurs ont déjà creusé trop de cases autour (limite réglée sur la matière)'
                 . ' ou dans le biome à ce niveau (part maximum réglée sur le type de biome). Les murs construits par les joueurs augmentent la limite locale. Les admins suivent les mêmes règles.',
             self::LevelFalls => 'En hauteur, un pas vers une case sans sol fait tomber le personnage jusqu\'au premier sol en dessous,'
-                . ' après confirmation. Une poussée fait tomber sans confirmation. Les dégâts dépendent du nombre de niveaux (réglages sur'
-                . ' l\'accueil de l\'admin) et des effets portés ; tomber sur quelqu\'un blesse aussi celui-ci.'
+                . ' après confirmation. Une poussée fait tomber sans confirmation. Les dégâts : un nombre par niveau (réglé sur l\'accueil de'
+                . ' l\'admin), moins un jet d\'Agilité et l\'Endurance, puis les effets portés ; tomber sur quelqu\'un partage les dégâts avec celui-ci.'
                 . ' Désactivé : seuls les volants peuvent aller sur une case sans sol.',
             self::LevelLowerView => 'En hauteur, une case sans sol montre ce qu\'il y a en dessous : le sol, les éléments et les personnages'
                 . ' du premier niveau qui a un sol, plus petits et plus sombres selon la profondeur. On ne peut pas agir dessus.',

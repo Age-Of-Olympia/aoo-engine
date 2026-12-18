@@ -471,14 +471,32 @@ $(document).ready(function(){
 
         if($case.hasClass('go') && !blocked){
 
+            /* An empty cell up high: the button sits on the cell the jump lands
+               on, where the shrunk level below draws it (LowerLevelView); it
+               still moves to the empty cell picked */
+            var size = Number($case.attr('width')) || 50;
+            var at = {'x': Number(i), 'y': Number(j), 'width': size, 'height': size};
+            var $lower = $('#svg-view g.lower-level');
+            var landing = ($lower.data('landings') || {})[x +','+ y];
+            if(landing){
+                var center = String($lower.attr('data-center')).split(',').map(Number);
+                var scale = landing[1];
+                at = {
+                    'x': center[0] + scale * (at.x - center[0]),
+                    'y': center[1] + scale * (at.y - center[1]),
+                    'width': size * scale,
+                    'height': size * scale
+                };
+            }
+
             $('#go-rect')
                 .show()
-                .attr({'x': i, 'y': j})
+                .attr(at)
                 .data('coords', x +','+ y);
 
-            var imgY = j - 20;
-
-            $('#go-img').show().attr({'x': i, 'y': imgY});
+            // The arrow keeps its place above the button, at the button's size
+            var ratio = at.width / size;
+            $('#go-img').show().attr({'x': at.x, 'y': at.y - 20 * ratio, 'width': at.width, 'height': at.height});
         }
 
 

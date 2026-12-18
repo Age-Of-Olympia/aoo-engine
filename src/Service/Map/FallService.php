@@ -7,6 +7,7 @@ use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\PlayerService;
+use Classes\Dice;
 use Classes\Log;
 use Classes\Player;
 use Classes\View;
@@ -15,10 +16,13 @@ use Doctrine\DBAL\Connection;
 /**
  * Falling from a height. Above the surface (z > 0), a cell with neither a
  * floor nor a material is empty: whoever goes there without flying falls
- * straight down to the first level with ground at that spot, and loses a
- * share of its max PV by levels fallen (FallRulesService), times what its
- * effects make of it. Landing on a character hurts it too; the faller then
- * lands on the nearest free cell.
+ * straight down to the first level with ground at that spot. It takes the
+ * damage of the levels fallen (FallRulesService) less an Agility roll and
+ * its Endurance, times what its effects make of it. Landing on a character
+ * shares the blow: it takes its share (half by default), the faller the
+ * rest; the faller then lands on the nearest free cell. The fall
+ * hurts first: only a faller still alive meets the element of the cell it
+ * lands on (lava, water…).
  */
 final class FallService
 {
@@ -27,9 +31,13 @@ final class FallService
 
     private Connection $db;
 
-    public function __construct(?Connection $db = null)
+    /** The Agility roll's dice; tests pass fixed ones */
+    private ?Dice $dice;
+
+    public function __construct(?Connection $db = null, ?Dice $dice = null)
     {
         $this->db = $db ?? EntityManagerFactory::getEntityManager()->getConnection();
+        $this->dice = $dice;
     }
 
     /** Whether going there makes one fall: an empty cell above the surface, with the module on */
@@ -81,25 +89,37 @@ final class FallService
         $faller->get_caracs();
         $levels = (int) $from->z - (int) $landing->z;
         $rules = new FallRulesService();
-        $damage = (int) ceil($faller->caracs->pv * $rules->damagePct($levels) / 100
+        // Agility softens the landing, Endurance takes the blow; only the total of the roll is told
+        $agility = array_sum(($this->dice ?? new Dice(3))->roll((int) $faller->caracs->agi));
+        $endurance = (int) $faller->caracs->e;
+        $damage = (int) ceil(max(0, $rules->damage($levels) - $agility - $endurance)
             * $faller->effectService->fallDamageFactor($faller->getEffects()));
 
+        // Landing on a character shares the blow: it takes its share, the faller that much less
         $landedOn = $this->characterOn($landing);
+        $hurt = $landedOn === null ? 0 : (int) ceil($damage * $rules->get(FallRulesService::LANDED_ON) / 100);
+        $damage -= $hurt;
         $arrival = clone $landing;
         if (!View::is_free($landing)) {
             // ponytail: the nearest free cell of an upper floor may be empty too; the faller then stands there
             $arrival = View::get_coords_from_id(View::get_free_coords_id_arround($arrival));
         }
-        $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
 
-        $told = [self::levelsText($levels) . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ', sans vous faire mal.')];
+        $told = [self::levelsText($levels) . ' : ' . $rules->damage($levels) . ' dégâts, moins ' . ($agility + $endurance)
+            . ' (jet d\'Agilité ' . $agility . ', Endurance ' . $endurance . ')'
+            . ($hurt > 0 ? ', dont ' . $hurt . ' pour celui qui amortit votre chute' : '')
+            . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ' : vous vous relevez sans une égratignure.')];
         Log::put($faller, $faller, $faller->data->name . ' tombe ' . self::levelsText($levels, false) . ' et perd ' . $damage . ' PV.', 'fall');
         if ($damage > 0) {
             $faller->putBonus(['pv' => -$damage]);
+            $faller->get_caracs();
+        }
+        // The fall hurts first; a faller killed by it does not meet the element down there
+        if ($faller->getRemaining('pv') > 0) {
+            $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
         }
 
         if ($landedOn !== null) {
-            $hurt = (int) ceil($damage * $rules->get(FallRulesService::LANDED_ON) / 100);
             $victim = PlayerFactory::legacy($landedOn);
             $victim->get_data();
             $told[] = 'Vous tombez sur ' . $victim->data->name . ($hurt > 0 ? ', qui perd ' . $hurt . ' PV.' : '.');
