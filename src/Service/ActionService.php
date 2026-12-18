@@ -6,6 +6,8 @@ use App\Database\QueryCounter;
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
 use App\Service\Action\ActionTypeDiscovery;
+use App\Service\Action\ActionTypeRegistry;
+use Doctrine\DBAL\ArrayParameterType;
 use App\Interface\ActionInterface;
 
 class ActionService
@@ -241,18 +243,16 @@ class ActionService
      */
     public function getCastableSpellNames(): array
     {
-        $rows = $this->entityManager->createQuery(
-            'SELECT a.name, a.displayName FROM App\Entity\Action a
-              WHERE a INSTANCE OF App\Action\SpellAction
-                 OR a INSTANCE OF App\Action\BuffAction
-                 OR a INSTANCE OF App\Action\HealAction
-                 OR a INSTANCE OF App\Action\TechniqueAction
-              ORDER BY a.name ASC'
-        )->getArrayResult();
+        $types = new ActionTypeRegistry();
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT name, display_name FROM actions WHERE type IN (?) ORDER BY name ASC',
+            [array_merge($types->withDescendants('technique'), $types->withDescendants('buff'))],
+            [ArrayParameterType::STRING]
+        );
 
         $names = [];
         foreach ($rows as $row) {
-            $names[$row['name']] = (string) ($row['displayName'] ?: $row['name']);
+            $names[$row['name']] = (string) ($row['display_name'] ?: $row['name']);
         }
 
         return $names;

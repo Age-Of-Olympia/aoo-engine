@@ -4,14 +4,13 @@ namespace App\Action\Condition;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
-use App\Action\SpellAction;
-use App\Action\DistanceAction;
 use App\Entity\ActionCondition;
 use App\Entity\Effect;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterSchema;
+use App\Service\Action\ActionTypeRegistry;
 use App\Service\EffectService;
 use Classes\View;
 
@@ -34,9 +33,10 @@ class DodgeCondition extends BaseCondition implements HasParameterSchemaInterfac
     {
         $result = new ConditionResult(true, array(), array());
 
+        $types = new ActionTypeRegistry();
         $attackKind = match (true) {
-            $condition->getAction() instanceof SpellAction => 'spell',
-            $condition->getAction() instanceof DistanceAction => 'distance',
+            $types->isA($condition->getAction(), 'spell') => 'spell',
+            $types->isA($condition->getAction(), 'distance') => 'distance',
             default => 'physical',
         };
 

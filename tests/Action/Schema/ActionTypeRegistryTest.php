@@ -2,6 +2,8 @@
 
 namespace Tests\Action\Schema;
 
+use App\Action\CurseSpellAction;
+use App\Action\HealAction;
 use App\Action\MeleeAction;
 use App\Action\StealAction;
 use App\Service\Action\ActionTypeRegistry;
@@ -43,5 +45,25 @@ class ActionTypeRegistryTest extends TestCase
 
         $this->assertArrayHasKey('melee', $types);
         $this->assertArrayNotHasKey('attack', $types);
+    }
+
+    public function testAnActionIsOfItsTypeAndOfEveryTypeAboveIt(): void
+    {
+        $registry = new ActionTypeRegistry();
+
+        $this->assertTrue($registry->isA(new MeleeAction(), 'melee'));
+        $this->assertTrue($registry->isA(new MeleeAction(), 'attack'));
+        $this->assertTrue($registry->isA(new HealAction(), 'buff'));
+        $this->assertFalse($registry->isA(new CurseSpellAction(), 'spell')); // a sibling, not a child
+        $this->assertFalse($registry->isA(new MeleeAction(), 'distance'));
+    }
+
+    public function testATypeWithItsDescendants(): void
+    {
+        $registry = new ActionTypeRegistry();
+
+        $this->assertSame(['buff', 'heal'], $registry->withDescendants('buff'));
+        $this->assertSame(['dig', 'search'], $registry->withDescendants('search'));
+        $this->assertSame(['rest'], $registry->withDescendants('rest'));
     }
 }

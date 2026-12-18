@@ -2,7 +2,6 @@
 
 namespace App\Service\Action;
 
-use App\Action\BuffAction;
 use App\Entity\Action;
 use App\Enum\OutcomeTarget;
 
@@ -55,13 +54,13 @@ final class ActionTargeting
 
         // No success outcomes: a buff (heal included) with none still acts on the
         // caster; anything else is a no-target modifier (no observe button).
-        return $action instanceof BuffAction ? self::SELF : self::NONE;
+        return (new ActionTypeRegistry())->isA($action, 'buff') ? self::SELF : self::NONE;
     }
 
     /** A buff or a heal whose conditions let its caster be the target. */
     private function supportsItsCaster(Action $action): bool
     {
-        if (!$action instanceof BuffAction || !$this->canTargetEntity($action, null)) {
+        if (!(new ActionTypeRegistry())->isA($action, 'buff') || !$this->canTargetEntity($action, null)) {
             return false;
         }
 

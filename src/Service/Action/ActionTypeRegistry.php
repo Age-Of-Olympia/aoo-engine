@@ -77,6 +77,25 @@ final class ActionTypeRegistry
         return $keys;
     }
 
+    /** Whether $action is of type $typeKey or of a type under it. */
+    public function isA(Action $action, string $typeKey): bool
+    {
+        return in_array($typeKey, $this->typeKeysForAction($action), true);
+    }
+
+    /**
+     * $typeKey and every type under it.
+     *
+     * @return list<string>
+     */
+    public function withDescendants(string $typeKey): array
+    {
+        return array_values(array_filter(
+            array_keys($this->typeMap()),
+            fn (string $key): bool => in_array($typeKey, $this->ancestryForTypeKey($key), true)
+        ));
+    }
+
     /**
      * The type-key ancestry of a type key (closest first, including the key
      * itself) — e.g. "spell" resolves to ['spell', 'technique', 'attack']. Same

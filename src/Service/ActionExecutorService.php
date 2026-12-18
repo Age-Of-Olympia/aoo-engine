@@ -441,7 +441,8 @@ class ActionExecutorService
      */
     private function applyEquippedItemsEffects(string $outcome): void
     {
-        if ($this->action instanceof \App\Action\MeleeAction || $this->action instanceof \App\Action\DistanceAction) {
+        $types = new \App\Service\Action\ActionTypeRegistry();
+        if ($types->isA($this->action, 'melee') || $types->isA($this->action, 'distance')) {
 
             $effectList = $this->conditionObject->getAttackEffects() ?? [];
             $effectService = new EffectService();
