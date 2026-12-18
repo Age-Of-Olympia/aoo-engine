@@ -1019,6 +1019,17 @@ article.pnj {
     opacity: 0.7;
 }
 
+/* Keep the name and stats clear of the slot icons (50px each, two for a two-handed weapon) */
+.item-name:has(.emplacement){
+
+    padding-right: 58px;
+}
+
+.item-name:has(.emplacement img + img){
+
+    padding-right: 108px;
+}
+
 .inventory-container {
 
     margin: 0 auto;
