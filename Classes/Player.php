@@ -2639,8 +2639,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
         return $total;
     }
 
-    public function getPush(Player $target, ?ConditionObject $conditionObject = null): bool {
-        $att = $this->caracs->f + $this->traitBonus('poussee', ['att', 'mixte'], $conditionObject);
+    public function getPush(Player $target, ?ConditionObject $conditionObject = null, string $actorTrait = 'f', int $actorBonus = 0): bool {
+        $att = $this->caracs->{$actorTrait} + $actorBonus + $this->traitBonus('poussee', ['att', 'mixte'], $conditionObject);
         $def = max($target->caracs->e + 4,$target->caracs->agi) + $target->traitBonus('poussee', ['def', 'mixte'], $conditionObject);
         $pv = floor($target->getRemaining('pv')/10);
         // Modificateurs de poussée portés par les effets (catalogue :

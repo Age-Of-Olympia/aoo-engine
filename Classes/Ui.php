@@ -39,7 +39,8 @@ class Ui{
                 <script src="js/console.js?v=20260614"></script>
                 ' . self::characterStoreTag() . '
                 <link href="css/main.min.css?v=20261021" rel="stylesheet">
-                <link rel="stylesheet" href="css/rpg-awesome.min.css">';
+                <link rel="stylesheet" href="css/rpg-awesome.min.css">
+                <link rel="stylesheet" href="css/action-bar-icons.css?v=20261218a">';
 
         // Environment-specific body background: test/experimental get a distinct
         // image so it's obvious you're not on prod. Emitted only when it differs

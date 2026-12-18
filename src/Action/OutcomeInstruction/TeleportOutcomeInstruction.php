@@ -20,6 +20,8 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
     {
         return new ParameterSchema(
             new ParameterField('coords', FieldType::STRING, 'Destination', help: 'target, projected, opposite, dist-opposite, harpoon, ou "x,y,z,plan"'),
+            new ParameterField('pushActorTrait', FieldType::TRAIT, 'Trait de poussée du lanceur', default: 'f'),
+            new ParameterField('pushActorBonus', FieldType::INT, 'Bonus de poussée du lanceur', default: 0),
         );
     }
 
@@ -28,6 +30,8 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
         // e.g. { "coords": "target" }
 
         $coords = $params['coords'];
+        $pushActorTrait = (string) ($params['pushActorTrait'] ?? 'f');
+        $pushActorBonus = (int) ($params['pushActorBonus'] ?? 0);
         $outcomeSuccessMessages = array();
         switch ($coords) {
             case 'target':
@@ -49,7 +53,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
                     $target->coords->x - $actor->coords->x,
                     $target->coords->y - $actor->coords->y,
                     $target->coords->z - $actor->coords->z,
-                ]);
+                ], $pushActorTrait, $pushActorBonus);
                 break;
             case 'dist-opposite':
                 // One cell further from the actor, whatever the distance.
@@ -57,7 +61,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
                     self::direction($target->coords->x, $actor->coords->x),
                     self::direction($target->coords->y, $actor->coords->y),
                     self::direction($target->coords->z, $actor->coords->z),
-                ]);
+                ], $pushActorTrait, $pushActorBonus);
                 break;
             case 'harpoon':
                 // One cell closer to the actor.
@@ -65,7 +69,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
                     -self::direction($target->coords->x, $actor->coords->x),
                     -self::direction($target->coords->y, $actor->coords->y),
                     -self::direction($target->coords->z, $actor->coords->z),
-                ]);
+                ], $pushActorTrait, $pushActorBonus);
                 break;
             default:
                 $explodedCoord = explode(',', $coords);
@@ -96,8 +100,14 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
     }
 
     /** Push roll, then move the target by [dx, dy, dz] when that cell is free. */
-    private function push(Player $actor, Player $target, ConditionObject $conditionObject, array $delta): string
-    {
+    private function push(
+        Player $actor,
+        Player $target,
+        ConditionObject $conditionObject,
+        array $delta,
+        string $pushActorTrait,
+        int $pushActorBonus
+    ): string {
         $goCoords = (object) array(
             'x' => $target->coords->x + $delta[0],
             'y' => $target->coords->y + $delta[1],
@@ -106,7 +116,7 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
         if (!View::is_free($goCoords)) {
             return $target->data->name . ' est bloqué et ne bouge pas.';
         }
-        if (!$actor->getPush($target, $conditionObject)) {
+        if (!$actor->getPush($target, $conditionObject, $pushActorTrait, $pushActorBonus)) {
             return $target->data->name . ' reste stable.';
         }
         $target->go($goCoords);
