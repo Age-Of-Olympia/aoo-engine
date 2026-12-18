@@ -767,6 +767,7 @@
         movedBiome = '';
         /* A tilted board goes flat for the redraw, and tilts again on the new one */
         var projection = window.levelProjection;
+        var before = ($('#current-player-avatar').attr('data-coords') || '').split(',').map(Number);
         if (projection) {
             projection.beforeRedraw();
         }
@@ -774,7 +775,8 @@
             return;
         }
         if (projection) {
-            projection.afterRedraw();
+            var after = ($('#current-player-avatar').attr('data-coords') || '').split(',').map(Number);
+            projection.afterRedraw([after[0] - before[0], after[1] - before[1]]);
         }
         var biomeLines = data.biome || [];
 
@@ -1035,6 +1037,10 @@
     function slideIn(from, before, layers) {
         var svg = document.getElementById('svg-view');
         var avatar = document.getElementById('current-player-avatar');
+        /* A tilted board slides its own way (js/level-projection.js) */
+        if (window.levelProjection && window.levelProjection.isStepping()) {
+            return;
+        }
         var off = false;
         try {
             off = localStorage.getItem(ANIMATION_QUALITY_KEY) === 'off';

@@ -4278,3 +4278,6 @@ body.theme-dark .anim-quality-rates button:hover {
 #hud-projection-controls[hidden] { display: none; }
 #hud-projection-controls label { display: grid; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .level-projection, .level-projection-stage, .level-plane-wrap { transition: none; } }
+
+/* Rebuilt after a step: tilted at once, no transition from flat */
+.level-projection--instant, .level-projection--instant .level-projection-stage, .level-projection--instant .level-plane-wrap { transition: none !important; }

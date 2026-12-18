@@ -123,8 +123,10 @@
         });
     }
 
-    /* Tilt the board: false when there is nothing below to show */
-    function enter() {
+    /* Tilt the board: false when there is nothing below to show. instant:
+     * without the switch from flat (the class is there before the first
+     * layout: resetting the scroll already lays the stage out) */
+    function enter(instant) {
         var template = document.getElementById('level-planes');
         var svg = document.getElementById('svg-view');
         if (built || !template || !svg) {
@@ -138,7 +140,7 @@
         var h = Number(template.dataset.height);
 
         var view = document.createElement('div');
-        view.className = 'level-projection';
+        view.className = 'level-projection' + (instant ? ' level-projection--instant' : '');
         var stage = document.createElement('div');
         stage.className = 'level-projection-stage';
         view.appendChild(stage);
@@ -240,19 +242,52 @@
         }
     }
 
-    function apply() {
+    /* After a step every level slides one cell into its new place, as the
+     * flat board does, while the viewer's own sprites stay in the middle */
+    function slide(step) {
+        var w = built.svg.viewBox.baseVal.width;
+        var tile = 50;
+        var cells = w / tile;
+        var from = 'translate(' + (step[0] * 100 / cells) + '%,' + (-step[1] * 100 / cells) + '%)';
+        Array.prototype.forEach.call(built.stage.querySelectorAll('.level-plane-wrap > svg'), function (svg) {
+            svg.animate([{ transform: from }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
+        });
+        var stay = 'translate(' + (-step[0] * tile) + 'px,' + (step[1] * tile) + 'px)';
+        /* The avatar and its shadow, written just before it (as js/hud.js finds them) */
+        var avatar = document.getElementById('current-player-avatar');
+        var sprites = avatar ? [avatar] : [];
+        if (avatar && avatar.previousElementSibling && /-shadow$/.test(avatar.previousElementSibling.id)) {
+            sprites.push(avatar.previousElementSibling);
+        }
+        sprites.forEach(function (sprite) {
+            sprite.animate([{ transform: stay }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
+        });
+    }
+
+    /* instant: tilted at once, without the switch from flat (after a step);
+     * step: the cell moved by, [dx, dy] in the game's axes */
+    function apply(instant, step) {
         leave();
-        if (state.on) {
-            enter();
+        if (state.on && enter(instant) && instant) {
+            var view = built.view;
+            void view.offsetHeight;
+            requestAnimationFrame(function () { view.classList.remove('level-projection--instant'); });
+            if (step && (step[0] || step[1]) && Math.abs(step[0]) <= 1 && Math.abs(step[1]) <= 1) {
+                slide(step);
+            }
         }
         showControls();
     }
 
+    var stepping = false;
+
     window.levelProjection = {
         isOn: function () { return !!built; },
+        /* Between beforeRedraw and afterRedraw: the HUD leaves the slide to the projection */
+        isStepping: function () { return stepping; },
         /* The board is about to be redrawn (a step): back to flat, then tilted again once the new board is in */
-        beforeRedraw: leave,
-        afterRedraw: apply
+        beforeRedraw: function () { stepping = !!built; leave(); },
+        afterRedraw: function (step) { apply(true, stepping ? step : null); stepping = false; }
     };
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -278,6 +313,6 @@
         rot.addEventListener('input', function () { state.rot = Number(rot.value); save(); layout(); });
         new ResizeObserver(layout).observe(document.getElementById('game-map') || document.body);
         /* After the HUD has sized and centred the board */
-        setTimeout(apply, 300);
+        setTimeout(function () { apply(true); }, 300);
     });
 })();
