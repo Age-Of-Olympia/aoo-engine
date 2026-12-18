@@ -95,32 +95,40 @@
         });
     }
 
-    function layout() {
+    /* recenter: after a zoom, the frame scrolls back to the middle of the stack */
+    function layout(recenter) {
         if (!built) {
             return;
         }
-        /* The frame's visible width, whatever the board's zoom: zoomed, the
-         * board's own container is wider than what shows */
+        /* The board's zoom (js/hud.js) enlarges the whole stack, gaps
+         * included; the frame scrolls. At zoom 1 it fits the frame's
+         * visible width, whatever the board's own container does */
         var map = document.getElementById('game-map');
-        if (map) {
-            built.view.style.width = map.clientWidth + 'px';
-        }
-        var w = built.view.clientWidth;
+        var zoom = window.hudBoardZoom ? Math.max(1, window.hudBoardZoom()) : 1;
+        var base = map ? map.clientWidth : built.view.clientWidth;
+        built.view.style.width = (base * zoom) + 'px';
+        var w = base * zoom;
         var lift = Math.sin(TILT * Math.PI / 180);
         var depth = Math.cos(TILT * Math.PI / 180);
+        var gap = state.gap * zoom;
         var half = w * 0.707 * depth;
-        var below = built.deepest * state.gap * lift;
-        var up = built.highest * state.gap * lift;
-        /* The artifact's scale, smaller when the stack would not fit the frame's height */
-        var scale = map ? Math.min(SCALE, (map.clientHeight - 48) / (2 * half + below + up)) : SCALE;
-        built.view.style.height = (scale * (2 * half + below + up) + 48) + 'px';
+        var below = built.deepest * gap * lift;
+        var up = built.highest * gap * lift;
+        /* The artifact's scale, smaller when the unzoomed stack would not fit the frame's height */
+        var scale = map ? Math.min(SCALE, (map.clientHeight - 48) / ((2 * half + below + up) / zoom)) : SCALE;
+        var height = scale * (2 * half + below + up) + 48;
+        built.view.style.height = height + 'px';
         var ty = 24 + scale * (half + up) - w / 2;
         built.stage.style.transform = 'translate3d(0px,' + ty + 'px,0px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
         Array.prototype.forEach.call(built.stage.children, function (p) {
-            p.style.transform = 'translateZ(' + (Number(p.dataset.k) * state.gap) + 'px)';
+            p.style.transform = 'translateZ(' + (Number(p.dataset.k) * gap) + 'px)';
             p.style.opacity = '';
         });
         placeTags();
+        /* 'smooth': while the stage tilts, the frame glides to the middle with it */
+        if ((recenter === true || recenter === 'smooth') && map) {
+            map.scrollTo({ left: (w - map.clientWidth) / 2, top: (height - map.clientHeight) / 2, behavior: recenter === true ? 'auto' : 'smooth' });
+        }
     }
 
     /* Each level's number on the corner of its plane that faces the viewer:
@@ -178,7 +186,10 @@
         /* Where the sight lies on screen while the board is flat, from the
          * board's top left corner: the flat pose of the transitions. The
          * sight starts at the view box's origin, the ring around it before */
-        var mapBox = (document.getElementById('game-map') || host).getBoundingClientRect();
+        var frameNode = document.getElementById('game-map');
+        /* The flat board's scroll, given back when the view goes flat again */
+        var entryScroll = frameNode ? [frameNode.scrollLeft, frameNode.scrollTop] : [0, 0];
+        var mapBox = (frameNode || host).getBoundingClientRect();
         var svgBox = svg.getBoundingClientRect();
         var vb = svg.viewBox.baseVal;
         var k = vb && vb.width ? svgBox.width / vb.width : 1;
@@ -263,9 +274,8 @@
             keepClock(weather, function () { stage.querySelector('.level-projection-weather').appendChild(weather); });
         }
         built = { view: view, stage: stage, svg: svg, placeholder: placeholder, viewBox: viewBox, added: added,
-            weather: weather, weatherHome: weatherHome, deepest: deepest, highest: highest, flat: flat };
+            weather: weather, weatherHome: weatherHome, deepest: deepest, highest: highest, flat: flat, entryScroll: entryScroll };
         if (!instant) {
-            /* From flat to tilted: the flat pose takes effect first, then the tilt */
             /* The flat pose at once, transitions off (the weather's clock has
              * already styled the stage), then on again: the tilt starts from it */
             view.classList.add('level-projection--instant');
@@ -274,7 +284,7 @@
             view.classList.remove('level-projection--instant');
             void getComputedStyle(stage).transform;
         }
-        layout();
+        layout(instant ? true : 'smooth');
         return true;
     }
 
@@ -291,6 +301,10 @@
             return;
         }
         flatten();
+        var map = document.getElementById('game-map');
+        if (map) {
+            map.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+        }
         folding = setTimeout(function () {
             folding = null;
             leave();
@@ -318,6 +332,11 @@
             b.weatherHome.remove();
         }
         b.view.remove();
+        var map = document.getElementById('game-map');
+        if (map) {
+            map.scrollLeft = b.entryScroll[0];
+            map.scrollTop = b.entryScroll[1];
+        }
     }
 
     function showControls() {

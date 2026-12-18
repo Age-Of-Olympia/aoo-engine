@@ -136,6 +136,8 @@
      */
     var damierZoom = 1;
     var DAMIER_ZOOM_STEP = 1.25;
+    /* The projection view (js/level-projection.js) zooms its stage by the same factor */
+    window.hudBoardZoom = function () { return damierZoom; };
 
     /* Zoom 1 fits the whole board, so the cap grows with the board: a
      * 13-tile board gets 2.5 plus two steps, a bigger one proportionally. */
@@ -296,9 +298,18 @@
     function setDamierZoom(zoom) {
         damierZoom = Math.min(damierZoomMax(), Math.max(1, zoom));
         aooStore.set(DAMIER_ZOOM_KEY, String(damierZoom));
+        /* In the projection: flat for the resize (before any paint), then
+         * tilted again at once, around the re-zoomed flat board */
+        var projection = window.levelProjection && window.levelProjection.isOn() ? window.levelProjection : null;
+        if (projection) {
+            projection.beforeRedraw();
+        }
         fitDamier();
         centerMap();
         redrawBlockedMarkers();
+        if (projection) {
+            projection.afterRedraw(null);
+        }
         $('#hud-zoom-out').prop('disabled', damierZoom <= 1);
         $('#hud-zoom-in').prop('disabled', damierZoom >= damierZoomMax());
     }
