@@ -76,16 +76,50 @@
         if (!built) {
             return;
         }
+        /* The frame's visible width, whatever the board's zoom: zoomed, the
+         * board's own container is wider than what shows */
+        var map = document.getElementById('game-map');
+        if (map) {
+            built.view.style.width = map.clientWidth + 'px';
+        }
         var w = built.view.clientWidth;
         var lift = Math.sin(TILT * Math.PI / 180);
         var depth = Math.cos(TILT * Math.PI / 180);
         var half = w * 0.707 * depth;
         var below = built.deepest * state.gap * lift;
-        built.view.style.height = (SCALE * (2 * half + below) + 48) + 'px';
-        var ty = 24 + SCALE * half - w / 2;
-        built.stage.style.transform = 'translateY(' + ty + 'px) scale3d(' + SCALE + ',' + SCALE + ',' + SCALE + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
+        /* The artifact's scale, smaller when the stack would not fit the frame's height */
+        var scale = map ? Math.min(SCALE, (map.clientHeight - 48) / (2 * half + below)) : SCALE;
+        built.view.style.height = (scale * (2 * half + below) + 48) + 'px';
+        var ty = 24 + scale * half - w / 2;
+        built.stage.style.transform = 'translateY(' + ty + 'px) scale3d(' + scale + ',' + scale + ',' + scale + ') rotateX(' + TILT + 'deg) rotateZ(' + state.rot + 'deg)';
         Array.prototype.forEach.call(built.stage.children, function (p) {
             p.style.transform = 'translateZ(' + (Number(p.dataset.k) * state.gap) + 'px)';
+        });
+        placeTags();
+    }
+
+    /* Each level's number on the corner of its plane that faces the viewer:
+     * the top left one hides under the level above. The corners sit at 45°,
+     * 135°, 225° and 315° (bottom right first, screen y down); the one the
+     * rotation brings closest to the bottom (90°) is the front. */
+    function placeTags() {
+        var corners = [[1, 1], [0, 1], [0, 0], [1, 0]];
+        var best = 0;
+        var gapTo90 = 360;
+        [45, 135, 225, 315].forEach(function (a, i) {
+            var d = Math.abs(((a + state.rot) % 360 + 360) % 360 - 90);
+            if (Math.min(d, 360 - d) < gapTo90) {
+                gapTo90 = Math.min(d, 360 - d);
+                best = i;
+            }
+        });
+        var c = corners[best];
+        Array.prototype.forEach.call(built.stage.querySelectorAll('.level-plane-tag'), function (tag) {
+            var box = tag.ownerSVGElement.viewBox.baseVal;
+            var size = parseFloat(tag.style.fontSize) || 20;
+            tag.setAttribute('x', c[0] ? box.width - size * 0.5 : size * 0.5);
+            tag.setAttribute('y', c[1] ? box.height - size * 0.5 : size * 1.3);
+            tag.setAttribute('text-anchor', c[0] ? 'end' : 'start');
         });
     }
 
@@ -98,12 +132,10 @@
         }
         var ns = 'http://www.w3.org/2000/svg';
         var host = svg.parentNode;
-        var cells = Array.prototype.map.call(svg.querySelectorAll('rect.case'), function (r) {
-            return [Number(r.getAttribute('x')), Number(r.getAttribute('y'))];
-        });
-        var tile = Number(svg.querySelector('rect.case').getAttribute('width')) || 50;
-        var w = Math.max.apply(null, cells.map(function (c) { return c[0]; })) + tile;
-        var h = Math.max.apply(null, cells.map(function (c) { return c[1]; })) + tile;
+        /* The sight's size, from the server: the board also draws a ring of
+         * cells beyond it, for its scrolling, which the projection leaves out */
+        var w = Number(template.dataset.width);
+        var h = Number(template.dataset.height);
 
         var view = document.createElement('div');
         view.className = 'level-projection';
@@ -164,6 +196,11 @@
         }
 
         host.insertBefore(view, placeholder);
+        var map = document.getElementById('game-map');
+        if (map) {
+            map.scrollLeft = 0;
+            map.scrollTop = 0;
+        }
         /* Into its plane once the stage is on the page: in a detached plane its drift would stop */
         if (weather) {
             keepClock(weather, function () { stage.querySelector('.level-projection-weather').appendChild(weather); });

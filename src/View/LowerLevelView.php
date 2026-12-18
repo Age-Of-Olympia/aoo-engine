@@ -250,7 +250,7 @@ final class LowerLevelView
                 . self::frame($w, $h, $below) . '</svg>';
         }
 
-        return '<template id="level-planes" data-level="' . $z . '">' . $planes . '</template>';
+        return '<template id="level-planes" data-level="' . $z . '" data-width="' . $w . '" data-height="' . $h . '">' . $planes . '</template>';
     }
 
     /** The dotted frame of a plane and its number, as the projection draws them for every level, the viewer's included */

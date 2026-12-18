@@ -1814,7 +1814,8 @@
      */
     function buildMapRulers() {
         var svg = document.getElementById('svg-view');
-        if (!svg) {
+        /* Tilted (js/level-projection.js), the board is cut to the sight: no ruler margin */
+        if (!svg || (window.levelProjection && window.levelProjection.isOn())) {
             return;
         }
 
