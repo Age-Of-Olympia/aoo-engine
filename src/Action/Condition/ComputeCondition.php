@@ -27,8 +27,6 @@ use Classes\View;
 class ComputeCondition extends BaseCondition implements HasParameterSchemaInterface, DeclaresSimulationInputsInterface
 {
     /** Shields that let couverture take over the ranged defence. */
-    private const COUVERTURE_SHIELDS = ['bouclier_parma', 'bouclier_clipeus', 'bouclier_ancile', 'targe', 'bouclier_lianes', 'targe_renforcee'];
-
     // Contact until check() measures it: BuffCompute never does.
     protected int $distance = 1;
     protected string $actorRollTrait;
@@ -278,15 +276,22 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $value = RollDefense::rangedValue($cc, $agi);
         $value = $this->passiveDefense($target, 'reflexes_fulgurants', $value, (int) floor(6 / 7 * $agi + 1 / 7 * $cc));
 
-        if ($target->playerPassiveService->hasPassiveByPlayerIdByName($target->getId(), 'couverture')) {
-            foreach ($target->getEquipedItems() as $item) {
-                if (in_array($item->name, self::COUVERTURE_SHIELDS, true)) {
-                    $value = $this->passiveDefense($target, 'couverture', $value, (int) floor(6 / 7 * $cc + 1 / 7 * $agi));
-                }
-            }
+        if ($target->playerPassiveService->hasPassiveByPlayerIdByName($target->getId(), 'couverture') && self::wearsShield($target)) {
+            $value = $this->passiveDefense($target, 'couverture', $value, (int) floor(6 / 7 * $cc + 1 / 7 * $agi));
         }
 
         return $value;
+    }
+
+    private static function wearsShield(ActorInterface $actor): bool
+    {
+        foreach ($actor->getEquipedItems() as $item) {
+            if (($item->subtype ?? '') === 'bouclier') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function passiveDefense(ActorInterface $target, string $passiveName, int $current, int $withPassive): int

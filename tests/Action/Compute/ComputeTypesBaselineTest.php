@@ -115,7 +115,8 @@ class ComputeTypesBaselineTest extends TestCase
             $target->playerPassiveService->hasPassive = true; // reflexes_fulgurants and couverture
         }
         if ($situation === 'covered') {
-            $target->worn = [(object) ['name' => 'targe']]; // couverture needs a shield
+            // Couverture needs an item of subtype bouclier, whatever its name.
+            $target->worn = [(object) ['name' => 'bouclier_miroir', 'subtype' => 'bouclier']];
         }
         if ($situation === 'boosted') {
             // Catalogue effects: dexterite adds 1 per level to the attack, vulnerabilite takes 1 off the defence.
