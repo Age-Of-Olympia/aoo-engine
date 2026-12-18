@@ -157,6 +157,13 @@ class PlayerEffectService
             $this->entityManager->persist($existingEffect);
         } 
         else {
+            /* Death and the purge of expired effects delete by SQL: a copy the
+             * entity manager still holds is stale, and a new one for the same
+             * key would collide with it */
+            $stale = $this->entityManager->getUnitOfWork()->tryGetById(['player_id' => $playerId, 'name' => $name], PlayerEffect::class);
+            if ($stale !== false) {
+                $this->entityManager->detach($stale);
+            }
             $newEffect = new PlayerEffect();
             $newEffect->setPlayer_Id($playerId);
             $newEffect->setName($name);
