@@ -138,6 +138,17 @@
          * cells beyond it, for its scrolling, which the projection leaves out */
         var w = Number(template.dataset.width);
         var h = Number(template.dataset.height);
+        /* A board drawn before the size was sent (the server keeps drawn
+         * boards): the planes below carry it in their view box */
+        var firstPlane = template.content.querySelector('svg.level-plane');
+        if (!(w > 0 && h > 0) && firstPlane) {
+            var box = (firstPlane.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+            w = box[2];
+            h = box[3];
+        }
+        if (!(w > 0 && h > 0)) {
+            return false;
+        }
 
         var view = document.createElement('div');
         view.className = 'level-projection' + (instant ? ' level-projection--instant' : '');
