@@ -258,8 +258,11 @@ final class LowerLevelView
     {
         $k = $w / 1050;
 
-        return '<rect x="' . 3 * $k . '" y="' . 3 * $k . '" width="' . ($w - 6 * $k) . '" height="' . ($h - 6 * $k) . '" fill="none" stroke="#c9d6e2"'
-            . ' stroke-opacity=".6" stroke-width="' . 5 * $k . '" stroke-dasharray="' . 22 * $k . ' ' . 14 * $k . '"/>'
+        $box = '<rect x="' . 3 * $k . '" y="' . 3 * $k . '" width="' . ($w - 6 * $k) . '" height="' . ($h - 6 * $k) . '" fill="none"';
+
+        // A dark outline under the light dashes: readable on light floors too
+        return $box . ' stroke="#2b3440" stroke-opacity=".5" stroke-width="' . 9 * $k . '"/>'
+            . $box . ' stroke="#c9d6e2" stroke-opacity=".9" stroke-width="' . 5 * $k . '" stroke-dasharray="' . 22 * $k . ' ' . 14 * $k . '"/>'
             // The number keeps a readable size on a small board: a share of the side, not the artifact's 30 on 1050
             . '<text x="' . round($w * 0.025, 1) . '" y="' . round($w * 0.08, 1) . '" class="level-plane-tag" style="font-size:' . round($w * 0.06, 1) . 'px;stroke-width:' . round($w * 0.012, 1) . 'px">z ' . $level . '</text>';
     }

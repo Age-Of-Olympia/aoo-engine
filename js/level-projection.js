@@ -37,10 +37,12 @@
     function frame(w, h, level) {
         var k = w / 1050;
         var g = svgNode('g', { 'class': 'level-plane-frame', 'pointer-events': 'none' });
-        g.appendChild(svgNode('rect', {
-            x: 3 * k, y: 3 * k, width: w - 6 * k, height: h - 6 * k, fill: 'none', stroke: '#c9d6e2',
-            'stroke-opacity': '.6', 'stroke-width': 5 * k, 'stroke-dasharray': (22 * k) + ' ' + (14 * k)
-        }));
+        var box = { x: 3 * k, y: 3 * k, width: w - 6 * k, height: h - 6 * k, fill: 'none' };
+        /* A dark outline under the light dashes: readable on light floors too */
+        g.appendChild(svgNode('rect', Object.assign({ stroke: '#2b3440', 'stroke-opacity': '.5', 'stroke-width': 9 * k }, box)));
+        g.appendChild(svgNode('rect', Object.assign({
+            stroke: '#c9d6e2', 'stroke-opacity': '.9', 'stroke-width': 5 * k, 'stroke-dasharray': (22 * k) + ' ' + (14 * k)
+        }, box)));
         /* Readable on a small board: a share of the side, as LowerLevelView::frame() */
         var tag = svgNode('text', { x: (w * 0.025).toFixed(1), y: (w * 0.08).toFixed(1), 'class': 'level-plane-tag' });
         tag.style.fontSize = (w * 0.06).toFixed(1) + 'px';
