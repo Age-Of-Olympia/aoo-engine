@@ -492,6 +492,25 @@ class EffectService
     }
 
     /**
+     * What the carried effects make of a fall's damage: the product of their
+     * percentages, 1 when none sets one.
+     *
+     * @param iterable<\App\Entity\PlayerEffect> $carried
+     */
+    public function fallDamageFactor(iterable $carried): float
+    {
+        $factor = 1.0;
+        foreach ($carried as $playerEffect) {
+            $pct = $this->getEffectByName($playerEffect->getName())?->getFallDamagePct();
+            if ($pct !== null) {
+                $factor *= $pct / 100;
+            }
+        }
+
+        return $factor;
+    }
+
+    /**
      * Turns the carried effects add to a footstep — the highest one.
      *
      * @param iterable<\App\Entity\PlayerEffect> $carried

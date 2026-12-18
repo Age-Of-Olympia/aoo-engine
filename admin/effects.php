@@ -239,6 +239,10 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
             formInput('mark_turns', (string) ($isEdit ? $effect->getMarkTurns() : 0), 'type="number" min="0" step="1"'),
             'form-group col-md-4',
             'Tours ajoutés à la durée des traces de pas du personnage sous l\'effet (boue : 1).')
+        . formField('Dégâts de chute (%)',
+            formInput('fall_damage_pct', (string) ($isEdit ? ($effect->getFallDamagePct() ?? '') : ''), 'type="number" min="0" step="1" placeholder="inchangés"'),
+            'form-group col-md-4',
+            'Dégâts des chutes du personnage sous l\'effet, en % des dégâts normaux (50 : moitié). Vide : inchangés.')
         . formField('Annule les effets',
             '<select name="controls[]" class="form-control" multiple size="6">' . $controlOptions . '</select>',
             'form-group col-md-4',

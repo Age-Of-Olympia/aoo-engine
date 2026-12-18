@@ -56,6 +56,7 @@ final class EffectExporter implements ObjectExporterInterface
             'icon'                  => $entity->getIcon(),
             'hidden'                => $entity->isHidden(),
             'markTurns'             => $entity->getMarkTurns(),
+            'fallDamagePct'         => $entity->getFallDamagePct(),
             'caracMods'             => $entity->getCaracMods(),
             'rollAttackMod'         => $entity->getRollAttackMod(),
             'rollDefenseMod'        => $entity->getRollDefenseMod(),

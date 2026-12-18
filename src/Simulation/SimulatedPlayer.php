@@ -175,7 +175,7 @@ class SimulatedPlayer extends Player
     }
 
     /** @return list<string> */
-    public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross): array
+    public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross, string $logText = ''): array
     {
         return [];
     }

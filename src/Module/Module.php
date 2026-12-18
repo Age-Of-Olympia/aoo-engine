@@ -22,6 +22,7 @@ enum Module: string
     case Materials = 'materials';
     case SolidGround = 'solid_ground';
     case DigLimits = 'dig_limits';
+    case LevelFalls = 'level_falls';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
 
@@ -38,6 +39,7 @@ enum Module: string
             self::Materials => 'Matières à creuser',
             self::SolidGround => 'Cases pleines : obstacles',
             self::DigLimits => 'Limites de creusage',
+            self::LevelFalls => 'Niveaux : chutes',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
         };
@@ -66,6 +68,10 @@ enum Module: string
                 . ' y construire avant de la creuser. Désactivé : les tirs la traversent.',
             self::DigLimits => 'Le jeu interdit de creuser quand les joueurs ont déjà creusé trop de cases autour (limite réglée sur la matière)'
                 . ' ou dans le biome à ce niveau (part maximum réglée sur le type de biome). Les murs construits par les joueurs augmentent la limite locale. Les admins suivent les mêmes règles.',
+            self::LevelFalls => 'En hauteur, un pas vers une case sans sol fait tomber le personnage jusqu\'au premier sol en dessous,'
+                . ' après confirmation. Une poussée fait tomber sans confirmation. Les dégâts dépendent du nombre de niveaux (réglages sur'
+                . ' l\'accueil de l\'admin) et des effets portés ; tomber sur quelqu\'un blesse aussi celui-ci.'
+                . ' Désactivé : seuls les volants peuvent aller sur une case sans sol.',
             self::GroundNotices => 'Après un pas sur un élément (lave, boue, eau…), la fenêtre affiche l\'effet, son icône'
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
@@ -88,7 +94,7 @@ enum Module: string
     public function hasTesters(): bool
     {
         return !in_array($this, [
-            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround, self::DigLimits,
+            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround, self::DigLimits, self::LevelFalls,
         ], true);
     }
 }

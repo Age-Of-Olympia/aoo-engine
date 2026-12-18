@@ -106,6 +106,14 @@ $settingForms = [
 
         return 'Butin : réglages enregistrés.';
     },
+    'fall_rules' => function (): string {
+        $rules = new \App\Service\Map\FallRulesService();
+        foreach (array_keys(\App\Service\Map\FallRulesService::DEFAULTS) as $name) {
+            $rules->set($name, (int) ($_POST[$name] ?? 0));
+        }
+
+        return 'Chutes : réglages enregistrés.';
+    },
     'decay_rate_default' => function () use ($decayDefaults): string {
         $decayDefaults->setRate((int) $_POST['decay_rate_default']);
         $decayDefaults->setGraceTurns((int) ($_POST['decay_grace_turns'] ?? 0));
@@ -320,6 +328,34 @@ ob_start();
                     Pour un <strong>PNJ</strong>, seules les deux dernières valeurs comptent, quelle que
                     soit la chance de l'objet. Un coffre détruit répand son contenu selon la chance des
                     objets, comme un joueur.
+                </small>
+            </form>
+
+            <hr />
+
+            <form method="post" action="index.php">
+                <?= $csrf->renderTokenField() ?>
+                <input type="hidden" name="fall_rules" value="1" />
+                <label class="form-label mb-0">Chutes</label>
+                <?php $fallRules = new \App\Service\Map\FallRulesService(); ?>
+                <?php foreach ([
+                    \App\Service\Map\FallRulesService::LEVEL_1 => '% des PV max perdus pour une chute de 1 niveau',
+                    \App\Service\Map\FallRulesService::LEVEL_2 => '% pour 2 niveaux',
+                    \App\Service\Map\FallRulesService::LEVEL_3 => '% pour 3 niveaux',
+                    \App\Service\Map\FallRulesService::LEVEL_4 => '% pour 4 niveaux et plus',
+                    \App\Service\Map\FallRulesService::LANDED_ON => '% de ces dégâts pour celui qui reçoit le personnage',
+                ] as $name => $label): ?>
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="number" name="<?= $name ?>" min="0" max="1000"
+                               class="form-select" style="max-width: 100px;"
+                               value="<?= $fallRules->get($name) ?>" />
+                        <span class="text-muted"><?= e($label) ?></span>
+                    </div>
+                <?php endforeach; ?>
+                <button type="submit" class="btn btn-sm btn-primary mt-2">Enregistrer</button>
+                <small class="form-text text-muted">
+                    Avec le module « Niveaux : chutes ». À 100 % ou plus, la chute tue. Les effets portés
+                    modifient ces dégâts (champ « Dégâts de chute » d'un effet : Léger à 50 % les divise par deux).
                 </small>
             </form>
 

@@ -77,6 +77,7 @@ $applyForm = static function (Effect $effect): void {
     $effect->setHidden(booleanCheckbox('hidden'));
     $effect->setBuildableOver(booleanCheckbox('buildable_over'));
     $effect->setMarkTurns((int) ($_POST['mark_turns'] ?? 0));
+    $effect->setFallDamagePct(trim((string) ($_POST['fall_damage_pct'] ?? '')) === '' ? null : (int) $_POST['fall_damage_pct']);
     // One number per carac; a spendable one goes to the losses when its mode says so.
     $numbers = array_map('intval', (array) ($_POST['carac_mods'] ?? []));
     $modes = (array) ($_POST['carac_mode'] ?? []);

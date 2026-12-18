@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Service\Map;
+
+use App\Factory\EntityManagerFactory;
+use App\Factory\PlayerFactory;
+use App\Module\Module;
+use App\Module\Modules;
+use App\Service\PlayerService;
+use Classes\Log;
+use Classes\Player;
+use Classes\View;
+use Doctrine\DBAL\Connection;
+
+/**
+ * Falling from a height. Above the surface (z > 0), a cell with neither a
+ * floor nor a material is empty: whoever goes there without flying falls
+ * straight down to the first level with ground at that spot, and loses a
+ * share of its max PV by levels fallen (FallRulesService), times what its
+ * effects make of it. Landing on a character hurts it too; the faller then
+ * lands on the nearest free cell.
+ */
+final class FallService
+{
+    /** How the log tells a death of a fall: "X a succombé d'une chute." */
+    public const DEATH_CAUSE = 'd\'une chute';
+
+    private Connection $db;
+
+    public function __construct(?Connection $db = null)
+    {
+        $this->db = $db ?? EntityManagerFactory::getEntityManager()->getConnection();
+    }
+
+    /** Whether going there makes one fall: an empty cell above the surface, with the module on */
+    public function isEmpty(object $coords): bool
+    {
+        if (!Modules::on(Module::LevelFalls) || (int) $coords->z <= 0) {
+            return false;
+        }
+
+        return !$this->hasFloor($coords) && !(new SolidGroundService($this->db))->isFull($coords);
+    }
+
+    /**
+     * Where a fall from that empty cell ends: the first level below with
+     * ground there, z 0 at the latest; null when what stops the fall is a
+     * full cell (rock with no floor on top): nowhere to land.
+     */
+    public function landing(object $coords): ?object
+    {
+        for ($z = (int) $coords->z - 1; $z >= 0; $z--) {
+            $cell = (object) ['x' => (int) $coords->x, 'y' => (int) $coords->y, 'z' => $z, 'plan' => (string) $coords->plan];
+            if ((new SolidGroundService($this->db))->isFull($cell)) {
+                return null;
+            }
+            if ($z === 0 || $this->hasFloor($cell)) {
+                return $cell;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The character stands on an empty cell: it falls. Its log and the one
+     * landed on keep what happened; it may die of it.
+     *
+     * @param bool $settleDeath false when the caller settles the faller's death itself (go.php)
+     * @return list<string> what the faller reads
+     */
+    public function fall(Player $faller, bool $settleDeath = true): array
+    {
+        $faller->getCoords();
+        $from = clone $faller->coords;
+        $landing = $this->landing($from);
+        if ($landing === null || $faller->effectService->grantsFlight($faller->getEffects())) {
+            return [];
+        }
+
+        $faller->get_caracs();
+        $levels = (int) $from->z - (int) $landing->z;
+        $rules = new FallRulesService();
+        $damage = (int) ceil($faller->caracs->pv * $rules->damagePct($levels) / 100
+            * $faller->effectService->fallDamageFactor($faller->getEffects()));
+
+        $landedOn = $this->characterOn($landing);
+        $arrival = clone $landing;
+        if (!View::is_free($landing)) {
+            // ponytail: the nearest free cell of an upper floor may be empty too; the faller then stands there
+            $arrival = View::get_coords_from_id(View::get_free_coords_id_arround($arrival));
+        }
+        $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
+
+        $told = [self::levelsText($levels) . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ', sans vous faire mal.')];
+        Log::put($faller, $faller, $faller->data->name . ' tombe ' . self::levelsText($levels, false) . ' et perd ' . $damage . ' PV.', 'fall');
+        if ($damage > 0) {
+            $faller->putBonus(['pv' => -$damage]);
+        }
+
+        if ($landedOn !== null) {
+            $hurt = (int) ceil($damage * $rules->get(FallRulesService::LANDED_ON) / 100);
+            $victim = PlayerFactory::legacy($landedOn);
+            $victim->get_data();
+            $told[] = 'Vous tombez sur ' . $victim->data->name . ($hurt > 0 ? ', qui perd ' . $hurt . ' PV.' : '.');
+            Log::put($faller, $victim, $faller->data->name . ' tombe sur ' . $victim->data->name . ', qui perd ' . $hurt . ' PV.', 'fall');
+            if ($hurt > 0) {
+                $victim->putBonus(['pv' => -$hurt]);
+                $victim->get_caracs();
+                PlayerService::processSelfDeath($victim, 'écrasé par ' . $faller->data->name);
+            }
+        }
+
+        $faller->get_caracs();
+        if ($settleDeath) {
+            PlayerService::processSelfDeath($faller, self::DEATH_CAUSE);
+        }
+
+        return $told;
+    }
+
+    /** "Vous tombez de 2 niveaux", or "de 2 niveaux" for a log line */
+    private static function levelsText(int $levels, bool $you = true): string
+    {
+        $height = 'de ' . $levels . ' niveau' . ($levels > 1 ? 'x' : '');
+
+        return $you ? 'Vous tombez ' . $height : $height;
+    }
+
+    /** The character standing on that cell, if any (a structure is not one) */
+    private function characterOn(object $cell): ?int
+    {
+        $id = $this->db->fetchOne(
+            "SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id
+             WHERE c.plan = ? AND c.x = ? AND c.y = ? AND c.z = ? AND (p.player_type IN ('real', 'npc', 'tutorial') OR p.player_type IS NULL)
+             LIMIT 1",
+            [$cell->plan, $cell->x, $cell->y, $cell->z]
+        );
+
+        return $id === false ? null : (int) $id;
+    }
+
+    private function hasFloor(object $cell): bool
+    {
+        return $this->db->fetchOne(
+            'SELECT 1 FROM coords c JOIN map_tiles t ON t.coords_id = c.id WHERE c.plan = ? AND c.x = ? AND c.y = ? AND c.z = ?',
+            [$cell->plan, $cell->x, $cell->y, $cell->z]
+        ) !== false;
+    }
+}

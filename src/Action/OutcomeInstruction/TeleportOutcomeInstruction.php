@@ -110,6 +110,14 @@ class TeleportOutcomeInstruction extends OutcomeInstruction implements HasParame
             return $target->data->name . ' reste stable.';
         }
         $target->go($goCoords);
+        // Pushed off an edge: the target falls, it chose nothing
+        $falls = new \App\Service\Map\FallService();
+        if ($target instanceof \Classes\Player && $falls->isEmpty($goCoords)
+            && !$target->effectService->grantsFlight($target->getEffects()) && $falls->landing($goCoords) !== null) {
+            $falls->fall($target);
+
+            return $target->data->name . ' est repoussé dans le vide et tombe !';
+        }
         return $target->data->name . ' est repoussé !';
     }
 

@@ -82,6 +82,7 @@ final class EffectImporter extends AbstractObjectImporter
         $effect->setIcon((string) $plan['icon']);
         $effect->setHidden((bool) ($plan['hidden'] ?? false));
         $effect->setMarkTurns((int) ($plan['markTurns'] ?? 0));
+        $effect->setFallDamagePct(isset($plan['fallDamagePct']) ? (int) $plan['fallDamagePct'] : null);
         // Older bundles carry the two single caracs; fold them into the map.
         $mods = is_array($plan['caracMods'] ?? null) ? $plan['caracMods'] : [];
         foreach (['buffCarac' => 1, 'debuffCarac' => -1] as $legacyKey => $sign) {

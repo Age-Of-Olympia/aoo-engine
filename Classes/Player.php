@@ -780,7 +780,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
 
     /** @return list<string> HTML lines, escaped: what the biomes crossed said, then what the cell's elements took or gave on arrival (EffectService::landingNotice) */
-    public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross){
+    /** @param string $logText what the move log says instead of a step or the stairs (a fall) */
+    public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross, string $logText = ''){
 
 
         // store older coords
@@ -911,10 +912,13 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
         $this->refresh_caracs();
         
-        if (!$zChange) {
+        if ($logText !== '') {
+            $text = $logText;
+        } elseif (!$zChange) {
             $text = $this->data->name .' s\'est déplacé en '.$goCoords->x.','.$goCoords->y.','.$goCoords->z;
         } else {
-            $text = $this->data->name .' a emprunté des escaliers. (Il est arrivé en '.$goCoords->x.','.$goCoords->y.','.$goCoords->z.')';
+            // Stairs, teleporter, fall without its own text: the move only knows the level changed
+            $text = $this->data->name .' rejoint le niveau '.$goCoords->z.', en '.$goCoords->x.','.$goCoords->y.','.$goCoords->z;
         }
 
         $this->coords = $goCoords;

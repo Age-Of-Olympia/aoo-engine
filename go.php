@@ -251,7 +251,41 @@ elseif($goCoords->z > 0){
 
     if(!Element::hasFloor($db, (int) $coordsId) && !$player->effectService->grantsFlight($player->getEffects())){
 
-        refuseStep('Il faut pouvoir voler pour accéder à ce lieu.');
+        $falls = new \App\Service\Map\FallService();
+        if(!$falls->isEmpty($goCoords)){
+
+            refuseStep('Il faut pouvoir voler pour accéder à ce lieu.');
+        }
+
+        $landing = $falls->landing($goCoords);
+        if($landing === null){
+
+            refuseStep('Il n\'y a rien en dessous pour se poser.');
+        }
+
+        /* A jump is chosen: asked before anything is spent, the answer
+         * re-posts the same step with the flag (as digging bare-handed). */
+        if(empty($_POST['jumpConfirmed'])){
+
+            $levels = (int) $goCoords->z - (int) $landing->z;
+            $question = 'Il n\'y a pas de sol ici : vous allez tomber de '. $levels .' niveau'. ($levels > 1 ? 'x' : '') .".\n\nSauter ?";
+            echo '<script>
+            aooConfirm('. json_encode($question, JSON_UNESCAPED_UNICODE) .').then(function(ok){
+                if(!ok){
+                    $("#go-img").attr("href", "img/ui/view/arrow.webp");
+                    if(typeof window.bindMapView === "function"){ window.bindMapView(); }
+                    return;
+                }
+                $.post("go.php", {"coords": '. json_encode((string) $_POST['coords']) .', "jumpConfirmed": 1}, function(data){
+                    if($.trim(data) !== ""){ $("#ajax-data").html(data); return; }
+                    if(typeof window.hudRefreshAfterMove === "function"){ window.hudRefreshAfterMove(); }
+                    else{ document.location.reload(); }
+                });
+            });
+            </script>';
+            exit();
+        }
+        $jumping = true;
     }
 }
 
@@ -331,13 +365,18 @@ if(!$player->have_option('incognitoMode') && !$player->have_option('invisibleMod
 }
 $db->commit();
 $stepNotices = $player->go($goCoords);
+if(!empty($jumping)){
+
+    // Off the edge: down to the first ground below; the death is settled just after
+    array_push($stepNotices, ...(new \App\Service\Map\FallService())->fall($player, settleDeath: false));
+}
 
 /* A successful step that breaks contact cancels character exchanges. */
 (new \App\Service\PlayerExchangeService())->cancelOpenExchangesAfterMove($player, $goCoords);
 
 // The cell's element may have taken the last PV (effects.pv_on_apply).
 if ($player->getRemaining('pv') < 1) {
-    \App\Service\PlayerService::processSelfDeath($player, 'aux éléments');
+    \App\Service\PlayerService::processSelfDeath($player, !empty($jumping) ? \App\Service\Map\FallService::DEATH_CAUSE : 'aux éléments');
     // The death page is armed: a reload shows it, no alert in between.
     echo '<script>document.location.reload();</script>';
     exit();

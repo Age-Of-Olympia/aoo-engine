@@ -190,6 +190,10 @@ class Effect
     #[ORM\Column(type: "integer", options: ["default" => 0], name: "mark_turns")]
     private int $markTurns = 0;
 
+    /** Fall damage of whoever carries it, in % (Léger: 50); null = unchanged. */
+    #[ORM\Column(type: "smallint", nullable: true, name: "fall_damage_pct")]
+    private ?int $fallDamagePct = null;
+
     /**
      * Un élément au sol portant cet effet laisse-t-il construire et
      * aménager sa case ? Faux par défaut (feu, lave, ronce… rendent la
@@ -495,6 +499,16 @@ class Effect
     public function setStackRefreshDuration(bool $stackRefreshDuration): void
     {
         $this->stackRefreshDuration = $stackRefreshDuration;
+    }
+
+    public function getFallDamagePct(): ?int
+    {
+        return $this->fallDamagePct;
+    }
+
+    public function setFallDamagePct(?int $fallDamagePct): void
+    {
+        $this->fallDamagePct = $fallDamagePct === null ? null : max(0, $fallDamagePct);
     }
 
     public function getMarkTurns(): int
