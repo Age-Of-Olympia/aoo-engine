@@ -645,11 +645,11 @@ class View{
             }
 
 
-            // Above the surface, the level below shows through the empty cells, under this level's floors
-            if(!$this->tiled){
-
-                echo (new \App\View\LowerLevelView())->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
-            }
+            /* Above the surface, the levels below show through the empty cells:
+             * drawn over this level's floors, under everything else (the draw
+             * loop echoes it once the floors are done). */
+            $lowerView = new \App\View\LowerLevelView();
+            $lowerLayer = $this->tiled ? '' : $lowerView->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
 
             // Cells full of a material, over whatever ground is under them
             $full = $this->echoMaterials();
@@ -1009,6 +1009,10 @@ class View{
                 if($layers === null || $layers->table !== $layerKey){
 
                     echo $layers?->render() ?? '';
+                    if ($row->whichTable !== 'tiles' && $lowerLayer !== '') {
+                        echo $lowerLayer;
+                        $lowerLayer = '';
+                    }
                     if ($level > 0) {
                         $closeElementLevels($level - 1);
                         $elementLevelsDone = $level;
@@ -1430,6 +1434,7 @@ class View{
 
 
             echo $layers?->render() ?? '';
+            echo $lowerLayer;
             if ($elementLevelsDone > 0) {
                 $closeElementLevels(\App\Service\MapElementService::DEPTH_VOLUME);
             }
@@ -1550,7 +1555,7 @@ class View{
                     . '<rect' . ($this->ring === [] ? '' : ' x="-'. self::TILE_PX .'" y="-'. self::TILE_PX .'"')
                     . ' width="'. (($this->p*2 + $this->footW + ($this->ring === [] ? 0 : 2)) * self::TILE_PX) .'"'
                     . ' height="'. (($this->p*2 + $this->footH + ($this->ring === [] ? 0 : 2)) * self::TILE_PX) .'"'
-                    . ' fill="url(#view-grid)" pointer-events="none" />';
+                    . ' fill="url(#view-grid)" pointer-events="none"'. $lowerView->gridMask() .' />';
             }
 
             // clickable cases — the box carries the viewer's footprint

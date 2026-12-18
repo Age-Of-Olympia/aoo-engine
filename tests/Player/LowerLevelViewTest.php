@@ -43,14 +43,17 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
         $this->purgePlan($this->link, self::PLAN);
     }
 
-    public function testTheLevelBelowIsDrawnSmallerAndDarkerUnderAnEmptyCell(): void
+    public function testTheLevelBelowShowsSmallerAndMistyThroughTheEmptyCellsOnly(): void
     {
-        $svg = (new LowerLevelView($this->link))->render($this->at(0, 0, 1), 1, 3, 3, null);
+        $view = new LowerLevelView($this->link);
+        $svg = $view->render($this->at(0, 0, 1), 1, 3, 3, null);
 
-        $this->assertStringContainsString('class="lower-level"', $svg);
-        $this->assertStringContainsString('scale(0.85)', $svg);
-        $this->assertStringContainsString('brightness(0.7)', $svg);
+        $this->assertStringContainsString('class="lower-level" pointer-events="none" mask="url(#lower-void)"', $svg, 'cut to the empty cells, no click');
+        $this->assertStringContainsString('scale(0.9)', $svg);
+        $this->assertStringContainsString('<feFuncR type="linear" slope="0.65"', $svg, 'the mist of one level down');
         $this->assertStringContainsString('tiles/test_herbe', $svg);
+        $this->assertStringContainsString('img/ui/view/grid.webp', $svg, 'its own grid');
+        $this->assertSame(' mask="url(#lower-floor)"', $view->gridMask(), 'the board grid stays on the floors');
 
         $this->assertSame('', (new LowerLevelView($this->link))->render($this->at(0, 0, 0), 1, 3, 3, null), 'nothing below the surface');
         Modules::force(Module::LevelLowerView, false);
