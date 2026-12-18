@@ -56,7 +56,7 @@ class BidsAsksService
                 $this->returnToBag($row, $player);
             } else {
                 // The gold held for the request comes back
-                Item::get_item_by_name('or', checked: true)->add_item($player, $row->stock * $row->price, bank: false);
+                Item::get_item_by_name(GoldService::ITEM, checked: true)->add_item($player, $row->stock * $row->price, bank: false);
             }
 
             $this->db->delete('items_' . $type, ['id' => $id]);
@@ -192,7 +192,7 @@ class BidsAsksService
                         : 0;
 
                 //remove money to "block" it
-                $gold = Item::get_item_by_name('or', checked: true);
+                $gold = Item::get_item_by_name(GoldService::ITEM, checked: true);
                 if ($gold->add_item($player, -$total, bank: false)) {
                     $this->db->insert('items_asks', $values);
                     $logTime = time();
@@ -299,7 +299,7 @@ class BidsAsksService
                         throw new RefusalException($e->getMessage(), 0, $e);
                     }
 
-                    $gold = Item::get_item_by_name('or', checked: true);
+                    $gold = Item::get_item_by_name(GoldService::ITEM, checked: true);
                     $gold->add_item($player, $total, bank: false);
 
                     $logTime = time();
@@ -315,7 +315,7 @@ class BidsAsksService
                     }
 
                     // transfer gold to player inv from market
-                    $gold = Item::get_item_by_name('or', checked: true);
+                    $gold = Item::get_item_by_name(GoldService::ITEM, checked: true);
                     $gold->add_item($player, $total, bank: false);
 
                     $logTime = time();
@@ -340,7 +340,7 @@ class BidsAsksService
 
                 // transfer gold to target bank
                 $target = new Player($row->player_id);
-                $gold = Item::get_item_by_name('or', checked: true);
+                $gold = Item::get_item_by_name(GoldService::ITEM, checked: true);
 
                 if (!$gold->give_item($player, $target, $total, fromBank:false, toBank: true)) {
                     throw new RefusalException("Pas assez d'Or.");

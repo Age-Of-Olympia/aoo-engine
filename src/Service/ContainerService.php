@@ -311,7 +311,6 @@ final class ContainerService
     }
 
     /** The coin: it counts for no line, in a bag or in a chest. */
-    private const COIN = 'or';
 
     /**
      * The capacity in content LINES — one rule for every holder: an
@@ -388,7 +387,7 @@ final class ContainerService
                 (SELECT COUNT(*) FROM players_items pi
                    JOIN items it ON it.id = pi.item_id
                   WHERE pi.player_id = ? AND pi.slot = '' AND pi.equiped = '' AND pi.n > 0
-                    AND it.name != '" . self::COIN . "')
+                    AND it.name != '" . GoldService::ITEM . "')
               + (SELECT COUNT(*) FROM players e
                    JOIN item_instances ii ON ii.entity_id = e.id
                   WHERE e.holder_id = ? AND e.slot = '' AND ii.destroyed = 0)",
@@ -411,7 +410,7 @@ final class ContainerService
     public function stackNeedsRoom(int $holderId, int $itemId): bool
     {
         $isCoin = (bool) $this->conn->fetchOne(
-            "SELECT 1 FROM items WHERE id = ? AND name = '" . self::COIN . "'",
+            "SELECT 1 FROM items WHERE id = ? AND name = '" . GoldService::ITEM . "'",
             [$itemId]
         );
         if ($isCoin) {
@@ -441,7 +440,7 @@ final class ContainerService
                LEFT JOIN players_items pi
                  ON pi.player_id = ? AND pi.item_id = it.id AND pi.slot = '' AND pi.equiped = ''
               WHERE it.name IN (?) AND it.name <> ? AND pi.item_id IS NULL",
-            [$holderId, $itemNames, self::COIN],
+            [$holderId, $itemNames, GoldService::ITEM],
             [
                 \Doctrine\DBAL\ParameterType::INTEGER,
                 \Doctrine\DBAL\ArrayParameterType::STRING,

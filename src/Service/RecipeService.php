@@ -199,7 +199,7 @@ class RecipeService
             $freedLines = 0;
             foreach ($recipeIngredients as $ingredient) {
                 $ingredientId = (int) $ingredient->getItem()->getId();
-                if ($ingredient->getItem()->getName() === 'or' || in_array($ingredientId, $resultIds, true)) {
+                if ($ingredient->getItem()->getName() === GoldService::ITEM || in_array($ingredientId, $resultIds, true)) {
                     continue;
                 }
                 $stock = (new \Classes\Item($ingredientId))->get_n($player, includeInstances: false);

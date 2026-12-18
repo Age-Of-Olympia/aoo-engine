@@ -72,7 +72,7 @@ final class TypeRepairService
     {
         $costs = array_filter(
             $costs,
-            static fn (int $quantity, string $name): bool => $quantity > 0 && ($name === 'or') === ($mode === self::GOLD),
+            static fn (int $quantity, string $name): bool => $quantity > 0 && ($name === GoldService::ITEM) === ($mode === self::GOLD),
             ARRAY_FILTER_USE_BOTH
         );
         $unknown = [];
@@ -153,7 +153,7 @@ final class TypeRepairService
     }
 
     /**
-     * Takes each cost from the payer ('or' is gold); throws on the first one
+     * Takes each cost from the payer (GoldService::ITEM is gold); throws on the first one
      * short. Call inside a transaction.
      *
      * @param array<string, int> $costs
@@ -161,7 +161,7 @@ final class TypeRepairService
     public function pay(ActorInterface $payer, array $costs): void
     {
         foreach ($costs as $name => $quantity) {
-            $paid = $name === 'or'
+            $paid = $name === GoldService::ITEM
                 ? (new GoldService($this->conn))->spend((int) $payer->id, $quantity)
                 : Item::get_item_by_name($name)->add_item($payer, -$quantity);
             if (!$paid) {

@@ -144,7 +144,7 @@ final class RecipeWorthService
         $dice ??= new Randomizer();
         $prices = [];
         foreach ($recipe as $name => $line) {
-            if ($name !== 'or' && $line['price'] > 0) {
+            if ($name !== GoldService::ITEM && $line['price'] > 0) {
                 $prices[$name] = $line['price'];
             }
         }

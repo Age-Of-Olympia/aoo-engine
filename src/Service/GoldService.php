@@ -21,7 +21,8 @@ use Doctrine\DBAL\Connection;
  */
 final class GoldService
 {
-    private const GOLD = 'or';
+    /** The gold item's name: the only place the code names the currency. */
+    public const ITEM = 'or';
 
     private Connection $conn;
 
@@ -65,7 +66,7 @@ final class GoldService
                 WHERE ' . $table . '.player_id = ?
                 AND items.name = ?
                 AND ' . $table . '.n >= ?' . $bagLine,
-                [$cost, $playerId, self::GOLD, $cost]
+                [$cost, $playerId, self::ITEM, $cost]
             );
 
             if ($paid !== 1) {

@@ -4,6 +4,7 @@ namespace App\Service\Monitoring;
 
 use App\Enum\EntityCategory;
 use App\Factory\EntityManagerFactory;
+use App\Service\GoldService;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -79,7 +80,7 @@ final class MonitoringSnapshotService
     public function measure(): array
     {
         $characters = EntityCategory::addressableSql();
-        $gold = (int) $this->conn->fetchOne("SELECT id FROM items WHERE name = 'or'");
+        $gold = (int) $this->conn->fetchOne('SELECT id FROM items WHERE name = ?', [GoldService::ITEM]);
 
         $bags = $this->conn->fetchAssociative(
             "SELECT COALESCE(SUM(CASE WHEN p.player_type IN ({$characters}) THEN pi.n END), 0) AS characters,

@@ -2,6 +2,7 @@
 
 namespace App\View\Admin;
 
+use App\Service\GoldService;
 use App\Service\TypeRepairService;
 
 /**
@@ -32,7 +33,7 @@ final class RepairRecipeFields
             . '<div class="form-group"><label>Réparation (or)</label> '
             . self::percent('repair_gold_percent', $gold) . ' % des PV par réparation, contre '
             . '<input type="number" class="form-control form-control-sm d-inline-block" style="width:90px" name="repair_gold_amount" min="0"'
-            . ' value="' . (int) ($gold['costs']['or'] ?? 0) . '" title="Or payé à chaque réparation. 0 : pas de réparation en or."> or'
+            . ' value="' . (int) ($gold['costs'][GoldService::ITEM] ?? 0) . '" title="Or payé à chaque réparation. 0 : pas de réparation en or."> or'
             . '<small class="form-text text-muted">Une réparation paie une dose entière et rend sa part des PV max, plafonnée aux dégâts. Sans recette, le bouton n\'apparaît pas.</small>'
             . '</div>';
     }
@@ -58,7 +59,7 @@ final class RepairRecipeFields
 
         return [
             TypeRepairService::MATERIALS => ['percent' => (int) $post['repair_materials_percent'], 'costs' => $materials],
-            TypeRepairService::GOLD => ['percent' => (int) $post['repair_gold_percent'], 'costs' => ['or' => (int) ($post['repair_gold_amount'] ?? 0)]],
+            TypeRepairService::GOLD => ['percent' => (int) $post['repair_gold_percent'], 'costs' => [GoldService::ITEM => (int) ($post['repair_gold_amount'] ?? 0)]],
         ];
     }
 

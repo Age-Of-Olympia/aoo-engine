@@ -355,7 +355,7 @@ class TutorialHelper
      */
     private static function grantStarterPack(\Classes\Player $player): void
     {
-        if ($gold = \Classes\Item::get_item_by_name('or')) {
+        if ($gold = \Classes\Item::get_item_by_name(\App\Service\GoldService::ITEM)) {
             $gold->add_item($player, 20);
         }
         if ($stick = \Classes\Item::get_item_by_name('baton_marche')) {

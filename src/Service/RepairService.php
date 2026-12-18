@@ -159,7 +159,7 @@ final class RepairService
         $player = PlayerFactory::legacy($playerId);
         $this->conn->transactional(function () use ($row, $quote, $player): void {
             $this->restore((int) $row['entity_id']);
-            (new TypeRepairService($this->conn))->pay($player, ['or' => $quote['gold']]);
+            (new TypeRepairService($this->conn))->pay($player, [GoldService::ITEM => $quote['gold']]);
         });
     }
 
