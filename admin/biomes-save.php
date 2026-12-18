@@ -3,6 +3,7 @@
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 
+use App\Factory\EntityManagerFactory;
 use App\Service\AdminMenuAccessService;
 use App\Service\Map\BiomeAdminService;
 use App\Service\Map\BiomeBrushService;
@@ -45,6 +46,26 @@ handleAdminPost($redirect, static function (): string {
                 (int) ($_POST['edge_width'] ?? BiomeAdminService::DEFAULT_EDGE_WIDTH)
             );
             return 'Type enregistré.';
+        case 'save_types':
+            $posted = (array) ($_POST['type'] ?? []);
+            // All or nothing: a refused row keeps the others unsaved
+            EntityManagerFactory::getEntityManager()->getConnection()->transactional(static function () use ($service, $posted): void {
+                foreach ($posted as $typeId => $fields) {
+                    $fields = (array) $fields;
+                    if ((int) $typeId <= 0) {
+                        continue;
+                    }
+                    $service->saveType(
+                        (int) $typeId,
+                        (string) ($fields['name'] ?? ''),
+                        (string) ($fields['label'] ?? ''),
+                        (string) ($fields['color'] ?? ''),
+                        (int) ($fields['patch_scale'] ?? BiomeAdminService::DEFAULT_PATCH_SCALE),
+                        (int) ($fields['edge_width'] ?? BiomeAdminService::DEFAULT_EDGE_WIDTH)
+                    );
+                }
+            });
+            return 'Types enregistrés.';
         case 'save_palette':
             $shares = [];
             foreach ((array) ($_POST['terrain'] ?? []) as $line => $terrain) {
