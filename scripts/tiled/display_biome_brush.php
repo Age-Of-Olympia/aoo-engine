@@ -9,6 +9,36 @@ echo '<details>';
 echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Pinceau de biome</h3></summary>';
 echo '<div>
     <img class="map select-name" data-type="biome_brush" data-name="biome_brush" src="' . $brushIcon . '" title="Peindre tout le biome de la case avec sa palette" />
-    <p style="font-size: 0.85em;">Un clic repeint tout le biome de cette case sur ce niveau, selon sa palette (Le monde &gt; Biomes), et remplace le sol posé à la main. Au bord, le pinceau raccorde le biome au sol voisin. Repeindre redonne le même dessin ; pour en avoir un autre, cliquez « Nouveau tirage » sur la fiche du biome. On dessine les limites d\'un biome dans Tiled.</p>
+    <p style="font-size: 0.85em;">Un clic repeint tout le biome de cette case sur ce niveau, selon sa palette (Le monde &gt; Biomes), et remplace le sol posé à la main. Au bord, le pinceau raccorde le biome au sol voisin. Repeindre redonne le même dessin ; pour en avoir un autre, cliquez « Nouveau tirage » sur la fiche du biome.</p>
+</div>';
+echo '</details>';
+
+/* The outline tool: each click on the board puts a corner on the nearest
+   corner of the clicked cell; the outline then goes to a biome of this plan
+   or to a new one */
+$outlineIcon = 'data:image/svg+xml,' . rawurlencode(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><path d="M8 40 L14 10 L40 16 L36 42 Z" fill="none" stroke="#c0392b" stroke-width="3" stroke-dasharray="5 3"/></svg>'
+);
+$outlineAdmin = new \App\Service\Map\BiomeAdminService();
+$outlineTargets = '<option value="0">Nouveau biome</option>';
+foreach ($outlineAdmin->biomes((string) $here->plan) as $biome) {
+    $outlineTargets .= '<option value="' . $biome['id'] . '">' . htmlspecialchars($biome['name'] . ' (' . $biome['type'] . ')') . '</option>';
+}
+$outlineTypes = '';
+foreach ($outlineAdmin->types() as $type) {
+    $outlineTypes .= '<option value="' . $type['id'] . '">' . htmlspecialchars($type['label']) . '</option>';
+}
+echo '<details>';
+echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Contour de biome</h3></summary>';
+echo '<div class="biome-outline-tool">
+    <img class="map select-name" data-type="biome_outline" data-name="biome_outline" src="' . $outlineIcon . '" title="Tracer un contour de biome : un clic par coin" />
+    <p style="font-size: 0.85em;">Choisissez l\'outil, puis cliquez les coins du contour dans l\'ordre : chaque clic prend le coin de la case le plus proche. Pour tracer au-delà de la vue, déplacez-la avec « Aller ». Le contour vaut pour tous les niveaux du biome.</p>
+    <p id="biome-outline-count" style="font-size: 0.85em;">Aucun coin.</p>
+    <label>Biome <select id="biome-outline-target">' . $outlineTargets . '</select></label>
+    <span id="biome-outline-new"><br><label>Type <select id="biome-outline-type">' . $outlineTypes . '</select></label>
+    <br><label>Nom <input type="text" id="biome-outline-name" placeholder="Nom du nouveau biome"></label></span>
+    <br><button type="button" id="biome-outline-back">Retirer le dernier coin</button>
+    <button type="button" id="biome-outline-clear">Recommencer</button>
+    <button type="button" id="biome-outline-save">Enregistrer le contour</button>
 </div>';
 echo '</details>';

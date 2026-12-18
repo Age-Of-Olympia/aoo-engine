@@ -71,6 +71,24 @@ class BiomeAdminServiceTest extends TestCase
         $this->assertSame(16, (int) $this->db->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE biome_id = ?', [$forest['id']]));
     }
 
+    public function testAnOutlineFromTheEditorKeepsTheBiomeOrStacksANewOneOnTop(): void
+    {
+        $type = $this->service->saveType(0, 'test_admin_foret', 'Forêt', '#336633');
+        $forest = $this->service->saveBiome(0, self::PLAN, $type, 'Forêt', '0,0 4,0 4,4 0,4', 3, null, -1, 0);
+
+        $this->assertSame(['id' => $forest['id'], 'cells' => 4], $this->service->saveOutline(self::PLAN, $forest['id'], '0,0 2,0 2,2 0,2'));
+        $this->assertSame(
+            ['name' => 'Forêt', 'stack_order' => 3, 'z_min' => -1, 'z_max' => 0],
+            $this->db->fetchAssociative('SELECT name, stack_order, z_min, z_max FROM biomes WHERE id = ?', [$forest['id']])
+        );
+
+        $glade = $this->service->saveOutline(self::PLAN, 0, '0,0 1,0 1,1 0,1', $type, 'Clairière');
+        $this->assertSame(4, (int) $this->db->fetchOne('SELECT stack_order FROM biomes WHERE id = ?', [$glade['id']]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->saveOutline(self::OTHER_PLAN, $forest['id'], '0,0 2,0 2,2 0,2');
+    }
+
     public function testTheExtensionPushReplacesThePlanZonesInItsOrder(): void
     {
         $this->service->saveType(0, 'test_admin_foret', 'Forêt', '#336633');

@@ -12,6 +12,17 @@ $player->getCoords();
 
 AdminAuthorizationService::DoAdminCheck();
 
+/* The editor's camera: the board is centred on it. It starts on the admin's
+   character; « Aller » moves it without moving the character */
+$here = clone $player->coords;
+$camera = $_SESSION['tiled_view'] ?? null;
+if (is_array($camera) && plans()->exists((string) $camera['plan'])) {
+    $here->plan = (string) $camera['plan'];
+    $here->x = (int) $camera['x'];
+    $here->y = (int) $camera['y'];
+    $here->z = (int) $camera['z'];
+}
+
 /* Undo: the cells each change touches are copied first, in this session */
 $_SESSION['tiled_undo'] ??= [];
 $undo = new \App\Service\Map\TiledUndoService($_SESSION['tiled_undo']);
@@ -20,22 +31,37 @@ if(($_POST['type'] ?? '') === 'undo'){
     exit($undo->undo());
 }
 
-/* « Aller » in the toolbar: the admin's character moves to that plan, level
-   and cell, without biome entry or exit; the page then reloads around it */
+/* « Aller » in the toolbar moves the camera, never the character; the page
+   then reloads around it. « Mon personnage » brings the camera back */
 if(($_POST['type'] ?? '') === 'goto'){
     $plan = trim((string) ($_POST['plan'] ?? ''));
     if(!plans()->exists($plan)){
         http_response_code(400);
         exit('Plan inconnu : ' . $plan);
     }
-    $coords = clone $player->coords;
-    $coords->plan = $plan;
-    $coords->z = (int) ($_POST['z'] ?? 0);
-    $coords->x = (int) ($_POST['x'] ?? 0);
-    $coords->y = (int) ($_POST['y'] ?? 0);
-    $coords->coordsId = View::get_coords_id($coords);
-    $player->go($coords, \App\Service\Map\BiomeEvents::None);
+    $_SESSION['tiled_view'] = ['plan' => $plan, 'x' => (int) ($_POST['x'] ?? 0), 'y' => (int) ($_POST['y'] ?? 0), 'z' => (int) ($_POST['z'] ?? 0)];
     exit('ok');
+}
+if(($_POST['type'] ?? '') === 'goto_self'){
+    unset($_SESSION['tiled_view']);
+    exit('ok');
+}
+
+/* An outline drawn on the board, for a biome of the plan on screen or a new one */
+if(($_POST['type'] ?? '') === 'biome_outline' && \App\Module\Modules::on(\App\Module\Module::Biomes)){
+    try {
+        $saved = (new BiomeAdminService())->saveOutline(
+            (string) $here->plan,
+            (int) ($_POST['biome'] ?? 0),
+            (string) ($_POST['zone'] ?? ''),
+            (int) ($_POST['biome_type'] ?? 0),
+            (string) ($_POST['name'] ?? '')
+        );
+    } catch (InvalidArgumentException $e) {
+        http_response_code(400);
+        exit($e->getMessage());
+    }
+    exit('Contour enregistré : le biome couvre ' . $saved['cells'] . ' case(s).');
 }
 
 /* The biome legend's « Niveaux » button; an empty answer: saved */
@@ -74,7 +100,7 @@ if(!empty($_POST['zone']) && !empty($_POST['type']) && !empty($_POST['src'])){
     for ($x = min($zoneData['beginX'], $zoneData['endX']); $x <= max($zoneData['beginX'], $zoneData['endX']); $x++) {
         for ($y = min($zoneData['beginY'], $zoneData['endY']); $y <= max($zoneData['beginY'], $zoneData['endY']); $y++) {
 
-            $coords = $player->coords;
+            $coords = clone $here;
 
             $coords->x = $x;
             $coords->y = $y;
@@ -104,7 +130,7 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
 
 
     // A copy: go() needs the player's coords to still be the cell left.
-    $coords = clone $player->coords;
+    $coords = clone $here;
 
     $coords->x = explode(',', $_POST['coords'])[0];
     $coords->y = explode(',', $_POST['coords'])[1];
@@ -118,6 +144,7 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
         // Moving around the editor: no biome entry or exit for the admin's own character.
         // From the game board, a quick move to debug crosses the biomes as a step would
         $player->go($coords, ($_POST['events'] ?? '') === '1' ? \App\Service\Map\BiomeEvents::Cross : \App\Service\Map\BiomeEvents::None);
+        unset($_SESSION['tiled_view']);
         exit('tp');
     }
 
@@ -158,28 +185,28 @@ const TILED_MIN_VIEW_RANGE = 10;
 const TILED_BIOME_MARGIN = 5;
 
 $viewRange = max(TILED_MIN_VIEW_RANGE, (int) ($player->get_caracsJson()->p ?? 0));
-$view = new View($player->coords, p:$viewRange, tiled:true);
+$view = new View($here, p:$viewRange, tiled:true);
 
 $data = $view->get_view();
 
 /* Biomes of the area on screen, sent with the view so the overlay follows an
  * AJAX refresh: the script repaints right after the board is replaced. */
 $biomeReach = $viewRange + TILED_BIOME_MARGIN;
-$biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $player->coords->plan, (int) $player->coords->z, [
-    'xMin' => (int) $player->coords->x - $biomeReach, 'xMax' => (int) $player->coords->x + $biomeReach,
-    'yMin' => (int) $player->coords->y - $biomeReach, 'yMax' => (int) $player->coords->y + $biomeReach,
+$biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $here->plan, (int) $here->z, [
+    'xMin' => (int) $here->x - $biomeReach, 'xMax' => (int) $here->x + $biomeReach,
+    'yMin' => (int) $here->y - $biomeReach, 'yMax' => (int) $here->y + $biomeReach,
 ]);
 $biomeLevels = \App\Module\Modules::on(\App\Module\Module::Biomes)
-    ? (new BiomeAdminService())->levelsOnPlan((string) $player->coords->plan)
+    ? (new BiomeAdminService())->levelsOnPlan((string) $here->plan)
     : [];
 $data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_TAG | JSON_HEX_APOS)
     . '; window.tiledBiomeLevels = ' . json_encode($biomeLevels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_FORCE_OBJECT)
-    . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
+    . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.drawOutline) { window.drawOutline(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
 
 /* Where this level already passes a digging limit: sent with the view so
  * the warning follows each change; warned, never refused */
-$digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $player->coords->plan, (int) $player->coords->z);
-$where = $player->coords->plan . ' · z ' . $player->coords->z . ' · centre ' . $player->coords->x . ',' . $player->coords->y;
+$digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $here->plan, (int) $here->z);
+$where = $here->plan . ' · z ' . $here->z . ' · centre ' . $here->x . ',' . $here->y;
 $data .= '<script>window.tiledDigWarnings = ' . json_encode($digWarnings, JSON_HEX_TAG | JSON_HEX_APOS)
     . '; window.tiledWhere = ' . json_encode($where, JSON_HEX_TAG | JSON_HEX_APOS)
     . '; window.tiledUndoNext = ' . json_encode($undo->next(), JSON_HEX_TAG | JSON_HEX_APOS)
@@ -203,7 +230,7 @@ foreach (plans()->all() as $slug => $planData) {
 }
 $gotoOptions = '';
 foreach ($gotoPlans as $slug => $label) {
-    $gotoOptions .= '<option value="' . htmlspecialchars($slug) . '"' . ($slug === (string) $player->coords->plan ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+    $gotoOptions .= '<option value="' . htmlspecialchars($slug) . '"' . ($slug === (string) $here->plan ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
 }
 
 
@@ -620,10 +647,11 @@ echo '
         <span class="tiled-goto" title="Plan, niveau et case au centre de la vue">
             <select id="goto-plan" aria-label="Plan">' . $gotoOptions . '</select>
             <button type="button" id="goto-z-down" title="Niveau du dessous">▼</button>
-            <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $player->coords->z . '" aria-label="Niveau z"></span>
+            <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $here->z . '" aria-label="Niveau z"></span>
             <button type="button" id="goto-z-up" title="Niveau du dessus">▲</button>
-            <input type="text" id="goto-xy" value="' . (int) $player->coords->x . ',' . (int) $player->coords->y . '" aria-label="Case x,y" title="Case au centre : x,y">
+            <input type="text" id="goto-xy" value="' . (int) $here->x . ',' . (int) $here->y . '" aria-label="Case x,y" title="Case au centre : x,y">
             <button type="button" id="goto-apply">Aller</button>
+            <button type="button" id="goto-self" title="Revenir sur la case de votre personnage">Mon personnage</button>
         </span>
         <button type="button" id="tiled-undo" disabled>↶ Annuler</button>
         <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
@@ -742,7 +770,7 @@ document.getElementById("dig-warnings").addEventListener("click", function () {
 });
 window.showDigWarnings();
 
-/* « Aller » : move there, then reload the whole page (the palette depends on the plan and level) */
+/* « Aller » : the camera moves there, then the whole page reloads (the palette depends on the plan and level) */
 (function () {
     const go = function () {
         const xy = document.getElementById("goto-xy").value.split(",").map(function (v) { return v.trim(); });
@@ -760,6 +788,9 @@ window.showDigWarnings();
         go();
     };
     document.getElementById("goto-apply").addEventListener("click", go);
+    document.getElementById("goto-self").addEventListener("click", function () {
+        $.post("tiled.php", {type: "goto_self"}).done(function () { location.reload(); });
+    });
     document.getElementById("goto-plan").addEventListener("change", go);
     document.getElementById("goto-z-down").addEventListener("click", function () { step(-1); });
     document.getElementById("goto-z-up").addEventListener("click", function () { step(1); });
@@ -821,7 +852,7 @@ $modalView->displayModal('tile-info','info-display');
 
 <script src="js/admin-tools.js?v=20261218"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261218"></script>
+<script src="js/tiled.js?v=20261218d"></script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script>
 /* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or

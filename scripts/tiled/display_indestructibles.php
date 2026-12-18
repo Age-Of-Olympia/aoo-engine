@@ -12,7 +12,7 @@ use Classes\File;
 $transitionVisibility = null;
 try {
     $transitionVisibility = (new TerrainTransitionService())
-        ->transitionVisibilityForPlan($player->coords->plan, (int) $player->coords->z);
+        ->transitionVisibilityForPlan($here->plan, (int) $here->z);
 } catch (Throwable $transitionError) {
     /* palette non filtrée */
 }

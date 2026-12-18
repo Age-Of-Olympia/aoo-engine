@@ -94,7 +94,7 @@ if($_POST['type'] == 'eraser'){
      * defaut du tableau de bord admin sinon) : au-dela, un clic reste sans
      * effet visible plutot que de gonfler un compteur sans fin. */
     if ($_POST['type'] === 'foregrounds' && $_POST['src'] === 'ombre') {
-        $shadeMax = (new CellShadeService())->forPlan($player->coords->plan)['max'];
+        $shadeMax = (new CellShadeService())->forPlan($here->plan)['max'];
 
         (new Db())->exe(
             'UPDATE coords SET shade = LEAST(shade + 1, ?) WHERE id = ?',
@@ -111,7 +111,7 @@ if($_POST['type'] == 'eraser'){
     }
 
     // Only the types still laid as resources on this plan are accepted
-    if($_POST['type'] == 'resources' && !ResourcePaletteService::isAuthorable($_POST['src'], $player->coords->plan)){
+    if($_POST['type'] == 'resources' && !ResourcePaletteService::isAuthorable($_POST['src'], $here->plan)){
 
         exit('error: mur « '. $_POST['src'] .' » — les obstacles se posent en tant que bâtiments (admin → Bâtiments)');
     }

@@ -31,7 +31,7 @@ foreach(File::scan_dir('img/walls/', $without=".png") as $e){
     }
 
     // Only the types still laid as resources on this plan are offered
-    if(!ResourcePaletteService::isAuthorable($e, $player->coords->plan)){
+    if(!ResourcePaletteService::isAuthorable($e, $here->plan)){
 
         continue;
     }
@@ -59,7 +59,7 @@ foreach(StructureTypeService::names() as $name){
         continue;
     }
 
-    if(!ResourcePaletteService::isAuthorable($name, $player->coords->plan)){
+    if(!ResourcePaletteService::isAuthorable($name, $here->plan)){
 
         continue;
     }

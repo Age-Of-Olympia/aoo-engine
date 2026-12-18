@@ -344,6 +344,45 @@ final class BiomeAdminService
         ];
     }
 
+    /**
+     * A new outline drawn in the game's map editor. An existing biome keeps
+     * its type, name, levels and stack order; a new one goes on top of the
+     * plan's biomes, on every level.
+     *
+     * @return array{id: int, cells: int}
+     */
+    public function saveOutline(string $plan, int $id, string $zoneText, int $typeId = 0, string $name = ''): array
+    {
+        if ($id === 0) {
+            $top = $this->db->fetchOne(
+                'SELECT MAX(b.stack_order) FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ?',
+                [$plan]
+            );
+
+            return $this->saveBiome(0, $plan, $typeId, $name, $zoneText, $top === null ? 0 : (int) $top + 1);
+        }
+        $biome = $this->db->fetchAssociative(
+            'SELECT b.biome_type_id, b.name, b.stack_order, b.z_min, b.z_max FROM biomes b
+             JOIN plans p ON p.id = b.plan_id WHERE b.id = ? AND p.slug = ?',
+            [$id, $plan]
+        );
+        if ($biome === false) {
+            throw new InvalidArgumentException('Ce biome n\'existe pas sur ce plan.');
+        }
+
+        return $this->saveBiome(
+            $id,
+            $plan,
+            (int) $biome['biome_type_id'],
+            (string) $biome['name'],
+            $zoneText,
+            (int) $biome['stack_order'],
+            null,
+            self::level($biome['z_min']),
+            self::level($biome['z_max'])
+        );
+    }
+
     /** The levels a biome holds on; null: no limit on that side. Its cells do not depend on them. */
     public function saveBiomeLevels(int $id, ?int $zMin, ?int $zMax): void
     {

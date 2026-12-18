@@ -437,7 +437,8 @@ $(document).ready(function(){
       var $selected = $('.selected');
 
       if(!$selected[0]){
-        teleport($(this).data('coords'));
+        /* No tool: the view moves there, the character stays (TP is in the right-click menu) */
+        centerView($(this).data('coords'));
 
         return false;
 
@@ -468,6 +469,11 @@ $(document).ready(function(){
           params = $('#'+ $selected.data('type') +'-params').val();
       }
 
+
+      if ($selected.data('type') === 'biome_outline') {
+          addOutlineCorner(this, e);
+          return false;
+      }
 
       /* The biome brush repaints the whole biome: asked once per click,
          the click replayed once accepted */
@@ -612,4 +618,129 @@ $(document).ready(function(){
       }
   });
 
+});
+/* Moves the editor's camera to a cell of the level on screen and redraws the board */
+function centerView(coords) {
+  const [x, y] = String(coords).split(',');
+  $.post('tiled.php', {type: 'goto', plan: $('#goto-plan').val(), z: $('#goto-z').val(), x: x, y: y})
+    .done(function () {
+      $('#goto-xy').val(x + ',' + y);
+      $.get('tiled.php', {view_only: 1}, replaceBoard);
+    })
+    .fail(function (r) { showTiledMessage(r.responseText || 'Déplacement impossible.'); });
+}
+
+/* Biome outline drawn on the board. Corners are cell corners: cell (x, y)
+   spans the corners x..x+1 and y..y+1, as in BiomeCellService */
+window.tiledOutline = [];
+
+/* One drawn cell as origin, its size, and which way x and y run on screen */
+function outlineFrame() {
+  const rects = new Map();
+  document.querySelectorAll('#map-view-container rect.case[data-coords]').forEach(function (rect) { rects.set(rect.dataset.coords, rect); });
+  for (const [key, rect] of rects) {
+    const [x, y] = key.split(',').map(Number);
+    const right = rects.get((x + 1) + ',' + y);
+    const above = rects.get(x + ',' + (y + 1));
+    if (right && above) {
+      return {
+        rect: rect, x: x, y: y, size: +rect.getAttribute('width'),
+        ax: Math.sign(+right.getAttribute('x') - +rect.getAttribute('x')),
+        ay: Math.sign(+above.getAttribute('y') - +rect.getAttribute('y'))
+      };
+    }
+  }
+  return null;
+}
+
+function addOutlineCorner(cell, e) {
+  const frame = outlineFrame();
+  if (!frame) { return; }
+  const [x, y] = String($(cell).data('coords')).split(',').map(Number);
+  const box = cell.getBoundingClientRect();
+  const rightHalf = (e.clientX - box.left) / box.width >= 0.5;
+  const lowerHalf = (e.clientY - box.top) / box.height >= 0.5;
+  window.tiledOutline.push([
+    x + ((frame.ax > 0) === rightHalf ? 1 : 0),
+    y + ((frame.ay > 0) === lowerHalf ? 1 : 0)
+  ]);
+  window.drawOutline();
+}
+
+window.drawOutline = function () {
+  document.querySelectorAll('.biome-outline-draft').forEach(function (node) { node.remove(); });
+  const corners = window.tiledOutline;
+  const count = document.getElementById('biome-outline-count');
+  if (count) {
+    count.textContent = corners.length === 0 ? 'Aucun coin.'
+      : corners.length + ' coin(s) : ' + corners.map(function (c) { return c.join(','); }).join('  ');
+  }
+  const frame = outlineFrame();
+  if (!frame || corners.length === 0) { return; }
+  const ns = 'http://www.w3.org/2000/svg';
+  const originX = +frame.rect.getAttribute('x') + (frame.ax > 0 ? 0 : frame.size);
+  const originY = +frame.rect.getAttribute('y') + (frame.ay > 0 ? 0 : frame.size);
+  const points = corners.map(function (c) {
+    return [originX + (c[0] - frame.x) * frame.size * frame.ax, originY + (c[1] - frame.y) * frame.size * frame.ay];
+  });
+  const shape = document.createElementNS(ns, corners.length > 2 ? 'polygon' : 'polyline');
+  shape.setAttribute('points', points.map(function (p) { return p.join(','); }).join(' '));
+  shape.setAttribute('class', 'biome-outline-draft');
+  shape.setAttribute('fill', 'rgba(192, 57, 43, 0.15)');
+  shape.setAttribute('stroke', '#c0392b');
+  shape.setAttribute('stroke-width', 3);
+  shape.setAttribute('stroke-dasharray', '8 4');
+  shape.setAttribute('pointer-events', 'none');
+  frame.rect.parentNode.appendChild(shape);
+  points.forEach(function (p) {
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', p[0]);
+    dot.setAttribute('cy', p[1]);
+    dot.setAttribute('r', 5);
+    dot.setAttribute('class', 'biome-outline-draft');
+    dot.setAttribute('fill', '#c0392b');
+    dot.setAttribute('pointer-events', 'none');
+    frame.rect.parentNode.appendChild(dot);
+  });
+};
+
+$(function () {
+  const target = document.getElementById('biome-outline-target');
+  if (!target) { return; }
+  const showNewFields = function () { document.getElementById('biome-outline-new').hidden = target.value !== '0'; };
+  target.addEventListener('change', showNewFields);
+  showNewFields();
+  document.getElementById('biome-outline-back').addEventListener('click', function () {
+    window.tiledOutline.pop();
+    window.drawOutline();
+  });
+  document.getElementById('biome-outline-clear').addEventListener('click', function () {
+    window.tiledOutline = [];
+    window.drawOutline();
+  });
+  document.getElementById('biome-outline-save').addEventListener('click', function () {
+    if (window.tiledOutline.length < 3) {
+      aooAlert('Un contour a besoin d\'au moins trois coins.');
+      return;
+    }
+    const isNew = target.value === '0';
+    const question = isNew
+      ? 'Créer le biome « ' + document.getElementById('biome-outline-name').value + ' » avec ce contour ?'
+      : 'Remplacer le contour de « ' + target.options[target.selectedIndex].text + ' » ? Ses cases changent sur tous ses niveaux.';
+    aooConfirm(question).then(function (ok) {
+      if (!ok) { return; }
+      $.post('tiled.php', {
+        type: 'biome_outline',
+        biome: target.value,
+        zone: window.tiledOutline.map(function (c) { return c.join(','); }).join(' '),
+        biome_type: document.getElementById('biome-outline-type').value,
+        name: document.getElementById('biome-outline-name').value
+      }).done(function (answer) {
+        window.tiledOutline = [];
+        showTiledMessage(answer);
+        /* A new biome joins the list: the page reloads; otherwise the board is enough */
+        if (isNew) { location.reload(); } else { $.get('tiled.php', {view_only: 1}, replaceBoard); }
+      }).fail(function (r) { aooAlert(r.responseText || 'Enregistrement impossible.'); });
+    });
+  });
 });
