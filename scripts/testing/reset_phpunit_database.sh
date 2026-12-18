@@ -77,8 +77,10 @@ do
     # Une table mal nommée se taisait : la copie échouait, `|| true` avalait
     # l'erreur, et la suite tournait sans recettes — d'où des cas qui se
     # sautaient ici et tournaient en intégration. Ce qui manque se dit.
+    # Sans contrôle des clés étrangères : les lignes arrivent dans l'ordre
+    # des clés, une ligne peut précéder celle qu'elle vise.
     if "$MYSQL" -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$TEST_DB" \
-        -e "INSERT IGNORE INTO \`$table\` SELECT * FROM \`$SOURCE_DB\`.\`$table\`;" 2>/dev/null
+        -e "SET FOREIGN_KEY_CHECKS = 0; INSERT IGNORE INTO \`$table\` SELECT * FROM \`$SOURCE_DB\`.\`$table\`;" 2>/dev/null
     then
         echo "  ✔ $table"
     else
