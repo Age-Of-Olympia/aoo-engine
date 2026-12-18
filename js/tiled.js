@@ -633,6 +633,9 @@ function centerView(coords) {
 /* Biome outline drawn on the board. Corners are cell corners: cell (x, y)
    spans the corners x..x+1 and y..y+1, as in BiomeCellService */
 window.tiledOutline = [];
+/* The corner picked to move, its index in the outline; null: a click adds a corner */
+window.tiledOutlinePick = null;
+window.tiledOutlineInsert = false;
 
 /* One drawn cell as origin, its size, and which way x and y run on screen */
 function outlineFrame() {
@@ -660,10 +663,24 @@ function addOutlineCorner(cell, e) {
   const box = cell.getBoundingClientRect();
   const rightHalf = (e.clientX - box.left) / box.width >= 0.5;
   const lowerHalf = (e.clientY - box.top) / box.height >= 0.5;
-  window.tiledOutline.push([
-    x + ((frame.ax > 0) === rightHalf ? 1 : 0),
-    y + ((frame.ay > 0) === lowerHalf ? 1 : 0)
-  ]);
+  const corner = [x + ((frame.ax > 0) === rightHalf ? 1 : 0), y + ((frame.ay > 0) === lowerHalf ? 1 : 0)];
+  const outline = window.tiledOutline;
+  const picked = window.tiledOutlinePick;
+  const at = outline.findIndex(function (c) { return c[0] === corner[0] && c[1] === corner[1]; });
+  if (picked !== null && window.tiledOutlineInsert) {
+    /* « Insérer un coin après »: the new corner goes after the picked one, and is picked in turn */
+    outline.splice(picked + 1, 0, corner);
+    window.tiledOutlinePick = picked + 1;
+    window.tiledOutlineInsert = false;
+  } else if (picked !== null) {
+    /* A picked corner moves to the click; on itself, it is let go */
+    outline[picked] = corner;
+    window.tiledOutlinePick = null;
+  } else if (at !== -1) {
+    window.tiledOutlinePick = at;
+  } else {
+    outline.push(corner);
+  }
   window.drawOutline();
 }
 
@@ -671,10 +688,15 @@ window.drawOutline = function () {
   document.querySelectorAll('.biome-outline-draft').forEach(function (node) { node.remove(); });
   const corners = window.tiledOutline;
   const count = document.getElementById('biome-outline-count');
+  const pick = window.tiledOutlinePick;
   if (count) {
     count.textContent = corners.length === 0 ? 'Aucun coin.'
+      : pick !== null && window.tiledOutlineInsert ? 'Cliquez la place du nouveau coin, après le coin ' + corners[pick].join(',') + '.'
+      : pick !== null ? 'Coin ' + corners[pick].join(',') + ' choisi : cliquez sa nouvelle place.'
       : corners.length + ' coin(s) : ' + corners.map(function (c) { return c.join(','); }).join('  ');
   }
+  const pickedTools = document.getElementById('biome-outline-picked');
+  if (pickedTools) { pickedTools.hidden = pick === null; }
   const frame = outlineFrame();
   if (!frame || corners.length === 0) { return; }
   const ns = 'http://www.w3.org/2000/svg';
@@ -692,13 +714,14 @@ window.drawOutline = function () {
   shape.setAttribute('stroke-dasharray', '8 4');
   shape.setAttribute('pointer-events', 'none');
   frame.rect.parentNode.appendChild(shape);
-  points.forEach(function (p) {
+  points.forEach(function (p, i) {
     const dot = document.createElementNS(ns, 'circle');
     dot.setAttribute('cx', p[0]);
     dot.setAttribute('cy', p[1]);
-    dot.setAttribute('r', 5);
+    dot.setAttribute('r', i === pick ? 9 : 5);
     dot.setAttribute('class', 'biome-outline-draft');
-    dot.setAttribute('fill', '#c0392b');
+    dot.setAttribute('fill', i === pick ? '#f1c40f' : '#c0392b');
+    dot.setAttribute('stroke', '#2b3440');
     dot.setAttribute('pointer-events', 'none');
     frame.rect.parentNode.appendChild(dot);
   });
@@ -707,15 +730,36 @@ window.drawOutline = function () {
 $(function () {
   const target = document.getElementById('biome-outline-target');
   if (!target) { return; }
-  const showNewFields = function () { document.getElementById('biome-outline-new').hidden = target.value !== '0'; };
+  const showNewFields = function () {
+    document.getElementById('biome-outline-new').hidden = target.value !== '0';
+    document.getElementById('biome-outline-load').hidden = target.value === '0';
+  };
+  document.getElementById('biome-outline-load').addEventListener('click', function () {
+    const zone = target.options[target.selectedIndex].dataset.zone || '';
+    window.tiledOutline = zone.split(/[\s;]+/).filter(Boolean).map(function (c) { return c.split(',').map(Number); });
+    window.tiledOutlinePick = null;
+    window.drawOutline();
+  });
+  document.getElementById('biome-outline-remove').addEventListener('click', function () {
+    window.tiledOutline.splice(window.tiledOutlinePick, 1);
+    window.tiledOutlinePick = null;
+    window.tiledOutlineInsert = false;
+    window.drawOutline();
+  });
+  document.getElementById('biome-outline-insert').addEventListener('click', function () {
+    window.tiledOutlineInsert = true;
+    window.drawOutline();
+  });
   target.addEventListener('change', showNewFields);
   showNewFields();
   document.getElementById('biome-outline-back').addEventListener('click', function () {
     window.tiledOutline.pop();
+    window.tiledOutlinePick = null;
     window.drawOutline();
   });
   document.getElementById('biome-outline-clear').addEventListener('click', function () {
     window.tiledOutline = [];
+    window.tiledOutlinePick = null;
     window.drawOutline();
   });
   document.getElementById('biome-outline-save').addEventListener('click', function () {
@@ -737,6 +781,7 @@ $(function () {
         name: document.getElementById('biome-outline-name').value
       }).done(function (answer) {
         window.tiledOutline = [];
+        window.tiledOutlinePick = null;
         showTiledMessage(answer);
         /* A new biome joins the list: the page reloads; otherwise the board is enough */
         if (isNew) { location.reload(); } else { $.get('tiled.php', {view_only: 1}, replaceBoard); }

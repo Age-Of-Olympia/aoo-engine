@@ -22,7 +22,7 @@ $outlineIcon = 'data:image/svg+xml,' . rawurlencode(
 $outlineAdmin = new \App\Service\Map\BiomeAdminService();
 $outlineTargets = '<option value="0">Nouveau biome</option>';
 foreach ($outlineAdmin->biomes((string) $here->plan) as $biome) {
-    $outlineTargets .= '<option value="' . $biome['id'] . '">' . htmlspecialchars($biome['name'] . ' (' . $biome['type'] . ')') . '</option>';
+    $outlineTargets .= '<option value="' . $biome['id'] . '" data-zone="' . htmlspecialchars($biome['zone']) . '">' . htmlspecialchars($biome['name'] . ' (' . $biome['type'] . ')') . '</option>';
 }
 $outlineTypes = '';
 foreach ($outlineAdmin->types() as $type) {
@@ -33,10 +33,14 @@ echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 s
 echo '<div class="biome-outline-tool">
     <img class="map select-name" data-type="biome_outline" data-name="biome_outline" src="' . $outlineIcon . '" title="Tracer un contour de biome : un clic par coin" />
     <p style="font-size: 0.85em;">Choisissez l\'outil, puis cliquez les coins du contour dans l\'ordre : chaque clic prend le coin de la case le plus proche. Pour tracer au-delà de la vue, déplacez-la avec « Aller ». Le contour vaut pour tous les niveaux du biome.</p>
+    <p style="font-size: 0.85em;">Pour retoucher un biome : choisissez-le, cliquez « Reprendre ce contour », puis cliquez un coin du tracé pour le choisir. Le clic suivant le déplace.</p>
     <p id="biome-outline-count" style="font-size: 0.85em;">Aucun coin.</p>
     <label>Biome <select id="biome-outline-target">' . $outlineTargets . '</select></label>
     <span id="biome-outline-new"><br><label>Type <select id="biome-outline-type">' . $outlineTypes . '</select></label>
     <br><label>Nom <input type="text" id="biome-outline-name" placeholder="Nom du nouveau biome"></label></span>
+    <br><button type="button" id="biome-outline-load" hidden>Reprendre ce contour</button>
+    <span id="biome-outline-picked" hidden><button type="button" id="biome-outline-remove">Retirer ce coin</button>
+    <button type="button" id="biome-outline-insert">Insérer un coin après</button></span>
     <br><button type="button" id="biome-outline-back">Retirer le dernier coin</button>
     <button type="button" id="biome-outline-clear">Recommencer</button>
     <button type="button" id="biome-outline-save">Enregistrer le contour</button>

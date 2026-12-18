@@ -852,7 +852,7 @@ $modalView->displayModal('tile-info','info-display');
 
 <script src="js/admin-tools.js?v=20261218"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261218d"></script>
+<script src="js/tiled.js?v=20261218e"></script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script>
 /* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or
