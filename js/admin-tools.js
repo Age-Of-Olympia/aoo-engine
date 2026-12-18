@@ -23,7 +23,9 @@ function doTeleport(coords){
         data: {
             'coords': coords,
             'type': 'tp',
-            'src': 1
+            'src': 1,
+            /* From the game board the biome effects apply; the Tiled editor moves silently */
+            'events': $('#map-view-container').length ? 0 : 1
         },
         success: function(data) {
             // If we're in tiled editor (has map-view-container), reload only the map view

@@ -86,8 +86,9 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
     if($_POST['type'] == 'tp'){
         
         $coords->coordsId = $coordsId;
-        // Moving around the editor: no biome entry or exit for the admin's own character
-        $player->go($coords, \App\Service\Map\BiomeEvents::None);
+        // Moving around the editor: no biome entry or exit for the admin's own character.
+        // From the game board, a quick move to debug crosses the biomes as a step would
+        $player->go($coords, ($_POST['events'] ?? '') === '1' ? \App\Service\Map\BiomeEvents::Cross : \App\Service\Map\BiomeEvents::None);
         exit('tp');
     }
 
@@ -676,7 +677,7 @@ $modalView->displayModal('tile-info','info-display');
 }
 </style>
 
-<script src="js/admin-tools.js?v=20260715"></script>
+<script src="js/admin-tools.js?v=20261218"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
 <script src="js/tiled.js?v=20261108"></script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
