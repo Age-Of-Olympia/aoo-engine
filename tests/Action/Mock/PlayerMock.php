@@ -177,7 +177,7 @@ class PlayerMock implements ActorInterface
   {
   }
 
-  public function getPush(ActorInterface $target, ?ConditionObject $conditionObject = null): bool
+  public function getPush(ActorInterface $target, ?ConditionObject $conditionObject = null, string $actorTrait = 'f', int $actorBonus = 0): bool
   {
     return false;
   }

@@ -40,6 +40,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             new ParameterField('drain', FieldType::BOOL, 'Drain (PV)', default: false),
             new ParameterField('siphon', FieldType::BOOL, 'Siphon (PM)', default: false),
             new ParameterField('autoCrit', FieldType::BOOL, 'Critique automatique', default: false),
+            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
         );
     }
 
@@ -60,6 +61,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $conditionObject,
             $this->traitsForPassives($actorTrait, $declaredActorTrait, $conditionObject)
         );
+        $malusBonus += (int) ($params['bonusMalus'] ?? 0);
         [$passiveDefense, $encaisse] = $this->collectTargetDefenseBonuses($target, $conditionObject, $targetTrait);
 
         if (empty($actorTrait) || empty($targetTrait)) {

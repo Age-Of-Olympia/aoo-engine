@@ -1,0 +1,159 @@
+/* Compact metadata for spell and technique icons in the character action bar. */
+.action-bar-icon {
+    position: relative;
+    display: inline-block;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    line-height: 1;
+    vertical-align: middle;
+    z-index: 1;
+}
+
+.action-bar-icon__plate {
+    position: absolute;
+    inset: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+}
+
+.action-bar-icon__glyph {
+    position: relative;
+    z-index: 1;
+    font-size: 22px;
+    line-height: 1;
+}
+
+.action:has(.action-bar-icon) {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background-color: transparent;
+    background-image: none;
+    --action-bar-button-rim: #94815d;
+    --action-bar-button-shape: inset(0 round 7px);
+}
+
+.action:has(.action-bar-icon)::before,
+.action:has(.action-bar-icon)::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    content: "";
+    clip-path: var(--action-bar-button-shape);
+    pointer-events: none;
+}
+
+.action:has(.action-bar-icon)::before {
+    background: var(--action-bar-button-rim);
+}
+
+.action:has(.action-bar-icon)::after {
+    inset: 3px;
+    background: linear-gradient(145deg, rgba(255, 249, 229, 0.94), rgba(222, 203, 163, 0.82));
+}
+
+.action:has(.action-bar-icon):hover::after {
+    filter: brightness(1.05);
+}
+
+.action:has(.action-bar-icon):active::after {
+    filter: brightness(0.94);
+}
+
+.action:has(.action-bar-icon):focus-visible {
+    outline: 2px solid #302719;
+    outline-offset: 2px;
+}
+
+.action:has(.action-bar-icon--type-offensive) {
+    --action-bar-button-rim: #c0392b;
+}
+
+.action:has(.action-bar-icon--type-blessing) {
+    --action-bar-button-rim: #76b96b;
+}
+
+.action:has(.action-bar-icon--type-defensive) {
+    --action-bar-button-rim: #2980b9;
+}
+
+.action:has(.action-bar-icon--type-curse) {
+    --action-bar-button-rim: #8e44ad;
+}
+
+.action:has(.action-bar-icon) .action-bar-icon {
+    z-index: 1;
+}
+
+/* The outer button contour identifies the tree; its rim colour identifies the effect. */
+.action:has(.action-bar-icon--tree-melee) {
+    --action-bar-button-shape: polygon(15% 0, 85% 0, 100% 15%, 100% 85%, 85% 100%, 15% 100%, 0 85%, 0 15%);
+}
+
+.action:has(.action-bar-icon--tree-distance) {
+    --action-bar-button-shape: polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%);
+}
+
+.action:has(.action-bar-icon--tree-magic) {
+    --action-bar-button-shape: circle(50% at 50% 50%);
+}
+
+.action:has(.action-bar-icon--tree-stealth) {
+    --action-bar-button-shape: polygon(0 14%, 14% 0, 100% 0, 100% 86%, 86% 100%, 0 100%);
+}
+
+.action:has(.action-bar-icon--tree-survival) {
+    --action-bar-button-shape: polygon(18% 0, 78% 5%, 100% 24%, 90% 62%, 62% 88%, 39% 100%, 18% 78%, 0 46%, 4% 15%);
+}
+
+.action:has(.action-bar-icon--tree-spell) {
+    --action-bar-button-shape: polygon(
+        50% 0, 61% 8%, 77% 2%, 84% 17%, 98% 23%, 92% 39%,
+        100% 50%, 92% 62%, 98% 78%, 83% 84%, 77% 98%, 61% 92%,
+        50% 100%, 38% 92%, 22% 98%, 16% 83%, 2% 77%, 8% 61%,
+        0 50%, 8% 38%, 2% 22%, 17% 16%, 23% 2%, 39% 8%
+    );
+}
+
+.action-bar-icon__source,
+.action-bar-icon__level {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-family: sans-serif;
+    font-weight: 800;
+    line-height: 1;
+    text-shadow: none;
+}
+
+.action-bar-icon__source {
+    bottom: -1px;
+    left: -1px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #fff0cf;
+    border-radius: 4px;
+    background: #302719;
+    color: #fff4d8;
+    font-size: 8px;
+}
+
+.action-bar-icon__level {
+    right: -1px;
+    bottom: -1px;
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid #302719;
+    border-radius: 50%;
+    background: #fff2d4;
+    color: #302719;
+    font-size: 8px;
+}
