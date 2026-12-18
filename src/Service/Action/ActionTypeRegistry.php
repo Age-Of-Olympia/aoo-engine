@@ -2,34 +2,28 @@
 
 namespace App\Service\Action;
 
-use App\Action\Schema\TechnicalLabels;
 use App\Entity\Action;
+use App\Factory\EntityManagerFactory;
 use ReflectionClass;
 
 /**
- * Maps action classes to "type keys" used by the type-level instruction system.
- * The keys come from ActionTypeDiscovery (MeleeAction -> "melee",
- * AttackAction -> "attack"). Inheritance is resolved
- * from the real PHP class hierarchy, so a new subclass groups automatically.
+ * The action types: key, parent, label and flags come from the action_types
+ * table. Only the key => class map Doctrine instantiates still comes from the
+ * classes (ActionTypeDiscovery).
  */
 final class ActionTypeRegistry
 {
+    /** @var array<string, array{parent_key: ?string, label: string, is_abstract: bool, anti_berserk: bool, hide_on_success: bool}>|null */
+    private static ?array $rows = null;
+
     /**
-     * Assignable type keys => label: every action class (concrete and abstract
-     * grouping parents like "attack") under src/Action, excluding the
-     * App\Entity\Action root.
+     * Every type key => label, grouping types ("attack") included.
      *
      * @return array<string, string>
      */
     public function assignableTypes(): array
     {
-        $types = [];
-        foreach (array_keys($this->typeMap()) as $key) {
-            $types[$key] = TechnicalLabels::actionType($key);
-        }
-        ksort($types);
-
-        return $types;
+        return array_map(static fn (array $row): string => $row['label'], self::rows());
     }
 
     /**
@@ -63,18 +57,7 @@ final class ActionTypeRegistry
      */
     public function typeKeysForAction(Action $action): array
     {
-        $assignable = $this->typeMap();
-        $keys = [];
-        $class = get_class($action);
-        while ($class !== false && $class !== Action::class) {
-            $key = $this->keyForClass($class);
-            if (isset($assignable[$key]) && !in_array($key, $keys, true)) {
-                $keys[] = $key;
-            }
-            $class = get_parent_class($class);
-        }
-
-        return $keys;
+        return $this->ancestryForTypeKey(ActionTypeDiscovery::typeOf($action));
     }
 
     /** Whether $action is of type $typeKey or of a type under it. */
@@ -91,7 +74,7 @@ final class ActionTypeRegistry
     public function withDescendants(string $typeKey): array
     {
         return array_values(array_filter(
-            array_keys($this->typeMap()),
+            array_keys(self::rows()),
             fn (string $key): bool => in_array($typeKey, $this->ancestryForTypeKey($key), true)
         ));
     }
@@ -106,22 +89,26 @@ final class ActionTypeRegistry
      */
     public function ancestryForTypeKey(string $typeKey): array
     {
-        $map = $this->typeMap();
-        if (!isset($map[$typeKey])) {
-            return [];
-        }
-
+        $rows = self::rows();
         $keys = [];
-        $class = $map[$typeKey];
-        while ($class !== false && $class !== Action::class) {
-            $key = $this->keyForClass($class);
-            if (isset($map[$key]) && !in_array($key, $keys, true)) {
-                $keys[] = $key;
-            }
-            $class = get_parent_class($class);
+        for ($key = $typeKey; isset($rows[$key]) && !in_array($key, $keys, true); $key = $rows[$key]['parent_key']) {
+            $keys[] = $key;
         }
 
         return $keys;
+    }
+
+    /** Whether $typeKey or a type above it sets $flag (anti_berserk, hide_on_success). */
+    public function hasFlag(string $typeKey, string $flag): bool
+    {
+        $rows = self::rows();
+        foreach ($this->ancestryForTypeKey($typeKey) as $key) {
+            if ($rows[$key][$flag]) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -157,65 +144,69 @@ final class ActionTypeRegistry
     }
 
     /**
-     * The type hierarchy as a tree of {@see ActionTypeNode}, mirroring the PHP
-     * class inheritance (attack → melee/distance/technique → …). Roots are the
-     * types whose parent is the abstract {@see Action}. Children are sorted by key
-     * so the rendering is deterministic.
+     * The type hierarchy as a tree of {@see ActionTypeNode} (attack →
+     * melee/distance/technique → …). Roots are the types without a parent.
+     * Children are sorted by key so the rendering is deterministic.
      *
      * @return array<int, ActionTypeNode>
      */
     public function tree(): array
     {
-        $map = $this->typeMap();
-
-        /** @var array<string, array<int, string>> $childrenByParent keyed by parent type key ('' = root) */
+        /** @var array<string, list<string>> $childrenByParent keyed by parent type key ('' = root) */
         $childrenByParent = [];
-        foreach (array_keys($map) as $key) {
-            $childrenByParent[$this->parentTypeKey($map, $key)][] = $key;
+        foreach (self::rows() as $key => $row) {
+            $childrenByParent[$row['parent_key'] ?? ''][] = $key;
         }
 
-        return $this->buildNodes($map, $childrenByParent, '');
+        return $this->buildNodes($childrenByParent, '');
     }
 
     /**
-     * The closest ancestor type key of $key, or '' when its parent is the Action
-     * root (i.e. $key is a tree root).
-     *
-     * @param array<string, class-string> $map
-     */
-    private function parentTypeKey(array $map, string $key): string
-    {
-        $parentClass = get_parent_class($map[$key]);
-        if ($parentClass === false || $parentClass === Action::class) {
-            return '';
-        }
-
-        $parentKey = $this->keyForClass($parentClass);
-
-        return isset($map[$parentKey]) ? $parentKey : '';
-    }
-
-    /**
-     * @param array<string, class-string>       $map
-     * @param array<string, array<int, string>> $childrenByParent
+     * @param array<string, list<string>> $childrenByParent
      * @return array<int, ActionTypeNode>
      */
-    private function buildNodes(array $map, array $childrenByParent, string $parentKey): array
+    private function buildNodes(array $childrenByParent, string $parentKey): array
     {
-        $keys = $childrenByParent[$parentKey] ?? [];
-        sort($keys);
-
+        $rows = self::rows();
         $nodes = [];
-        foreach ($keys as $key) {
+        foreach ($childrenByParent[$parentKey] ?? [] as $key) {
             $nodes[] = new ActionTypeNode(
                 $key,
-                TechnicalLabels::actionType($key),
-                (new ReflectionClass($map[$key]))->isAbstract(),
-                $this->buildNodes($map, $childrenByParent, $key),
+                $rows[$key]['label'],
+                $rows[$key]['is_abstract'],
+                $this->buildNodes($childrenByParent, $key),
             );
         }
 
         return $nodes;
+    }
+
+    /**
+     * The action_types rows by key, in key order. Kept for the process: the
+     * table only changes through migrations.
+     *
+     * @return array<string, array{parent_key: ?string, label: string, is_abstract: bool, anti_berserk: bool, hide_on_success: bool}>
+     */
+    private static function rows(): array
+    {
+        if (self::$rows !== null) {
+            return self::$rows;
+        }
+        $rows = [];
+        $result = EntityManagerFactory::getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT type_key, parent_key, label, is_abstract, anti_berserk, hide_on_success FROM action_types ORDER BY type_key'
+        );
+        foreach ($result as $row) {
+            $rows[(string) $row['type_key']] = [
+                'parent_key' => $row['parent_key'] === null ? null : (string) $row['parent_key'],
+                'label' => (string) $row['label'],
+                'is_abstract' => (bool) $row['is_abstract'],
+                'anti_berserk' => (bool) $row['anti_berserk'],
+                'hide_on_success' => (bool) $row['hide_on_success'],
+            ];
+        }
+
+        return self::$rows = $rows;
     }
 
     /**
@@ -224,10 +215,5 @@ final class ActionTypeRegistry
     private function typeMap(): array
     {
         return ActionTypeDiscovery::typeMap(Action::class);
-    }
-
-    private function keyForClass(string $fqcn): string
-    {
-        return ActionTypeDiscovery::keyFor($fqcn, 'Action');
     }
 }

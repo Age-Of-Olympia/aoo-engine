@@ -2,9 +2,11 @@
 
 namespace App\Action\Schema;
 
+use App\Service\Action\ActionTypeRegistry;
+
 /**
  * French labels for the codes the admin shows: condition types, outcome
- * instructions, action types. The code itself stays the reference (stored
+ * instructions, action types (theirs live in action_types). The code itself stays the reference (stored
  * rows, imports, console); a code missing here is shown as is.
  */
 final class TechnicalLabels
@@ -88,36 +90,6 @@ final class TechnicalLabels
         'turnlock' => 'Ouvrir ou fermer une serrure',
     ];
 
-    private const ACTION_TYPES = [
-        'attack' => 'Attaque',
-        'buff' => 'Sort de soutien',
-        'build' => 'Construction',
-        'consume' => 'Consommation',
-        'craft' => 'Artisanat',
-        'cursespell' => 'Malédiction',
-        'dig' => 'Creusement',
-        'distance' => 'Attaque à distance',
-        'distancetechnique' => 'Technique à distance',
-        'equip' => 'Équipement',
-        'gesture' => 'Geste',
-        'give' => 'Don',
-        'heal' => 'Soin',
-        'jettechnique' => 'Technique de jet',
-        'melee' => 'Attaque de mêlée',
-        'meleetechnique' => 'Technique de mêlée',
-        'munitiontechnique' => 'Technique à munitions',
-        'pray' => 'Prière',
-        'repair' => 'Réparation',
-        'rest' => 'Repos',
-        'run' => 'Course',
-        'search' => 'Fouille',
-        'spell' => 'Sort',
-        'steal' => 'Vol',
-        'technique' => 'Technique',
-        'train' => 'Entraînement',
-        'work' => 'Travail',
-    ];
-
     public static function condition(string $type): string
     {
         return self::CONDITIONS[$type] ?? $type;
@@ -130,6 +102,6 @@ final class TechnicalLabels
 
     public static function actionType(string $key): string
     {
-        return self::ACTION_TYPES[$key] ?? $key;
+        return (new ActionTypeRegistry())->assignableTypes()[$key] ?? $key;
     }
 }
