@@ -17,6 +17,9 @@ class CharacterMoveGuardTest extends TestCase
     /** Where the game's code lives; migrations rewrite tables, they move no one */
     private const SCANNED = ['src', 'Classes', 'api', 'admin', 'scripts'];
 
+    /** Test tools set the stage, also on old versions of the code that have no move service */
+    private const SKIPPED = ['/src/Migrations/', '/scripts/testing/'];
+
     /** An UPDATE of players SETTING coords_id to anything but NULL (which takes an object off the board), before its WHERE */
     private const WRITE = '/UPDATE\s+`?players`?\s+SET\b(?:(?!\bWHERE\b)[^;])*?\bcoords_id\s*=(?!\s*NULL\b)/is';
 
@@ -44,7 +47,8 @@ class CharacterMoveGuardTest extends TestCase
         $files = glob($root . '/*.php') ?: [];
         foreach (self::SCANNED as $dir) {
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
-                if ($file->getExtension() === 'php' && !str_contains($file->getPathname(), '/src/Migrations/')) {
+                $skipped = array_filter(self::SKIPPED, fn (string $dir): bool => str_contains($file->getPathname(), $dir));
+                if ($file->getExtension() === 'php' && $skipped === []) {
                     $files[] = $file->getPathname();
                 }
             }
