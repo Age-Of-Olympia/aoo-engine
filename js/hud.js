@@ -1093,6 +1093,21 @@
      * view.js then asks for the new cell's panel. keepSelection leaves the
      * observed cell's panel and its stored coordinates alone. False when
      * the page has to be reloaded instead. */
+    /* Another top biome after the step: its name shows over the board and
+     * fades out. The top bar keeps it; leaving every biome shows nothing. */
+    function showBiomeBanner(before, after) {
+        var name = after.replace(/^\s*·\s*/, '');
+        if (name === '' || after === before) {
+            return;
+        }
+        $('.hud-biome-banner').remove();
+        var banner = $('<div class="hud-biome-banner" role="status"></div>').text(name);
+        $('body').append(banner);
+        setTimeout(function () {
+            banner.remove();
+        }, 3000);
+    }
+
     function applyMovedPage(doc, keepSelection) {
         var freshMap = doc.getElementById('game-map');
         var current = document.getElementById('game-map');
@@ -1116,6 +1131,7 @@
         applyAnimationQuality();
         fixWebkitAnimLayers();
 
+        var biomeBefore = $('#hud-location .hud-biome').text();
         ['hud-location', 'hud-minimap'].forEach(function (id) {
             var fresh = doc.getElementById(id);
             var el = document.getElementById(id);
@@ -1123,6 +1139,7 @@
                 el.innerHTML = fresh.innerHTML;
             }
         });
+        showBiomeBanner(biomeBefore, $('#hud-location .hud-biome').text());
 
         /* Top bar pills (A, Mvt…): only their container is redrawn,
          * the rest of the bar keeps its handlers. */
