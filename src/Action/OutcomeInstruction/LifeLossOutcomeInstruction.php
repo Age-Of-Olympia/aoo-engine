@@ -34,6 +34,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             new ParameterField('actorDamagesTrait', FieldType::TRAIT, "Caractéristique d'attaque", required: true),
             new ParameterField('targetDamagesTrait', FieldType::TRAIT, 'Caractéristique de défense', required: true, side: 'target'),
             new ParameterField('bonusDamagesTrait', FieldType::TRAIT_OR_INT, 'Bonus de dégâts'),
+            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
             new ParameterField('bonusTargetTraitDamages', FieldType::TRAIT_OR_INT, 'Bonus de dégâts dépendant de l\'état de la cible'),
             new ParameterField('bonusDefenseTrait', FieldType::TRAIT_OR_INT, 'Bonus de défense', side: 'target'),
             new ParameterField('distance', FieldType::BOOL, 'Influence de la distance', default: false),
@@ -61,6 +62,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $conditionObject,
             $this->traitsForPassives($actorTrait, $declaredActorTrait, $conditionObject)
         );
+        $malusBonus += (int) ($params['bonusMalus'] ?? 0);
         [$passiveDefense, $encaisse] = $this->collectTargetDefenseBonuses($target, $conditionObject, $targetTrait);
 
         if (empty($actorTrait) || empty($targetTrait)) {

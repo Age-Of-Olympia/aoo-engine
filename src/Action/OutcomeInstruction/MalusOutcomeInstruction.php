@@ -19,6 +19,7 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
     {
         return new ParameterSchema(
             new ParameterField('rollDivisor', FieldType::INT, 'Diviseur du jet (0 = 1D3 seul)', default: 0),
+            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
         );
     }
 
@@ -26,6 +27,7 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
 
         $baseRoll = random_int(1, 3);
         $params = $this->getParameters();
+        $bonusMalus = (int) ($params['bonusMalus'] ?? 0);
 
         $difference = 0;
         $malusText = null;
@@ -43,9 +45,12 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         if ($reduced !== null) {
             $receiver->playerPassiveService->markTriggered($reduced);
         }
-        $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue());
+        $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue(), $bonusMalus);
         $receiver->put_malus($malusTot);
 
+        if ($bonusMalus !== 0) {
+            $malusText = ($malusText ?? (string) $baseRoll) . ' + ' . $bonusMalus . ' (Bonus compétence)';
+        }
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
         $outcomeMalusMessages = array();
         $outcomeMalusMessages[0] = 'Votre action inflige '. $malusTotalTxt .' malus à ' . $receiver->data->name . '.';
@@ -58,8 +63,8 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         return max(0, (int) floor(($actorRoll - $targetRoll) / $divisor));
     }
 
-    public function computeMalusTotal(int $baseRoll, int $difference, int $reduction): int
+    public function computeMalusTotal(int $baseRoll, int $difference, int $reduction, int $bonusMalus = 0): int
     {
-        return $baseRoll + $difference - $reduction;
+        return $baseRoll + $difference + $bonusMalus - $reduction;
     }
 }
