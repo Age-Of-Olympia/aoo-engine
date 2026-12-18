@@ -357,7 +357,9 @@ $printed = ob_get_level() > 0 ? ob_get_contents() : null;
 if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '') {
     ob_clean();
     header('Content-Type: application/json; charset=utf-8');
-    $json = (string) json_encode(\App\View\Hud\MoveResponseView::render($player, (int) ($_POST['feedLogId'] ?? 0)) + ['notice' => implode("\n", $stepNotices)]);
+    // The ground's notice opens a window; what the biomes changed goes in the banner with the biome's name
+    $json = (string) json_encode(\App\View\Hud\MoveResponseView::render($player, (int) ($_POST['feedLogId'] ?? 0))
+        + ['notice' => implode("\n", $stepNotices), 'biome' => $player->biomeNotices]);
     /* The host's proxy compresses HTML but not JSON, and strips
      * Accept-Encoding before PHP sees it: a missing header means "hidden",
      * so only a client that lists encodings without gzip gets it raw.
@@ -369,7 +371,7 @@ if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '')
     }
     echo $json;
 }
-elseif ($stepNotices !== []) {
+elseif ([...$player->biomeNotices, ...$stepNotices] !== []) {
     // The step printed something (an alert): view.js then skips its refresh, so reload here.
-    echo '<script>aooAlert(' . json_encode(implode("\n", $stepNotices)) . ', {html: true}).then(function(){document.location.reload();});</script>';
+    echo '<script>aooAlert(' . json_encode(implode("\n", [...$player->biomeNotices, ...$stepNotices])) . ', {html: true}).then(function(){document.location.reload();});</script>';
 }

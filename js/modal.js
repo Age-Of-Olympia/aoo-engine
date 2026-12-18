@@ -59,6 +59,8 @@
   }
 
   function buildDialog(message, options) {
+    // One message at a time: a dialog replaces the fading biome banner (js/hud.js)
+    document.querySelectorAll('.hud-biome-banner').forEach(function (banner) { banner.remove(); });
     const bg = document.createElement('div');
     bg.className = 'modal-bg aoo-dialog-bg';
     bg.style.display = 'flex';

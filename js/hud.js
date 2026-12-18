@@ -764,9 +764,11 @@
             return;
         }
         var doc = new DOMParser().parseFromString('<!doctype html><body>' + data.board, 'text/html');
+        movedBiome = '';
         if (!applyMovedPage(doc)) {
             return;
         }
+        var biomeLines = data.biome || [];
 
         if (onApplied) {
             onApplied();
@@ -776,9 +778,14 @@
             loadFeed('events');
         }
 
-        /* What the cell's element took on arrival (lava, mud…). */
+        /* One message per step, never two at once: what the cell's element
+         * took (lava, mud…) opens a window, and the biome crossed joins it;
+         * without it, the biome shows in the fading banner. */
         if (data.notice) {
-            aooAlert(data.notice, { html: true });
+            var biomePart = (movedBiome !== '' ? '<b>' + $('<span>').text(movedBiome).html() + '</b>\n' : '') + biomeLines.join('\n');
+            aooAlert((biomePart !== '' ? biomePart + '\n' : '') + data.notice, { html: true });
+        } else {
+            showBiomeBanner(movedBiome, biomeLines);
         }
     };
 
@@ -1093,24 +1100,39 @@
      * view.js then asks for the new cell's panel. keepSelection leaves the
      * observed cell's panel and its stored coordinates alone. False when
      * the page has to be reloaded instead. */
-    /* Another top biome after the step: its name shows over the board and
-     * fades out. The top bar keeps it; leaving every biome shows nothing.
-     * Fixed over the view, in its upper third: the character stays visible
-     * in the middle, and the board scrolling does not carry it away. */
-    function showBiomeBanner(before, after) {
-        var name = after.replace(/^\s*·\s*/, '');
+    /* The new top biome's name after a step ('' when it did not change),
+     * set by applyMovedPage for hudApplyMove. */
+    var movedBiome = '';
+
+    /* After a step without a window: the name of the new top biome and what
+     * the biomes changed (effects gained or ended), over the board, fading
+     * out. The log keeps the whole story; leaving every biome shows only
+     * the lines. Fixed over the view, in its upper third: the character
+     * stays visible in the middle, and the board scrolling does not carry
+     * it away. */
+    function showBiomeBanner(name, lines) {
         var view = document.getElementById('game-map');
-        if (name === '' || after === before || !view) {
+        if ((name === '' && lines.length === 0) || !view) {
             return;
         }
         var rect = view.getBoundingClientRect();
         $('.hud-biome-banner').remove();
-        var banner = $('<div class="hud-biome-banner" role="status"></div>').text(name)
+        var banner = $('<div class="hud-biome-banner" role="status"></div>')
             .css({ left: rect.left + rect.width / 2, top: rect.top + rect.height / 3 });
+        if (name !== '') {
+            banner.append($('<div class="hud-biome-banner-name"></div>').text(name));
+        }
+        lines.forEach(function (line) {
+            /* Rendered by the server (RuleMessageView): the admin's text is escaped there */
+            banner.append($('<div class="hud-biome-banner-line"></div>').html(line));
+        });
+        /* Lines take longer to read than a name */
+        var duration = lines.length ? 6000 : 3000;
+        banner.css('animation-duration', duration + 'ms');
         $('body').append(banner);
         setTimeout(function () {
             banner.remove();
-        }, 3000);
+        }, duration);
     }
 
     function applyMovedPage(doc, keepSelection) {
@@ -1144,7 +1166,7 @@
                 el.innerHTML = fresh.innerHTML;
             }
         });
-        showBiomeBanner(biomeBefore, $('#hud-location .hud-biome').text());
+        movedBiome = biomeBefore === $('#hud-location .hud-biome').text() ? '' : $('#hud-location .hud-biome').text().replace(/^\s*·\s*/, '');
 
         /* Top bar pills (A, Mvt…): only their container is redrawn,
          * the rest of the bar keeps its handlers. */

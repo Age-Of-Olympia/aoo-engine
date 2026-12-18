@@ -29,6 +29,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
     public $caracs;
     public $upgrades;
     public $coords;
+    /** @var list<string> what the biomes crossed by the last go() changed, for the banner (go() returns the ground's) */
+    public array $biomeNotices = [];
     public $nude;
     public $raceData;
     public $debuffs;
@@ -805,7 +807,9 @@ class Player implements ActorInterface, HasMatriculeInterface {
          * les ANCIENNES coordonnées jusqu'à la fin de go() (le
          * rafraîchissement SVG de l'ancien plan en dépend), puis go()
          * pose lui-même les nouvelles ($this->coords = $goCoords). */
-        $notices = (new \App\Service\Map\CharacterMoveService())->move((int) $this->id, $coordsId, $biomeEvents)['messages'];
+        $crossed = (new \App\Service\Map\CharacterMoveService())->move((int) $this->id, $coordsId, $biomeEvents)['messages'];
+        $this->biomeNotices = array_map((new RuleMessageView())->render(...), $crossed);
+        $notices = [];
 
         $db = new Db();
 

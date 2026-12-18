@@ -29,8 +29,8 @@ use Doctrine\DBAL\Connection;
  * Called by {@see CharacterMoveService} only: every move goes through it.
  *
  * Each biome crossed writes one line in the character's log, its name
- * first and styled by the way. After the move, the character reads only
- * the effects that changed, each under the biome that changed it.
+ * first and styled by the way. After the move, the banner shows only the
+ * effects that changed, under the name of the top biome reached.
  *
  * @phpstan-type Biome array{key: string, name: string, enter_message: string, exit_message: string, enter_effect: ?string, turns: ?int, value: int, ends_on_exit: bool}
  */
@@ -82,15 +82,16 @@ final class BiomeCrossingService
             Log::put($character, $character, $view->render($line), 'biome');
         }
 
-        // The window tells only what changed for the character, one line per biome
-        // that changed an effect; the biome's own text stays in the log, and the
-        // top bar shows the name of the biome reached
+        // The banner tells only what changed for the character, under the name of
+        // the top biome reached; a line from another biome names it. The biome's own
+        // text stays in the log
         $names = array_column([...$before, ...$after], 'name', 'key');
+        $top = array_key_first($after);
         $changes = [];
         foreach ($effectSaid as $key => $said) {
             $change = RuleMessage::join($said);
             if ($change->sentence !== '') {
-                $changes[] = $change->under(new MessagePart($names[$key], style: TextStyle::Bold));
+                $changes[] = $key === $top ? $change : $change->under(new MessagePart($names[$key], style: TextStyle::Bold));
             }
         }
 

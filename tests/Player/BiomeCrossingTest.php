@@ -87,14 +87,26 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['<strong class="biome-in" title="Entrée"><span class="ra ra-footprint"></span> Bois de test</strong> : Vous entrez dans le bois. Effet Brume <span class="ra ra-fairy-wand"></span>, jusqu\'à la sortie du biome.'], $logged, 'the log keeps the same line');
     }
 
-    public function testTheWindowTellsOnlyTheEffectsThatChangeUnderTheirBiome(): void
+    public function testTheBannerTellsOnlyTheEffectsThatChange(): void
     {
-        $this->pond(null);
+        $this->pond(self::WET);
         $walker = $this->walkerOutside();
 
-        $this->assertSame(['Bois de test : Effet Brume , jusqu\'à la sortie du biome.'], $this->told($walker->go($this->tile(0, 0, self::PLAN))), 'no entry text');
-        $this->assertSame([], $walker->go($this->tile(1, 1, self::PLAN)), 'the pond changes no effect: nothing to read');
-        $this->assertSame(['Bois de test : L\'effet Brume  prend fin.'], $this->told($walker->go($this->tile(-1, 0, self::PLAN))));
+        $this->assertSame([], $walker->go($this->tile(0, 0, self::PLAN)), 'the window is the ground\'s');
+        $this->assertSame(['Effet Brume , jusqu\'à la sortie du biome.'], $this->told($walker->biomeNotices), 'no entry text; the banner names the top biome');
+        $walker->go($this->tile(1, 1, self::PLAN));
+        $this->assertSame(['Effet Mouillé , jusqu\'à la sortie du biome. L\'effet Brume  prend fin.'], $this->told($walker->biomeNotices));
+        $walker->go($this->tile(-1, 0, self::PLAN));
+        $this->assertSame(['Mare : L\'effet Mouillé  prend fin.'], $this->told($walker->biomeNotices), 'out of every biome: the line names the biome left');
+    }
+
+    public function testAStepInsideTheBiomeTellsNothing(): void
+    {
+        $walker = $this->walkerOutside();
+        $walker->go($this->tile(0, 0, self::PLAN));
+        $walker->go($this->tile(1, 1, self::PLAN));
+
+        $this->assertSame([], $walker->biomeNotices);
     }
 
     public function testLeavingSaysItsMessageAndEndsTheEffect(): void
@@ -271,7 +283,7 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         $this->assertEmpty($walker->have_effect(self::EFFECT));
 
         $this->assertSame(
-            ['Bois de test : Effet Brume, jusqu\'à la sortie du biome.'],
+            ['Effet Brume, jusqu\'à la sortie du biome.'],
             array_map('strval', $moves->move((int) $walker->id, $this->coordsAt(1, 1), BiomeEvents::Arrive)['messages'])
         );
     }
@@ -281,7 +293,8 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         Modules::force(Module::Biomes, false);
         $walker = $this->walkerOutside();
 
-        $this->assertSame([], $walker->go($this->tile(0, 0, self::PLAN)));
+        $walker->go($this->tile(0, 0, self::PLAN));
+        $this->assertSame([], $walker->biomeNotices);
         $this->assertEmpty($walker->have_effect(self::EFFECT));
     }
 
@@ -291,8 +304,10 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
         Modules::force(Module::BiomesCrossing, false, [(int) $tester->id]);
         $other = $this->walkerOutside();
 
-        $this->assertNotSame([], $tester->go($this->tile(0, 0, self::PLAN)));
-        $this->assertSame([], $other->go($this->tile(0, 0, self::PLAN)));
+        $tester->go($this->tile(0, 0, self::PLAN));
+        $other->go($this->tile(0, 0, self::PLAN));
+        $this->assertNotSame([], $tester->biomeNotices);
+        $this->assertSame([], $other->biomeNotices);
         $this->assertEmpty($other->have_effect(self::EFFECT));
     }
 

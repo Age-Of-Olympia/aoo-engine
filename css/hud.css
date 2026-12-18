@@ -4236,12 +4236,21 @@ body.theme-dark .anim-quality-rates button:hover {
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     color: var(--hud-ink);
-    font-family: var(--hud-display);
-    font-size: 1.6rem;
-    white-space: nowrap;
+    text-align: center;
+    max-width: min(520px, 90vw);
     pointer-events: none;
     animation: hud-biome-banner 3s ease-out forwards;
 }
+.hud-biome-banner-name {
+    font-family: var(--hud-display);
+    font-size: 1.6rem;
+    white-space: nowrap;
+}
+.hud-biome-banner-line {
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+.hud-biome-banner-name + .hud-biome-banner-line { margin-top: 4px; }
 @keyframes hud-biome-banner {
     0% { opacity: 0; }
     15%, 60% { opacity: 1; }
