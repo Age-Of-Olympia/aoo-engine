@@ -48,6 +48,10 @@ class Plan
     #[ORM\Column(name: "player_visibility", type: "boolean", options: ["default" => true])]
     private bool $playerVisibility = true;
 
+    /** True: a step costs no movement (tutorial, test and showcase plans). */
+    #[ORM\Column(name: "free_moves", type: "boolean", options: ["default" => false])]
+    private bool $freeMoves = false;
+
     /** True lists the plan as a location on the world map without discovery. */
     #[ORM\Column(name: "visible_by_default", type: "boolean", options: ["default" => false])]
     private bool $visibleByDefault = false;
@@ -177,6 +181,16 @@ class Plan
     public function setPlayerVisibility(bool $playerVisibility): void
     {
         $this->playerVisibility = $playerVisibility;
+    }
+
+    public function hasFreeMoves(): bool
+    {
+        return $this->freeMoves;
+    }
+
+    public function setFreeMoves(bool $freeMoves): void
+    {
+        $this->freeMoves = $freeMoves;
     }
 
     public function isVisibleByDefault(): bool

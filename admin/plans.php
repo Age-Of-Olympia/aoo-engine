@@ -397,6 +397,7 @@ function plans_render_edit_form(object $plan, string $csrfToken, Db $db): string
         'x'                 => ['X (carte monde)', 'Position du territoire sur la carte du monde ; vide = donjon hors grille.'],
         'y'                 => ['Y (carte monde)', 'Position du territoire sur la carte du monde ; vide = donjon hors grille.'],
         'player_visibility' => ['Visibilité des joueurs', 'false = les autres personnages sont masqués et ne bloquent pas les cases (mode tutoriel).'],
+        'free_moves'        => ['Déplacements gratuits', 'true = un pas ne coûte aucun mouvement (tutoriel, plans de test et de démonstration).'],
         'pnj'               => ['PNJ', 'Nombre de PNJ du plan (peuplement).'],
         'size'              => ['Taille', 'Taille de rendu des tuiles.'],
         'bg'                => ['Image de fond', 'Sol dessiné sous les cases sans tuile, au niveau 0 (repli : img/tiles/&lt;plan&gt;.webp).'],
@@ -444,7 +445,7 @@ function plans_render_edit_form(object $plan, string $csrfToken, Db $db): string
 
     // Cartes de champs par thème (l'ordre suit l'usage, pas PLAN_CONFIG_KEYS)
     $identityKeys = ['name', 'shortName', 'season', 'x', 'y', 'size', 'pnj', 'comment'];
-    $displayKeys = ['player_visibility', 'bg', 'weather'];
+    $displayKeys = ['player_visibility', 'free_moves', 'bg', 'weather'];
 
     $identityFields = '';
     foreach ($identityKeys as $key) {

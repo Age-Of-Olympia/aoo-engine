@@ -277,11 +277,9 @@ if ($isTutorial) {
     }
 }
 
-// Consume movement if:
-// - Plan has JSON config (non-tutorial plans with resources) OR
-// - Tutorial explicitly requests movement consumption
-// Note: Tutorial plan JSON existence doesn't trigger consumption (only $consumeMovement flag does)
-if(($planJson && !$isTutorial) || $consumeMovement){
+// A step costs a movement on a plan that has a row, unless the plan says moves are free
+// (tutorial, test and showcase plans); a tutorial step can ask for the cost anyway
+if(($planJson && empty($planJson->free_moves)) || $consumeMovement){
     // cost (neg bonus)
     $bonus = array('mvt'=>-1);
     $player->putBonus($bonus);

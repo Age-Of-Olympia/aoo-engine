@@ -194,6 +194,10 @@ class PlanService
             'player_visibility' => (bool) $row['player_visibility'],
             'visibleByDefault'  => (bool) $row['visible_by_default'],
         ];
+        // Only when set, as the files did: a bundle from an older server has no key
+        if (!empty($row['free_moves'])) {
+            $model['free_moves'] = true;
+        }
 
         foreach ([
             'season'        => ['season', 'int'],
