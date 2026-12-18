@@ -8,7 +8,6 @@ use App\Action\Condition\ConditionObject;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Action\AttackAction;
-use App\Action\BuffAction;
 use App\Action\CurseSpellAction;
 use App\Action\SpellAction;
 use App\Enum\FieldType;
@@ -323,16 +322,16 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
 
         return $action instanceof AttackAction
             && !($action instanceof SpellAction)
-            && !($action instanceof CurseSpellAction)
-            && !($action instanceof BuffAction);
+            && !($action instanceof CurseSpellAction);
     }
 
     /**
      * Attack-passive bonuses the actor contributes to a hit.
      *
      * @return array{0: int, 1: int} [othersDamages, malusBonus]
+     * @param list<mixed> $actorTraits
      */
-    private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, array  $actorTraits): array
+    private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, array $actorTraits): array
     {
         $othersDamages = 0;
         $malusBonus = 0;
