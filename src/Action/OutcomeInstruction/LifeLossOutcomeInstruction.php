@@ -7,6 +7,10 @@ use App\Action\Combat\DamageModifiers;
 use App\Action\Condition\ConditionObject;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Action\AttackAction;
+use App\Action\BuffAction;
+use App\Action\CurseSpellAction;
+use App\Action\SpellAction;
 use App\Enum\FieldType;
 use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
@@ -51,7 +55,16 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         
         // Récupération des paramètres
         $params = $this->getParameters();
-        $actorTraitDamages = ($conditionObject->getIsMagical() === true) ? 'pui' : ($params['actorDamagesTrait'] ?? 0);
+        $declaredActorTraitDamages = $params['actorDamagesTrait'] ?? 0;
+        $actorTraitDamages = ($conditionObject->getIsMagical() === true) ? 'pui' : $declaredActorTraitDamages;
+        $actorTraitsForPassives = [$actorTraitDamages];
+        // A magical hit uses Pui for damage; non-spell attack passives may also match the declared attack trait.
+        if (
+            $actorTraitDamages !== $declaredActorTraitDamages
+            && $this->isNonSpellAttackAction($conditionObject)
+        ) {
+            $actorTraitsForPassives[] = $declaredActorTraitDamages;
+        }
         $targetTraitDamagesTaken = $params['targetDamagesTrait'] ?? 0;
         $bonusTraitDamagesParameters = $params['bonusDamagesTrait'] ?? 0;
         $bonusTargetTraitDamagesParameters = $params['bonusTargetTraitDamages'] ?? 0;
@@ -93,7 +106,11 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $this->updatePlayerCaracsWithIgnores($actorIgnore, $actor);
         }
             
-        [$othersDamages, $malusBonus] = $this->collectActorDamageBonuses($actor, $conditionObject, $actorTraitDamages);
+        [$othersDamages, $malusBonus] = $this->collectActorDamageBonuses(
+            $actor,
+            $conditionObject,
+            $actorTraitsForPassives
+        );
         [$othersDefense, $encaisse] = $this->collectTargetDefenseBonuses($target, $conditionObject, $targetTraitDamagesTaken);
 
         // Calcul des dégâts
@@ -300,12 +317,22 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         return (int) floor($missing / $per);
     }
 
+    private function isNonSpellAttackAction(ConditionObject $conditionObject): bool
+    {
+        $action = $conditionObject->getAction();
+
+        return $action instanceof AttackAction
+            && !($action instanceof SpellAction)
+            && !($action instanceof CurseSpellAction)
+            && !($action instanceof BuffAction);
+    }
+
     /**
      * Attack-passive bonuses the actor contributes to a hit.
      *
      * @return array{0: int, 1: int} [othersDamages, malusBonus]
      */
-    private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, mixed $actorTraitDamages): array
+    private function collectActorDamageBonuses(ActorInterface $actor, ConditionObject $conditionObject, array  $actorTraits): array
     {
         $othersDamages = 0;
         $malusBonus = 0;
@@ -316,7 +343,12 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             else if($actorPassive->getName() == "escarmoucheur" && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)){
                 $malusBonus += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
             }
-            else if (in_array($actorTraitDamages, $actorPassive->getTraits()) && ($actorPassive->getType() == "att" || $actorPassive->getType() == "mixte" ) && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor,$actorPassive,$conditionObject)) {
+            else if (
+                array_intersect($actorTraits, $actorPassive->getTraits()) !== []
+                && ($actorPassive->getType() == "att" || $actorPassive->getType() == "mixte")
+                && $actor->playerPassiveService->checkPassiveConditionsByPlayerById($actor, $actorPassive, $conditionObject)
+            ) {
+
                 $othersDamages += $actor->playerPassiveService->getComputedValueByPlayerIdById($actor->id,$actorPassive->getId());
             }
         }
