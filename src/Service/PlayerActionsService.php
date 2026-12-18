@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Service\Action\ActionTypeRegistry;
 use Classes\Db;
 
 /**
@@ -61,12 +62,12 @@ class PlayerActionsService
      * Insert a row into players_actions. Throws on PK conflict
      * (mysqli_sql_exception under strict mode).
      *
-     * Looks up the action's ormType via ActionService; learned combat
-     * skills (spell/technique/buff/heal) persist with `type='sort'` to
-     * satisfy the caster UI branches downstream (owned-spells list +
-     * NUMBER_MAX_COMP cap). Le court-circuit qui sautait cette lecture
+     * Looks up the action's type via ActionService; learned combat
+     * skills (technique or buff, and the types under them) persist with
+     * `type='sort'` to satisfy the caster UI branches downstream
+     * (owned-spells list + NUMBER_MAX_COMP cap). Le court-circuit qui sautait cette lecture
      * pour « attaquer » a disparu avec le nom fantôme lui-même : melee
-     * et distance sont au catalogue, et leur ormType (melee/distance)
+     * et distance sont au catalogue, et leur type (melee/distance)
      * n'est pas une compétence apprise — elles ne comptent donc pas
      * dans le plafond, exactement comme avant.
      */
@@ -79,10 +80,11 @@ class PlayerActionsService
 
         $action = (new ActionService())->getActionByName($name);
         // 'sort' marks a learned combat skill (shows on the owned-spells page
-        // and counts toward NUMBER_MAX_COMP). Defensive spells are buff/heal
-        // classes, not just spell/technique — without them the owned heals were
+        // and counts toward NUMBER_MAX_COMP). Defensive spells are buff/heal,
+        // not just spell/technique — without them the owned heals were
         // invisible and uncapped (#264).
-        if ($action !== null && in_array($action->getType(), ['spell', 'technique', 'buff', 'heal'], true)) {
+        $types = new ActionTypeRegistry();
+        if ($action !== null && ($types->isA($action, 'technique') || $types->isA($action, 'buff'))) {
             $values['type'] = 'sort';
         }
 

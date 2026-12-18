@@ -3,6 +3,7 @@
 require_once('config.php');
 
 use App\Factory\PlayerFactory;
+use App\Service\Action\ActionTypeRegistry;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
 use App\Service\PlayerService;
@@ -48,7 +49,7 @@ $targetPvBefore = $target->getRemaining('pv');
 if ($_POST['action'] != 'attaquer') {
     $actionService = new ActionService();
     $action = $actionService->getActionByName($_POST['action']);
-    if($action != null && $action->getType() == 'heal') {
+    if($action != null && (new ActionTypeRegistry())->isA($action, 'heal')) {
         if($targetPvBefore == $target->caracs->pv){
             exit('Ce personnage n\'a pas besoin de soins.');
         }

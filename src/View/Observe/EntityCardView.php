@@ -7,6 +7,7 @@ use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
 use App\Interface\ActorInterface;
 use App\Service\Action\ActionTargeting;
+use App\Service\Action\ActionTypeRegistry;
 use App\Service\ActionService;
 use App\Service\PlayerExchangeService;
 use App\Service\RaceService;
@@ -416,8 +417,7 @@ final class EntityCardView
         $raceData = (new RaceService())->getRaceData((string) ($player->data->race ?? ''));
         $basics = is_array($raceData->actions ?? null) ? $raceData->actions : [];
 
-        $offensiveTypes = ['melee', 'distance', 'spell', 'technique'];
-
+        $types = new ActionTypeRegistry();
         $byCategory = ['offensive' => [], 'heal' => [], 'utility' => []];
 
         foreach ($actions as $actionName) {
@@ -429,10 +429,9 @@ final class EntityCardView
                 $byCategory['utility'][] = $actionName;
                 continue;
             }
-            $type = $actionData->getType();
-            if ($type === 'heal') {
+            if ($types->isA($actionData, 'heal')) {
                 $byCategory['heal'][] = $actionName;
-            } elseif (in_array($type, $offensiveTypes)) {
+            } elseif ($types->isA($actionData, 'attack')) {
                 $byCategory['offensive'][] = $actionName;
             } else {
                 $byCategory['utility'][] = $actionName;

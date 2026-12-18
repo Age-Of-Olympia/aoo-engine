@@ -39,11 +39,12 @@ class PlayerActionsCharacterizationTest extends TestCase
     private int $playerId = 0;
     private string $unknownActionName = '';
 
-    /** Learned-skill fixture rows: name => ormType (STI discriminator). */
+    /** Learned-skill fixture rows: name => action type. */
     private const FIXTURE_ACTIONS = [
         'sort_de_test' => 'spell',
         'technique_de_test' => 'technique',
         'soin_de_test' => 'heal',
+        'malediction_de_test' => 'cursespell',
     ];
 
     /** @var int[] fixture action ids sown in bootstrapOrSkip, removed in tearDown */
@@ -196,6 +197,16 @@ class PlayerActionsCharacterizationTest extends TestCase
         $player->add_action('soin_de_test');
 
         $this->assertSame('sort', $this->fetchActionType('soin_de_test'));
+    }
+
+    public function testAddActionWithATypeUnderTechniqueSetsTypeSort(): void
+    {
+        // A curse sits under technique in action_types: it is a learned skill too.
+        $player = PlayerFactory::legacy($this->playerId);
+
+        $player->add_action('malediction_de_test');
+
+        $this->assertSame('sort', $this->fetchActionType('malediction_de_test'));
     }
 
     public function testAddActionWithUnknownNameDefaultsTypeToEmptyString(): void
