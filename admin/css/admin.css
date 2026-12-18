@@ -846,3 +846,15 @@ details.alert > ul, details.alert > div { padding: 0 1rem 0.75rem 2.2rem; margin
     z-index: 5;
 }
 .admin-batch-changed > td { background: rgba(255, 193, 7, 0.15); }
+
+/* Modules page: the tree of modules under their parent */
+.module-tree { display: flex; align-items: stretch; }
+.module-tree > span { flex: none; width: 20px; position: relative; margin: -0.3rem 0; }
+/* The vertical line runs the full row height, to meet the rows above and below */
+.module-tree-pipe::before, .module-tree-tee::before, .module-tree-end::before {
+    content: ''; position: absolute; left: 7px; top: 0; bottom: 0; border-left: 1px solid var(--mute);
+}
+.module-tree-end::before { bottom: auto; height: calc(0.3rem + 0.75em); }
+.module-tree-tee::after, .module-tree-end::after {
+    content: ''; position: absolute; left: 7px; top: calc(0.3rem + 0.75em); width: 10px; border-top: 1px solid var(--mute);
+}

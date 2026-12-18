@@ -53,19 +53,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $csrf = new CsrfProtectionService();
 
-$rows = '';
-foreach (Module::cases() as $module) {
-    $enabled = Modules::isEnabled($module);
+// Each module under its parent, drawn as a tree: one line segment per level
+/** @param list<string> $branch segment classes, from the root down */
+$row = static function (Module $module, array $branch): string {
     $parent = $module->parent();
+    // Under its parent, "Biomes : météo" reads "Météo"
+    $label = $parent !== null && str_starts_with($module->label(), $parent->label() . ' : ')
+        ? mb_strtoupper(mb_substr($module->label(), mb_strlen($parent->label()) + 3, 1)) . mb_substr($module->label(), mb_strlen($parent->label()) + 4)
+        : $module->label();
     $status = $parent !== null && !Modules::on($parent)
-        ? '<span class="badge badge-warning" title="' . e('Module ' . $parent->label() . ' désactivé') . '">sans effet</span>'
+        ? ' <span class="badge badge-warning" title="' . e('Module ' . $parent->label() . ' désactivé') . '">sans effet</span>'
         : '';
-    $rows .= '<tr><td class="text-center">' . '<input type="checkbox" name="enabled[' . e($module->value) . ']" aria-label="' . e($module->label()) . '" ' . checked($enabled) . '></td>'
-        . '<td><strong>' . e($module->label()) . '</strong> ' . $status
-        . ($parent === null ? '' : ' <small class="text-muted">(sous ' . e($parent->label()) . ')</small>')
-        . '<br><small class="text-muted">' . e($module->description()) . '</small></td>'
+
+    return '<tr><td class="text-center"><input type="checkbox" name="enabled[' . e($module->value) . ']" aria-label="' . e($module->label()) . '" ' . checked(Modules::isEnabled($module)) . '></td>'
+        . '<td><div class="module-tree">' . implode('', array_map(static fn (string $c): string => '<span class="module-tree-' . $c . '" aria-hidden="true"></span>', $branch)) . '<div>'
+        . '<strong>' . e($label) . '</strong>' . $status
+        . '<br><small class="text-muted">' . e($module->description()) . '</small></div></div></td>'
         . '<td>' . (!$module->hasTesters() ? '' : formInput('players[' . $module->value . ']', implode(', ', Modules::players($module)), 'class="form-control form-control-sm" placeholder="12, 40"')) . '</td></tr>';
-}
+};
+/** @param list<string> $indent */
+$tree = static function (?Module $parent, array $indent) use (&$tree, $row): string {
+    $children = array_values(array_filter(Module::cases(), static fn (Module $m): bool => $m->parent() === $parent));
+    $html = '';
+    foreach ($children as $i => $module) {
+        $last = $i === count($children) - 1;
+        $html .= $row($module, $parent === null ? [] : [...$indent, $last ? 'end' : 'tee'])
+            . $tree($module, $parent === null ? [] : [...$indent, $last ? 'space' : 'pipe']);
+    }
+
+    return $html;
+};
+$rows = $tree(null, []);
 
 $content = '<form method="post" class="admin-batch">' . $csrf->renderTokenField()
     . '<table class="table table-sm table-hover"><thead><tr><th class="text-center text-nowrap" style="width:1%">Pour tous</th><th>Module</th>'
