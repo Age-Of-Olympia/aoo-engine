@@ -207,12 +207,16 @@
         stage.className = 'level-projection-stage';
         view.appendChild(stage);
 
-        /* Levels below go under the viewer's board, levels above (negative depth) over it, after the weather */
+        /* The planes are flat layers painted in page order: from the deepest
+         * level up. Levels below go under the viewer's board, levels above
+         * (negative depth) over it, after the weather */
+        var levels = Array.prototype.map.call(template.content.querySelectorAll('svg.level-plane'), function (p) {
+            return p.cloneNode(true);
+        }).sort(function (a, b) { return Number(b.dataset.depth) - Number(a.dataset.depth); });
         var deepest = 0;
         var highest = 0;
         var above = [];
-        Array.prototype.forEach.call(template.content.querySelectorAll('svg.level-plane'), function (p) {
-            var clone = p.cloneNode(true);
+        levels.forEach(function (clone) {
             var depth = Number(clone.dataset.depth);
             deepest = Math.max(deepest, depth);
             highest = Math.max(highest, -depth);
