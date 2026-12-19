@@ -99,9 +99,10 @@ final class UnderworldSetupService
     /** The high ranks land on the Fields at most this many days of walk from the Fields' gate */
     private const DAYS_IN_FIELDS = 2;
 
-    /** The choice the Tartarus' gate offers the high ranks: back now, still weakened, or up to the Fields */
+    /** The choice the Tartarus' gate offers the high ranks, then its two buttons: up to the Fields, or back now, still weakened */
     private const ELEVATE_QUESTION = 'La porte du Tartare peut vous rendre au monde dès maintenant, encore affaibli par la mort.'
-        . ' Vous pouvez aussi monter aux Champs Élysées : vous en ressortirez en pleine santé.' . "\n\n" . 'Monter aux Champs Élysées ?';
+        . ' Vous pouvez aussi monter aux Champs Élysées : vous en ressortirez en pleine santé.'
+        . '|Champs Élysées|Olympia';
 
     /** The building type of the keeping counter set on the Fields (game data: KeepingPavilion migration) */
     private const PAVILION_TYPE = 'pavillon_charon';

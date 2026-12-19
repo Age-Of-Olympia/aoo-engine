@@ -114,10 +114,23 @@
     const buttons = document.createElement('div');
     buttons.className = 'aoo-dialog-buttons';
 
-    const okBtn = document.createElement('button');
-    okBtn.textContent = options.okLabel || 'OK';
-    okBtn.className = 'aoo-dialog-ok';
-    buttons.appendChild(okBtn);
+    /* Choice buttons: one per answer, each its own value; no OK */
+    const choiceBtns = [];
+    (options.buttons || []).forEach(function (choice) {
+      const btn = document.createElement('button');
+      btn.textContent = String(choice.label);
+      btn.className = 'aoo-dialog-choice' + (choice.className ? ' ' + choice.className : '');
+      buttons.appendChild(btn);
+      choiceBtns.push([btn, choice.value]);
+    });
+
+    let okBtn = null;
+    if (!choiceBtns.length) {
+      okBtn = document.createElement('button');
+      okBtn.textContent = options.okLabel || 'OK';
+      okBtn.className = 'aoo-dialog-ok';
+      buttons.appendChild(okBtn);
+    }
 
     let cancelBtn = null;
     if (options.cancel) {
@@ -151,14 +164,19 @@
           e.preventDefault();
           e.stopPropagation();
           close(options.cancelValue);
-        } else if (e.key === 'Enter' && (input === null || e.target === input)) {
+        } else if (okBtn && e.key === 'Enter' && (input === null || e.target === input)) {
           e.preventDefault();
           e.stopPropagation();
           close(okValue());
         }
       }
 
-      okBtn.addEventListener('click', function () { close(okValue()); });
+      if (okBtn) {
+        okBtn.addEventListener('click', function () { close(okValue()); });
+      }
+      choiceBtns.forEach(function (pair) {
+        pair[0].addEventListener('click', function () { close(pair[1]); });
+      });
       if (cancelBtn) {
         cancelBtn.addEventListener('click', function () { close(options.cancelValue); });
       }
@@ -168,7 +186,7 @@
       });
       document.addEventListener('keydown', onKey, true);
 
-      (input || okBtn).focus();
+      (input || okBtn || choiceBtns[0][0]).focus();
       // A choice list is a <select>: only a text field has select()
       if (input && input.select) { input.select(); }
     });
@@ -193,6 +211,14 @@
       choices: choices,
       defaultValue: defaultValue
     });
+  };
+
+  /**
+   * Choice between buttons. buttons : [{value, label, className}].
+   * Resolves the chosen value, or null when closed without choosing.
+   */
+  window.aooButtons = function (message, buttons) {
+    return buildDialog(message, { cancel: false, cancelValue: null, buttons: buttons });
   };
 
   window.aooPrompt = function (message, defaultValue) {

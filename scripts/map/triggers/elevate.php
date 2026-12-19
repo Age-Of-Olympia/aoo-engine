@@ -1,15 +1,17 @@
 <?php
 use Classes\View;
 
-/* params: "z,rank,days[,question]". A player of at least that rank goes up
- * to level z of this plan, as far from this cell as `days` days of their
- * walk reach, on a floor (ElevationService); the cell's other triggers then
- * stop. A lower rank passes: the cell's next trigger (a `rez`) acts. With a
- * question, the player chooses first: yes goes up, no passes too. The
- * question may hold commas: it is everything after the third one. */
+/* params: "z,rank,days[,question|up|stay]". A player of at least that rank
+ * goes up to level z of this plan, as far from this cell as `days` days of
+ * their walk reach, on a floor (ElevationService); the cell's other triggers
+ * then stop. A lower rank passes: the cell's next trigger (a `rez`) acts.
+ * With a question, the player chooses between two buttons first: `up`
+ * (blue) goes up, `stay` (red) passes too; closed without a choice, the
+ * step is called off. The question may hold commas: it is everything after
+ * the third one. */
 $elevateParams = explode(',', (string) $params, 4);
 [$elevateZ, $elevateRank, $elevateDays] = array_map('intval', array_slice($elevateParams, 0, 3) + ['0', '0', '0']);
-$elevateQuestion = trim((string) ($elevateParams[3] ?? ''));
+[$elevateQuestion, $elevateUp, $elevateStay] = array_map('trim', explode('|', (string) ($elevateParams[3] ?? ''), 3) + ['', 'Monter', 'Rester']);
 
 if ((int) $player->data->rank < $elevateRank) {
     return;
@@ -21,8 +23,16 @@ if ($elevateQuestion !== '') {
     if (!isset($_POST['elevateChoice'])) {
 
         echo '<script>
-        aooConfirm('. json_encode($elevateQuestion, JSON_UNESCAPED_UNICODE) .').then(function(ok){
-            $.post("go.php", {"coords": '. json_encode((string) $_POST['coords']) .', "elevateChoice": ok ? 1 : 0}, function(data){
+        aooButtons('. json_encode($elevateQuestion, JSON_UNESCAPED_UNICODE) .', [
+            {value: 1, label: '. json_encode($elevateUp, JSON_UNESCAPED_UNICODE) .', className: "aoo-dialog-choice--blue"},
+            {value: 0, label: '. json_encode($elevateStay, JSON_UNESCAPED_UNICODE) .', className: "aoo-dialog-choice--red"}
+        ]).then(function(choice){
+            if(choice === null){
+                $("#go-img").attr("href", "img/ui/view/arrow.webp");
+                if(typeof window.bindMapView === "function"){ window.bindMapView(); }
+                return;
+            }
+            $.post("go.php", {"coords": '. json_encode((string) $_POST['coords']) .', "elevateChoice": choice}, function(data){
                 if($.trim(data) !== ""){ $("#ajax-data").html(data); return; }
                 if(typeof window.hudRefreshAfterMove === "function"){ window.hudRefreshAfterMove(); }
                 else{ document.location.reload(); }
