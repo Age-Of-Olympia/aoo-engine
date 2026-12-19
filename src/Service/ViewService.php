@@ -375,20 +375,38 @@ class ViewService {
     {
         if ($mapType === "global") {
             $scale = (float) $this->scaleX;
-            $cx = $this->margin + ($x - $this->minX) * $scale;
-            $cy = $this->height - ($this->margin + ($y - $this->minY) * $scale);
+            $left = $this->margin;
+            $top = $this->height - $this->margin;
+            [$i, $j] = [$x - $this->minX, $y - $this->minY];
         } else {
             $scale = (float) $this->localScaleX;
-            $cx = $this->localOffsetX + ($x - $this->localMinX) * $scale;
-            $cy = $this->localMapHeight - ($this->localOffsetY + ($y - $this->localMinY) * $scale);
+            $left = $this->localOffsetX;
+            $top = $this->localMapHeight - $this->localOffsetY;
+            [$i, $j] = [$x - $this->localMinX, $y - $this->localMinY];
         }
-        $half = max($scale, $minSize) / 2;
+
+        // A cell smaller than its minimum keeps that minimum, centred on it
+        if ($minSize > $scale) {
+            $cx = $left + $i * $scale;
+            $cy = $top - $j * $scale;
+            $half = $minSize / 2;
+
+            return [(int) floor($cx - $half), (int) floor($cy - $half),
+                (int) floor($cx + $half) - 1, (int) floor($cy + $half) - 1];
+        }
+
+        /* Each edge is computed once, from the same expression for the two
+         * cells it separates: from the centre plus or minus half a cell, two
+         * neighbours could round their shared edge apart and leave an empty
+         * pixel line between them (one row in three at 3.33 px a cell). */
+        $edgeX = static fn (float $k): int => (int) floor($left + $k * $scale);
+        $edgeY = static fn (float $k): int => (int) floor($top - $k * $scale);
 
         return [
-            (int) floor($cx - $half),
-            (int) floor($cy - $half),
-            max((int) floor($cx - $half), (int) floor($cx + $half) - 1),
-            max((int) floor($cy - $half), (int) floor($cy + $half) - 1),
+            $edgeX($i - 0.5),
+            $edgeY($j + 0.5),
+            max($edgeX($i - 0.5), $edgeX($i + 0.5) - 1),
+            max($edgeY($j + 0.5), $edgeY($j - 0.5) - 1),
         ];
     }
 
