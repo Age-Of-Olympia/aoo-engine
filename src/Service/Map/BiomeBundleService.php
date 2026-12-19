@@ -129,6 +129,8 @@ final class BiomeBundleService
                 'levels' => $levels[$id] ?? [],
                 'crossing' => self::crossingOf($type),
                 'rules' => array_intersect_key($type, array_flip(BiomeRulesService::COLUMNS)),
+                // What one may do in the biome: null, every action
+                'allowed_actions' => $type['allowed_actions'] === null ? null : BiomeRulesService::allowedList((string) $type['allowed_actions']),
             ];
         }
 
@@ -207,6 +209,23 @@ final class BiomeBundleService
         }
 
         return $biomes;
+    }
+
+    /**
+     * The type's allowed actions as the bundle carries them, as the column
+     * stores them; absent from a bundle exported before they travelled: none.
+     *
+     * @param array<string, mixed> $type
+     * @return array{allowed_actions?: string}
+     */
+    private static function allowedActionsFrom(array $type): array
+    {
+        if (!is_array($type['allowed_actions'] ?? null)) {
+            return [];
+        }
+        $list = BiomeRulesService::allowedList((string) json_encode($type['allowed_actions']));
+
+        return ['allowed_actions' => (string) json_encode($list)];
     }
 
     private static function validateType(mixed $type): void
@@ -289,7 +308,8 @@ final class BiomeBundleService
             'color' => (string) ($type['color'] ?? '#888888'),
             'patch_scale' => (int) ($type['patch_scale'] ?? BiomeAdminService::DEFAULT_PATCH_SCALE),
             'edge_width' => (int) ($type['edge_width'] ?? BiomeAdminService::DEFAULT_EDGE_WIDTH),
-        ] + self::crossingFrom($type) + array_intersect_key((array) ($type['rules'] ?? []), array_flip(BiomeRulesService::COLUMNS)));
+        ] + self::crossingFrom($type) + array_intersect_key((array) ($type['rules'] ?? []), array_flip(BiomeRulesService::COLUMNS))
+          + self::allowedActionsFrom($type));
         $id = (int) $db->lastInsertId();
         // A terrain this server does not know would match no tile, and nothing would grow
         $known = $db->fetchFirstColumn('SELECT name FROM terrain_colors WHERE layer = ?', [TerrainTransitionService::GROUND_LAYER]);

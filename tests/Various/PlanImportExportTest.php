@@ -127,6 +127,7 @@ class PlanImportExportTest extends TestCase
             'enter_effect_turns' => null, 'enter_effect_value' => 1, 'enter_effect_ends_on_exit' => true,
         ]);
 
+        $admin->saveAllowedActions($type, ['actions' => ['fouiller'], 'types' => ['pray']]);
         $admin->saveNothingGrows($wood['id'], true);
         $admin->saveBiome($wood['id'], self::SRC, $type, 'Bois', '0,0 2,0 2,2 0,2', 0, null, -3, 0);
         $cavern = $admin->saveType(0, 'test_ie_caverne', 'Caverne', '#555555');
@@ -156,6 +157,17 @@ class PlanImportExportTest extends TestCase
             'SELECT COUNT(*) FROM biome_cells bc JOIN plans p ON p.id = bc.plan_id WHERE p.slug = ?',
             [self::IMPORTED]
         ), 'the cells are computed on import');
+
+        // What one may do in the biome travels, and lands on a type the import creates
+        $this->assertSame(['actions' => ['fouiller'], 'types' => ['pray']], $payload['biomes'][0]['type']['allowed_actions']);
+        $fresh = $payload;
+        $fresh['biomes'][0]['type']['name'] = 'test_ie_bois_neuf';
+        (new PlanImporter())->import([$fresh]);
+        $this->assertSame(
+            ['actions' => ['fouiller'], 'types' => ['pray']],
+            json_decode((string) $this->link->fetchOne("SELECT allowed_actions FROM biome_types WHERE name = 'test_ie_bois_neuf'"), true),
+            'a type created by the import keeps what one may do'
+        );
 
         // A bundle from before biomes travelled leaves the plan's biomes alone
         unset($payload['biomes']);
@@ -519,6 +531,7 @@ class PlanImportExportTest extends TestCase
         $this->link->executeStatement("DELETE FROM plans WHERE slug LIKE 'plan_test_ie_%'");
         // After the plans: their biomes go with them, and a type is only deleted once no biome uses it
         $this->link->executeStatement("DELETE FROM biome_types WHERE name = 'test_ie_bois'");
+        $this->link->executeStatement("DELETE FROM biome_types WHERE name = 'test_ie_bois_neuf'");
         $this->link->executeStatement("DELETE FROM biome_types WHERE name = 'test_ie_caverne'");
         $this->link->executeStatement("DELETE FROM materials WHERE code = 'test_ie_granit'");
         PlanService::forget();
