@@ -193,6 +193,8 @@ class AdminMenuAccessService
         'action-type-save.php'     => 'actions.type-defaults',
         'action-type-log-save.php' => 'actions.type-defaults',
         'action-type-xp-save.php'  => 'actions.type-defaults',
+        'action-type-settings-save.php' => 'actions.type-defaults',
+        'action-type-create.php' => 'actions.type-defaults',
         'action-type-outcome-add.php' => 'actions.type-defaults',
         'action-type-outcome-remove.php' => 'actions.type-defaults',
         'action-type-instruction-add.php' => 'actions.type-defaults',

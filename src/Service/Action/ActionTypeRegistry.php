@@ -165,9 +165,21 @@ final class ActionTypeRegistry
         return $nodes;
     }
 
+    /** @return ?array{parent_key: ?string, label: string, is_abstract: bool, anti_berserk: bool, hide_on_success: bool} */
+    public function row(string $typeKey): ?array
+    {
+        return self::rows()[$typeKey] ?? null;
+    }
+
+    /** Drops the rows kept for the process, after an admin edit. */
+    public static function forget(): void
+    {
+        self::$rows = null;
+    }
+
     /**
-     * The action_types rows by key, in key order. Kept for the process: the
-     * table only changes through migrations.
+     * The action_types rows by key, in key order. Kept for the process: an
+     * admin edit calls forget().
      *
      * @return array<string, array{parent_key: ?string, label: string, is_abstract: bool, anti_berserk: bool, hide_on_success: bool}>
      */

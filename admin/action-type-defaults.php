@@ -13,6 +13,7 @@ use App\View\Action\ActionTypeTreeView;
 use App\View\Action\TypeDefaultsView;
 use App\View\Action\TypeLogEditorView;
 use App\View\Action\TypePreconditionsView;
+use App\View\Action\TypeSettingsView;
 use App\View\Action\TypeXpEditorView;
 
 $registry = new ActionTypeRegistry();
@@ -75,6 +76,27 @@ $precondSection = $preconditionsView->render(
     $csrf->renderTokenField(),
 );
 
+// The type and its subtypes cannot be its parent.
+$parentChoices = array_diff_key($assignableTypes, array_flip($registry->withDescendants($selectedType)));
+// A flag set on a parent type applies to its subtypes too.
+$inheritedFlags = [];
+foreach (['anti_berserk', 'hide_on_success'] as $flag) {
+    foreach (array_slice($registry->ancestryForTypeKey($selectedType), 1) as $ancestor) {
+        if ($registry->row($ancestor)[$flag]) {
+            $inheritedFlags[$flag] = $assignableTypes[$ancestor];
+            break;
+        }
+    }
+}
+$typeSection = (new TypeSettingsView())->render(
+    $selectedType,
+    $registry->row($selectedType),
+    $parentChoices,
+    $assignableTypes,
+    $inheritedFlags,
+    $csrf->renderTokenField(),
+);
+
 $body = (new TypeDefaultsView())->render(
     $selectedType,
     $treeRail,
@@ -85,6 +107,7 @@ $body = (new TypeDefaultsView())->render(
         ['label' => 'Préconditions', 'html' => $precondSection],
         ['label' => 'Expérience', 'html' => $xpSection],
         ['label' => 'Journal', 'html' => $logSection],
+        ['label' => 'Type', 'html' => $typeSection],
     ],
 );
 
