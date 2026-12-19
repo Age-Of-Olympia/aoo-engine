@@ -462,13 +462,13 @@ const QUARTERS = [
   '2026-Q1','2026-Q2','2026-Q3','2026-Q4',
   '2027-Q1','2027-Q2','Long terme'
 ];
-const NOW_INDEX = 7.13; /* mid 2026-Q4 (Oct 2026, Saison 3 en production) */
+const NOW_INDEX = 7.9; /* end of 2026-Q4 (Dec 2026, 4.3.70 en production) */
 const N_COLS = QUARTERS.length;
 const QUARTER_PX = 210; /* vertical pixels per unit-weight quarter */
 
 /* Per-quarter vertical weight. Long terme gets more room because it's
    the densest bucket. */
-const QUARTER_WEIGHTS = [1, 1, 1, 1, 1, 4, 5, 2, 1, 1, 4]; /* 2026-Q2 widened: busiest period (prod deploy), needs room to avoid card overlap */
+const QUARTER_WEIGHTS = [1, 1, 1, 1, 1, 4, 5, 5, 1, 1, 4]; /* 2026-Q2 widened: busiest period (prod deploy), needs room to avoid card overlap */
 const TOTAL_WEIGHT = QUARTER_WEIGHTS.reduce((sum, w) => sum + w, 0);
 
 /* Cumulative weight up to quarter i, used for non-uniform vertical mapping. */
@@ -1077,12 +1077,96 @@ const FEATURES = [
     player:"Les bâtiments d'une faction cessent d'être des décors qu'on répare : ils jouent. Un fortin gagne de l'expérience, monte en niveau, et dépense ses propres points d'action — que ce soit vous ou un autre membre qui s'en serve. Ce qu'il a appris lui reste, même détruit.",
     enables:['outposts'] },
 
+  { id:'biomes', title:"⭐ Biomes (zones de règles)", category:'map-tiles', status:'shipped',
+    quarter:7.35, version:'4.3.69', date:'Dev Nov–Déc 2026 · prod Déc 2026 (désactivé)',
+    tech:"Une zone de la carte avec ses propres règles. On sépare le type (\"forêt\" : effet sur les caracs, tags d'actions, palette de sols, couleur) de l'instance (\"Forêt du Nord #12\" : id, plan, contour de la zone en JSON). Un biome vaut pour tout le plan, à tous les z : un escalier ne change jamais de biome. Une case est dans un biome si son centre est dans la zone ; quand des zones se chevauchent, celle du dessus gagne (un lac dans une grotte), sauf sur une transition de surface (z 0), qui appartient aux deux. On recalcule l'index biome_cells à chaque enregistrement et au push de la couche sol. On règle la pousse par biome et par type de plante (puis de monstre), avec z_min / z_max. Le type décrit aussi chaque plage de niveaux (biome_levels) : roche sous un désert, grottes sous une montagne, ciel ou îles volantes au-dessus. Sous terre, une case pleine bloque les tirs comme un mur. Creusage limité par plage de niveaux : part max de cases ouvertes naturellement, part max de cases creusées, et limite locale (par ex. 3 cases par carré de 5 × 5) contre l'effet gruyère. Une île volante garde le biome du sol en dessous. Les cases sans biome marchent comme aujourd'hui (déclencheurs grow, graines). Édition dans Tiled (couche biomes, modifiable sur la carte z 0 seulement) et dans le Tiled de l'admin. Module biomes, désactivé en prod tant qu'il n'est pas fini. Pas de dépendance à la refonte case/tuile : la tuile définit l'apparence, le biome les règles. Étapes : tables et affichage, édition dans les deux Tiled, sols, pousse, caracs, fonction unique de déplacement puis entrées/sorties, InBiomeTag et creusage, monstres. En production depuis la 4.3.69, désactivés : plusieurs biomes par case, sous-sols par type, entrée et sortie, pousse, météo, construction interdite, chacun derrière son module (!1622 à !1630). La 4.3.70 ajoute les actions permises et les déplacements gratuits par type de biome (!1687), et les modules activables sur certains plans seulement (!1681). Une population de biome fait aussi pousser des plantes qui donnent un statut à qui marche dessus, comme les ronces (!1689, !1696).",
+    player:"Chaque région du monde a ses propres règles : ce qui y pousse et en quelle quantité, ce qu'on a le droit d'y faire (creuser, plus tard), ce qui y vit, et l'effet de l'endroit sur votre personnage. Le jeu sait quand vous entrez dans une forêt ou quand vous en sortez, et une montagne a ses grottes, un désert presque pas de sous-sol.",
+    enables:['autonomous-enemies','outposts','cave-collapse','biome-floors'] },
+
+  { id:'biome-floors', title:"Sols du biome (pinceau procédural)", category:'map-tiles', status:'shipped',
+    quarter:7.45, version:'4.3.69', date:'Dev Nov–Déc 2026 · prod Déc 2026',
+    tech:"Un pinceau de biome dans les deux Tiled, qui mélange plusieurs sols de façon naturelle (plaques de mousse, clairières). Bruit de Perlin multi-octaves en PHP, à côté de TerrainTransitionService, derrière un endpoint qu'appellent les deux Tiled. Le bruit choisit un sol par coin de case, puis chaque case prend la tuile wang de ses quatre coins : transitions toujours justes. Déterministe (x, y, graine du biome) : peindre en plusieurs coups donne la même chose que tout remplir d'un coup. Réglages sur biome_types : palette (sol, proportion), seuils par quantiles, taille des plaques ; autant de sols que voulu (trois lignes par défaut), avec les transitions de chaque groupe de deux à quatre sols. Éditeur uniquement : le jeu ne calcule jamais de bruit. Les variantes d'un même sol restent natives dans Tiled (même wangId, avec une probabilité).",
+    player:"Des forêts, des marais et des plaines qui ont l'air naturels : de la mousse par plaques, des clairières, des sentiers de terre, au lieu d'un sol uniforme.",
+    enables:['world-generation'] },
+
+  { id:'levels', title:"Niveaux : chutes, vue du dessous, vue en projection", category:'map-tiles', status:'shipped',
+    quarter:7.55, version:'4.3.69', date:'Dev Déc 2026 · prod Déc 2026 (désactivé)',
+    tech:"Trois modules. Chutes : un pas vers une case sans sol fait tomber jusqu'au premier sol, avec des dégâts par niveau diminués d'un jet d'Agilité et de l'Endurance ; un personnage tué par sa chute laisse ses objets là où il tombe (!1657, !1690). Vue du dessous : une case sans sol montre le niveau inférieur. Vue en projection : le plateau s'incline et les autres niveaux s'empilent dessous et dessus, en couches plates, avec le zoom et le passage animé d'un pas ; elle ne sert qu'à regarder, et un bouton du plateau l'active (!1658 à !1661, !1665, !1674, !1676, !1678, !1688, !1692, !1694, !1696).",
+    player:"Le monde a des étages qu'on voit : un trou laisse voir ce qu'il y a dessous, on peut y tomber (et s'y blesser), et une vue inclinée montre tous les niveaux d'un coup.",
+    enables:['relief'] },
+
+  { id:'materials-dig', title:"Matières, sol plein et limites de creusage", category:'map-tiles', status:'shipped',
+    quarter:7.65, version:'4.3.69', date:'Dev Déc 2026 · prod Déc 2026 (désactivé)',
+    tech:"Matières à creuser peintes dans Tiled à tous les niveaux (terre, roche…), cases pleines qui bloquent tirs et poussées, limites de creusage par matière et par biome, murs construits qui augmentent la limite, galeries dessinées dans Tiled comptées dans les limites (!1640, !1669). Une matière et un type de biome s'enregistrent en un seul formulaire (!1666).",
+    player:"Sous terre, on creuse vraiment : la roche résiste plus que la terre, et on ne peut pas transformer une montagne en gruyère.",
+    enables:['cave-collapse'] },
+
+  { id:'modules', title:"Modules : nouveautés activables", category:'admin', status:'shipped',
+    quarter:7.3, version:'4.3.69', date:'Dev Nov–Déc 2026 · prod Déc 2026',
+    tech:"Chaque nouveauté de fond arrive derrière un module (table modules) : désactivée en production tant qu'elle n'est pas finie, activable pour des testeurs, et depuis la 4.3.70 sur certains plans seulement (!1681). Page Modules en arbre, un seul enregistrement (!1642, !1643). Une version peut ainsi partir en production sans rien changer pour les joueurs.",
+    player:"Les nouveautés arrivent en jeu déjà prêtes, puis s'allument au bon moment, parfois d'abord sur un seul plan.",
+    enables:[] },
+
+  { id:'enfers-s3', title:"⭐ Enfers en trois niveaux", category:'map-tiles', status:'shipped',
+    quarter:7.85, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026 (pas encore construits)',
+    tech:"Lave et passage caché au niveau 0, Tartare et sel au niveau 1, Champs Élysées et Pavillon de Charon au niveau 2. Les morts arrivent dans une bande réglable ; à la porte du Tartare, les rangs élevés choisissent entre rentrer affaiblis et monter aux Champs Élysées ; les déclencheurs elevate et restore portent ces règles. Textes de l'écran de mort, bande d'arrivée, populations : tout est en données (!1689). La commande enfers apply construit le plan une fois ; on l'exporte ensuite en bundle pour la production. Elle n'a pas encore tourné en production.",
+    player:"La mort ouvre un vrai voyage : la lave d'abord, puis le Tartare où l'on récolte le sel, et pour les plus aguerris les Champs Élysées, où Charon garde ce qu'on lui confie.",
+    enables:[] },
+
+  { id:'item-keeping', title:"Consigne : garder ou enregistrer ses objets", category:'inventory', status:'shipped',
+    quarter:7.87, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026',
+    tech:"Un type de bâtiment peut servir de consigne (keeping_rules) : dépôt, où le bâtiment garde l'objet, ou enregistrement, où le joueur le garde et ne le perd pas à sa mort. Nombre d'objets, monnaie, prix croissant et prix de retrait se règlent sur le type, et la consigne peut se limiter à l'équipement. Un objet enregistré porte une marque que seul son détenteur voit (!1689). Le Pavillon de Charon est la première consigne.",
+    player:"Chez Charon, vous pouvez enregistrer jusqu'à trois pièces d'équipement contre du mycélium : vous ne les perdrez plus en mourant.",
+    enables:[] },
+
+  { id:'death-rework', title:"Mort : réveil affaibli et Réincarné", category:'player-account', status:'shipped',
+    quarter:7.88, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026',
+    tech:"Après la mort, le personnage se réveille avec R PV et RM PM. L'effet reçu à la mort, choisi dans les réglages du monde, peut être dégressif ; l'effet Réincarné baisse les jets, A et P, et bloque la récupération tant qu'il dure (!1689). Le reste de la refonte des mécaniques suit dans !1693.",
+    player:"Mourir coûte plus cher : on revient faible, et il faut quelques tours pour reprendre ses esprits.",
+    enables:[] },
+
+  { id:'engine-cleanup', title:"Nettoyage du moteur", category:'tech-debt', status:'shipped',
+    quarter:7.5, version:'4.3.70', date:'Dev Nov–Déc 2026 · prod Déc 2026',
+    tech:"Les règles du jeu ne produisent plus de HTML : messages d'action, jets et dégâts passent par une vue (4.3.68). Une seule classe Action dont le type est une colonne, les types d'action dans une table que l'admin crée et modifie (!1663, !1664, !1668, !1686). Les jets de mêlée, de tir, de sort et de technique passent par une seule classe de jet ; les valeurs des règles de combat se lisent dans les passifs (!1672). Les nombres vont dans les données, les calculs restent des règles nommées et testées.",
+    player:"Sous le capot : le moteur devient plus simple à faire évoluer, et les animateurs règlent plus de choses sans développeur.",
+    enables:['combat-mechanics-s3'] },
+
+  { id:'tiled-ingame-editor', title:"Éditeur Tiled du jeu", category:'admin', status:'shipped',
+    quarter:7.6, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026',
+    tech:"L'éditeur de carte intégré à l'admin devient sûr et lisible pour les cartographes : recherche, changement de plan, zone à la souris, annulation, vue déplacée sans téléporter, contours de biome tracés et retouchés coin par coin, légende et notes (!1670, !1671, !1673, !1675, !1677). Un type d'élément se supprime depuis l'admin (!1695).",
+    player:"Les cartographes retouchent le monde directement dans le jeu, plus vite et avec moins d'erreurs.",
+    enables:['admin-team-autonomy'] },
+
+  { id:'combat-mechanics-s3', title:"Mécaniques de combat : obstacles, armes, sorts, effets dégressifs", category:'combat', status:'progress',
+    quarter:7.95, date:'Déc 2026 – 2027-Q1',
+    tech:"En revue (!1693) : passe-muraille et malus des personnages et des obstacles sur la ligne de tir, y compris en mêlée ; malus de distance selon le type d'arme (tir, jet) au toucher et aux dégâts ; seuil des sorts selon leur niveau ; jet de réception après une attaque sautée ; effets dégressifs, pertes de PV et de PM au passage du tour, Purge, position allongée ; objets fragiles. Les règles rejoignent RollReach et ComputeCondition.",
+    player:"Le combat devient plus tactique : un mur ou un personnage sur la trajectoire gêne le tir, l'arme choisie compte à distance, et un sort puissant porte moins loin.",
+    enables:[] },
+
   /* ─────────────────────────── LONG-TERM ─────────────────────────── */
+  { id:'world-generation', title:"Génération de mondes", category:'map-tiles', status:'longterm',
+    quarter:10, date:'Long terme',
+    tech:"Deux champs de Perlin globaux (altitude, humidité), puis un diagramme de Voronoi qui découpe le monde en cellules : chaque cellule devient un biome, dont le type vient de l'altitude et de l'humidité à son centre, avec des frontières déformées par du Perlin. Le générateur trace les zones sur les coins des cases, pose le relief depuis l'altitude globale (pas de marche aux frontières), calcule rivières et lacs, peint les sols, génère sous-sol et ciel (passages entre niveaux d'abord, grottes ensuite, plus des grottes cachées sans entrée que les joueurs découvrent en creusant) et remplit les populations. L'eau ignore les biomes : une rivière traverse plusieurs biomes sans coupure, sous forme d'une zone \"rivière\" posée par-dessus. Villes et maisons sont des types de biome comme les autres. Réglages dans la section Biomes de l'admin. Le générateur tourne seulement dans l'éditeur et produit un plan normal qu'on retouche ensuite dans Tiled.",
+    player:"L'éditeur génère un monde entier en un clic, et les animateurs le retouchent ensuite : de nouvelles terres à explorer sans des semaines de dessin.",
+    enables:[] },
+
   { id:'tile-composition', title:"⭐ Refonte case / tuile (état de base + diff joueur)", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
     tech:"Chaque case a un état de base posé en tiled (par les animateurs) + un diff des modifications joueurs (route, creusage, mur, sang, traces…). Comme git pour les cases : on sait ce qui a changé et on peut revenir en arrière. Refonte autonome — n'a pas de prérequis dur.",
     player:"Le moteur distingue enfin 'ce qu'une case devrait être' de 'ce que les joueurs en ont fait'. Plus de cartes irrémédiablement déformées : on peut nettoyer les ajouts joueur sans toucher au décor d'origine. Au passage, fin de bugs comme 'fouillable=-1 oublié sur une case'.",
-    enables:['route-wear','cave-collapse','map-reset','autonomous-enemies','elements-refonte'] },
+    enables:['route-wear','cave-collapse','map-reset','autonomous-enemies','elements-refonte','relief'] },
+
+  { id:'relief', title:"Relief (hauteur des cases, toits)", category:'map-tiles', status:'longterm',
+    quarter:10, date:'Long terme',
+    tech:"Les z restent des étages (sous-sols, surface, étages des bâtiments) ; en plus, chaque case a une hauteur de sol de −2 à +2 dans son niveau (de très bas à très haut, 0 par défaut), et chaque niveau z a une épaisseur, pour calculer la profondeur d'un trou ou d'une chute. Écart de 1 : pente ; de 2 ou plus : falaise. On a écarté des sous-niveaux par z : autant de cartes en plus à dessiner, presque toutes vides. Vision : murs et toits cachent toujours la vue ; le sol ne la cache que si le réglage \"le relief cache la vue\" est actif (désactivé par défaut, réglable par niveau z et par biome) ; plus on est haut, plus on voit loin ; le jeu assombrit les cases basses ; une case sans sol laisse voir le niveau du dessous, et le niveau du dessus depuis dessous. Taille des créatures : chaque type de race a une taille (lutin 0,5, nain 0,7, elfe 1, géant 1,5) ; les yeux sont à la hauteur du sol plus la taille, et une cible reste visible si le haut de sa tête dépasse du relief : un géant derrière une colline dépasse de la crête, un lutin disparaît. Les bâtiments ont aussi une hauteur (même table). Tirs à travers un trou : vers le bas avec le malus de distance (écart de niveaux compris), vers le haut seulement si on voit le niveau du dessus, avec un gros malus. Le jeu calcule la pente à la volée : montée plus chère en mouvement, falaise infranchissable au-delà d'un seuil, malus d'esquive, bonus de portée vers le bas. Chutes : dégâts selon la hauteur, et tomber sur quelqu'un blesse les deux. Eau : chaque case se déverse vers sa voisine la plus basse, l'accumulation trace les rivières, un creux sans sortie devient un lac ; calcul dans l'éditeur et le générateur, pas en jeu. Toits et arches : couche \"au-dessus\" avec sa propre hauteur, qu'on ne stocke jamais comme hauteur de sol ; le toit cache ce qu'il y a dessous (joueurs compris, sauf pour ceux sous le même toit), protège de la pluie et devient transparent pour qui passe dessous. Ponts et passerelles : leur propre couche \"ponts\", sur le même z que la rivière qu'ils enjambent, avec la hauteur du passage ; on passe dessus ou dessous. Toit-terrasse de bâtiment : z+1. L'altitude d'un volant appartient à la créature, pas à la case. Tiled : couches relief (cinq tuiles), \"au-dessus\" et \"ponts\". La vue des niveaux en projection, elle, est déjà livrée (voir « Niveaux »). Les admins règlent toutes les valeurs dans l'admin. Module relief.",
+    player:"Le monde a du relief : monter une colline coûte plus de mouvement, une falaise bloque le passage, on voit plus loin depuis les hauteurs, et une crête cache ce qu'il y a derrière. Les rivières descendent les pentes, les lacs remplissent les creux, et un toit protège de la pluie et des regards.",
+    enables:['world-generation','lighting'] },
+
+  { id:'lighting', title:"Lumière (torches, grottes sombres)", category:'map-tiles', status:'longterm',
+    quarter:10, date:'Long terme',
+    tech:"Une case n'est visible que si elle est dans la ligne de vue et assez éclairée ; les cases voisines restent visibles. Lumière ambiante réglée comme \"le relief cache la vue\" : biome, type de biome par plage de niveaux, niveau z, puis défaut du jeu. Sources avec un rayon défini sur leur type (torche 3, lanterne 5, brasero, lave, plus tard un sort) ; les murs arrêtent la lumière, qui passe par les trous d'un niveau à l'autre. Trait de race \"voir dans le noir\", pour les joueurs comme pour les monstres. Le noir cache : pas d'attaque sur une cible invisible, mais un tir à l'aveugle sur une case sombre, avec malus. Le porteur d'une torche se voit de loin. Le serveur n'envoie pas les cases sombres. Torches usées par l'usure des objets (nouveau déclencheur \"allumée\"). Sources fixes calculées à l'enregistrement de la carte, masque SVG unique à l'écran. Module lumiere. La ligne de vue peut d'abord se limiter aux murs (LineOfFire existe déjà).",
+    player:"Les grottes sont sombres : sans torche, on ne voit que ce qui est juste à côté. Le noir permet de se cacher, mais une torche vous fait repérer de loin. Les nains voient dans le noir.",
+    enables:[] },
 
   { id:'route-wear', title:"Usure périodique des routes", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
