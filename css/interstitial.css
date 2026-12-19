@@ -115,6 +115,28 @@ body:has(.aoo-notice--death) {
     margin: 16px auto 20px;
 }
 
+/* The practical part of a notice, under its lead: upright and left-aligned, easy to read */
+.aoo-notice-guide {
+    max-width: 46ch;
+    margin: 0 auto 16px;
+    text-align: left;
+}
+
+.aoo-notice-guide p {
+    margin: 0 0 8px;
+}
+
+/* What awaits this player in particular: set apart, framed in bronze */
+.aoo-notice-fate {
+    max-width: 44ch;
+    margin: 0 auto 20px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--an-bronze);
+    background: color-mix(in srgb, var(--an-bronze) 10%, transparent);
+    font-style: italic;
+    text-align: left;
+}
+
 .aoo-notice-meta {
     font-size: 92%;
     color: var(--an-ink-soft);

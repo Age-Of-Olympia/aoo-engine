@@ -6,7 +6,7 @@ use Classes\Item;
 use Classes\Player;
 
 /**
- * What a player must carry to pass: "item:name:n,spell:name".
+ * What a player must carry or be to pass: "item:name:n,spell:name,rank:n".
  *
  * Read by the `need` trigger and by `tp`, whose fifth parameter holds the
  * same syntax. Terms are cumulative; an unknown term is ignored.
@@ -35,6 +35,10 @@ final class TriggerRequirements
             }
 
             if ($parts[0] === 'spell' && !$player->have_spell($parts[1] ?? '')) {
+                return false;
+            }
+
+            if ($parts[0] === 'rank' && (int) ($player->data->rank ?? 0) < (int) ($parts[1] ?? 0)) {
                 return false;
             }
         }

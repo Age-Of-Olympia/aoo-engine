@@ -110,6 +110,7 @@ handleAdminPost($redirect, static function (): string {
             $text = static fn (string $field): ?string => trim((string) ($_POST[$field] ?? '')) ?: null;
             $canBuild = (string) ($_POST['can_build'] ?? BiomeAdminService::NOT_SET);
             $freeMoves = (string) ($_POST['free_moves'] ?? BiomeAdminService::NOT_SET);
+            $compass = (string) ($_POST['compass'] ?? BiomeAdminService::NOT_SET);
             // First: it checks the names, before anything is saved
             $service->saveAllowedActions($id, empty($_POST['actions_limited']) ? null : [
                 'actions' => array_map('strval', (array) ($_POST['allowed_actions'] ?? [])),
@@ -120,9 +121,10 @@ handleAdminPost($redirect, static function (): string {
                 'can_build' => $canBuild === BiomeAdminService::NOT_SET ? null : $canBuild,
                 'build_refusal' => $text('build_refusal'),
                 'free_moves' => $freeMoves === BiomeAdminService::NOT_SET ? null : (int) $freeMoves,
+                'compass' => $compass === BiomeAdminService::NOT_SET ? null : (int) $compass,
                 'dig_share_max' => $text('dig_share_max') === null ? null : max(0, min(100, (int) $text('dig_share_max'))),
             ]);
-            return 'Matière, construction, déplacements, creusage et actions enregistrés.';
+            return 'Matière, construction, déplacements, boussole, creusage et actions enregistrés.';
         case 'save_levels':
             $levels = [];
             foreach ((array) ($_POST['level_type'] ?? []) as $line => $typeId) {

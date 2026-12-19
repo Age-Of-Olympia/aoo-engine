@@ -20,7 +20,7 @@ class NewTurnView
             return;
         }
 
-        echo '<link rel="stylesheet" href="css/interstitial.css?v=20261201b" />';
+        echo '<link rel="stylesheet" href="css/interstitial.css?v=20261219" />';
 
         echo '<div class="aoo-notice aoo-notice--turn">';
 

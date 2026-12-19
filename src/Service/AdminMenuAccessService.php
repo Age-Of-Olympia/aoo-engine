@@ -109,6 +109,7 @@ class AdminMenuAccessService
         'console.entity-cells'     => ['Console · entity-cells', 'Console', self::LEVEL_ADMIN],
         'console.fence'            => ['Console · fence', 'Console', self::LEVEL_ADMIN],
         'console.plants-on-roads'  => ['Console · plants-on-roads', 'Console', self::LEVEL_ADMIN],
+        'console.enfers'           => ['Console · enfers', 'Console', self::LEVEL_ADMIN],
         'console.objet'            => ['Console · objet', 'Console', self::LEVEL_SUPERADMIN],
         'console.edit'             => ['Console · edit', 'Console', self::LEVEL_SUPERADMIN],
         'console.forum'            => ['Console · forum (index)', 'Console', self::LEVEL_SUPERADMIN],

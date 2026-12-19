@@ -249,6 +249,10 @@ foreach ($types as $type) {
                 [BiomeAdminService::NOT_SET => 'Non réglés (biome en dessous, sinon ceux du plan)', '1' => 'Gratuits', '0' => 'Payants'],
                 isset($rules['free_moves']) ? (string) $rules['free_moves'] : BiomeAdminService::NOT_SET), 'form-group',
                 'Gratuits : un pas qui part du biome ne coûte aucun mouvement. Payants : un pas coûte un mouvement, même si le plan les rend gratuits.')
+            . formField('Boussole', formSelect('compass',
+                [BiomeAdminService::NOT_SET => 'Non réglée (biome en dessous, sinon aucune)', '1' => 'Affichée', '0' => 'Masquée'],
+                isset($rules['compass']) ? (string) $rules['compass'] : BiomeAdminService::NOT_SET), 'form-group',
+                'Affichée : la fiche de la case indique à quelle distance et dans quelle direction se trouve le passage le plus proche qui monte au niveau du dessus. Un passage qui descend n\'apparaît jamais.')
             . formField('Part maximum creusée par les joueurs (%)', formInput('dig_share_max', (string) $rules['dig_share_max'], 'type="number" min="0" max="100" placeholder="sans limite"'), 'form-group',
                 'Sur chaque niveau, la part des cases d\'un biome que les joueurs peuvent creuser. Vide : le biome en dessous décide, sinon pas de limite.'
                 . ' Le message du refus se règle sur la matière, page <a href="/admin/materials.php">Matières</a>.')

@@ -133,6 +133,24 @@ class MapElementService
         return self::types()[$element]['fluid'] ?? true;
     }
 
+    /** Whether the element glows: seen from a level above, it keeps its colours under the mist (lava, fire). */
+    public function glows(string $element): bool
+    {
+        return self::types()[$element]['glows'] ?? false;
+    }
+
+    public function setGlows(string $element, bool $glows): void
+    {
+        (new Db())->exe(
+            'INSERT INTO element_types (name, effect_name, glows)
+             SELECT ?, (SELECT name FROM effects WHERE name = ?), ?
+             ON DUPLICATE KEY UPDATE glows = VALUES(glows)',
+            [$element, $element, (int) $glows]
+        );
+        self::clearCache();
+        BoardChanges::world();
+    }
+
     /** Opacity on the board, in percent; null = the image's default (half for a webp texture). */
     public function opacityOf(string $element): ?int
     {
@@ -208,7 +226,7 @@ class MapElementService
         self::clearCache();
     }
 
-    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, lifetime: int, chance: int}> */
+    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, lifetime: int, chance: int, glows: bool}> */
     private static function types(): array
     {
         if (self::$types === null) {
@@ -218,7 +236,7 @@ class MapElementService
              * type is a sheet and the others volumes: fire already stands
              * over lava. */
             try {
-                $res = (new Db())->exe('SELECT ' . $columns . ', depth, lifetime_turns, spill_chance FROM element_types');
+                $res = (new Db())->exe('SELECT ' . $columns . ', depth, lifetime_turns, spill_chance, glows FROM element_types');
             } catch (\Throwable) {
                 $res = (new Db())->exe('SELECT ' . $columns . ' FROM element_types');
             }
@@ -230,7 +248,8 @@ class MapElementService
                     'label' => (string) $row->label, 'duration' => (int) $row->effect_duration,
                     'value' => (int) $row->effect_value,
                     'lifetime' => isset($row->lifetime_turns) ? (int) $row->lifetime_turns : 2,
-                    'chance' => isset($row->spill_chance) ? (int) $row->spill_chance : 100];
+                    'chance' => isset($row->spill_chance) ? (int) $row->spill_chance : 100,
+                    'glows' => (bool) ($row->glows ?? false)];
             }
         }
 

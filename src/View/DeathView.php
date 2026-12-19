@@ -80,7 +80,7 @@ class DeathView
         $buttonLabel = self::dismissLabel(self::isOpenedSession(), empty($_SESSION['nonewturn']));
 
         echo '<link rel="stylesheet" href="css/hud.min.css?v=' . HudLayoutView::VERSION . '" />';
-        echo '<link rel="stylesheet" href="css/interstitial.css?v=20261201b" />';
+        echo '<link rel="stylesheet" href="css/interstitial.css?v=20261219" />';
 
         echo '<div class="aoo-notice aoo-notice--death">';
 
@@ -88,11 +88,27 @@ class DeathView
         echo '<img class="aoo-notice-flourish" src="img/ui/paper/flourish-sep.png" alt="" />';
         echo '<img class="aoo-notice-medallion" src="img/ui/illustrations/enfers.webp" alt="" />';
 
-        echo '<p class="aoo-notice-lead">Votre dernière aventure s\'est mal terminée :'
-            . ' le Styx vous a recraché quelque part dans le royaume de Hadès.<br />'
-            . 'N\'hésitez pas à le saluer si vous le croisez.<br />'
-            . 'On sait que la sortie est en 0,0. Le chemin, lui, est votre affaire.'
-            . ' Une prière ne serait peut-être pas de trop.</p>';
+        if ((new \App\Service\UnderworldService())->on()) {
+            // The new underworld: the scene, the way out of the lava, then what the rank opens
+            $player->get_data();
+            echo '<p class="aoo-notice-lead">On ne vous attendait pas si tôt : le Styx vous a recraché'
+                . ' sur les rives brûlantes du Phlégéthon, tout au fond du royaume de Hadès.</p>';
+            echo '<div class="aoo-notice-guide">'
+                . '<p>Tant que vous êtes à cet étage, marcher ne fatigue pas, mais la lave brûle : trouvez votre chemin.</p>'
+                . '<p>Cinq escaliers montent au Tartare ; trouvez-en un. Là&#8209;haut, la porte se trouvera au centre.</p>'
+                . '</div>';
+            echo '<p class="aoo-notice-fate">'
+                . ((int) ($player->data->rank ?? 0) >= \App\Service\UnderworldService::ELYSIUM_RANK
+                    ? 'Les âmes de votre rang pourront continuer à monter : la porte du Tartare les mène aux Champs Élysées, où Charon attend.'
+                    : 'Une âme débutante comme la vôtre y trouvera un portail pour retourner sur Olympia. Si vous progressez assez, qui sait… Vous atteindrez peut&#8209;être les Champs Élysées.')
+                . '</p>';
+        } else {
+            echo '<p class="aoo-notice-lead">Votre dernière aventure s\'est mal terminée :'
+                . ' le Styx vous a recraché quelque part dans le royaume de Hadès.<br />'
+                . 'N\'hésitez pas à le saluer si vous le croisez.<br />'
+                . 'On sait que la sortie est en 0,0. Le chemin, lui, est votre affaire.'
+                . ' Une prière ne serait peut-être pas de trop.</p>';
+        }
 
         // The button comes before the events: no scrolling to reach it.
         if ($buttonLabel !== null) {

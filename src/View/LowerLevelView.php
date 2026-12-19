@@ -28,6 +28,8 @@ final class LowerLevelView
     private const SCALE = 0.9;
     /** The solid colour under the ground of a level below, so nothing further down shows through it */
     private const GROUND_BASE = '#6f7f90';
+    /** The halo of what glows on a level below (lava, fire), in px */
+    private const GLOW_BLUR = 4;
     /** How much the grid of a level below shows */
     private const GRID_OPACITY = 0.8;
     /** The colour the levels fade into, sRGB 0..1 */
@@ -193,8 +195,16 @@ final class LowerLevelView
 
         $svg .= '<g' . $transform . $mask . '><g style="filter: url(#' . $prefix . '-fog-' . $below . ')">' . $base;
         // A pixel wider: shrunk, the images land between pixels and would leave seams between them
-        foreach ($this->drawn($plan, $below, $box, $viewerId) as [$x, $y, $image]) {
-            $svg .= '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
+        $glowing = '';
+        foreach ($this->drawn($plan, $below, $box, $viewerId) as [$x, $y, $image, $glows]) {
+            $tag = '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
+            $glows ? $glowing .= $tag : $svg .= $tag;
+        }
+        // What glows (lava, fire) passes the mist by, with a halo
+        if ($glowing !== '') {
+            $defs .= '<filter id="' . $prefix . '-glow-' . $below . '" ' . $region . '><feGaussianBlur stdDeviation="' . self::GLOW_BLUR . '" result="halo"/>'
+                . '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+            $svg .= '</g><g style="filter: url(#' . $prefix . '-glow-' . $below . ')">' . $glowing;
         }
         // Its own grid on its ground, under a lighter mist: every level shows its cells
         $svg .= '</g><g style="filter: url(#' . $prefix . '-grid-fog)" opacity="' . self::GRID_OPACITY . '">';
@@ -360,7 +370,7 @@ final class LowerLevelView
      * characters and structures that have an image.
      *
      * @param array{int, int, int, int} $box
-     * @return list<array{int, int, string}> x, y, image
+     * @return list<array{int, int, string, bool}> x, y, image, whether it glows
      */
     private function drawn(string $plan, int $z, array $box, ?int $viewerId): array
     {
@@ -369,15 +379,16 @@ final class LowerLevelView
         if ($background !== null) {
             for ($x = $box[0]; $x <= $box[1]; $x++) {
                 for ($y = $box[2]; $y <= $box[3]; $y++) {
-                    $drawn[] = [$x, $y, $background];
+                    $drawn[] = [$x, $y, $background, false];
                 }
             }
         }
         $inBox = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
         $params = [$plan, $z, $box[0], $box[1], $box[2], $box[3]];
+        $elements = new \App\Service\MapElementService();
         foreach (['tiles' => 'map_tiles', \App\Service\Map\MaterialService::LAYER => 'map_materials', 'elements' => 'map_elements'] as $layer => $table) {
             foreach ($this->db->fetchAllAssociative('SELECT t.name, c.x, c.y FROM ' . $table . ' t JOIN coords c ON c.id = t.coords_id WHERE ' . $inBox, $params) as $row) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], View::layerImage($layer, (string) $row['name'])];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], View::layerImage($layer, (string) $row['name']), $layer === 'elements' && $elements->glows((string) $row['name'])];
             }
         }
         // ponytail: one image per character, on its anchor cell; sprites by pieces and footprints stay on the viewer's own level
@@ -388,7 +399,7 @@ final class LowerLevelView
             [...$params, (int) $viewerId]
         ) as $row) {
             if (is_file((string) $row['avatar'])) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], (string) $row['avatar']];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], (string) $row['avatar'], false];
             }
         }
 

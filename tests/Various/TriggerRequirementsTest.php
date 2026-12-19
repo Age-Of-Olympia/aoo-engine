@@ -29,6 +29,14 @@ class TriggerRequirementsTest extends TestCase
         $this->assertTrue(TriggerRequirements::met($this->player([], ['feu']), 'spell:feu'));
     }
 
+    /** A rank opens the passage from that rank up. */
+    public function testARankIsRequired(): void
+    {
+        $this->assertFalse(TriggerRequirements::met($this->player([], [], 2), 'rank:3'));
+        $this->assertTrue(TriggerRequirements::met($this->player([], [], 3), 'rank:3'));
+        $this->assertTrue(TriggerRequirements::met($this->player([], [], 6), 'rank:3'));
+    }
+
     /** Terms are cumulative. */
     public function testEveryTermMustHold(): void
     {
@@ -63,20 +71,22 @@ class TriggerRequirementsTest extends TestCase
     }
 
     /**
-     * Fixture player: its spells, nothing else. Item::get_n() hits the
+     * Fixture player: its spells and rank, nothing else. Item::get_n() hits the
      * database; the item term is covered by the inventory tests.
      *
      * @param list<string> $items  unused here, kept for readability
      * @param list<string> $spells
      */
-    private function player(array $items, array $spells): \Classes\Player
+    private function player(array $items, array $spells, int $rank = 1): \Classes\Player
     {
-        return new class ($spells) extends \Classes\Player {
+        return new class ($spells, $rank) extends \Classes\Player {
             /** @param list<string> $spells */
-            public function __construct(private array $spells)
+            public function __construct(private array $spells, int $rank)
             {
+                $this->data = (object) ['rank' => $rank];
             }
 
+            /** @param string $name */
             public function have_spell($name): bool
             {
                 return in_array($name, $this->spells, true);

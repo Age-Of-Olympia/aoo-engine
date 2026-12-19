@@ -239,6 +239,11 @@ $biomes = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->p
 if ($biomes !== []) {
     echo '<div class="case-infos"><div class="text">🗺️ ' . (count($biomes) > 1 ? 'Biomes' : 'Biome') . ' : '
         . htmlspecialchars(implode(' / ', $biomes), ENT_QUOTES, 'UTF-8') . '</div></div>';
+    // The way up, where the biome shows it
+    $wayUp = (new \App\Service\Map\CompassService())->line((object) ['x' => (int) $x, 'y' => (int) $y, 'z' => (int) $coords->z, 'plan' => (string) $coords->plan]);
+    if ($wayUp !== null) {
+        echo '<div class="case-infos"><div class="text">🧭 ' . htmlspecialchars($wayUp, ENT_QUOTES, 'UTF-8') . '</div></div>';
+    }
 }
 
 

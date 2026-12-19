@@ -2026,26 +2026,33 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
         $db = new Db();
 
-        // spawn to hell
-        $coords = (object) array('x'=>0,'y'=>0,'z'=>0,'plan'=>plans()->deathPlan());
+        // Anywhere in the lava; the climb to the gate is the walk
+        $underworld = new \App\Service\UnderworldService();
+        if ($underworld->on()) {
+            $coords = $underworld->arrival();
+        }
+        else {
+            // Mvt as death leaves it: what fell or broke no longer carries its bonus
+            $this->get_caracs();
+            $oneDayOfWalk = $this->caracs->mvt;
 
-        // Mvt as death leaves it: what fell or broke no longer carries its bonus
-        $this->get_caracs();
-        $oneDayOfWalk = $this->caracs->mvt;
-        $distance = $oneDayOfWalk * $this->data->rank;
+            // spawn to hell, a day of walk per rank from the exit
+            $coords = (object) array('x'=>0,'y'=>0,'z'=>0,'plan'=>plans()->deathPlan());
+            $distance = $oneDayOfWalk * $this->data->rank;
 
-        $possibleCoords = [
-            ['x' => -1, 'y' => 0],
-            ['x' => 1, 'y' => 0],
-            ['x' => 0, 'y' => -1],
-            ['x' => -1, 'y' => -1],
-        ];
+            $possibleCoords = [
+                ['x' => -1, 'y' => 0],
+                ['x' => 1, 'y' => 0],
+                ['x' => 0, 'y' => -1],
+                ['x' => -1, 'y' => -1],
+            ];
 
-        $randomIndex = array_rand($possibleCoords);
-        $randomCoords = $possibleCoords[$randomIndex];
+            $randomIndex = array_rand($possibleCoords);
+            $randomCoords = $possibleCoords[$randomIndex];
 
-        $coords->x = $randomCoords['x'] * $distance;
-        $coords->y = $randomCoords['y'] * $distance;
+            $coords->x = $randomCoords['x'] * $distance;
+            $coords->y = $randomCoords['y'] * $distance;
+        }
 
         $this->go($coords);
 

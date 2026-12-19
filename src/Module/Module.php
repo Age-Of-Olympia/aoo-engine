@@ -27,6 +27,7 @@ enum Module: string
     case LevelProjection = 'level_projection';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
+    case Underworld = 'underworld';
 
     public function label(): string
     {
@@ -46,6 +47,7 @@ enum Module: string
             self::LevelProjection => 'Niveaux : vue en projection',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
+            self::Underworld => 'Enfers : Tartare et Champs Élysées',
         };
     }
 
@@ -85,6 +87,10 @@ enum Module: string
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
                 . ' que le mot qui la précède.',
+            self::Underworld => 'Sur le plan des morts : un mort de rang 1 ou 2 arrive au Tartare (niveau 0), un mort de rang 3'
+                . ' ou plus aux Champs Élysées (niveau 1), à deux tours de marche au plus de la sortie en 0,0.'
+                . ' Les règles des biomes du plan remplacent l\'interdiction d\'agir, et Charon garde un objet confié.'
+                . ' Suit le module Biomes, plan par plan.',
         };
     }
 
@@ -96,6 +102,7 @@ enum Module: string
             self::BiomesBuilding => self::Biomes,
             self::DigLimits => self::Materials,
             self::LevelProjection => self::LevelLowerView,
+            self::Underworld => self::Biomes,
             default => null,
         };
     }
@@ -105,6 +112,7 @@ enum Module: string
     {
         return !in_array($this, [
             self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround, self::DigLimits, self::LevelFalls,
+            self::Underworld,
         ], true);
     }
 }

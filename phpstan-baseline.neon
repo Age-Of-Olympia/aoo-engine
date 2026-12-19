@@ -3702,8 +3702,3 @@ parameters:
 			count: 1
 			path: tests/Various/TiledExtensionVersionTest.php
 
-		-
-			message: '#^Method Classes\\Player@anonymous/tests/Various/TriggerRequirementsTest\.php\:74\:\:have_spell\(\) has parameter \$name with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: tests/Various/TriggerRequirementsTest.php

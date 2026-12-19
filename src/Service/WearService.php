@@ -304,7 +304,13 @@ class WearService
             self::PROFILE_NEUTRAL,
         ]);
 
+        // What the dead pledged to Charon does not wear out either
+        $pledged = (new CharonService())->pledgedExemplars($playerId);
+
         foreach ($worn as $row) {
+            if (in_array((int) $row['entity_id'], $pledged, true)) {
+                continue;
+            }
             $line = $this->spend($row, self::roll(3));
 
             if ($line !== null) {

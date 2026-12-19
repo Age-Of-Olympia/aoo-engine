@@ -67,6 +67,8 @@ final class CounterCatalog
                     'card' => ['icon' => 'ra-repair', 'label' => 'Réparer']],
                 'recycle' => ['icon' => 'ra-recycle', 'label' => 'Recycler',
                     'card' => ['icon' => 'ra-recycle', 'label' => 'Recycler']],
+                'charon' => ['icon' => 'ra-skull', 'label' => 'Charon',
+                    'card' => ['icon' => 'ra-skull', 'label' => 'Confier à Charon']],
             ],
             self::WAR_SCHOOL => [
                 'melee' => ['icon' => 'ra-crossed-swords', 'label' => 'Mêlée'],

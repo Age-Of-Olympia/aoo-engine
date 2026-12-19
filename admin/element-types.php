@@ -26,6 +26,7 @@ if (isset($_POST['element_type'])) {
         $effect = trim((string) ($_POST['effect'] ?? ''));
         $elements->setEffect($name, $effect === '' ? null : $effect);
         $elements->setFluid($name, isset($_POST['fluid']));
+        $elements->setGlows($name, isset($_POST['glows']));
         $opacity = trim((string) ($_POST['opacity'] ?? ''));
         $elements->setOpacity($name, $opacity === '' ? null : (int) $opacity);
         $elements->setLabel($name, trim((string) ($_POST['label'] ?? '')));
@@ -106,6 +107,8 @@ foreach ($names as $name) {
             . ' title="Versé par une blessure : chance en % que le coup le verse vraiment">')
         . $field('Fluide', '<span class="form-control-sm"><input type="checkbox" name="fluid"' . ($elements->isFluid($name) ? ' checked' : '')
             . ' title="Se fond avec ses voisins de la même famille : bords estompés, coudes. Décoché, chaque case est dessinée seule."></span>')
+        . $field('Lumineux', '<span class="form-control-sm"><input type="checkbox" name="glows"' . ($elements->glows($name) ? ' checked' : '')
+            . ' title="Brille : vu d\'un niveau au-dessus, garde ses couleurs et un halo au lieu de passer sous la brume (lave, feu)."></span>')
         . $field('Opacité %', '<input type="number" name="opacity" min="0" max="100" class="form-control form-control-sm" style="width:5em"'
             . ' placeholder="' . ($image !== null && str_ends_with($image, '.webp') ? 50 : 100) . '"'
             . ' value="' . ($elements->opacityOf($name) ?? '') . '"'

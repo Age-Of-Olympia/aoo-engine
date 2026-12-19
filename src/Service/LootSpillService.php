@@ -193,7 +193,13 @@ final class LootSpillService
         $location = new \App\Service\Map\EntityLocationService();
         $fallen = array();
 
+        // What the dead pledged to Charon stays with them
+        $pledged = $holderSurvives ? (new CharonService())->pledgedExemplars((int) $entity->id) : [];
+
         foreach ($this->heldExemplars((int) $entity->id) as $child) {
+            if (in_array((int) $child['id'], $pledged, true)) {
+                continue;
+            }
             $loot = new Item((int) $child['item_id'], (object) $child);
             $loot->get_data();
 

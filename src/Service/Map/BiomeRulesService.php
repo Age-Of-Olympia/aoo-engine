@@ -15,7 +15,7 @@ use Doctrine\DBAL\Connection;
 final class BiomeRulesService
 {
     /** The settings, columns of biome_types; NULL is not set */
-    public const COLUMNS = ['material', 'can_build', 'build_refusal', 'dig_share_max', 'free_moves'];
+    public const COLUMNS = ['material', 'can_build', 'build_refusal', 'dig_share_max', 'free_moves', 'compass'];
 
     private Connection $db;
 
@@ -109,6 +109,42 @@ final class BiomeRulesService
         }
 
         return null;
+    }
+
+    /** Whether a type of the cell lists the actions it allows: the biome decides what one may do there */
+    public function listsActions(object $coords): bool
+    {
+        if (!Modules::on(Module::Biomes, null, (string) $coords->plan)) {
+            return false;
+        }
+        foreach ($this->typesAt($coords) as [$typeId]) {
+            if ($this->types()[$typeId]['allowed_actions'] !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the cell shows the way up (CompassService): the first type of
+     * the cell that sets it says; none does: no compass.
+     *
+     * @param object $coords x, y, z, plan
+     */
+    public function compass(object $coords): bool
+    {
+        if (!Modules::on(Module::Biomes, null, (string) $coords->plan)) {
+            return false;
+        }
+        foreach ($this->typesAt($coords) as [$typeId]) {
+            $compass = $this->types()[$typeId]['compass'];
+            if ($compass !== null) {
+                return (bool) $compass;
+            }
+        }
+
+        return false;
     }
 
     /**

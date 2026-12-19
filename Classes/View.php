@@ -1910,10 +1910,12 @@ class View{
         /* Sous terre, une case sans sol creusé (map_tiles) est de la roche
          * pleine : on n'y débarque pas. Sans ce filtre, l'arrivée d'un
          * escalier tombait dans la roche et go.php démarrait `creuser`
-         * depuis la surface — refusé, l'escalier ne menait jamais en bas. */
+         * depuis la surface — refusé, l'escalier ne menait jamais en bas.
+         * Au-dessus du niveau 0, une case sans tuile est du vide : on n'y
+         * débarque pas non plus (Element::hasFloor). */
         $dug = null;
 
-        if($goCoords->z < 0){
+        if((int) $goCoords->z !== 0){
 
             $dug = array();
 
@@ -1973,7 +1975,7 @@ class View{
 
             if(!count($coordsArround)){
 
-                /* Sous terre : pas de voisine libre au sol creusé — la
+                /* Hors du niveau 0 : pas de voisine libre au sol — la
                  * destination elle-même dès qu'elle a un sol (la case de
                  * l'escalier), plutôt que d'élargir et débarquer à
                  * plusieurs cases de là. */
