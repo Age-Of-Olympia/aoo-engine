@@ -21,6 +21,9 @@ class PlayerEffect
     #[ORM\Column(type: "integer", nullable: true)]
     private ?int $value;
 
+    #[ORM\Column(type: "boolean", options: ["default" => false])]
+    private bool $degressive = false;
+
     public function getPlayer_id(): int
     {
         return $this->player_id;
@@ -59,5 +62,15 @@ class PlayerEffect
     public function setValue(?int $value): void
     {
         $this->value = $value;
+    }
+
+    public function isDegressive(): bool
+    {
+        return $this->degressive;
+    }
+
+    public function setDegressive(bool $degressive): void
+    {
+        $this->degressive = $degressive;
     }
 }

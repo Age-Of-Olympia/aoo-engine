@@ -25,6 +25,9 @@ class EffectService
     /** admin_settings key: effect a real player receives on death, empty for none. */
     public const SETTING_DEATH_EFFECT = 'death_effect';
 
+    /** Whether the configured death effect loses one intensity per turn. */
+    public const SETTING_DEATH_EFFECT_DEGRESSIVE = 'death_effect_degressive';
+
     /** @var array<string, Effect>|null Per-request catalog, keyed by name. */
     private static ?array $catalog = null;
 
@@ -440,7 +443,7 @@ class EffectService
             }
 
             $matches = match ($behavior) {
-                'block_recovery' => $effect->getBlockRecovery() === $carac,
+                'block_recovery' => $effect->getBlockRecovery() === $carac || $effect->getBlockRecovery() === 'all',
                 'turn_regen' => $effect->isTurnRegen(),
                 'turn_mvt_malus' => $effect->isTurnMvtMalus(),
                 default => false,

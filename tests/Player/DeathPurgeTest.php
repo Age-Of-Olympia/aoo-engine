@@ -15,14 +15,18 @@ class DeathPurgeTest extends LegacyPlayerFixtureTestCase
     public function testAWoundWithoutEffectsIsHealedByDeath(): void
     {
         $player = $this->createRealPlayer('GmBlesse');
+        $player->get_caracs();
+        $wakeUpPv = (int) $player->caracs->r;
         $player->putBonus(['pv' => -5]);
 
         $player->death(1);
 
-        $this->assertSame(0, (int) $this->link->fetchOne(
-            'SELECT COUNT(*) FROM players_bonus WHERE player_id = ?',
-            [(int) $player->id]
-        ));
+        $player->get_caracs();
+        $this->assertSame(
+            $wakeUpPv,
+            $player->getRemaining('pv'),
+            'death weakens the character that wakes up with R PV'
+        );
     }
 
     /** What the roll leaves behind stays with the dead character: never shelved, as a broken chest's is. */

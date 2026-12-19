@@ -77,6 +77,10 @@ $settingForms = [
             throw new \RuntimeException("Effet inconnu pour la mort : {$deathEffect}");
         }
         $settings->set(EffectService::SETTING_DEATH_EFFECT, $deathEffect);
+        $settings->set(
+            EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE,
+            isset($_POST[EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE]) ? '1' : '0'
+        );
 
         $seasonService->setCurrent($season);
         PlanService::forget();
@@ -253,7 +257,10 @@ ob_start();
             . $row('Plan des morts', $select(PlanService::SETTING_DEATH, $planChoices, plans()->deathPlan()),
                 '', 'Les personnages morts sont envoyés sur ce plan.')
             . $row('Effet reçu à la mort', $select(EffectService::SETTING_DEATH_EFFECT, (new \App\Action\Schema\OptionCatalog())->effects(), $settings->get(EffectService::SETTING_DEATH_EFFECT), 'Aucun'),
-                'Pour les personnages des joueurs. Intensité et durée : le rang du personnage avant sa mort.')) ?>
+                'Pour les personnages des joueurs. Intensité et durée : le rang du personnage avant sa mort.')
+            . $row('Effet de mort dégressif', '<label class="d-flex align-items-center gap-1 mb-0"><input type="checkbox" name="' . e(EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE) . '" value="1"'
+                . ($settings->get(EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE, '0') === '1' ? ' checked' : '') . '> Dégressif</label>',
+                'Son intensité baisse de 1 à chaque tour.')) ?>
         <?= $card('Affichage',
             $row('Format des dates', $select('date_format', DateFormatService::FORMATS, $dateFormat->current()),
                 'Aujourd\'hui : « ' . e($dateFormat->format($today)) . ' ».',

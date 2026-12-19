@@ -341,6 +341,18 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
 
 
+        // Reincarnation weakens perception and action capacity with floors.
+        foreach ($effectsList as $effect) {
+            if ($effect->getName() !== 'reincarne') {
+                continue;
+            }
+
+            $intensity = max(0, (int) ($effect->getValue() ?? 1));
+            $this->caracs->a = max(2, $this->caracs->a - intdiv($intensity, 4));
+            $this->caracs->p = max(4, $this->caracs->p - $intensity);
+        }
+
+
         // turn caracs with bonus / malus
         $sql = '
         SELECT name, n FROM
@@ -669,7 +681,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
      *        s'éteint jamais (vol des oiseaux, trait de race).
      * @return list<string> effects this one cancelled, itself included when a carried one cancels it
      */
-    public function add_effect($name, $duration=1, int $value=1, bool $stackable=false): array{
+    public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array{
 
         /* endTime porte désormais un NOMBRE DE TOURS, plus un instant.
          * Zéro n'est donc plus « illimité » mais « expiré » — l'infini
@@ -677,7 +689,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
          * comme de la purge. */
         $endTime = (int) $duration;
 
-        $this->playerEffectService->addEffectByPlayerId($this->id,$name,$endTime,$value, $stackable);
+        $this->playerEffectService->addEffectByPlayerId($this->id,$name,$endTime,$value, $stackable, $degressive);
 
         // effect exists
         if(!$this->effectService->exists($name)){
@@ -2038,7 +2050,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
             // spawn to hell, a day of walk per rank from the exit
             $coords = (object) array('x'=>0,'y'=>0,'z'=>0,'plan'=>plans()->deathPlan());
-            $distance = $oneDayOfWalk * $this->data->rank;
+            $distance = $oneDayOfWalk + ceil($oneDayOfWalk * random_int(3, 7) / 10);
 
             $possibleCoords = [
                 ['x' => -1, 'y' => 0],
@@ -2061,15 +2073,36 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $sql = 'UPDATE players SET malus = 0 WHERE id = ?';
         $db->exe($sql, $this->id);
 
-        // Death heals every wound and ends every effect, flight included.
+        // Death ends every effect and clears temporary pool bonuses.
         $db->exe('DELETE FROM players_effects WHERE player_id = ?', $this->id);
         $db->exe('DELETE FROM players_bonus WHERE player_id = ?', $this->id);
+
+        // Wake with PV = R and PM = RM, capped at each pool's maximum.
+        $this->get_caracs();
+        foreach (['pv' => 'r', 'pm' => 'rm'] as $pool => $recovery) {
+            $maximum = max(0, (int) $this->caracs->$pool);
+            $remaining = min($maximum, max(0, (int) $this->caracs->$recovery));
+            $bonus = $remaining - $maximum;
+
+            if ($bonus < 0) {
+                $db->exe(
+                    'INSERT INTO players_bonus (player_id, name, n) VALUES (?, ?, ?)
+                     ON DUPLICATE KEY UPDATE n = VALUES(n)',
+                    [$this->id, $pool, $bonus]
+                );
+            }
+        }
+        $this->refresh_caracs();
 
         // The admin-chosen death effect, intensity and duration (turns) = rank before
         // death. Real players only; an effect since deleted is skipped (add_effect exits).
         $deathEffect = (new \App\Service\AdminSettingsService())->get(\App\Service\EffectService::SETTING_DEATH_EFFECT);
         if($deathEffect !== '' && $this->isRealPlayer() && $this->effectService->exists($deathEffect)){
-            $this->add_effect($deathEffect, $rank, $rank);
+            $degressive = (new \App\Service\AdminSettingsService())->get(
+                \App\Service\EffectService::SETTING_DEATH_EFFECT_DEGRESSIVE,
+                '0'
+            ) === '1';
+            $this->add_effect($deathEffect, $rank, $rank, false, $degressive);
         }
 
         // purge assists

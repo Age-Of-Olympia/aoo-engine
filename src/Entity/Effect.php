@@ -387,7 +387,7 @@ class Effect
 
     public function setBlockRecovery(string $carac): void
     {
-        $this->blockRecovery = in_array($carac, ['pv', 'pm'], true) ? $carac : '';
+        $this->blockRecovery = in_array($carac, ['pv', 'pm', 'all'], true) ? $carac : '';
     }
 
     public function isTurnRegen(): bool
