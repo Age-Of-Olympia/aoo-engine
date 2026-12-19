@@ -71,7 +71,7 @@ final class RuleMessageView
         $payload = json_encode($lineOfFire, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
         return '<script>(function(t){'
-            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers);}'
+            . 'if(window.showLineOfFire){window.showLineOfFire(t.from,t.to,t.blocker,t.blockers,t.characters,t.obstacles,t.passWall);}'
             . '})(' . $payload . ');</script>';
     }
 }

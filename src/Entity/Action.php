@@ -33,7 +33,7 @@ class Action implements ActionInterface
     protected string $text;
 
     #[ORM\Column(type: "integer", length: 50)]
-    protected int $level;
+    protected int $level = 0;
 
     #[ORM\Column(type: "string", length: 255, nullable: true)]
     protected ?string $race = null;

@@ -16,6 +16,8 @@ class ConditionObject
     protected ?bool $actorDisadvantage = null;
     protected ?bool $targetDisadvantage = null;
     protected ?int $lifeloss = null;
+    protected int $obstacleMalus = 0;
+    protected int $characterMalus = 0;
     /** Case de construction validée par BuildSiteCondition (x/y/z/plan). */
     protected ?object $buildCoords = null;
     /** Chest owner choice validated by ChestSiteCondition ('self'|'faction'). */
@@ -232,6 +234,33 @@ class ConditionObject
     {
         $this->lifeloss = $lifeloss;
         return $this;
+    }
+
+    public function getObstacleMalus(): int
+    {
+        return $this->obstacleMalus;
+    }
+
+    public function setObstacleMalus(int $obstacleMalus): self
+    {
+        $this->obstacleMalus = max(0, $obstacleMalus);
+        return $this;
+    }
+
+    public function getCharacterMalus(): int
+    {
+        return $this->characterMalus;
+    }
+
+    public function setCharacterMalus(int $characterMalus): self
+    {
+        $this->characterMalus = max(0, $characterMalus);
+        return $this;
+    }
+
+    public function getLineOfFireMalus(): int
+    {
+        return $this->obstacleMalus + $this->characterMalus;
     }
 
     public function getIsMagical(): ?bool

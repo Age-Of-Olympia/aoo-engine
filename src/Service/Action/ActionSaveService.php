@@ -39,6 +39,7 @@ final class ActionSaveService
      * @param array<int|string, array<string, mixed>>     $instructionParams instructionId => posted typed params
      * @param array<int|string, array<int|string, mixed>> $conditionRaw      conditionId => posted raw rows
      * @param array<int|string, array<int|string, mixed>> $instructionRaw    instructionId => posted raw rows
+     * @param array<int|string, mixed>                    $conditionPassWall
      */
     public function saveParameters(
         int $actionId,
@@ -48,6 +49,7 @@ final class ActionSaveService
         array $instructionRaw = [],
         array $conditionContext = [],
         array $conditionBlocking = [],
+        array $conditionPassWall = [],
     ): void {
         $action = EntityFinder::orFail($this->entityManager, Action::class, $actionId, 'Action');
 
@@ -67,6 +69,7 @@ final class ActionSaveService
                 // porte TOUTES les conditions, l'absence vaut false.
                 $condition->setDisplayContext(!empty($conditionContext[$condition->getId()]));
                 $condition->setBlocking(!empty($conditionBlocking[$condition->getId()]));
+                $condition->setPassWall(!empty($conditionPassWall[$condition->getId()]));
             }
 
             $this->mergeInstructionParameters($action->getOutcomes(), $instructionParams, $instructionRaw);

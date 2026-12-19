@@ -7,7 +7,7 @@ namespace App\Action;
  * values, all plain text. RuleMessageView writes the HTML; read as a string,
  * it gives the sentence alone.
  *
- * @phpstan-type LineOfFire array{from: array{int, int}, to: array{int, int}, blocker: ?array{int, int}, blockers: list<array{int, int}>}
+ * @phpstan-type LineOfFire array{from: array{int, int}, to: array{int, int}, blocker: ?array{int, int}, blockers: list<array{int, int}>, characters?: list<array{int, int}>, obstacles?: list<array{int, int}>, passWall?: bool}
  */
 final class RuleMessage implements \Stringable
 {
