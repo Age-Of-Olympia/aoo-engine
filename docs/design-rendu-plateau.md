@@ -48,7 +48,28 @@ au lieu d'une image par case. Champs : 33 % de CPU, 2 s de chargement,
 - **Rien ne mesure le coût du plateau.** La projection a doublé le poids
   des pages sans qu'aucun test ne le signale.
 
-## Cible, avec la pile actuelle
+## Méthode : un second plateau, à côté de l'existant
+
+Le plateau actuel reste en place et reste le plateau par défaut. Le nouveau
+se construit à côté, sans modifier `Classes/View.php` ni `js/hud.js`, et
+devient le plateau standard quand il couvre tout ce que fait l'ancien.
+
+- **Un module à part** : `Module::BoardV2`, coupé par défaut, activable par
+  serveur puis par joueur. Experimental l'active en premier.
+- **Un code serveur neuf**, dans `src/Board/`, écrit en PHP 8.4 : classes
+  `readonly` pour les données (case, entité, plateau, différence), enums
+  pour les couches, types partout, aucune dépendance à `Classes\View`. Le
+  code lit la base avec DBAL, une requête par couche, limitée au champ de
+  vision. Il ne produit que des données : le dessin se fait côté client.
+- **Un point d'entrée JSON** dans `api/board/` : l'état du plateau en
+  coordonnées du monde, puis les différences après un pas ou une action.
+  La réponse est compressée à la main, comme celle de `go.php`.
+- **Un client neuf** dans `js/board/` : modules ES, sans jQuery ni variable
+  globale. Il garde le modèle du plateau et le dessine.
+- **Des tests dès le début** : PHPUnit sur la lecture du plateau et le
+  calcul des différences, budget de performance sur les deux plateaux.
+
+## Étapes
 
 Chaque étape apporte un gain seule et prépare la suivante.
 
@@ -56,48 +77,51 @@ Chaque étape apporte un gain seule et prépare la suivante.
 
 Un script Puppeteer charge trois plateaux de référence (surface dense,
 niveaux superposés, pire cas connu) et échoue au-delà d'un seuil : nombre
-de nœuds, poids du HTML, CPU à l'arrêt. Avec ce budget, la CI aurait refusé
-la MR de la projection.
+de nœuds, poids du HTML, CPU à l'arrêt. Il mesure l'ancien et le nouveau
+plateau : avec ce budget, la CI aurait refusé la MR de la projection.
 
-### 2. Coordonnées du monde et caméra
+### 2. Lecture du plateau en données
 
-Le serveur place les cases en coordonnées du monde et le plateau se déplace
-en changeant la `viewBox` du SVG. Un pas devient une translation, que le
-CSS peut animer.
+`src/Board/` lit le champ de vision et renvoie cases et entités en
+coordonnées du monde, par couche. `api/board/` sert ces données. Aucun
+affichage encore : les tests comparent ces données à ce qu'affiche
+l'ancien plateau sur les mêmes cases.
 
-### 3. Décor par zones
+### 3. Premier dessin, en SVG
 
-- Le sol du niveau du joueur passe aux motifs, comme la projection.
-- Le serveur dessine chaque niveau inférieur une fois, en image, par zone ;
-  il met l'image en cache et la refait quand la carte change.
-- Plus de GIF ni de WebP animé dans le décor : tout ce qui bouge passe par
-  les calques CSS d'`AnimatedLayersView`, que le réglage des animations
-  contrôle.
+`js/board/` dessine ces données en SVG : coordonnées du monde, déplacement
+par la `viewBox`, décor par zones (motifs), niveaux inférieurs en images
+fixes. Tout ce qui bouge passe par des calques CSS que le réglage des
+animations contrôle ; aucun GIF ni WebP animé dans le décor.
 
-### 4. Modèle côté client et différences
+### 4. Différences
 
-Le serveur envoie des données en coordonnées du monde
-(`{cases, entités}`), puis seulement les changements : rangée de cases qui
-entre dans le champ de vision, entités qui bougent, apparaissent ou
-disparaissent. Un module JS gère ce modèle et dessine le plateau. Les clics,
-le tutoriel et les tests Cypress passent par ce modèle, et non plus par
-les balises SVG.
+Après un pas ou une action, le serveur n'envoie que les changements :
+rangée de cases qui entre dans le champ de vision, entités qui bougent,
+apparaissent ou disparaissent. Les clics, le tutoriel et les tests Cypress
+passent par le modèle du client, et non plus par les balises SVG.
+
+### 5. Bascule
+
+Quand le nouveau plateau couvre tout l'ancien (actions, tutoriel, éditeur
+Tiled, téléphone), il devient le plateau par défaut, puis l'ancien code
+disparaît.
 
 ## Plus tard : changer de moteur de rendu
 
-Une fois le modèle client en place (étape 4), le moteur de rendu devient
-remplaçable. La piste retenue : PixiJS (WebGL), écrit en TypeScript et
-construit avec Vite. Les cartes passent en tilemaps (un appel de dessin par
-couche), l'eau et la lave en shaders, les niveaux inférieurs en textures
-calculées une fois. Le serveur PHP ne change pas : les règles du jeu
-restent côté serveur.
+Avec le modèle client en place, le moteur de rendu devient remplaçable.
+La piste retenue : PixiJS (WebGL), écrit en TypeScript et construit avec
+Vite. Les cartes passent en tilemaps (un appel de dessin par couche), l'eau
+et la lave en shaders, les niveaux inférieurs en textures calculées une
+fois. Le serveur PHP ne change pas : les règles du jeu restent côté
+serveur.
 
 Le HUD et les panneaux restent en HTML.
 
 ## Questions ouvertes
 
 - Quels seuils pour le budget de l'étape 1 ?
-- L'étape 4 change le format de la réponse de `go.php` : faut-il garder
-  l'ancien format le temps d'une version ?
-- L'éditeur Tiled de l'admin dessine aussi le plateau : le migrer dans la
-  même étape ou après ?
+- Le module s'active-t-il par joueur dès l'étape 3, pour que des testeurs
+  choisissent leur plateau ?
+- L'éditeur Tiled de l'admin dessine aussi le plateau : le migrer avant la
+  bascule ou après ?
