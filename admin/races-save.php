@@ -230,6 +230,15 @@ $applyForm = static function (Race $race) use ($face, $action): array {
             $rawHarvestFix['harvest_min'] = $min;
             $rawHarvestFix['harvest_max'] = $max;
         }
+        // The status on stepping: a catalogue effect, or none
+        $stepEffect = trim((string) ($_POST['step_effect'] ?? ''));
+        if ($stepEffect !== '' && !(new \App\Service\EffectService())->exists($stepEffect)) {
+            $notice .= " ⚠ Effet « {$stepEffect} » inconnu — statut au passage retiré.";
+            $stepEffect = '';
+        }
+        $rawHarvestFix['step_effect'] = $stepEffect !== '' ? $stepEffect : null;
+        $rawHarvestFix['step_effect_duration'] = max(0, min(99, (int) ($_POST['step_effect_duration'] ?? 1)));
+        $rawHarvestFix['step_effect_value'] = max(1, min(99, (int) ($_POST['step_effect_value'] ?? 1)));
     } elseif ($race instanceof \App\Entity\PlantType) {
         $race->setHarvestMin(\App\Entity\PlantType::DEFAULT_MIN);
         $race->setHarvestMax(\App\Entity\PlantType::DEFAULT_MAX);

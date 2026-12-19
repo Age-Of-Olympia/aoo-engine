@@ -681,6 +681,37 @@ class Player implements ActorInterface, HasMatriculeInterface {
      *        s'éteint jamais (vol des oiseaux, trait de race).
      * @return list<string> effects this one cancelled, itself included when a carried one cancels it
      */
+    /**
+     * The status the ground gives on a step (an element, a bramble): applied,
+     * logged for the walker, and told in the step's notices.
+     *
+     * @param list<mixed> $notices the step's notices, added to
+     */
+    private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices): void
+    {
+        $alreadyOn = $this->have_effect($effect) > 0;
+        $ended = $this->add_effect($effect, $duration, $value);
+
+        // The walker's log keeps what the ground did (effect, PV). Not a
+        // "move": those stay out of the events feed.
+        $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value);
+        Log::put($this, $this, (new RuleMessageView())->render($landing), 'element');
+
+        if (!\App\Module\Modules::on(\App\Module\Module::GroundNotices, (int) $this->id)) {
+            array_push($notices, ...$this->effectService->shortNotices($effect, $value, $ended, $label));
+
+            return;
+        }
+
+        // "Lave : Effet Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
+        // through the same water says nothing again, unless the step takes or ends something.
+        $takes = array_filter($this->effectService->lossesOf($effect, $value)) !== [];
+        $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended);
+        if ($notice->sentence !== '' && (!$alreadyOn || $takes || $ended !== [])) {
+            $notices[] = $notice->under(new MessagePart($label, style: TextStyle::Bold));
+        }
+    }
+
     public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array{
 
         /* endTime porte désormais un NOMBRE DE TOURS, plus un instant.
@@ -884,30 +915,16 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $effect = $elements->effectOf($row->name);
             if($effect !== null){
 
-                $duration = $elements->effectDurationOf($row->name);
-                $value = $elements->effectValueOf($row->name);
-                $alreadyOn = $this->have_effect($effect) > 0;
-                $ended = $this->add_effect($effect, $duration, $value);
+                $this->stepStatus($effect, $elements->effectDurationOf($row->name), $elements->effectValueOf($row->name), $elements->labelOf($row->name), $notices);
+            }
+        }
 
-                // The walker's log keeps what the ground did (effect, PV). Not a
-                // "move": those stay out of the events feed.
-                $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value);
-                Log::put($this, $this, (new RuleMessageView())->render($landing), 'element');
+        // What stands on the cell gives its status too, as an element does (a bramble)
+        foreach(\App\Service\PlantsService::stepEffectsAt((int) $coordsId) as $step){
 
-                if(!\App\Module\Modules::on(\App\Module\Module::GroundNotices, (int) $this->id)){
+            if($this->effectService->exists($step['effect'])){
 
-                    array_push($notices, ...$this->effectService->shortNotices($effect, $value, $ended, $elements->labelOf($row->name)));
-                    continue;
-                }
-
-                // "Lave : Effet Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
-                // through the same water says nothing again, unless the step takes or ends something.
-                $takes = array_filter($this->effectService->lossesOf($effect, $value)) !== array();
-                $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended);
-                if($notice->sentence !== '' && (!$alreadyOn || $takes || $ended !== array())){
-
-                    $notices[] = $notice->under(new MessagePart($elements->labelOf($row->name), style: TextStyle::Bold));
-                }
+                $this->stepStatus($step['effect'], $step['duration'], $step['value'], $step['label'], $notices);
             }
         }
 

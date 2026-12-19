@@ -107,6 +107,31 @@ class PlantsService
      * Grow what a seed names. The type decides — a cocotier is a tree whatever
      * the seed's `table` says; `table` only serves types the catalogue lacks.
      */
+    /**
+     * The statuses given by what stands on a cell, for whoever steps onto it:
+     * each entity type there with a step effect (a bramble), once per type.
+     *
+     * @return list<array{effect: string, duration: int, value: int, label: string}>
+     */
+    public static function stepEffectsAt(int $coordsId): array
+    {
+        $rows = (new Db())->exe(
+            "SELECT DISTINCT r.step_effect, r.step_effect_duration, r.step_effect_value, r.label
+               FROM entity_cells ec
+               JOIN players p ON p.id = ec.player_id
+               JOIN races r ON r.name = p.race
+              WHERE ec.coords_id = ? AND r.step_effect IS NOT NULL AND r.step_effect <> ''",
+            $coordsId
+        );
+        $effects = [];
+        while ($row = $rows->fetch_object()) {
+            $effects[] = ['effect' => (string) $row->step_effect, 'duration' => (int) $row->step_effect_duration,
+                'value' => max(1, (int) $row->step_effect_value), 'label' => (string) $row->label];
+        }
+
+        return $effects;
+    }
+
     public static function sprout(string $type, string $table, int $coordsId): void
     {
         $kind = (new Db())->exe('SELECT type_kind FROM races WHERE name = ?', $type)->fetch_object()->type_kind

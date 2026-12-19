@@ -117,6 +117,7 @@ final class UnderworldSetupService
      * cells with ground. level => list of [type, N, density]
      */
     private const POPULATIONS = [
+        UnderworldService::BOTTOMS_LEVEL => [['ronce', 10, 6.0]],
         UnderworldService::TARTARUS_LEVEL => [['fleur_de_sel', 10, 4.0]],
         UnderworldService::ELYSIUM_LEVEL => [['adonis', 10, 3.0]],
     ];
@@ -134,11 +135,11 @@ final class UnderworldSetupService
     private const LAVA_SEED = 1717;
 
     /**
-     * Brambles in patches between the lava, where their own noise passes
-     * the threshold: the passage to the temple hides in one, a bramble
-     * among many, without a stair to give it away.
+     * The passage to the temple hides under a bramble, the plant the biome
+     * grows all over the lava level (POPULATIONS): one among many, without a
+     * stair to give it away.
      */
-    private const BRAMBLE = ['ronce', 0.25, 4242];
+    private const PASSAGE_PLANT = 'ronce';
 
     /** The noise's patches span about this many cells */
     private const NOISE_SCALE = 8;
@@ -190,7 +191,7 @@ final class UnderworldSetupService
         if (!$raised) {
             $report[] = 'Le niveau 0 actuel, ses morts et ses PNJ compris, monte au niveau ' . UnderworldService::TARTARUS_LEVEL . ' ; la lave prend le niveau 0.';
             $report[] = 'Le temple de Mylame (plan « ' . self::TEMPLE_PLAN . ' ») rejoint le niveau ' . UnderworldService::TEMPLE_LEVEL
-                . ' tel quel ; son passage, en ' . implode(',', self::TEMPLE_DOOR) . ', part de la lave, caché dans les ronces.';
+                . ' tel quel ; son passage, en ' . implode(',', self::TEMPLE_DOOR) . ', part de la lave, caché sous une ronce.';
             $report[] = 'Depuis les autres plans (la Croisée des chemins), on arrive dans la lave en ' . implode(',', self::ENTRY) . '.';
             if ($apply) {
                 $this->raiseLevels((int) $planId, $plan);
@@ -221,7 +222,7 @@ final class UnderworldSetupService
             $biomeId = (int) ($this->db->fetchOne('SELECT id FROM biomes WHERE plan_id = ? AND biome_type_id = ?', [$planId, $typeId]) ?: 0);
             $saved = $admin->saveBiome($biomeId, $plan, $typeId, $levelName, self::outline($z), 0, null, $z, $z);
             // What grows there, night after night (the biomes' growth): regrows once picked
-            foreach (self::POPULATIONS[$z] ?? [] as [$race, $chance, $density]) {
+            foreach (self::POPULATIONS[$z] as [$race, $chance, $density]) {
                 $raceId = $this->db->fetchOne('SELECT id FROM races WHERE name = ?', [$race]);
                 if ($raceId !== false) {
                     $admin->savePopulation($saved['id'], (int) $raceId, $chance, $density, $z, $z);
@@ -381,27 +382,17 @@ final class UnderworldSetupService
         $report = [...$report, ...$this->layFields($plan)];
 
         $noise = new GroundNoise(self::LAVA_SEED);
-        [$bramble, $brambleThreshold, $brambleSeed] = self::BRAMBLE;
-        $brambles = new GroundNoise($brambleSeed);
         $rows = [];
         $lanes = self::lavaLanes();
-        $door = self::TEMPLE_DOOR;
-        $ids = $this->squareCoords($plan, UnderworldService::BOTTOMS_LEVEL, function (int $x, int $y, bool $used) use ($noise, $brambles, $bramble, $brambleThreshold, $door, $kept, $lanes, &$rows): bool {
+        // Every cell of the level, so each one has a floor tile: the biome grows its plants on floors only
+        $ids = $this->squareCoords($plan, UnderworldService::BOTTOMS_LEVEL, function (int $x, int $y, bool $used) use ($noise, $kept, $lanes, &$rows): bool {
             if (max(abs($x), abs($y)) > UnderworldService::RADIUS[UnderworldService::BOTTOMS_LEVEL] - self::LAVA_RIM) {
                 $rows["$x,$y"] = ['lave'];
 
                 return true;
             }
-            // The passage, and a patch around it: no lava there, brambles thicker
-            $byDoor = self::near($x, $y, [$door]);
-            $thorns = $brambles->at($x / self::NOISE_SCALE, $y / self::NOISE_SCALE) > $brambleThreshold - ($byDoor ? 0.2 : 0);
-            if ([$x, $y] === $door || ($byDoor && $thorns)) {
-                $rows["$x,$y"] = [$bramble];
-
-                return true;
-            }
             if (self::near($x, $y, $kept) || isset($lanes["$x,$y"])) {
-                return false;
+                return true;
             }
             $heat = $noise->at($x / self::NOISE_SCALE, $y / self::NOISE_SCALE);
             foreach (self::LAVA as [$threshold, $element]) {
@@ -409,20 +400,33 @@ final class UnderworldSetupService
                     $rows["$x,$y"][] = $element;
                 }
             }
-            if (!isset($rows["$x,$y"]) && $thorns) {
-                $rows["$x,$y"] = [$bramble];
-            }
 
-            return isset($rows["$x,$y"]);
+            return true;
         });
         $elements = [];
-        foreach ($ids as $key => $id) {
-            foreach ($rows[$key] as $element) {
-                $elements[] = [$element, $id];
+        foreach ($rows as $key => $names) {
+            foreach ($names as $element) {
+                $elements[] = [$element, $ids[$key]];
             }
         }
         $this->insertRows('map_elements', ['name', 'coords_id'], $elements);
-        $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($elements) . ' éléments de lave, de feu et de ronces, en coulées et en fourrés.';
+        $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($elements) . ' éléments de lave et de feu, en coulées.';
+
+        // The floor looks like the plan's own background (img/tiles/<plan>.png), one tile a cell
+        $tiled = array_flip(array_map('intval', $this->db->fetchFirstColumn(
+            'SELECT t.coords_id FROM map_tiles t INNER JOIN coords c ON c.id = t.coords_id WHERE c.plan = ? AND c.z = ?',
+            [$plan, UnderworldService::BOTTOMS_LEVEL]
+        )));
+        $floor = array_map(fn (int $id) => [$plan, $id], array_values(array_filter(array_map('intval', $ids), fn (int $id) => !isset($tiled[$id]))));
+        $this->insertRows('map_tiles', ['name', 'coords_id'], $floor);
+        $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($floor) . ' cases de sol « ' . $plan . ' », où le biome fait pousser ses ronces.';
+
+        // The passage's own bramble: placed once, the growth only adds others around it
+        [$x, $y] = self::TEMPLE_DOOR;
+        $passage = $this->coordsId($x, $y, UnderworldService::BOTTOMS_LEVEL, $plan);
+        if ($this->db->fetchOne("SELECT 1 FROM players WHERE coords_id = ? AND player_type = 'plant'", [$passage]) === false) {
+            PlantsService::plantAt(self::PASSAGE_PLANT, $passage);
+        }
 
         return $report;
     }

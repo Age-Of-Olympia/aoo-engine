@@ -156,6 +156,21 @@ function item_options(): array
 
 /** Sortes d'entités — valeurs de la source unique EntityCategory. */
 /**
+ * The status a type gives on stepping onto one of its exemplars.
+ *
+ * @return array{effect: string, duration: int, value: int}
+ */
+function race_step_effect(string $race): array
+{
+    $row = \App\Factory\EntityManagerFactory::getEntityManager()->getConnection()->fetchAssociative(
+        'SELECT step_effect, step_effect_duration, step_effect_value FROM races WHERE name = ?',
+        [$race]
+    );
+
+    return ['effect' => (string) ($row['step_effect'] ?? ''), 'duration' => (int) ($row['step_effect_duration'] ?? 1), 'value' => (int) ($row['step_effect_value'] ?? 1)];
+}
+
+/**
  * The keeping counter of a building type: whether it keeps objects, how
  * (registered, kept by the player and protected at death, or deposited,
  * kept by the building), the kept pane's title, how many, the currency,
@@ -682,6 +697,18 @@ HTML;
                         . ' Une plante cueillie disparaît : elle ne s\'épuise pas et ne repousse pas sur place.'
                         . ' Sa repousse se configure encore sur l\'objet (grow_rate) et par les déclencheurs « grow ».')
                 . '</small></div>'
+            : '')
+        /* Un statut au passage : qui marche sur un exemplaire le reçoit, comme sur un élément (ronces). */
+        . ($face->key === \App\View\Admin\TypeEditorFace::PLANT
+            ? '<div class="form-group col-12"><label>Statut au passage</label><div class="form-row">'
+                . '<div class="col-4">'
+                . formSelect('step_effect', (new \App\Action\Schema\OptionCatalog())->effects(), $isEdit ? race_step_effect($race->getName())['effect'] : '', '— aucun —', 'class="form-control form-control-sm"')
+                . '</div>'
+                . '<div class="col-2"><input type="number" class="form-control form-control-sm" name="step_effect_duration" min="0" max="99"'
+                . ' value="' . ($isEdit ? race_step_effect($race->getName())['duration'] : 1) . '" title="Durée en tours"></div>'
+                . '<div class="col-2"><input type="number" class="form-control form-control-sm" name="step_effect_value" min="1" max="99"'
+                . ' value="' . ($isEdit ? race_step_effect($race->getName())['value'] : 1) . '" title="Intensité"></div>'
+                . '</div><small class="form-text text-muted">Qui marche sur une plante de ce type reçoit ce statut, pour cette durée (tours) et à cette intensité.</small></div>'
             : '')
         . ($face->isStructure()
             ? '<div class="form-group col-12"><label>Inscription par défaut</label>'
