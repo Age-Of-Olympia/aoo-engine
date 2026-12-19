@@ -517,7 +517,7 @@ const FEATURES = [
   { id:'echanges', title:"Échanges entre joueurs", category:'inventory', status:'shipped',
     quarter:0.1, version:'4.1.1', date:'Jan 2025',
     tech:"REST endpoints créer / accepter / annuler échanges, helper aoofetch front.",
-    player:"Possibilité d'échanger formellement des objets entre personnages, avec validation des deux côtés.",
+    player:"On peut désormais échanger officiellement des objets entre personnages, avec validation des deux côtés.",
     enables:[] },
 
   { id:'admin-backoffice', title:"Backoffice admin (v1)", category:'admin', status:'shipped',
@@ -540,7 +540,7 @@ const FEATURES = [
 
   { id:'player-visibility', title:"Drapeau player_visibility sur plans", category:'map-tiles', status:'shipped', playerHidden:true,
     quarter:0.7, version:'4.1.12', date:'Mar 2025',
-    tech:"Flag dans le JSON d'un plan qui masque les autres joueurs : non-rendu, non-bloquants, absents du panneau d'observation.",
+    tech:"Drapeau dans le JSON d'un plan qui masque les autres joueurs : non-rendu, non-bloquants, absents du panneau d'observation.",
     player:"Brique fondatrice : un plan peut désormais isoler complètement un joueur des autres.",
     enables:['tutorial-system'] },
 
@@ -576,19 +576,19 @@ const FEATURES = [
 
   { id:'console-scripts', title:"Console Symfony + scripts admin", category:'admin', status:'shipped', playerHidden:true,
     quarter:1.9, version:'4.2.10', date:'Juin 2025',
-    tech:"Amélioration de console.php (Symfony Console) ouvre la voie à des commandes admin scriptables : forumcmd, rgpd, plant respawn, tp list-plans, etc.",
+    tech:"L'amélioration de console.php (Symfony Console) ouvre la voie à des commandes admin scriptables : forumcmd, rgpd, plant respawn, tp list-plans, etc.",
     player:"Les animateurs et l'équipe ops ont une vraie ligne de commande pour les tâches techniques.",
     enables:['admin-actions','admin-dialogues'] },
 
   { id:'resource-walls', title:"Ressources récoltables (bois, pierre)", category:'map-tiles', status:'shipped',
     quarter:2.0, version:'4.2.10–4.2.11', date:'Juin 2025',
-    tech:"Murs avec damages=-1 (récoltable) / -2 (épuisé). Service de récolte + cron de regrowth.",
-    player:"Les arbres et rochers deviennent des ressources finies-mais-renouvelables. La boucle 'récolter' apparaît vraiment.",
+    tech:"Murs avec damages=-1 (récoltable) / -2 (épuisé). Service de récolte + cron de repousse.",
+    player:"Les arbres et rochers deviennent des ressources finies mais renouvelables. La boucle 'récolter' apparaît vraiment.",
     enables:['plants-service','tutorial-system'] },
 
   { id:'pas-de-cote', title:"Pas de côté & enchantements", category:'combat', status:'shipped',
     quarter:1.6, version:'4.2.7–4.2.8', date:'Mai 2025',
-    tech:"Nouvelles actions composées sur le nouveau système : pas de côté (esquive), framework d'enchantements, drop d'armes en combat.",
+    tech:"Nouvelles actions composées sur le nouveau système : pas de côté (esquive), framework d'enchantements, chute des armes en combat.",
     player:"Premières compétences livrées grâce au système d'actions refondu. Esquive, équipement qui tombe en combat, etc.",
     enables:[] },
 
@@ -601,16 +601,16 @@ const FEATURES = [
   { id:'actor-interface', title:"ActorInterface en production", category:'tech-debt', status:'shipped',
     quarter:2.2, version:'4.2.16', date:'Juil 2025',
     tech:"Les actions ne dépendent plus de la classe Player concrète. Interface étroite (ActorInterface) injectée à la place.",
-    player:"Le code de combat devient enfin remplaçable, testable.",
+    player:"Le code de combat devient enfin remplaçable et testable.",
     enables:['account-character-split'] },
 
   { id:'assomoir', title:"Compétence Assomoir + malus", category:'combat', status:'shipped',
     quarter:2.0, version:'4.2.13–4.2.14', date:'Juin–Juil 2025',
-    tech:"Première compétence brand new construite intégralement sur le système d'actions Doctrine, avec framework de malus (maladresse).",
+    tech:"Première compétence entièrement nouvelle, construite intégralement sur le système d'actions Doctrine, avec framework de malus (maladresse).",
     player:"Preuve par l'exemple : la refonte du système d'actions tient ses promesses.",
     enables:[] },
 
-  { id:'craft-doctrine', title:"Craft refondu en base", category:'inventory', status:'shipped',
+  { id:'craft-doctrine', title:"Artisanat refondu en base", category:'inventory', status:'shipped',
     quarter:2.6, version:'4.2.19', date:'Août 2025',
     tech:"Suppression de l'ancienne classe Craft ; recette et item deviennent des entités Doctrine. Même bascule JSON → BDD que pour les actions.",
     player:"L'artisanat passe sur la même architecture moderne que les actions.",
@@ -618,17 +618,17 @@ const FEATURES = [
 
   { id:'item-entity', title:"Item passé en entité", category:'inventory', status:'shipped', playerHidden:true,
     quarter:2.7, version:'4.2.19', date:'Août 2025',
-    tech:"Item devient une entité Doctrine (sortie progressive des JSON d'objets) ; vérif race ajoutée ; logs de debug allégés.",
+    tech:"Item devient une entité Doctrine (sortie progressive des JSON d'objets) ; vérification de la race ajoutée ; logs de debug allégés.",
     player:"Étape vers la possibilité de gérer tous les objets depuis l'admin, sans toucher au code.",
     enables:['admin-items','items-individual'] },
 
   { id:'main-view-refresh', title:"Tooltips caracs + ménage des includes", category:'ui-ux', status:'shipped', playerHidden:true,
     quarter:2.9, version:'4.2.20', date:'Août–Sep 2025',
     tech:"Tooltips CSS sur les caractéristiques. Nettoyage des includes spaghettis (forum, asks, bids, spells, death, quest).",
-    player:"Survoler une stat l'explique. L'interface est plus légère et plus rapide.",
+    player:"Survoler une caractéristique affiche son explication. L'interface est plus légère et plus rapide.",
     enables:[] },
 
-  { id:'plants-service', title:"Service de regrowth des plantes", category:'map-tiles', status:'shipped',
+  { id:'plants-service', title:"Service de repousse des plantes", category:'map-tiles', status:'shipped',
     quarter:3.0, version:'4.2.22', date:'Sep 2025',
     tech:"PlantsService extrait, cron de respawn, statuts nettoyés à la sortie des Enfers.",
     player:"Les ressources repoussent dans le temps. Le monde n'est plus 'sec' après quelques jours.",
@@ -642,7 +642,7 @@ const FEATURES = [
 
   { id:'world-map-players', title:"Couche joueurs sur la mappemonde", category:'map-tiles', status:'shipped', playerHidden:true,
     quarter:3.4, version:'4.2.24', date:'Oct 2025',
-    tech:"Layer joueurs ajouté sur la carte globale.",
+    tech:"Calque joueurs ajouté sur la carte globale.",
     player:"La carte du monde montre où sont les gens.",
     enables:[] },
 
@@ -684,11 +684,11 @@ const FEATURES = [
 
   { id:'content-comp-2025-12', title:"⭐ 1ère MàJ des compétences", category:'combat', status:'shipped',
     quarter:4.0, version:'aoo-game-data', date:'Déc 2025',
-    tech:"Premier grand drop de contenu post-refonte du système d'actions : ~20 nouveaux sorts/compétences ajoutés en JSON pour les 5 races (Elfe, Géant, HS, Nain, Olympien) + Lutins. Inclut attaque/tir precis, attaque/tir violent, manchette, épuisement (+arcanique), arme/jet infusé, tir handicapant/épuisant, tir à la cheville, etc. Tout porté par le moteur Doctrine refondu en mai.",
-    player:"Énorme vague de nouvelles compétences disponibles dans toutes les races : attaques précises/violentes, tirs spécialisés, magies arcaniques, manchette, épuisement, etc. Concrétisation visible de ce que la refonte du système d'actions permet.",
+    tech:"Premier grand apport de contenu post-refonte du système d'actions : ~20 nouveaux sorts/compétences ajoutés en JSON pour les 5 races (Elfe, Géant, HS, Nain, Olympien) + Lutins. Inclut attaque/tir précis, attaque/tir violent, manchette, épuisement (+arcanique), arme/jet infusé, tir handicapant/épuisant, tir à la cheville, etc. Tout porté par le moteur Doctrine refondu en mai.",
+    player:"Énorme vague de nouvelles compétences disponibles pour toutes les races : attaques précises/violentes, tirs spécialisés, magies arcaniques, manchette, épuisement, etc. Concrétisation visible de ce que la refonte du système d'actions permet.",
     enables:[] },
 
-  { id:'tutorial-reload', title:"Tuto résilient au reload + nouveaux validators", category:'tutorial', status:'shipped', playerHidden:true,
+  { id:'tutorial-reload', title:"Tuto qui survit au rechargement + nouveaux validateurs", category:'tutorial', status:'shipped', playerHidden:true,
     quarter:5.7, version:'4.2.28', date:'Dev Déc 2025 · prod 4.2.33 · Juin 2026',
     tech:"Reload-survivor, validation ui_element_visible, catalogue d'étapes en admin.",
     player:"Recharger la page pendant le tuto ne le casse plus. Les étapes valident vraiment ce qu'on regarde.",
@@ -696,26 +696,26 @@ const FEATURES = [
 
   { id:'warschool', title:"WarSchool (entraînement combat)", category:'combat', status:'shipped',
     quarter:5.0, version:'4.2.30–4.2.31', date:'Mar–Avr 2026',
-    tech:"Page dédiée + WarSchoolUtils, corrections actions passives.",
-    player:"Lieu d'entraînement où s'exercer aux compétences de combat contre des cibles scriptées.",
+    tech:"Page dédiée + WarSchoolUtils, corrections des actions passives.",
+    player:"Un lieu d'entraînement pour s'exercer aux compétences de combat contre des cibles programmées.",
     enables:[] },
 
   { id:'php84', title:"PHP 8.4 + ménage dépréciations", category:'tech-debt', status:'shipped',
     quarter:5.1, version:'4.2.31', date:'Avr 2026',
-    tech:"Passage PHP 8.4 ; correctifs PI loss, cache classement, prier en Enfer, marqueurs d'inactivité sur carte.",
-    player:"Le moteur tourne sur la version récente de PHP. Plusieurs petits déséquilibres corrigés en passant.",
+    tech:"Passage PHP 8.4 ; correctifs perte de PI, cache classement, prier en Enfer, marqueurs d'inactivité sur carte.",
+    player:"Le moteur tourne sur une version récente de PHP. Au passage, plusieurs petits déséquilibres sont corrigés.",
     enables:[] },
 
   { id:'player-factory', title:"PlayerFactory + NonPlayerCharacter", category:'tech-debt', status:'shipped',
     quarter:5.4, version:'4.2.33', date:'Dev Avr–Mai 2026 · prod Juin 2026',
-    tech:"PlayerEntity, TutorialPlayerEntity consolidés. real_player_id_ref comme garde-fou FK. Drop du suffixe Entity → NonPlayerCharacter. IDOR guards sur endpoints tuto. Backfill player_type='npc'. Pose le pattern d'héritage (STI/discriminator) qui sera réutilisé pour les bâtiments, les objets individuels et les ennemis autonomes.",
+    tech:"PlayerEntity, TutorialPlayerEntity consolidés. real_player_id_ref comme garde-fou FK. Retrait du suffixe Entity → NonPlayerCharacter. IDOR guards sur endpoints tuto. Backfill player_type='npc'. Pose le modèle d'héritage (STI/discriminator) qui sera réutilisé pour les bâtiments, les objets individuels et les ennemis autonomes.",
     player:"Finalise la séparation entre vrais joueurs et PNJs, et établit le moule technique pour distinguer plus tard les types de bâtiments, d'objets individuels et de PNJs autonomes.",
     enables:['account-character-split','admin-actions','dialogue-refonte','items-individual','autonomous-enemies','tutorial-system'] },
 
-  { id:'cypress-staging-auto', title:"Cypress auto-déclenché en CI", category:'build-ci', status:'progress',
+  { id:'cypress-staging-auto', title:"Cypress auto-déclenché en CI", category:'build-ci', status:'shipped',
     quarter:5.3, version:'tutorial-refactoring-rebased', date:'Avr–Mai 2026',
-    tech:"Le pipeline CI déclenche Cypress automatiquement sur staging.",
-    player:"Le tuto est testé sur staging à chaque déploiement, sans intervention humaine.",
+    tech:"Cypress tourne automatiquement chaque nuit (pipeline planifié), et à la demande à chaque push : il est trop long pour tourner à chaque fois.",
+    player:"Le tuto est testé automatiquement chaque nuit, sans intervention humaine.",
     enables:[] },
 
   /* ─────────────────────────── PLANNED (next 6-12 months) ─────────────────────────── */
@@ -731,40 +731,40 @@ const FEATURES = [
     player:"Une nouvelle interface de jeu : vos points toujours visibles, navigation latérale, sous-pages en panneaux sans quitter la carte, vraie version mobile. En jeu depuis l'ouverture de la Saison 3.",
     enables:['ajaxify-blocks'] },
 
-  { id:'magic-split', title:"Séparation de la Magie + correction des carac races & objets", category:'combat', status:'progress',
+  { id:'magic-split', title:"Séparation de la Magie + correction des caractéristiques des races & objets", category:'combat', status:'shipped',
     quarter:6.1, date:'2026-Q3',
-    tech:"Séparation de la stat Magie (M) en deux dimensions distinctes. Au passage, rééquilibrage des caractéristiques de base des races et de quelques objets.",
+    tech:"Séparation de la stat Magie (M) en deux dimensions distinctes : Puissance (pui) et Résistance (res), en juillet 2026. Au passage, rééquilibrage des caractéristiques de base des races et de quelques objets.",
     player:"La Magie n'est plus une seule stat globale : elle se décompose en deux pour permettre des combinaisons plus riches. Les races et quelques objets sont rééquilibrés en même temps.",
     enables:[] },
 
   { id:'no-js-confirms', title:"Suppression des alert/confirm JS", category:'ui-ux', status:'shipped',
     quarter:6.0, date:'Dev Juil 2026 · prod Oct 2026',
-    tech:"Remplacement de tous les window.alert/confirm/prompt par un système de modales/toasts custom.",
-    player:"Plus de popups système moches qui bloquent tout. Confirmations cohérentes avec le reste du jeu.",
+    tech:"Remplacement de tous les window.alert/confirm/prompt par un système de modales/toasts personnalisés.",
+    player:"Fini les fenêtres système moches qui bloquent tout. Confirmations cohérentes avec le reste du jeu.",
     enables:['ajaxify-blocks'] },
 
   { id:'admin-actions', title:"⭐ Atelier d'actions (admin)", category:'admin', status:'shipped',
     quarter:6.0, date:'Juil 2026',
-    tech:"Workbench complet : édition des actions et passifs, héritage par type, import/export de bundles, simulateur branché sur le vrai moteur (garanti sans écriture en base).",
+    tech:"Atelier complet : édition des actions et passifs, héritage par type, import/export de bundles, simulateur branché sur le vrai moteur (garanti sans écriture en base).",
     player:"L'équipe peut créer, régler et simuler de nouvelles actions sans demander à un dev. Énorme accélérateur de contenu.",
     enables:['admin-team-autonomy'] },
 
-  { id:'new-comp-3', title:"Nouvelles compétences/sorts", category:'combat', status:'progress',
+  { id:'new-comp-3', title:"Nouvelles compétences/sorts", category:'combat', status:'shipped',
     quarter:6.7, date:'2026-Q3/Q4',
     tech:"Ajout de code pour de nouvelles compétences et de nouveaux Effets.",
-    player:"Continuité d'ajouts des compétences/passifs/sorts prévus. L'arbre de compétences par niveau est en place à l'école de guerre (portes, restrictions, emplacements de sorts) ; les ajouts de contenu continuent.",
+    player:"L'ajout des compétences, passifs et sorts prévus se poursuit. L'arbre de compétences par niveau est en place à l'école de guerre (portes, restrictions, emplacements de sorts) ; les ajouts de contenu continuent.",
     enables:[] },
 
   { id:'dialogue-refonte', title:"Refonte du système de dialogues + admin", category:'dialogue', status:'shipped',
     quarter:6.05, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"Dialogues en base + pages admin (liste, édition, seed legacy) ; un dialogue peut être porté par un bâtiment OUVERT (conversation façon marchand).",
-    player:"Les PNJs deviennent capables de conversations à branches, conditions, réactions au contexte du joueur.",
+    player:"Les PNJs deviennent capables de conversations à embranchements, avec des conditions et des réactions au contexte du joueur.",
     enables:['tutorial-extra','admin-team-autonomy'] },
 
   { id:'items-individual', title:"⭐ Bâtiments + objets individuels", category:'inventory', status:'shipped',
     quarter:6.1, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"Bâtiments = entités (players 'building' + satellite, pseudo-races structure, portes, PV, combat, dialogues portés) ; 39 constructibles depuis l'inventaire (construire_* : RequiresItem + BuildSite + PlaceStructure) ; instances d'objets (id propre, durabilité, identité au sol) ; parchemins supprimés. Mort d'un bâtiment = disparition (tombstone limbes, événements préservés), sprite brisé sous 50 % PV, damier patché en place.",
-    player:"Les bâtiments rentrent dans le moteur : on les construit, ils s'ouvrent, se défendent, se détruisent. Chaque objet a son histoire (usure, identité).",
+    player:"Les bâtiments entrent dans le moteur : on les construit, ils s'ouvrent, se défendent, se détruisent. Chaque objet a son histoire (usure, identité).",
     enables:['admin-items','item-durability','outposts'] },
 
   { id:'admin-items', title:"Admin pour objets & bâtiments", category:'admin', status:'shipped',
@@ -776,7 +776,7 @@ const FEATURES = [
   { id:'faction-race-split', title:"Séparation factions / races", category:'faction-race', status:'shipped',
     quarter:6.0, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"Entités Faction/FactionRole + FactionService (tables factions, faction_roles), seed depuis les JSON legacy, pages admin (CRUD, rôles ordonnés, membres, export/import). La race ne garde qu'un pointeur « faction de départ » optionnel ; plus aucun JSON lu au runtime.",
-    player:"Les factions ne sont plus soudées aux races : une faction peut accueillir plusieurs peuples, et les animateurs gèrent factions, rôles et membres depuis l'admin. Bases d'un modèle politique plus riche.",
+    player:"Les factions ne sont plus soudées aux races : une faction peut accueillir plusieurs peuples, et les animateurs gèrent factions, rôles et membres depuis l'admin. C'est la base d'un modèle politique plus riche.",
     enables:[] },
 
   { id:'plans-no-json', title:"Plans & cartes éditables en admin", category:'map-tiles', status:'shipped',
@@ -785,16 +785,16 @@ const FEATURES = [
     player:"Les animateurs créent, configurent, renomment et suppriment des plans entiers depuis l'admin, avec garde-fous.",
     enables:['admin-team-autonomy'] },
 
-  { id:'ajaxify-blocks', title:"Mise à jour des blocs sans recharger", category:'ui-ux', status:'progress',
+  { id:'ajaxify-blocks', title:"Mise à jour des blocs sans recharger", category:'ui-ux', status:'shipped',
     quarter:6.9, date:'Juil–Oct 2026',
-    tech:"Le HUD rafraîchit pilules, cible, flux et damier après une action, les sprites se patchent nœud par nœud, et la carte se met à jour en direct quand un autre joueur bouge. Un déplacement est passé de 4 appels / 196 requêtes SQL à 1 appel / 106. Reste : généraliser aux pages héritées.",
-    player:"L'interface devient snappy : ce qui change se met à jour sans recharger la page.",
+    tech:"Le HUD rafraîchit pilules, cible, flux et damier après une action, les sprites se patchent nœud par nœud, et la carte se met à jour en direct quand un autre joueur bouge. Un déplacement est passé de 4 appels / 196 requêtes SQL à 1 appel / 106. Les pages héritées suivront quand elles seront reprises.",
+    player:"L'interface devient plus réactive : ce qui change se met à jour sans recharger la page.",
     enables:[] },
 
   { id:'effects-catalog', title:"Catalogue d'effets en base", category:'combat', status:'shipped',
     quarter:6.0, date:'Dev Juil 2026 · prod Oct 2026', playerHidden:true,
     tech:"Le catalogue des effets passe en BDD (page admin Effets) : comportements en données (postures, vol, coûts, blocages — plus rien codé par nom), wiki généré depuis le catalogue, bundles export/import. Saignement par race (races.bleeds, wound_color).",
-    player:"Les effets du jeu deviennent du contenu réglable par l'équipe, plus du code.",
+    player:"Les effets du jeu deviennent du contenu réglable par l'équipe, et non plus du code.",
     enables:['new-comp-3'] },
 
   { id:'turn-engine', title:"Moteur de tour extrait + récap", category:'tech-debt', status:'shipped',
@@ -806,7 +806,7 @@ const FEATURES = [
   { id:'line-of-fire', title:"Ligne de tir", category:'combat', status:'shipped',
     quarter:6.1, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"Bresenham pur (extrémités exclues) ; premier obstacle = toute entité dont la race arrête les projectiles (races.blocks_projectiles : structures par défaut, personnages seulement si cochés) ou map_walls. Tir refusé au travers ; trajectoire à la demande — clic droit / appui long (api/map/line_of_fire.php), bascule, option hideLineOfFire.",
-    player:"Un tir à distance est bloqué par les murs, arbres et bâtiments — et la trajectoire se dessine d'un clic droit (appui long au mobile) sur le plateau.",
+    player:"Un tir à distance est bloqué par les murs, arbres et bâtiments — et un clic droit (appui long sur mobile) sur le plateau affiche la trajectoire.",
     enables:[] },
 
   { id:'admin-player-editor', title:"Fiche d'édition de personnage (admin)", category:'admin', status:'shipped',
@@ -815,7 +815,7 @@ const FEATURES = [
     player:"Les animateurs blessent, soignent, déplacent un personnage depuis l'admin — sans requête SQL.",
     enables:['admin-team-autonomy'] },
 
-  { id:'playtest-round-s3', title:"Rafale de retours de playtest (S3)", category:'ui-ux', status:'shipped',
+  { id:'playtest-round-s3', title:"Rafale de retours de test (S3)", category:'ui-ux', status:'shipped',
     quarter:6.2, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"Doc de retours traité en pile de MR (!681–!694) : popup histoire corrigée, couleur de race en lavis sur la carte d'observation, consommation détaillée aux événements (hiddenText), règles de terrain (éléments sanctuarisés), plantes au panneau de case, menu pnj mobile, catégorie d'action éditable, artisanat en sommeil (CRAFT_ENABLED).",
     player:"Une journée de retours de test, une journée de correctifs : lisibilité, cohérence du terrain, confort mobile.",
@@ -835,7 +835,7 @@ const FEATURES = [
 
   { id:'walls-to-entities', title:"Conversion des murs de carte en entités", category:'map-tiles', status:'shipped',
     quarter:6.3, date:'Dev Juil 2026 · prod Oct 2026',
-    tech:"Livrée (!706–!708) : les map_walls obstacles/décor sont devenus des entités bâtiment (image copiée telle quelle — zéro filesystem en migration, leçon « Mu » ; self-heal au rendu + console building repair-avatars), table map_walls_archive pour rollback. Les RESSOURCES récoltables restent map_walls ; destroy.php survit pour les seuls autels. Passe Tiled livrée : palette murs filtrée sur ce qui reste posable en map_walls (WallPaletteService — ressources, autels, unique_*, tout sur les plans de tutoriel), garde au push et à la pose web ; extension allégée des actions couvertes par l'admin (création de plans, fond/biomes, sync d'images). Couche « buildings » dans les deux éditeurs : les entités bâtiment se peignent au pinceau (pose = BuildingService::place, gomme = remove, décor seulement — possédés/faction/chantiers/ruines protégés), et les entités existantes apparaissent dans les éditeurs. Renommage complet : table map_resources (vue map_walls pour la bascule), couche « resources », RESOURCES_PV, ResourcePaletteService — img/walls garde son nom (assets + avatars en base).",
+    tech:"Livrée (!706–!708) : les map_walls obstacles/décor sont devenus des entités bâtiment (image copiée telle quelle — zéro filesystem en migration, leçon « Mu » ; self-heal au rendu + console building repair-avatars), table map_walls_archive pour rollback. Les RESSOURCES récoltables restent map_walls ; destroy.php survit pour les seuls autels. Volet Tiled livré : palette murs filtrée sur ce qui reste posable en map_walls (WallPaletteService — ressources, autels, unique_*, tout sur les plans de tutoriel), garde au push et à la pose web ; extension allégée des actions couvertes par l'admin (création de plans, fond/biomes, sync d'images). Couche « buildings » dans les deux éditeurs : les entités bâtiment se peignent au pinceau (pose = BuildingService::place, gomme = remove, décor seulement — possédés/faction/chantiers/ruines protégés), et les entités existantes apparaissent dans les éditeurs. Renommage complet : table map_resources (vue map_walls pour la bascule), couche « resources », RESOURCES_PV, ResourcePaletteService — img/walls garde son nom (assets + avatars en base).",
     player:"Tous les murs du monde se comportent pareil : on les attaque, ils s'abîment, ils tombent — plus de règles à part.",
     enables:['outposts'] },
 
@@ -873,18 +873,18 @@ const FEATURES = [
   { id:'tutorial-extra', title:"Tutoriels supplémentaires en jeu", category:'tutorial', status:'planned',
     quarter:7.6, date:'2027-Q1',
     tech:"Au-delà du tuto initial : tutos contextuels (premier combat, premier craft, première récolte avancée…).",
-    player:"Apprentissage progressif réparti dans le temps, sans tout déverser au démarrage.",
+    player:"L'apprentissage se fait progressivement, au fil du jeu, sans tout déverser au démarrage.",
     enables:[] },
 
-  { id:'usability-pass', title:"Pass d'usabilité général", category:'ui-ux', status:'planned',
+  { id:'usability-pass', title:"Revue générale de l'ergonomie", category:'ui-ux', status:'planned',
     quarter:7.7, date:'2027-Q1',
-    tech:"Revue UX complète post-ajaxification. Cohérence des feedbacks, accessibilité, mobile.",
+    tech:"Revue UX complète post-ajaxification. Cohérence des retours visuels, accessibilité, mobile.",
     player:"Le jeu devient moderne et fluide partout, plus seulement sur les pages refondues récemment.",
     enables:[] },
 
   { id:'pf-aoe', title:"Actions de PF (Points de Foi, AoE)", category:'combat', status:'planned',
     quarter:7.8, date:'2027-Q2',
-    tech:"Petit dev sur le système d'actions v2 pour ajouter des actions consommant les Points de Foi (PF), avec effets de zone (AoE) modélisés correctement.",
+    tech:"Petit développement sur le système d'actions v2 pour ajouter des actions consommant les Points de Foi (PF), avec effets de zone (AoE) modélisés correctement.",
     player:"Les compétences alimentées par les Points de Foi (PF) gagnent des actions à effets de zone.",
     enables:[] },
 
@@ -906,7 +906,7 @@ const FEATURES = [
   { id:'hud-feedback-lot2', title:"HUD : fenêtre étroite, message du jour, détail des actions", category:'ui-ux', status:'shipped',
     quarter:6.2, date:'Dev Juil 2026 · prod Oct 2026',
     tech:"isMobileViewport confondait « écran étroit » et « tactile » : un PC en fenêtre réduite prenait la mise en page mobile ET perdait les affordances souris. Nouveau isMobileDevice (étroit ET pointeur grossier) réservé aux gestes ; le damier se cale sur son cadre, la sélection est restaurée, les médaillons de zoom reviennent. Pagination du carrousel ajoutée à la liste blanche anti-désélection. propagateMdj cible les seuls panneaux affichant un mdj. FeedRenderer affiche enfin le détail d'action, replié et réservé à son auteur.",
-    player:"Le plateau ne déborde plus quand la fenêtre n'est pas maximisée, et cliquer le point du bas pour atteindre ses actions ne désélectionne plus la case. Publier son message du jour le met à jour partout. Le détail d'une action (jets de dés, coûts) revient dans le flux, sans avoir à ouvrir la page complète.",
+    player:"Le plateau ne déborde plus quand la fenêtre n'est pas maximisée, et cliquer sur le point du bas pour atteindre ses actions ne désélectionne plus la case. Publier son message du jour le met à jour partout. Le détail d'une action (jets de dés, coûts) revient dans le flux, sans avoir à ouvrir la page complète.",
     enables:[] },
 
   { id:'player-text-sanitizing', title:"Textes libres : liste blanche de balisage", category:'player-account', status:'shipped',
@@ -930,7 +930,7 @@ const FEATURES = [
   { id:'exchange-instances', title:"Objets individualisés dans les échanges", category:'inventory', status:'shipped',
     quarter:6.4, date:'Dev Août 2026 · prod Oct 2026',
     tech:"Même machinerie d'entiercement que le marché (location 'exchange', instance_id sur players_items_exchanges, index UNIQUE). Deux préalables mis au jour par la cartographie : la table n'a aucune clé primaire — remove_item_from_exchange supprime donc toutes les lignes identiques d'un coup — et les lignes ne sont JAMAIS supprimées après règlement, ce qui rend indécidable la légitimité d'un séquestre.",
-    player:"Proposer une arme usée dans un échange, avec son état visible par les deux parties.",
+    player:"On peut proposer une arme usée dans un échange, et les deux parties voient son état.",
     enables:[] },
 
   { id:'admin-player-effects', title:"Effets d'un personnage éditables en admin", category:'admin', status:'shipped',
@@ -943,7 +943,7 @@ const FEATURES = [
 
   { id:'board-ground-zoom', title:"Le sol du damier suit le zoom", category:'ui-ux', status:'shipped',
     quarter:6.3, date:'Dev Juil 2026 · prod Oct 2026',
-    tech:"Le sol était un fond CSS posé sur le conteneur : il ne bougeait ni au zoom ni au défilement, si bien que le décor glissait sous les cases. Il devient un pattern SVG dans le damier lui-même, dimensionné sur l'image réelle de la tuile (gaia fait 500×500, soit dix cases, quand souterrain et ciel font 50×50).",
+    tech:"Le sol était un fond CSS posé sur le conteneur : il ne bougeait ni au zoom ni au défilement, si bien que le décor glissait sous les cases. Il devient un motif SVG dans le damier lui-même, dimensionné sur l'image réelle de la tuile (gaia fait 500×500, soit dix cases, quand souterrain et ciel font 50×50).",
     player:"Le sol reste solidaire du plateau quand on zoome ou qu'on fait glisser la carte.",
     enables:[] },
 
@@ -1011,7 +1011,7 @@ const FEATURES = [
 
   { id:'faction-chests', title:"Coffres et banque de faction", category:'faction-race', status:'shipped',
     quarter:6.8, date:'Dev Sept 2026 · prod Oct 2026',
-    tech:"La faction gère ses coffres (droit manageChests sur les rôles) : réclamer, offrir, abandonner, étages. Un coffre ne se pose que sur un plan qui a une banque, et un niveau de plan peut l'interdire. Inventaire : sections « Mes coffres », « Mes portes », « Mes bâtiments ». L'animateur est rattaché à la faction, plus à la race.",
+    tech:"La faction gère ses coffres (droit manageChests sur les rôles) : réclamer, offrir, abandonner, étages. Un coffre ne se pose que sur un plan qui a une banque, et un niveau de plan peut l'interdire. Inventaire : sections « Mes coffres », « Mes portes », « Mes bâtiments ». L'animateur est rattaché à la faction, et non plus à la race.",
     player:"Votre faction a ses coffres communs, et ses responsables décident qui y a accès. Vos coffres, portes et bâtiments sont listés dans l'inventaire.",
     enables:[] },
 
@@ -1030,8 +1030,8 @@ const FEATURES = [
   /* ─────────────────────────── PAST — ajouts ultérieurs ─────────────────────────── */
   { id:'worldmap-s2', title:"Nouvelle carte du monde (S2)", category:'map-tiles', status:'shipped',
     quarter:0.9, version:'pré-4.2.1', date:'Mar–Avr 2025',
-    tech:"Refonte complète du système de cartes pour la saison 2 : maps découpées, load transactionné et batché, gestion des niveaux Z, layer joueurs sur la carte globale, admin panel pour régénérer les maps. Une trentaine de commits feat(map)/feat(worldmap) en mars–avril 2025.",
-    player:"La carte du monde est repensée pour la saison 2 : nouveau découpage, vue globale claire, navigation entre niveaux. Brique fondamentale qui supporte tout le reste de la saison.",
+    tech:"Refonte complète du système de cartes pour la saison 2 : maps découpées, chargement transactionnel et par lots, gestion des niveaux Z, calque joueurs sur la carte globale, panneau d'admin pour régénérer les maps. Une trentaine de commits feat(map)/feat(worldmap) en mars–avril 2025.",
+    player:"La carte du monde est repensée pour la saison 2 : nouveau découpage, vue globale claire, navigation entre niveaux. Brique fondamentale qui porte tout le reste de la saison.",
     enables:['minimap-s2'] },
 
   { id:'equipment-refonte', title:"Refonte des équipements (S2)", category:'inventory', status:'shipped',
@@ -1042,8 +1042,8 @@ const FEATURES = [
 
   { id:'minimap-s2', title:"Mini-map (S2, livrée)", category:'map-tiles', status:'shipped',
     quarter:1.7, version:'4.2.x', date:'Avr–Mai 2025',
-    tech:"Première tentative début avril 2025 (revertée juste après pour problèmes de stabilité), puis re-livrée sur 4.2.x. Vivante au plus tard fin mai (option 'mode invisible' pour masquer les PNJs patchée le 28/05).",
-    player:"Mini-carte intégrée au jeu pour se repérer en un coup d'œil. Lancée tôt en saison 2.",
+    tech:"Première tentative début avril 2025 (annulée juste après pour problèmes de stabilité), puis re-livrée sur 4.2.x. Vivante au plus tard fin mai (option 'mode invisible' pour masquer les PNJs corrigée le 28/05).",
+    player:"Une mini-carte intégrée au jeu permet de se repérer en un coup d'œil. Elle est arrivée tôt en saison 2.",
     enables:[] },
 
   { id:'malus-system', title:"Refonte du système de malus", category:'combat', status:'shipped',
@@ -1058,17 +1058,17 @@ const FEATURES = [
     player:"Nouveau type d'objet : les consommables. Potions, savons, etc., qui se consomment à l'usage.",
     enables:[] },
 
-  { id:'walls-decos-content', title:"Murs & décorations : gros drop de contenu", category:'map-tiles', status:'shipped',
+  { id:'walls-decos-content', title:"Murs & décorations : grosse vague de contenu", category:'map-tiles', status:'shipped',
     quarter:3.5, version:'aoo-game-data', date:'Nov 2025',
     tech:"~21 nouveaux items + ~275 lignes de crafts ajoutés en quelques jours (13–15 nov 2025) : barricade, mur crépusculaire, mur de fer, mur végétal, muret, lanterne géante, monolithe flamboyant, piliers (dont nain), statues (colosses, garde, noble, servant, forestière), tombe, tonneau, torche, totems (crâne, magique, sauvage), trône. Plus images et SQL.",
     player:"Vague massive de nouveaux éléments pour habiller les cartes : murs variés, statues, mobilier (torches, tonneaux, trônes, totems, etc.). Donne aux animateurs une palette étendue pour le décor.",
     enables:[] },
 
   /* ─────────────────────────── PLANNED — ajouts ultérieurs ─────────────────────────── */
-  { id:'influence-altar', title:"Influence des altar", category:'faction-race', status:'progress',
-    quarter:5.9, date:'2026-Q2',
-    tech:"Modif classement, modif poser un altar, modif coût altar",
-    player:"Poser des altars dans les plans pour augmenter l'influence d'un dieu.",
+  { id:'influence-altar', title:"Influence des autels", category:'faction-race', status:'shipped',
+    quarter:5.9, date:'Dev Oct–Déc 2026 · prod Déc 2026',
+    tech:"Modification du classement, de la pose d'un autel et de son coût. Le cron des autels donne plus d'informations, la page de culte affiche les autels contestés, et le classement ne compte que les autels de la saison en cours.",
+    player:"Les joueurs posent des autels dans les plans pour augmenter l'influence d'un dieu.",
     enables:[] },
 
   { id:'playable-buildings', title:"Bâtiments jouables (écran de faction)", category:'faction-race', status:'planned',
@@ -1077,25 +1077,25 @@ const FEATURES = [
     player:"Les bâtiments d'une faction cessent d'être des décors qu'on répare : ils jouent. Un fortin gagne de l'expérience, monte en niveau, et dépense ses propres points d'action — que ce soit vous ou un autre membre qui s'en serve. Ce qu'il a appris lui reste, même détruit.",
     enables:['outposts'] },
 
-  { id:'biomes', title:"⭐ Biomes (zones de règles)", category:'map-tiles', status:'shipped',
+  { id:'biomes', title:"⭐ Biomes (zones de règles)", category:'map-tiles', status:'progress',
     quarter:7.35, version:'4.3.69', date:'Dev Nov–Déc 2026 · prod Déc 2026 (désactivé)',
     tech:"Une zone de la carte avec ses propres règles. On sépare le type (\"forêt\" : effet sur les caracs, tags d'actions, palette de sols, couleur) de l'instance (\"Forêt du Nord #12\" : id, plan, contour de la zone en JSON). Un biome vaut pour tout le plan, à tous les z : un escalier ne change jamais de biome. Une case est dans un biome si son centre est dans la zone ; quand des zones se chevauchent, celle du dessus gagne (un lac dans une grotte), sauf sur une transition de surface (z 0), qui appartient aux deux. On recalcule l'index biome_cells à chaque enregistrement et au push de la couche sol. On règle la pousse par biome et par type de plante (puis de monstre), avec z_min / z_max. Le type décrit aussi chaque plage de niveaux (biome_levels) : roche sous un désert, grottes sous une montagne, ciel ou îles volantes au-dessus. Sous terre, une case pleine bloque les tirs comme un mur. Creusage limité par plage de niveaux : part max de cases ouvertes naturellement, part max de cases creusées, et limite locale (par ex. 3 cases par carré de 5 × 5) contre l'effet gruyère. Une île volante garde le biome du sol en dessous. Les cases sans biome marchent comme aujourd'hui (déclencheurs grow, graines). Édition dans Tiled (couche biomes, modifiable sur la carte z 0 seulement) et dans le Tiled de l'admin. Module biomes, désactivé en prod tant qu'il n'est pas fini. Pas de dépendance à la refonte case/tuile : la tuile définit l'apparence, le biome les règles. Étapes : tables et affichage, édition dans les deux Tiled, sols, pousse, caracs, fonction unique de déplacement puis entrées/sorties, InBiomeTag et creusage, monstres. En production depuis la 4.3.69, désactivés : plusieurs biomes par case, sous-sols par type, entrée et sortie, pousse, météo, construction interdite, chacun derrière son module (!1622 à !1630). La 4.3.70 ajoute les actions permises et les déplacements gratuits par type de biome (!1687), et les modules activables sur certains plans seulement (!1681). Une population de biome fait aussi pousser des plantes qui donnent un statut à qui marche dessus, comme les ronces (!1689, !1696).",
     player:"Chaque région du monde a ses propres règles : ce qui y pousse et en quelle quantité, ce qu'on a le droit d'y faire (creuser, plus tard), ce qui y vit, et l'effet de l'endroit sur votre personnage. Le jeu sait quand vous entrez dans une forêt ou quand vous en sortez, et une montagne a ses grottes, un désert presque pas de sous-sol.",
     enables:['autonomous-enemies','outposts','cave-collapse','biome-floors'] },
 
-  { id:'biome-floors', title:"Sols du biome (pinceau procédural)", category:'map-tiles', status:'shipped',
+  { id:'biome-floors', title:"Sols du biome (pinceau procédural)", category:'map-tiles', status:'progress',
     quarter:7.45, version:'4.3.69', date:'Dev Nov–Déc 2026 · prod Déc 2026',
     tech:"Un pinceau de biome dans les deux Tiled, qui mélange plusieurs sols de façon naturelle (plaques de mousse, clairières). Bruit de Perlin multi-octaves en PHP, à côté de TerrainTransitionService, derrière un endpoint qu'appellent les deux Tiled. Le bruit choisit un sol par coin de case, puis chaque case prend la tuile wang de ses quatre coins : transitions toujours justes. Déterministe (x, y, graine du biome) : peindre en plusieurs coups donne la même chose que tout remplir d'un coup. Réglages sur biome_types : palette (sol, proportion), seuils par quantiles, taille des plaques ; autant de sols que voulu (trois lignes par défaut), avec les transitions de chaque groupe de deux à quatre sols. Éditeur uniquement : le jeu ne calcule jamais de bruit. Les variantes d'un même sol restent natives dans Tiled (même wangId, avec une probabilité).",
     player:"Des forêts, des marais et des plaines qui ont l'air naturels : de la mousse par plaques, des clairières, des sentiers de terre, au lieu d'un sol uniforme.",
     enables:['world-generation'] },
 
-  { id:'levels', title:"Niveaux : chutes, vue du dessous, vue en projection", category:'map-tiles', status:'shipped',
+  { id:'levels', title:"Niveaux : chutes, vue du dessous, vue en projection", category:'map-tiles', status:'progress',
     quarter:7.55, version:'4.3.69', date:'Dev Déc 2026 · prod Déc 2026 (désactivé)',
     tech:"Trois modules. Chutes : un pas vers une case sans sol fait tomber jusqu'au premier sol, avec des dégâts par niveau diminués d'un jet d'Agilité et de l'Endurance ; un personnage tué par sa chute laisse ses objets là où il tombe (!1657, !1690). Vue du dessous : une case sans sol montre le niveau inférieur. Vue en projection : le plateau s'incline et les autres niveaux s'empilent dessous et dessus, en couches plates, avec le zoom et le passage animé d'un pas ; elle ne sert qu'à regarder, et un bouton du plateau l'active (!1658 à !1661, !1665, !1674, !1676, !1678, !1688, !1692, !1694, !1696).",
     player:"Le monde a des étages qu'on voit : un trou laisse voir ce qu'il y a dessous, on peut y tomber (et s'y blesser), et une vue inclinée montre tous les niveaux d'un coup.",
     enables:['relief'] },
 
-  { id:'materials-dig', title:"Matières, sol plein et limites de creusage", category:'map-tiles', status:'shipped',
+  { id:'materials-dig', title:"Matières, sol plein et limites de creusage", category:'map-tiles', status:'progress',
     quarter:7.65, version:'4.3.69', date:'Dev Déc 2026 · prod Déc 2026 (désactivé)',
     tech:"Matières à creuser peintes dans Tiled à tous les niveaux (terre, roche…), cases pleines qui bloquent tirs et poussées, limites de creusage par matière et par biome, murs construits qui augmentent la limite, galeries dessinées dans Tiled comptées dans les limites (!1640, !1669). Une matière et un type de biome s'enregistrent en un seul formulaire (!1666).",
     player:"Sous terre, on creuse vraiment : la roche résiste plus que la terre, et on ne peut pas transformer une montagne en gruyère.",
@@ -1107,13 +1107,13 @@ const FEATURES = [
     player:"Les nouveautés arrivent en jeu déjà prêtes, puis s'allument au bon moment, parfois d'abord sur un seul plan.",
     enables:[] },
 
-  { id:'enfers-s3', title:"⭐ Enfers en trois niveaux", category:'map-tiles', status:'shipped',
+  { id:'enfers-s3', title:"⭐ Enfers en trois niveaux", category:'map-tiles', status:'progress',
     quarter:7.85, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026 (pas encore construits)',
     tech:"Lave au niveau 0, Tartare et sel au niveau 1, Champs Élysées et Pavillon de Charon au niveau 2. Les morts arrivent dans une bande réglable ; à la porte du Tartare, les rangs élevés choisissent entre rentrer affaiblis et monter aux Champs Élysées ; les déclencheurs elevate et restore portent ces règles. Textes de l'écran de mort, bande d'arrivée, populations : tout est en données (!1689). La commande enfers apply construit le plan une fois ; on l'exporte ensuite en bundle pour la production. Elle n'a pas encore tourné en production.",
     player:"La mort ouvre un vrai voyage : la lave d'abord, puis le Tartare où l'on récolte le sel, et pour les plus aguerris les Champs Élysées, où Charon garde ce qu'on lui confie.",
     enables:[] },
 
-  { id:'item-keeping', title:"Consigne : garder ou enregistrer ses objets", category:'inventory', status:'shipped',
+  { id:'item-keeping', title:"Consigne : garder ou enregistrer ses objets", category:'inventory', status:'progress',
     quarter:7.87, version:'4.3.70', date:'Dev Déc 2026 · prod Déc 2026',
     tech:"Un type de bâtiment peut servir de consigne (keeping_rules) : dépôt, où le bâtiment garde l'objet, ou enregistrement, où le joueur le garde et ne le perd pas à sa mort. Nombre d'objets, monnaie, prix croissant et prix de retrait se règlent sur le type, et la consigne peut se limiter à l'équipement. Un objet enregistré porte une marque que seul son détenteur voit (!1689). Le Pavillon de Charon est la première consigne.",
     player:"Chez Charon, vous pouvez enregistrer jusqu'à trois pièces d'équipement contre du mycélium : vous ne les perdrez plus en mourant.",
@@ -1152,7 +1152,7 @@ const FEATURES = [
 
   { id:'tile-composition', title:"⭐ Refonte case / tuile (état de base + diff joueur)", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
-    tech:"Chaque case a un état de base posé en tiled (par les animateurs) + un diff des modifications joueurs (route, creusage, mur, sang, traces…). Comme git pour les cases : on sait ce qui a changé et on peut revenir en arrière. Refonte autonome — n'a pas de prérequis dur.",
+    tech:"Chaque case a un état de base posé dans Tiled (par les animateurs) + un diff des modifications joueurs (route, creusage, mur, sang, traces…). Comme git pour les cases : on sait ce qui a changé et on peut revenir en arrière. Refonte autonome — n'a pas de prérequis dur.",
     player:"Le moteur distingue enfin 'ce qu'une case devrait être' de 'ce que les joueurs en ont fait'. Plus de cartes irrémédiablement déformées : on peut nettoyer les ajouts joueur sans toucher au décor d'origine. Au passage, fin de bugs comme 'fouillable=-1 oublié sur une case'.",
     enables:['route-wear','cave-collapse','map-reset','autonomous-enemies','elements-refonte','relief'] },
 
@@ -1164,38 +1164,38 @@ const FEATURES = [
 
   { id:'lighting', title:"Lumière (torches, grottes sombres)", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
-    tech:"Une case n'est visible que si elle est dans la ligne de vue et assez éclairée ; les cases voisines restent visibles. Lumière ambiante réglée comme \"le relief cache la vue\" : biome, type de biome par plage de niveaux, niveau z, puis défaut du jeu. Sources avec un rayon défini sur leur type (torche 3, lanterne 5, brasero, lave, plus tard un sort) ; les murs arrêtent la lumière, qui passe par les trous d'un niveau à l'autre. Trait de race \"voir dans le noir\", pour les joueurs comme pour les monstres. Le noir cache : pas d'attaque sur une cible invisible, mais un tir à l'aveugle sur une case sombre, avec malus. Le porteur d'une torche se voit de loin. Le serveur n'envoie pas les cases sombres. Torches usées par l'usure des objets (nouveau déclencheur \"allumée\"). Sources fixes calculées à l'enregistrement de la carte, masque SVG unique à l'écran. Module lumiere. La ligne de vue peut d'abord se limiter aux murs (LineOfFire existe déjà).",
+    tech:"Une case n'est visible que si elle est dans la ligne de vue et assez éclairée ; les cases voisines restent visibles. Lumière ambiante réglée comme \"le relief cache la vue\" : biome, type de biome par plage de niveaux, niveau z, puis défaut du jeu. Sources avec un rayon défini sur leur type (torche 3, lanterne 5, brasero, lave, plus tard un sort) ; les murs arrêtent la lumière, qui passe par les trous d'un niveau à l'autre. Capacité de race \"voir dans le noir\", pour les joueurs comme pour les monstres. Le noir cache : pas d'attaque sur une cible invisible, mais un tir à l'aveugle sur une case sombre, avec malus. Le porteur d'une torche se voit de loin. Le serveur n'envoie pas les cases sombres. Torches usées par l'usure des objets (nouveau déclencheur \"allumée\"). Sources fixes calculées à l'enregistrement de la carte, masque SVG unique à l'écran. Module lumiere. La ligne de vue peut d'abord se limiter aux murs (LineOfFire existe déjà).",
     player:"Les grottes sont sombres : sans torche, on ne voit que ce qui est juste à côté. Le noir permet de se cacher, mais une torche vous fait repérer de loin. Les nains voient dans le noir.",
     enables:[] },
 
   { id:'route-wear', title:"Usure périodique des routes", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
-    tech:"Les routes posées par les joueurs ont une durabilité décroissante via le système d'événements (cron quotidien). Les routes posées par les animateurs en tiled font partie de l'état de base et restent permanentes. Optionnel : décrément additionnel au passage d'un joueur.",
-    player:"Les routes tracées par les joueurs s'effacent dans le temps si elles ne sont pas entretenues. Les animateurs choisissent quelles routes sont permanentes.",
+    tech:"Les routes posées par les joueurs ont une durabilité décroissante via le système d'événements (cron quotidien). Les routes posées par les animateurs dans Tiled font partie de l'état de base et restent permanentes. Optionnel : décrément additionnel au passage d'un joueur.",
+    player:"Les routes tracées par les joueurs s'effacent avec le temps si elles ne sont pas entretenues. Les animateurs choisissent quelles routes sont permanentes.",
     enables:[] },
 
   { id:'cave-collapse', title:"Effondrement des galeries creusées", category:'map-tiles', status:'longterm',
     quarter:10, date:'Long terme',
     tech:"Même mécanique que l'usure des routes appliquée aux cases de caverne creusées par les joueurs. Une galerie non entretenue revient à son état de base (mur).",
-    player:"Les tunnels creusés s'effondrent dans le temps. Pas d'infrastructure souterraine permanente sans entretien.",
+    player:"Les tunnels creusés s'effondrent avec le temps. Sans entretien, aucun ouvrage souterrain ne dure.",
     enables:[] },
 
-  { id:'map-reset', title:"Coup de balai (reset de carte)", category:'admin', status:'longterm',
+  { id:'map-reset', title:"Coup de balai (remise à zéro de la carte)", category:'admin', status:'longterm',
     quarter:10, date:'Long terme',
     tech:"Bouton admin qui réinitialise une carte à son état de base, en supprimant les diffs joueur (sang, traces, routes joueur…) tout en préservant les éléments posés volontairement par les animateurs.",
-    player:"Utile entre deux tours de tournoi en arène, par exemple : nettoyer les traces de combat sans toucher au décor. Une vraie remise à neuf en un clic.",
+    player:"C'est utile entre deux tours de tournoi en arène, par exemple : nettoyer les traces de combat sans toucher au décor. Une vraie remise à neuf en un clic.",
     enables:[] },
 
   { id:'autonomous-enemies', title:"Ennemis autonomes", category:'combat', status:'longterm',
     quarter:10, date:'Long terme',
-    tech:"PNJs capables d'agir d'eux-mêmes. Repose sur le système de perception (carte propre), sur le nouveau modèle de cases pour exprimer 'champ de vision' et 'événements perçus', et sur le pattern d'héritage de PlayerFactory pour modéliser les différents types de PNJs autonomes.",
+    tech:"PNJs capables d'agir d'eux-mêmes. Repose sur le système de perception (carte propre), sur le nouveau modèle de cases pour exprimer 'champ de vision' et 'événements perçus', et sur le modèle d'héritage de PlayerFactory pour modéliser les différents types de PNJs autonomes.",
     player:"Des PNJs qui patrouillent, réagissent à votre présence, fuient, prennent l'initiative — plus seulement des cibles statiques.",
     enables:[] },
 
   { id:'perception-system', title:"Système de perception", category:'combat', status:'longterm',
     quarter:9.6, date:'Long terme',
     tech:"Brique fondamentale : détecter ce qui entre dans le champ d'une unité (joueur, PNJ, avant-poste). Permet à des entités passives ou actives de réagir à leur environnement spatial.",
-    player:"Le moteur sait quand quelque chose entre dans le champ de vision d'un PNJ ou d'un avant-poste. Pré-requis pour que le monde réagisse au joueur.",
+    player:"Le moteur sait quand quelque chose entre dans le champ de vision d'un PNJ ou d'un avant-poste. C'est un prérequis pour que le monde réagisse au joueur.",
     enables:['autonomous-enemies','outposts'] },
 
   { id:'outposts', title:"Système d'avant-postes (contrôle de territoire)", category:'faction-race', status:'longterm',
@@ -1213,13 +1213,13 @@ const FEATURES = [
   { id:'account-character-split', title:"Séparation compte / personnage", category:'player-account', status:'longterm',
     quarter:10, date:'Long terme',
     tech:"Un compte peut posséder plusieurs personnages distincts. Refonte de l'authentification et des liens.",
-    player:"Une vraie distinction entre 'qui je suis dans la vraie vie' et 'qui je joue'. Multi-perso propre.",
+    player:"Une vraie distinction entre 'qui je suis dans la vraie vie' et 'qui je joue'. Un compte pourra porter plusieurs personnages, proprement.",
     enables:[] },
 
   { id:'api-router', title:"Système de routeur API", category:'tech-debt', status:'longterm',
     quarter:10, date:'Long terme',
     tech:"Vrai routeur pour /api (remplacement du système actuel de fichiers PHP par endpoint).",
-    player:"Bases d'une API publique stable, applications tierces possibles, mobile natif envisageable.",
+    player:"C'est la base d'une API publique stable : des applications tierces deviendront possibles, et une application mobile native envisageable.",
     enables:[] }
 ];
 
