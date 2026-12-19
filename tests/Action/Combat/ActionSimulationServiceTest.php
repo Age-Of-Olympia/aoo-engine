@@ -499,7 +499,7 @@ class ActionSimulationServiceTest extends TestCase
             $registry->getTypes(),
             static fn (string $type): bool => $registry->getCondition($type) instanceof NeedsTheBoardInterface
         );
-        $this->assertCount(6, $types);
+        $this->assertCount(7, $types);
 
         $action = $this->meleeWith(...array_map(fn (string $type): ActionCondition => $this->condition($type, []), array_values($types)));
 

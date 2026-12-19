@@ -8,6 +8,7 @@ use App\Module\Modules;
 use App\Service\ActionExecutorService;
 use App\Service\BuildingService;
 use App\Service\Map\BiomeAdminService;
+use App\Service\Map\BiomeRulesService;
 use App\Service\Map\MaterialService;
 use App\Service\Map\SolidGroundService;
 use Classes\View;
@@ -143,6 +144,60 @@ class BiomeRulesTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($refusal(1, true));
         $this->assertNull($refusal(4), 'the lake allows it');
         $this->assertNull($refusal(9));
+    }
+
+    public function testAnActionMustBeAllowedByEveryBiomeOfTheCellThatListsThem(): void
+    {
+        $admin = new BiomeAdminService($this->link);
+        $desert = $this->typeId('test_rules_desert');
+        $admin->saveAllowedActions($desert, ['actions' => ['prier'], 'types' => ['heal']]);
+        $admin->saveAllowedActions($this->typeId('test_rules_lac'), ['actions' => [], 'types' => ['attack']]);
+        $refusal = fn (int $x, string $name, array $types): ?string => (new BiomeRulesService($this->link))->actionRefusal($this->at($x, 0), $name, $types);
+
+        $this->assertNull($refusal(1, 'prier', ['pray']), 'allowed by its name');
+        $this->assertNull($refusal(1, 'soin', ['heal']), 'allowed by its type');
+        $this->assertSame('On ne peut pas faire cela ici.', $refusal(1, 'frappe', ['melee', 'attack']));
+        $this->assertNotNull($refusal(4, 'frappe', ['melee', 'attack']), 'the lake allows attacks, the desert under it does not');
+        $this->assertNotNull($refusal(4, 'prier', ['pray']), 'the desert allows praying, the lake over it does not');
+        $this->assertNull($refusal(9, 'frappe', ['melee', 'attack']), 'outside any biome');
+
+        $admin->saveAllowedActions($desert, null);
+        $this->assertNull($refusal(1, 'frappe', ['melee', 'attack']), 'no list: every action');
+        Modules::force(Module::Biomes, false);
+        $this->assertNull($refusal(4, 'prier', ['pray']), 'module off');
+    }
+
+    public function testTheTopmostBiomeThatSetsFreeMovesDecides(): void
+    {
+        $admin = new BiomeAdminService($this->link);
+        $admin->saveRules($this->typeId('test_rules_desert'), ['free_moves' => 1]);
+        $free = fn (int $x): ?bool => (new BiomeRulesService($this->link))->freeMoves($this->at($x, 0));
+
+        $this->assertTrue($free(1));
+        $this->assertTrue($free(4), 'the lake sets nothing: the desert under it');
+        $this->assertNull($free(9), 'outside any biome: the plan decides');
+
+        $admin->saveRules($this->typeId('test_rules_lac'), ['free_moves' => 0]);
+        $this->assertFalse($free(4), 'the lake over it makes them paid');
+    }
+
+    public function testTheActionExecutorRefusesAnActionTheBiomeDoesNotAllow(): void
+    {
+        (new BiomeAdminService($this->link))->saveAllowedActions($this->typeId('test_rules_desert'), ['actions' => [], 'types' => []]);
+        [, $dig] = $this->digger(1, -1);
+
+        $this->assertStringContainsString('On ne peut pas faire cela ici.', $this->refusalOf($dig(2)));
+    }
+
+    public function testAnUnknownAllowedActionIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new BiomeAdminService($this->link))->saveAllowedActions($this->typeId('test_rules_desert'), ['actions' => ['test_nope'], 'types' => []]);
+    }
+
+    private function typeId(string $name): int
+    {
+        return (int) $this->link->fetchOne('SELECT id FROM biome_types WHERE name = ?', [$name]);
     }
 
     public function testAMaterialInUseIsNotDeleted(): void

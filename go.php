@@ -311,9 +311,11 @@ if ($isTutorial) {
     }
 }
 
-// A step costs a movement on a plan that has a row, unless the plan says moves are free
-// (tutorial, test and showcase plans); a tutorial step can ask for the cost anyway
-if(($planJson && empty($planJson->free_moves)) || $consumeMovement){
+// A step costs a movement on a plan that has a row, unless the biome stepped from, or
+// else the plan, says moves are free (tutorial, test and showcase plans); a tutorial step can ask
+// for the cost anyway
+$freeMoves = (new \App\Service\Map\BiomeRulesService())->freeMoves($player->coords) ?? !empty($planJson->free_moves);
+if(($planJson && !$freeMoves) || $consumeMovement){
     // cost (neg bonus)
     $bonus = array('mvt'=>-1);
     $player->putBonus($bonus);
@@ -357,7 +359,7 @@ if(!$player->have_option('incognitoMode') && !$player->have_option('invisibleMod
         $marks = new \App\Service\MapElementService();
         $marks->putMark($footstep, (int) $player->data->coords_id, $footstepDuration, (int) $player->id);
         // Free moves: no movement count to limit the walk, so the plan limits the trail
-        if(!empty($planJson->free_moves)){
+        if($freeMoves){
             $marks->keepLastFootsteps((int) $player->id, (string) $player->coords->plan, (int) ($planJson->footsteps_kept ?? 10));
         }
     }

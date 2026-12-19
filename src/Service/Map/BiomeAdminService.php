@@ -2,6 +2,8 @@
 
 namespace App\Service\Map;
 
+use App\Action\Schema\OptionCatalog;
+use App\Service\Action\ActionTypeRegistry;
 use App\Factory\EntityManagerFactory;
 use App\Service\EffectService;
 use App\Service\TerrainTransitionService;
@@ -493,6 +495,36 @@ final class BiomeAdminService
         $this->db->update('biome_types', array_intersect_key($rules, array_flip(BiomeRulesService::COLUMNS)), ['id' => $typeId]);
         // The cached boards show the material
         BoardChanges::world();
+    }
+
+    /** @return array{actions: list<string>, types: list<string>}|null null: every action */
+    public function allowedActions(int $typeId): ?array
+    {
+        $json = $this->db->fetchOne('SELECT allowed_actions FROM biome_types WHERE id = ?', [$typeId]);
+
+        return is_string($json) ? BiomeRulesService::allowedList($json) : null;
+    }
+
+    /**
+     * @param array{actions: list<string>, types: list<string>}|null $allowed null: every action
+     */
+    public function saveAllowedActions(int $typeId, ?array $allowed): void
+    {
+        if ($allowed !== null) {
+            $unknown = array_merge(
+                array_diff($allowed['actions'], array_keys((new OptionCatalog())->actions())),
+                array_diff($allowed['types'], array_keys((new ActionTypeRegistry())->assignableTypes()))
+            );
+            if ($unknown !== []) {
+                throw new InvalidArgumentException('Action ou type d\'action inconnu : ' . implode(', ', $unknown) . '.');
+            }
+        }
+        $this->db->update('biome_types', [
+            'allowed_actions' => $allowed === null ? null : json_encode([
+                'actions' => array_values(array_unique($allowed['actions'])),
+                'types' => array_values(array_unique($allowed['types'])),
+            ]),
+        ], ['id' => $typeId]);
     }
 
     private static function crossingTable(string $table): string

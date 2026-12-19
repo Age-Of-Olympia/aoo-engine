@@ -90,7 +90,7 @@ $paletteSummary = static fn (array $type): string => '<div class="small text-mut
     . ' — <a href="' . $paletteLink($type['id']) . '">Palette</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'crossing' => $type['id']]))) . '#crossing">Météo, entrée et sortie</a>'
     . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'levels' => $type['id']]))) . '#levels">Niveaux et pousse</a>'
-    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière, construction et creusage</a></div>';
+    . ' — <a href="?' . e(http_build_query(array_filter(['plan' => $plan, 'rules' => $type['id']]))) . '#rules">Matière, construction, déplacements, creusage et actions</a></div>';
 $rows = [];
 $deletes = '';
 foreach ($types as $type) {
@@ -202,13 +202,39 @@ foreach ($types as $type) {
     ) . '</div>';
 }
 
+/**
+ * The actions a type allows: all, or only the actions and types picked.
+ *
+ * @param array{actions: list<string>, types: list<string>}|null $allowed
+ */
+function allowed_actions_fields(?array $allowed): string
+{
+    $types = '';
+    foreach ((new \App\Service\Action\ActionTypeRegistry())->assignableTypes() as $key => $label) {
+        $checked = in_array($key, $allowed['types'] ?? [], true) ? ' checked' : '';
+        $types .= '<label class="mr-3"><input type="checkbox" name="allowed_types[]" value="' . e($key) . '"' . $checked . '> ' . e($label) . '</label>';
+    }
+    $actions = '';
+    foreach ((new \App\Action\Schema\OptionCatalog())->actions() as $name) {
+        $selected = in_array($name, $allowed['actions'] ?? [], true) ? ' selected' : '';
+        $actions .= '<option value="' . e($name) . '"' . $selected . '>' . e($name) . '</option>';
+    }
+
+    return formField('Actions permises', formSelect('actions_limited', ['0' => 'Toutes', '1' => 'Seulement celles choisies ci-dessous'], $allowed === null ? '0' : '1'), 'form-group',
+            'Sur toutes les cases du biome, à tous les niveaux où ce type est présent. Là où plusieurs biomes se superposent, une action doit être permise par chacun.'
+            . ' Une action est permise si elle est choisie, ou si l\'un de ses types l\'est.')
+        . formField('Types d\'action permis', '<div>' . $types . '</div>', 'form-group', 'Un type couvre aussi ses sous-types : « Attaque » permet le corps à corps et le tir.')
+        . formField('Actions permises une à une', '<select class="form-control" name="allowed_actions[]" multiple size="10">' . $actions . '</select>', 'form-group',
+            'Ctrl + clic pour en choisir plusieurs.');
+}
+
 // What fills the underground of one type, and what it forbids
 foreach ($types as $type) {
     if ($type['id'] !== (int) ($_GET['rules'] ?? 0)) {
         continue;
     }
     $rules = $service->rules($type['id']);
-    $content .= '<div id="rules">' . formCard('Matière, construction et creusage : ' . $type['label'],
+    $content .= '<div id="rules">' . formCard('Matière, construction, déplacements, creusage et actions : ' . $type['label'],
         biome_form($token, 'save_rules', formField('Matière par défaut sous terre',
             formSelect('material', array_column((new MaterialService())->all(), 'label', 'code'), $rules['material'], 'Non réglée (biome en dessous, sinon roche noire)'), 'form-group',
             'Elle remplit les cases sans sol. Une matière peinte dans Tiled la remplace. Pour la matière sous une forêt, réglez le type présent sous elle (Caverne).'
@@ -219,9 +245,14 @@ foreach ($types as $type) {
                 isset($rules['can_build']) ? (string) $rules['can_build'] : BiomeAdminService::NOT_SET), 'form-group col-md-4')
             . formField('Message du refus', formInput('build_refusal', (string) $rules['build_refusal'], 'maxlength="255" placeholder="On ne peut pas construire ici."'), 'form-group col-md-8')
             . '</div>'
+            . formField('Déplacements', formSelect('free_moves',
+                [BiomeAdminService::NOT_SET => 'Non réglés (biome en dessous, sinon ceux du plan)', '1' => 'Gratuits', '0' => 'Payants'],
+                isset($rules['free_moves']) ? (string) $rules['free_moves'] : BiomeAdminService::NOT_SET), 'form-group',
+                'Gratuits : un pas qui part du biome ne coûte aucun mouvement. Payants : un pas coûte un mouvement, même si le plan les rend gratuits.')
             . formField('Part maximum creusée par les joueurs (%)', formInput('dig_share_max', (string) $rules['dig_share_max'], 'type="number" min="0" max="100" placeholder="sans limite"'), 'form-group',
                 'Sur chaque niveau, la part des cases d\'un biome que les joueurs peuvent creuser. Vide : le biome en dessous décide, sinon pas de limite.'
                 . ' Le message du refus se règle sur la matière, page <a href="/admin/materials.php">Matières</a>.')
+            . allowed_actions_fields($service->allowedActions($type['id']))
             . '<button class="btn btn-primary" type="submit">Enregistrer</button>'
             . ' <a class="btn btn-outline-secondary" href="?' . e(http_build_query(array_filter(['plan' => $plan]))) . '">Fermer</a>',
             ['id' => $type['id'], 'plan_filter' => $plan, 'rules' => $type['id']])

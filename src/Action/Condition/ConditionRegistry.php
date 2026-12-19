@@ -15,6 +15,7 @@ class ConditionRegistry
         // For each known Condition Type, we store an instance:
         $this->conditions = [
             'Plan' => new PlanCondition(),
+            'Biome' => new BiomeCondition(),
             'Obstacle' => new ObstacleCondition(),
             'RequiresDistance'    => new RequiresDistanceCondition(),
             'RequiresTraitValue' => new RequiresTraitValueCondition(),

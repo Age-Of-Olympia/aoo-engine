@@ -13,6 +13,7 @@ final class TechnicalLabels
 {
     private const CONDITIONS = [
         'Plan' => 'Plan interdit',
+        'Biome' => 'Actions permises du biome',
         'Obstacle' => 'Ligne de tir dégagée',
         'RequiresDistance' => 'Distance à la cible',
         'RequiresTraitValue' => 'Valeur de caractéristique',

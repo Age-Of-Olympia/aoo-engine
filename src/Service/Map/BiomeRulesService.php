@@ -15,7 +15,7 @@ use Doctrine\DBAL\Connection;
 final class BiomeRulesService
 {
     /** The settings, columns of biome_types; NULL is not set */
-    public const COLUMNS = ['material', 'can_build', 'build_refusal', 'dig_share_max'];
+    public const COLUMNS = ['material', 'can_build', 'build_refusal', 'dig_share_max', 'free_moves'];
 
     private Connection $db;
 
@@ -90,6 +90,64 @@ final class BiomeRulesService
         return null;
     }
 
+    /**
+     * Whether a step from this cell costs no movement, as the topmost type
+     * of the cell that sets it says; null when none does (the plan decides).
+     *
+     * @param object $coords x, y, z, plan
+     */
+    public function freeMoves(object $coords): ?bool
+    {
+        if (!Modules::on(Module::Biomes, null, (string) $coords->plan)) {
+            return null;
+        }
+        foreach ($this->typesAt($coords) as [$typeId]) {
+            $free = $this->types()[$typeId]['free_moves'];
+            if ($free !== null) {
+                return (bool) $free;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Why the action is refused here: every type of the cell that lists the
+     * actions it allows must allow this one, by its name or one of its types.
+     *
+     * @param object $coords x, y, z, plan
+     * @param list<string> $typeKeys the action's types, closest first
+     */
+    public function actionRefusal(object $coords, string $actionName, array $typeKeys): ?string
+    {
+        if (!Modules::on(Module::Biomes, null, (string) $coords->plan)) {
+            return null;
+        }
+        foreach ($this->typesAt($coords) as [$typeId]) {
+            $json = $this->types()[$typeId]['allowed_actions'];
+            if ($json === null) {
+                continue;
+            }
+            $allowed = self::allowedList((string) $json);
+            if (!in_array($actionName, $allowed['actions'], true) && array_intersect($typeKeys, $allowed['types']) === []) {
+                return 'On ne peut pas faire cela ici.';
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{actions: list<string>, types: list<string>} */
+    public static function allowedList(string $json): array
+    {
+        $list = (array) json_decode($json, true);
+
+        return [
+            'actions' => array_values(array_map('strval', (array) ($list['actions'] ?? []))),
+            'types' => array_values(array_map('strval', (array) ($list['types'] ?? []))),
+        ];
+    }
+
     /** @return list<array{int, int}> type id and drawn biome id, the top one first */
     private function typesAt(object $coords): array
     {
@@ -132,6 +190,6 @@ final class BiomeRulesService
     /** @return array<int, array<string, mixed>> */
     private function types(): array
     {
-        return $this->types ??= $this->db->fetchAllAssociativeIndexed('SELECT id, ' . implode(', ', self::COLUMNS) . ' FROM biome_types');
+        return $this->types ??= $this->db->fetchAllAssociativeIndexed('SELECT id, allowed_actions, ' . implode(', ', self::COLUMNS) . ' FROM biome_types');
     }
 }
