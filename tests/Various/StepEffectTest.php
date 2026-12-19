@@ -12,14 +12,14 @@ class StepEffectTest extends LegacyPlayerFixtureTestCase
 {
     public function testABrambleGivesItsStatusOnItsCellOnly(): void
     {
-        if ($this->link->fetchOne("SELECT 1 FROM races WHERE name = 'ronce' AND step_effect = 'ronce'") === false) {
+        if ($this->link->fetchOne("SELECT 1 FROM races WHERE name = 'ronce' AND step_effect = 'entaille'") === false) {
             $this->markTestSkipped('type « ronce » absent du catalogue de test');
         }
         $cell = $this->coordsIdOn('gaia', 9871, 9871);
         $next = $this->coordsIdOn('gaia', 9872, 9871);
         $this->trackEntityId(PlantsService::plantAt('ronce', $cell));
 
-        $this->assertSame([['effect' => 'ronce', 'duration' => 1, 'value' => 1, 'label' => 'Ronces']], PlantsService::stepEffectsAt($cell));
+        $this->assertSame([['effect' => 'entaille', 'duration' => 3, 'value' => 1, 'label' => 'Ronces']], PlantsService::stepEffectsAt($cell), 'as the bramble element did');
         $this->assertSame([], PlantsService::stepEffectsAt($next), 'nothing gives a status beside it');
     }
 }
