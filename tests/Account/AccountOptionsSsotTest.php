@@ -36,32 +36,18 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
     }
 
     /**
-     * Le popover « Affichage » du HUD bascule ses entrées via le POST
-     * d'account.php : chacune doit donc être dans la liste blanche.
+     * The HUD marks the board options that are on (HudLayoutView::BOARD_OPTIONS),
+     * switched from the profile through account.php: each one must be in its whitelist.
      */
-    public function testEveryHudLayerOptionIsAcceptedByTheProfileWhitelist(): void
+    public function testEveryBoardOptionIsAcceptedByTheProfileWhitelist(): void
     {
-        $source = file_get_contents(__DIR__ . '/../../src/View/Hud/HudLayoutView.php');
-        $this->assertIsString($source);
-
-        $block = substr(
-            $source,
-            (int) strpos($source, '$mapLayers = ['),
-            (int) strpos($source, '];', (int) strpos($source, '$mapLayers = ['))
-                - (int) strpos($source, '$mapLayers = [')
-        );
-        preg_match_all("/'([A-Za-z]+)'\s*=>/", $block, $m);
-        $offered = $m[1];
-
-        $this->assertNotEmpty($offered, 'les calques du HUD doivent être détectables');
+        $offered = (new \ReflectionClassConstant(\App\View\Hud\HudLayoutView::class, 'BOARD_OPTIONS'))->getValue();
+        $this->assertIsArray($offered);
+        $this->assertNotEmpty($offered);
 
         $accepted = $this->canonicalOptions();
         foreach ($offered as $option) {
-            $this->assertArrayHasKey(
-                $option,
-                $accepted,
-                "le HUD propose « {$option} » mais account.php refuserait la bascule"
-            );
+            $this->assertArrayHasKey($option, $accepted, "le HUD lit « {$option} » mais account.php refuserait la bascule");
         }
     }
 

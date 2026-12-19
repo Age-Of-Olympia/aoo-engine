@@ -554,8 +554,7 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     cursor: default;
 }
 
-/* Calques d'affichage de la carte : médaillon boussole au-dessus du
- * zoom, popover papier de bascules (façon appli de cartographie). */
+/* The projection view's switch: a medallion above the zoom */
 #hud-layers {
     grid-area: 2 / 2 / 3 / 4;
     justify-self: end;
@@ -565,7 +564,7 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     margin: 0 22px 132px 0;
 }
 
-#hud-layers-btn {
+#hud-projection {
     width: 30px;
     height: 30px;
     padding: 0;
@@ -574,34 +573,15 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     border: 1px solid var(--hud-bronze);
     border-radius: 50%;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    color: var(--hud-ink);
+    font-size: 16px;
+    line-height: 1;
     cursor: pointer;
 }
 
-#hud-layers-btn::before {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    background: url('../img/ui/paper/icon-carte.png') center / contain no-repeat;
-    mix-blend-mode: multiply;
-}
-
-#hud-layers-pop {
-    position: absolute;
-    right: 38px;
-    bottom: 0;
-    width: 265px;
-    /* main.css clampe tous les div à 100% du parent (30px ici) */
-    max-width: none;
-    padding: 8px;
-    background: var(--paper-base) var(--paper-tex) center / 100% 100% no-repeat;
-    border: 1px solid var(--hud-line);
-    border-radius: 6px;
-    box-shadow: 2px 3px 12px rgba(0, 0, 0, 0.35);
-    text-align: left;
-}
-
-#hud-layers-pop[hidden] {
-    display: none;
+/* Lit while the projection is on */
+#hud-projection.hud-projection--on {
+    box-shadow: inset 0 0 0 2px var(--hud-bronze-bright);
 }
 
 .hud-layers-title {
@@ -615,75 +595,9 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     color: var(--hud-ink-soft);
 }
 
-.hud-layer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 6px;
-    background: none;
-    border: none;
-    border-radius: 4px;
-    box-shadow: none;
-    color: var(--hud-ink);
-    font-size: 13px;
-    /* main.css force white-space nowrap sur tous les button : un
-       libellé long sortirait du popover au lieu de passer à la ligne */
-    white-space: normal;
-    line-height: 1.25;
-    text-align: left;
-    cursor: pointer;
-}
-
-.hud-layer:hover {
-    background: var(--hud-veil);
-    border: none;
-    box-shadow: none;
-    transform: none;
-}
-
-/* Mini-interrupteur : gaine parchemin, bouton bronze quand actif */
-.hud-layer-dot {
-    flex: 0 0 auto;
-    position: relative;
-    width: 24px;
-    height: 13px;
-    border: 1px solid var(--hud-bronze);
-    border-radius: 999px;
-    background: var(--hud-parchment);
-    transition: background 0.15s ease;
-}
-
-.hud-layer-dot::after {
-    content: "";
-    position: absolute;
-    top: 1px;
-    left: 1px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--hud-bronze);
-    opacity: 0.55;
-    transition: left 0.15s ease, opacity 0.15s ease;
-}
-
-.hud-layer--on .hud-layer-dot {
-    background: var(--hud-bronze);
-}
-
-.hud-layer--on .hud-layer-dot::after {
-    left: 12px;
-    background: var(--hud-parchment);
-    opacity: 1;
-}
-
 /* Animation quality: a video player's quality ladder in the HUD's
  * bronze. Five rates in one row, the lit one in bronze; a water swatch
- * on the left flows at the chosen rate. Popover and profile panel. */
-.hud-layers-title--next {
-    margin-top: 10px;
-}
-
+ * on the left flows at the chosen rate. Profile panel and phone drawer. */
 .anim-quality {
     max-width: none;
 }
@@ -2297,7 +2211,7 @@ body:has(#hud) #view-landing-wrapper {
     box-shadow: inset 0 -2px 0 var(--hud-bronze);
 }
 
-/* The board's layers popover (#hud-layers-pop), one switch per line */
+/* The map panel's layers popover (load_map.php), one switch per line */
 .hud-map-layers-pop {
     position: absolute;
     top: calc(100% + 6px);
@@ -2935,18 +2849,9 @@ body:has(#hud) #debug-flags {
         z-index: 50;
     }
 
-    #hud #hud-layers-btn {
+    #hud #hud-projection {
         width: 36px;
         height: 36px;
-    }
-
-    #hud #hud-layers-pop {
-        right: 0;
-        bottom: auto;
-        top: 42px;
-        width: min(265px, 90vw);
-        max-height: 60vh;
-        overflow-y: auto;
     }
 
     /* --- Barre compacte : grille deux rangées ---
@@ -4188,7 +4093,6 @@ body:has(#hud) #admin-coords #admin-coords-close {
  * ============================================================ */
 body.theme-dark #hud::before,
 body.theme-dark #hud::after,
-body.theme-dark #hud-layers-btn::before,
 body.theme-dark .hud-dice-roll img {
     filter: invert(1) sepia(0.35) saturate(0.8);
     mix-blend-mode: screen;
@@ -4312,20 +4216,10 @@ body.theme-dark .anim-quality-rates button:hover {
 .level-projection-top #hud-svg-coords,
 .level-projection-air > rect[fill="url(#ground-pattern)"],
 .level-projection-top g.lower-level { display: none !important; }
-/* The projection's switch among the board's buttons, lit while it is on */
-#hud-projection-quick.hud-projection-quick--on { box-shadow: inset 0 0 0 2px var(--hud-bronze-bright); background: var(--hud-parchment); }
-/* It joins the board's stack of buttons: the compass goes up one more notch */
-@media (min-width: 1024px) {
-    #hud:has(#hud-projection-quick) #hud-layers { margin-bottom: 166px; }
-    #hud.hud--theater:has(#hud-projection-quick) #hud-layers { margin-bottom: 200px; }
-}
 .level-projection-shadow { filter: blur(5px); }
 .level-projection-weather { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .level-projection-weather > .view-mask { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; max-width: none !important; max-height: none !important; }
 .level-plane-tag { font-family: monospace; font-weight: 700; fill: #ffd25a; paint-order: stroke; stroke: #000; }
-#hud-projection-controls { display: grid; gap: 4px; padding: 4px 8px 8px; }
-#hud-projection-controls[hidden] { display: none; }
-#hud-projection-controls label { display: grid; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .level-projection, .level-projection-stage, .level-plane-wrap { transition: none; } }
 
 /* Rebuilt after a step: tilted at once, no transition from flat */

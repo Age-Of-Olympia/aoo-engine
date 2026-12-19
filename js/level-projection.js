@@ -351,18 +351,11 @@
         }
     }
 
+    // The switch on the board is lit while the projection is on
     function showControls() {
         var button = document.getElementById('hud-projection');
-        var controls = document.getElementById('hud-projection-controls');
         if (button) {
-            button.classList.toggle('hud-layer--on', !!built);
-        }
-        var quick = document.getElementById('hud-projection-quick');
-        if (quick) {
-            quick.classList.toggle('hud-projection-quick--on', !!built);
-        }
-        if (controls) {
-            controls.hidden = !built;
+            button.classList.toggle('hud-projection--on', !!built);
         }
     }
 
@@ -419,31 +412,6 @@
         if (!button) {
             return;
         }
-        var gap = document.getElementById('hud-projection-gap');
-        var rot = document.getElementById('hud-projection-rot');
-        gap.value = state.gap;
-        rot.value = state.rot;
-        /* At hand on the board too, with the zoom: the same switch as the display menu's */
-        var quick = document.createElement('button');
-        quick.id = 'hud-projection-quick';
-        quick.title = 'Vue en projection';
-        quick.setAttribute('aria-label', 'Vue en projection');
-        // The game's icon font: a plain character may miss from the player's fonts
-        var icon = document.createElement('span');
-        icon.className = 'ra ra-level-three';
-        quick.appendChild(icon);
-        quick.addEventListener('click', function () { button.click(); });
-        // The HUD builds its zoom group once the page is ready, maybe after this script
-        var placeQuick = function () {
-            var zoomGroup = document.getElementById('hud-zoom');
-            if (!zoomGroup) {
-                setTimeout(placeQuick, 100);
-                return;
-            }
-            zoomGroup.insertBefore(quick, document.getElementById('hud-zoom-in'));
-            showControls();
-        };
-        placeQuick();
         button.addEventListener('click', function () {
             if (folding) {
                 return;
@@ -461,8 +429,6 @@
                 save();
             }
         });
-        gap.addEventListener('input', function () { state.gap = Number(gap.value); save(); layout(); });
-        rot.addEventListener('input', function () { state.rot = Number(rot.value); save(); layout(); });
         new ResizeObserver(layout).observe(document.getElementById('game-map') || document.body);
         /* After the HUD has sized and centred the board */
         setTimeout(function () { apply(true); }, 300);
