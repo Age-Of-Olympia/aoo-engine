@@ -4124,6 +4124,17 @@ body:has(#hud) #admin-coords #admin-coords-close {
     position: relative;
 }
 
+/* A registered exemplar (a consigne such as Charon's): an ankh in the corner */
+.equip-kept {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    font-size: 11px;
+    color: var(--hud-bronze-bright);
+    text-shadow: 0 0 2px var(--hud-parchment);
+    pointer-events: none;
+}
+
 .equip-wear {
     position: absolute;
     left: 4px;

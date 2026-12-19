@@ -211,7 +211,7 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         $item = $this->itemOrSkip('gladius');
         $player = $this->createRealPlayer('GmTrois');
         $keeping = new ItemKeepingService($this->link);
-        $rules = ['mode' => 'register', 'label' => 'Gardés', 'slots' => 3, 'price_item' => 'mycelium', 'price_step' => 10, 'release_price' => 0];
+        $rules = ['mode' => 'register', 'label' => 'Gardés', 'slots' => 3, 'price_item' => 'mycelium', 'price_step' => 10, 'release_price' => 0, 'equipment_only' => true];
         $instances = new ItemInstanceService();
         $entities = [];
         for ($i = 0; $i < 4; $i++) {
@@ -230,22 +230,30 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         }
     }
 
-    /** A keeping counter takes what the bank takes: an object the bank refuses is not offered there */
+    /** A keeping counter takes what the bank takes, and equipment only when its rules say so */
     public function testAKeepingCounterTakesWhatTheBankTakes(): void
     {
         $item = $this->itemOrSkip('gladius');
+        $salt = $this->itemOrSkip('sel');
+        $rules = ['mode' => ItemKeepingService::REGISTER, 'equipment_only' => false];
+        $equipmentOnly = ['equipment_only' => true] + $rules;
         $bankable = $this->link->fetchOne('SELECT is_bankable FROM items WHERE id = ?', [(int) $item->id]);
         $player = $this->createRealPlayer('GmBanque');
         $instance = (new ItemInstanceService())->create((int) $player->id, (int) $item->id);
         $this->trackEntityId((int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$instance]));
+        $saltInstance = (new ItemInstanceService())->create((int) $player->id, (int) $salt->id);
+        $this->trackEntityId((int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$saltInstance]));
         $keeping = new ItemKeepingService($this->link);
+        $names = fn (array $rows): array => array_column($rows, 'name');
         try {
-            $this->link->executeStatement('UPDATE items SET is_bankable = 1 WHERE id = ?', [(int) $item->id]);
-            $this->assertCount(1, $keeping->heldExemplars((int) $player->id));
+            $this->link->executeStatement('UPDATE items SET is_bankable = 1 WHERE id IN (?, ?)', [(int) $item->id, (int) $salt->id]);
+            $this->assertSame(['gladius', 'sel'], $names($keeping->heldExemplars((int) $player->id, $rules)));
+            $this->assertSame(['gladius'], $names($keeping->heldExemplars((int) $player->id, $equipmentOnly)), 'salt is no equipment');
             $this->link->executeStatement('UPDATE items SET is_bankable = 0 WHERE id = ?', [(int) $item->id]);
-            $this->assertSame([], $keeping->heldExemplars((int) $player->id));
+            $this->assertSame([], $keeping->heldExemplars((int) $player->id, $equipmentOnly));
         } finally {
             $this->link->executeStatement('UPDATE items SET is_bankable = ? WHERE id = ?', [$bankable, (int) $item->id]);
+            $this->link->executeStatement('UPDATE items SET is_bankable = 1 WHERE id = ?', [(int) $salt->id]);
         }
     }
 
@@ -275,18 +283,47 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         $keeping = new ItemKeepingService($this->link);
         $type = 'zz_consigne';
         try {
-            $keeping->saveRules($type, ['mode' => 'deposit', 'label' => 'Gardés', 'slots' => 2, 'price_item' => 'gladius', 'price_step' => 4, 'release_price' => 7]);
+            $keeping->saveRules($type, ['mode' => 'deposit', 'label' => 'Gardés', 'slots' => 2, 'price_item' => 'gladius', 'price_step' => 4, 'release_price' => 7, 'equipment_only' => true]);
             $rules = $keeping->rulesFor($type);
             $this->assertNotNull($rules);
             $this->assertSame(8, $keeping->nextPrice($rules, 1)['n'], 'the second costs twice the first');
             $this->assertSame(7, $keeping->releasePrice($rules)['n']);
             $this->assertSame(ItemKeepingService::DEPOSIT, $rules['mode']);
+            $this->assertTrue($rules['equipment_only']);
 
             $keeping->saveRules($type, null);
             $this->assertNull($keeping->rulesFor($type), 'no rules: the type keeps nothing');
 
             $this->expectException(\InvalidArgumentException::class);
-            $keeping->saveRules($type, ['mode' => 'register', 'label' => 'Gardés', 'slots' => 1, 'price_item' => 'zz_inconnu', 'price_step' => 1, 'release_price' => 0]);
+            $keeping->saveRules($type, ['mode' => 'register', 'label' => 'Gardés', 'slots' => 1, 'price_item' => 'zz_inconnu', 'price_step' => 1, 'release_price' => 0, 'equipment_only' => false]);
+        } finally {
+            $this->link->executeStatement('DELETE FROM keeping_rules WHERE building_type = ?', [$type]);
+        }
+    }
+
+    /** A registered exemplar shows its counter's label to its holder, and to nobody once given away */
+    public function testARegisteredExemplarCarriesItsCounterLabel(): void
+    {
+        $item = $this->itemOrSkip('gladius');
+        $player = $this->createRealPlayer('GmMarque');
+        $other = $this->createRealPlayer('GmAutre');
+        $instance = (new ItemInstanceService())->create((int) $player->id, (int) $item->id);
+        $entity = (int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$instance]);
+        $this->trackEntityId($entity);
+        $keeping = new ItemKeepingService($this->link);
+        $type = 'zz_marque';
+        try {
+            $keeping->saveRules($type, ['mode' => 'register', 'label' => 'Chez le passeur', 'slots' => 1, 'price_item' => 'gladius', 'price_step' => 0, 'release_price' => 0, 'equipment_only' => true]);
+            $keeping->record((int) $player->id, $entity);
+            $this->assertSame([$instance => 'Enregistré'], $keeping->keptMarks((int) $player->id), 'no counter recorded: the plain word');
+
+            $this->link->executeStatement('UPDATE kept_items SET building_type = ? WHERE exemplar_id = ?', [$type, $entity]);
+            $this->assertSame([$instance => 'Chez le passeur'], $keeping->keptMarks((int) $player->id));
+            $this->assertSame([], $keeping->keptMarks((int) $other->id), 'another player never sees it');
+
+            $this->link->executeStatement('UPDATE players SET holder_id = ? WHERE id = ?', [(int) $other->id, $entity]);
+            $this->assertSame([], $keeping->keptMarks((int) $player->id), 'given away: no longer registered');
+            $this->assertSame([], $keeping->keptMarks((int) $other->id), 'nor for its new holder');
         } finally {
             $this->link->executeStatement('DELETE FROM keeping_rules WHERE building_type = ?', [$type]);
         }

@@ -43,7 +43,7 @@ class Ui{
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
                 <link href="css/main.min.css?v=20261219" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
-                <link href="css/content-colors.css?v=20261211b" rel="stylesheet">
+                <link href="css/content-colors.css?v=20261219" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">';
         echo '<style>' . (new \App\Service\Action\IconCatalog())->usedIconsCss() . '</style>';
 
@@ -447,6 +447,12 @@ class Ui{
      * @param int|null    $acLeft     Ac restantes ce tour : grise Utiliser
      *                                des consommables.
      */
+    /** The line under a registered exemplar's name, with its counter's label; empty when not registered */
+    public static function keptLine(string $label): string
+    {
+        return $label === '' ? '' : '<div class="item-kept"><span class="ra ra-ankh"></span> '. htmlspecialchars($label, ENT_QUOTES, 'UTF-8') .'</div>';
+    }
+
     public static function print_inventory($itemList, ?string $poolInfo = null, bool $rowActions = false, ?int $aeLeft = null, ?int $aLeft = null, ?int $acLeft = null, ?string $bagLabel = null){
 
 
@@ -546,6 +552,11 @@ class Ui{
             $groups = [['Équipé', $worn], [$bagLabel, $bag]];
         }
 
+        // The viewer's own registered exemplars (a consigne such as Charon's): the line under their name
+        $keptMarks = !empty($_SESSION['playerId'])
+            ? (new \App\Service\ItemKeepingService())->keptMarks(\App\Factory\PlayerFactory::activeId())
+            : [];
+
         foreach ($groups as [$sectionTitle, $sectionRows]) {
 
             if ($sectionTitle !== null && $sectionRows === []) {
@@ -562,6 +573,7 @@ class Ui{
 
 
             $item = new Item($row->id, $row);
+            $keptLabel = isset($row->instance_id) ? ($keptMarks[(int) $row->instance_id] ?? '') : '';
 
             $item->get_data();
 
@@ -651,6 +663,7 @@ class Ui{
                 data-bankable="'. $item->row->is_bankable .'"
                 data-lockable="'. (!empty($item->row->lockable) ? '1' : '0') .'"
                 data-state="'. $stateAttr .'"
+                data-kept="'. htmlspecialchars($keptLabel, ENT_QUOTES, 'UTF-8') .'"
                 data-build-action="'. ($type == Item::TYPE_CONSTRUCTIBLE ? 'construire' : '') .'"
                 data-fp="'. ($type == Item::TYPE_CONSTRUCTIBLE ? self::constructibleFootprint((string) $item->row->name) : '') .'"
                 data-fp-img="'. ($type == Item::TYPE_CONSTRUCTIBLE ? self::constructibleGhostImage((string) $item->row->name, (string) $itemName) : '') .'"
@@ -667,7 +680,7 @@ class Ui{
                 </td>
                 <td align="left" class="item-name">
                     '. $itemName .'<br />
-                    '. implode(', ', $caracs) . $stateLine .'
+                    '. implode(', ', $caracs) . $stateLine . self::keptLine($keptLabel) .'
 
                     '. $emplacement .'
                 </td>
@@ -794,7 +807,7 @@ class Ui{
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>
-        <script src="js/inventUi.js?v=20261210"></script>
+        <script src="js/inventUi.js?v=20261219"></script>
         <script src="js/item-filter.js?v=20261210"></script>
         <?php
 

@@ -162,7 +162,7 @@ function item_options(): array
  * the price of the first (the n-th costs n times more) and the price to
  * unregister or take back.
  *
- * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int}|null $rules
+ * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool}|null $rules
  */
 function race_keeping_fields(?array $rules): string
 {
@@ -183,6 +183,8 @@ function race_keeping_fields(?array $rules): string
         . ' value="' . e($rules['price_item'] ?? '') . '" title="Nom de l\'objet qui sert de monnaie (items.name)"></label>'
         . '<label class="mr-3">Premier objet ' . $number('keeping_price_step', $rules['price_step'] ?? 0, 'Prix du premier objet enregistré ou déposé ; le deuxième coûte deux fois plus, etc. 0 : gratuit') . '</label>'
         . '<label class="mr-3">Retrait ' . $number('keeping_release_price', $rules['release_price'] ?? 0, 'Prix pour désenregistrer ou reprendre un objet. 0 : gratuit') . '</label>'
+        . '<label class="mr-3"><input type="checkbox" name="keeping_equipment_only" ' . checked((bool) ($rules['equipment_only'] ?? false))
+        . ' title="Coché : la consigne ne prend que l\'équipement (ce que le jeu propose d\'équiper)."> Équipement seulement</label>'
         . '</div>';
 }
 

@@ -256,6 +256,7 @@ $applyForm = static function (Race $race) use ($face, $action): array {
             'label' => (string) ($_POST['keeping_label'] ?? ''),
             'slots' => (int) ($_POST['keeping_slots'] ?? 1),
             'price_item' => trim((string) ($_POST['keeping_price_item'] ?? '')),
+            'equipment_only' => booleanCheckbox('keeping_equipment_only'),
             'price_step' => (int) ($_POST['keeping_price_step'] ?? 0),
             'release_price' => (int) ($_POST['keeping_release_price'] ?? 0),
         ] : null);

@@ -75,6 +75,8 @@
 .tx-green { color: var(--tx-green); }
 .tx-red { color: var(--tx-red); }
 .preview-state { color: var(--tx-state); font-weight: bold; }
+/* A registered exemplar's line: the counter that keeps it from death */
+.item-kept { font-style: italic; opacity: .85; }
 
 /* Misc backgrounds */
 .cartouche.tx-bg-unread { background: var(--tx-bg-unread); }

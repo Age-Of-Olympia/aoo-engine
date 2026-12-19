@@ -39,6 +39,10 @@ final class EquipmentSlotsView
         echo '<div class="equip-slots">';
 
         $strikeByItem = (new \App\Service\ItemEffectService())->mapForItems(array_column($itemList, 'id'));
+        // The viewer's own registered exemplars: never another's, on someone else's sheet
+        $keptMarks = !empty($_SESSION['playerId'])
+            ? (new \App\Service\ItemKeepingService())->keptMarks(\App\Factory\PlayerFactory::activeId())
+            : [];
 
         foreach ($itemList as $row) {
 
@@ -86,6 +90,13 @@ final class EquipmentSlotsView
                     . '<span class="equip-wear-fill" style="width:' . $pct . '%"></span></span>';
             }
 
+            $keptLabel = isset($row->instance_id) ? ($keptMarks[(int) $row->instance_id] ?? '') : '';
+            $keptBadge = '';
+            if ($keptLabel !== '') {
+                $title .= '. ' . $keptLabel;
+                $keptBadge = '<span class="equip-kept ra ra-ankh" aria-hidden="true"></span>';
+            }
+
             echo '<span class="' . $slotClass . '">'
                 . '<img
                     class="infos-item"
@@ -101,6 +112,7 @@ final class EquipmentSlotsView
                     alt="' . htmlspecialchars(strip_tags($itemName), ENT_QUOTES) . '"
                     src="' . $img . '" />'
                 . $wearGauge
+                . $keptBadge
                 . '</span>';
         }
 

@@ -18,7 +18,8 @@ use InvalidArgumentException;
  *   to be taken back at that building.
  * Each type sets how many objects, the currency, the price of the first
  * (the n-th costs n times more) and the price to unregister or take back
- * (0: free). The counter takes what the bank takes.
+ * (0: free). The counter takes what the bank takes, equipment only when
+ * the type says so.
  */
 final class ItemKeepingService
 {
@@ -35,12 +36,12 @@ final class ItemKeepingService
     /**
      * The keeping rules of a building type, or null when it keeps nothing.
      *
-     * @return array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int}|null
+     * @return array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool}|null
      */
     public function rulesFor(string $buildingType): ?array
     {
         $row = $this->db->fetchAssociative(
-            'SELECT mode, label, slots, price_item, price_step, release_price FROM keeping_rules WHERE building_type = ?',
+            'SELECT mode, label, slots, price_item, price_step, release_price, equipment_only FROM keeping_rules WHERE building_type = ?',
             [$buildingType]
         );
 
@@ -51,13 +52,14 @@ final class ItemKeepingService
             'price_item' => (string) $row['price_item'],
             'price_step' => (int) $row['price_step'],
             'release_price' => (int) $row['release_price'],
+            'equipment_only' => (bool) $row['equipment_only'],
         ];
     }
 
     /**
      * Set the keeping rules of a building type, or remove them (null): the type then keeps nothing.
      *
-     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int}|null $rules
+     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool}|null $rules
      * @throws InvalidArgumentException on an unknown mode or currency
      */
     public function saveRules(string $buildingType, ?array $rules): void
@@ -74,10 +76,11 @@ final class ItemKeepingService
             throw new InvalidArgumentException('Monnaie inconnue : ' . $rules['price_item'] . '.');
         }
         $this->db->executeStatement(
-            'INSERT INTO keeping_rules (building_type, mode, label, slots, price_item, price_step, release_price) VALUES (?, ?, ?, ?, ?, ?, ?)
+            'INSERT INTO keeping_rules (building_type, mode, label, slots, price_item, price_step, release_price, equipment_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE mode = VALUES(mode), label = VALUES(label), slots = VALUES(slots), price_item = VALUES(price_item),
-                price_step = VALUES(price_step), release_price = VALUES(release_price)',
-            [$buildingType, $rules['mode'], trim($rules['label']), max(1, $rules['slots']), $rules['price_item'], max(0, $rules['price_step']), max(0, $rules['release_price'])]
+                price_step = VALUES(price_step), release_price = VALUES(release_price), equipment_only = VALUES(equipment_only)',
+            [$buildingType, $rules['mode'], trim($rules['label']), max(1, $rules['slots']), $rules['price_item'], max(0, $rules['price_step']), max(0, $rules['release_price']),
+                (int) $rules['equipment_only']]
         );
     }
 
@@ -102,15 +105,54 @@ final class ItemKeepingService
     }
 
     /**
+     * Registered exemplars the player holds, by item instance, with the label
+     * of the counter that registered them: the mark the inventory and the
+     * equipment show. Only the player's own, so a viewer never sees another's.
+     *
+     * @return array<int, string> instance id => counter label
+     */
+    public function keptMarks(int $playerId): array
+    {
+        $marks = $this->db->fetchAllKeyValue(
+            "SELECT i.id, COALESCE(NULLIF(r.label, ''), 'Enregistré')
+               FROM kept_items k
+               JOIN players e ON e.id = k.exemplar_id AND e.holder_id = k.player_id
+               JOIN item_instances i ON i.entity_id = k.exemplar_id
+               LEFT JOIN keeping_rules r ON r.building_type = k.building_type
+              WHERE k.player_id = ? AND k.building_id IS NULL",
+            [$playerId]
+        );
+
+        return array_map('strval', $marks);
+    }
+
+    /**
      * The exemplars a player may hand over, in the exchange panes' shape:
-     * what the bank takes, worn ones included for a registration (the sword
-     * they want to keep is in their hand), only the bag's for a deposit.
+     * what these rules take, worn ones included for a registration (the
+     * sword they want to keep is in their hand), only the bag's for a deposit.
      *
      * @return list<array<string, mixed>>
      */
-    public function heldExemplars(int $playerId, bool $bagOnly = false): array
+    /**
+     * @param array{mode: string, equipment_only: bool} $rules
+     * @return list<array<string, mixed>>
+     */
+    public function heldExemplars(int $playerId, array $rules): array
     {
-        return $this->exemplarsHeldBy($playerId, $bagOnly);
+        return $this->exemplarsHeldBy($playerId, $rules['mode'] === self::DEPOSIT, $rules);
+    }
+
+    /**
+     * What the player registered and still holds, in the exchange panes' shape;
+     * unfiltered, so an object stays in sight to unregister if the rules changed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function registeredRows(int $playerId): array
+    {
+        $ids = $this->keptExemplars($playerId);
+
+        return array_values(array_filter($this->exemplarsHeldBy($playerId, false, null), fn (array $row): bool => in_array((int) $row['entity_id'], $ids, true)));
     }
 
     /**
@@ -122,7 +164,8 @@ final class ItemKeepingService
     {
         $ids = $this->depositedExemplars($playerId, $buildingId);
 
-        return array_values(array_filter($this->exemplarsHeldBy($buildingId, false), fn (array $row): bool => in_array((int) $row['entity_id'], $ids, true)));
+        // Unfiltered: what was left here stays in sight even if the rules changed since
+        return array_values(array_filter($this->exemplarsHeldBy($buildingId, false, null), fn (array $row): bool => in_array((int) $row['entity_id'], $ids, true)));
     }
 
     /** The exemplar (entity id) behind an item instance, or 0 */
@@ -134,7 +177,7 @@ final class ItemKeepingService
     /**
      * What the next object costs at a counter of these rules, the player keeping $kept already.
      *
-     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int} $rules
+     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool} $rules
      * @return array{item: string, label: string, n: int}
      */
     public function nextPrice(array $rules, int $kept): array
@@ -145,7 +188,7 @@ final class ItemKeepingService
     /**
      * What unregistering or taking back an object costs at a counter of these rules.
      *
-     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int} $rules
+     * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool} $rules
      * @return array{item: string, label: string, n: int}
      */
     public function releasePrice(array $rules): array
@@ -171,8 +214,10 @@ final class ItemKeepingService
             [$playerId]
         );
         $itemId = (int) $this->db->fetchOne('SELECT item_id FROM item_instances WHERE entity_id = ?', [$exemplarId]);
-        if (!self::takes($itemId)) {
-            throw new InvalidArgumentException('Cet objet est refusé ici, comme à la banque.');
+        if (!self::takes($itemId, $rules)) {
+            throw new InvalidArgumentException($rules['equipment_only']
+                ? 'Seul l\'équipement que la banque accepte est pris ici.'
+                : 'Cet objet est refusé ici, comme à la banque.');
         }
         $held = $this->db->fetchAssociative('SELECT holder_id, slot FROM players WHERE id = ?', [$exemplarId]);
         if ($held === false || (int) $held['holder_id'] !== $playerId || ($deposit && (string) $held['slot'] !== EntityLocationService::SLOT_CARRIED)) {
@@ -190,8 +235,8 @@ final class ItemKeepingService
 
         $this->pay($player, $this->nextPrice($rules, count($kept)), function () use ($playerId, $exemplarId, $deposit, $building): void {
             $this->db->executeStatement(
-                'INSERT IGNORE INTO kept_items (player_id, exemplar_id, kept_at, building_id) VALUES (?, ?, NOW(), ?)',
-                [$playerId, $exemplarId, $deposit ? (int) $building->id : null]
+                'INSERT IGNORE INTO kept_items (player_id, exemplar_id, kept_at, building_id, building_type) VALUES (?, ?, NOW(), ?, ?)',
+                [$playerId, $exemplarId, $deposit ? (int) $building->id : null, (string) $building->data->race]
             );
             if ($deposit) {
                 (new EntityLocationService($this->db))->putInside($exemplarId, (int) $building->id);
@@ -238,8 +283,11 @@ final class ItemKeepingService
         );
     }
 
-    /** @return list<array<string, mixed>> */
-    private function exemplarsHeldBy(int $holderId, bool $bagOnly): array
+    /**
+     * @param ?array{equipment_only: bool} $rules null: every exemplar, unfiltered
+     * @return list<array<string, mixed>>
+     */
+    private function exemplarsHeldBy(int $holderId, bool $bagOnly, ?array $rules): array
     {
         return array_values(array_filter($this->db->fetchAllAssociative(
             'SELECT it.name, it.type, ' . ItemInstanceService::DISPLAY_NAME . ' AS label, i.item_id, i.id AS instance_id, i.custom_name, e.id AS entity_id
@@ -249,7 +297,7 @@ final class ItemKeepingService
               WHERE e.holder_id = ? AND i.destroyed = 0' . ($bagOnly ? ' AND e.slot = ?' : '') . '
               ORDER BY it.name, i.id',
             $bagOnly ? [$holderId, EntityLocationService::SLOT_CARRIED] : [$holderId]
-        ), fn (array $row): bool => self::takes((int) $row['item_id'])));
+        ), fn (array $row): bool => $rules === null || self::takes((int) $row['item_id'], $rules)));
     }
 
     /**
@@ -281,14 +329,28 @@ final class ItemKeepingService
         return ['item' => $item, 'label' => is_string($label) && $label !== '' ? $label : $item, 'n' => $n];
     }
 
-    /** A counter takes what the bank takes */
-    private static function takes(int $itemId): bool
+    /**
+     * A counter takes what the bank takes; equipment only, when its rules say
+     * so: what the game would offer to equip (InventoryService::useKind).
+     *
+     * @param array{equipment_only: bool} $rules
+     */
+    private static function takes(int $itemId, array $rules): bool
     {
-        return (bool) (new Item($itemId))->is_bankable();
+        $item = new Item($itemId);
+        if (!$item->is_bankable()) {
+            return false;
+        }
+        if (!$rules['equipment_only']) {
+            return true;
+        }
+        $item->get_data();
+
+        return InventoryService::useKind($item) === InventoryService::USE_EQUIP;
     }
 
     /**
-     * @return array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int}
+     * @return array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int, equipment_only: bool}
      * @throws InvalidArgumentException when the building keeps nothing
      */
     private function rulesOf(Player $building): array
