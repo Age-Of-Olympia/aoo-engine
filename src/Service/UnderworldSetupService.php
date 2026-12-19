@@ -228,7 +228,7 @@ final class UnderworldSetupService
             $report[] = "Escalier en $x,$y entre les niveaux $z et " . ($z + 1) . '.';
         }
         $report[] = 'Écran de mort et arrivée des morts : les réglages des Enfers (modifiables dans l\'admin).';
-        $report[] = 'Porte du Tartare : un déclencheur « elevate » propose aux rangs ' . UnderworldService::ELYSIUM_RANK . ' et plus de monter aux Champs Élysées ; leur porte rend la santé (« restore »).';
+        $report[] = 'Porte du Tartare : un déclencheur « elevate » propose aux rangs ' . UnderworldService::ELYSIUM_RANK . ' et plus de monter aux Champs Élysées ; les deux portes rendent la santé (« restore ») : celle des Champs Élysées à tous, celle du Tartare aux rangs ' . (UnderworldService::ELYSIUM_RANK - 1) . ' et moins.';
         if ($apply) {
             (new DeathScreenTextService())->save(self::DEATH_SCREEN);
             // The dead land in the lava, away from the gate, inside its rim
@@ -243,8 +243,9 @@ final class UnderworldSetupService
             foreach (self::EXIT_CELLS as [$x, $y]) {
                 $this->putTrigger('elevate', UnderworldService::ELYSIUM_LEVEL . ',' . UnderworldService::ELYSIUM_RANK . ',' . self::DAYS_IN_FIELDS . ',' . self::ELEVATE_QUESTION,
                     $this->coordsId($x, $y, UnderworldService::TARTARUS_LEVEL, $plan));
-                // The Fields' gate gives back full health before sending to the world
+                // Both gates give back full health before sending to the world: the Fields' to all, the Tartarus' to the low ranks
                 $this->putTrigger('restore', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
+                $this->putTrigger('restore', (string) (UnderworldService::ELYSIUM_RANK - 1), $this->coordsId($x, $y, UnderworldService::TARTARUS_LEVEL, $plan));
             }
             foreach (self::EXIT_CELLS as [$x, $y]) {
                 $this->putTrigger('rez', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
