@@ -86,6 +86,22 @@
     --action-bar-button-rim: #8e44ad;
 }
 
+.action-type-name--offensive {
+    color: #c0392b;
+}
+
+.action-type-name--blessing {
+    color: #477f3e;
+}
+
+.action-type-name--defensive {
+    color: #2980b9;
+}
+
+.action-type-name--curse {
+    color: #8e44ad;
+}
+
 .action:has(.action-bar-icon) .action-bar-icon {
     z-index: 1;
 }
@@ -120,7 +136,6 @@
     );
 }
 
-.action-bar-icon__source,
 .action-bar-icon__level {
     position: absolute;
     z-index: 2;
@@ -132,18 +147,6 @@
     font-weight: 800;
     line-height: 1;
     text-shadow: none;
-}
-
-.action-bar-icon__source {
-    bottom: -1px;
-    left: -1px;
-    width: 13px;
-    height: 13px;
-    border: 1px solid #fff0cf;
-    border-radius: 4px;
-    background: #302719;
-    color: #fff4d8;
-    font-size: 8px;
 }
 
 .action-bar-icon__level {

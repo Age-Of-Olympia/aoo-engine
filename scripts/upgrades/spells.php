@@ -46,10 +46,10 @@ $grantedSpells = array_diff_key($player->get_item_granted_spells(), array_flip($
 $trStyle = '';
 $buttonClass = '';
 
-/* neuf colonnes : image, nom, icône, coût, bonus, effet, type, niveau,
- * action — la dernière n'est plus conditionnelle depuis que le bouton
+/* dix colonnes : image, nom, icône, coût, bonus, touche, effet, type,
+ * niveau, action — la dernière n'est plus conditionnelle depuis que le bouton
  * « Oublier » vit sur chaque ligne. */
-$maxColSpan = 9;
+$maxColSpan = 10;
 
 $skillPrerequisites = SkillPrerequisiteService::forPlayer($player->getId());
 $nbComp = $skillPrerequisites->capCount();
@@ -76,13 +76,28 @@ $ownedSpells = array_merge($spellList, array_keys($grantedSpells));
 if (!$ownedSpells) {
     echo '<tr><td colspan="'.$maxColSpan.'" align="center">Aucun sort ni technique appris : les arbres ci-dessous montrent ce qui vous est ouvert.</td></tr>';
 } else {
-    echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
+    echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Touche</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
 }
 
 $actionService = new ActionService();
 $costView = new ActionCostView($actionService);
+$actionIconView = new \App\View\Action\ActionIconView();
 $effectService = new \App\Service\EffectService();
 $rulesText = new \App\View\Action\RulesTextView($effectService);
+$toHitBonusForAction = static function (\App\Entity\Action $action): ?int {
+    foreach ($action->getConditions() as $condition) {
+        $parameters = $condition->getParameters() ?? [];
+        if (array_key_exists('actorRollBonus', $parameters)) {
+            return (int) $parameters['actorRollBonus'];
+        }
+    }
+
+    if (preg_match('/([+-]\s*\d+)\s*(?:(?:pour|à|au)\s+)?toucher\b/iu', $action->getText(), $matches) !== 1) {
+        return null;
+    }
+
+    return (int) preg_replace('/\s+/', '', $matches[1]);
+};
 foreach($ownedSpells as $e){
     $grantedBy = $grantedSpells[$e] ?? null;
     $spell = $actionService->getActionByName($e);
@@ -140,6 +155,13 @@ foreach($ownedSpells as $e){
 
     // heal/buff/spell sont des sorts ; seul 'technique' est une technique (#287)
     $type = in_array($spell->getType(), ['spell', 'heal', 'buff'], true) ? "Sort" : "Technique";
+    $actionTone = $actionIconView->toneForAction($spell);
+    $actionNameClass = $actionTone !== null ? ' action-type-name--' . $actionTone : '';
+    $actionDisplayName = htmlspecialchars($spell->getDisplayName(), ENT_QUOTES, 'UTF-8');
+    $toHitBonus = $toHitBonusForAction($spell);
+    $toHit = $toHitBonus === null || $toHitBonus === 0
+        ? ''
+        : ($toHitBonus > 0 ? '+' : '') . $toHitBonus;
 
     // Effets posés par le sort (instructions applystatus) : icône + nom + tooltip explicatif
     $effectBadges = [];
@@ -213,10 +235,10 @@ foreach($ownedSpells as $e){
             <img src="'. $img .'" width="50" />
         </td>
         <td align="left">
-            '. $spell->getDisplayName() .'
+            <strong class="action-type-name'. $actionNameClass .'">'. $actionDisplayName .'</strong>
         </td>
         <td>
-            '. (new \App\View\Action\ActionIconView())->forAction($spell, 'span') .'
+            '. $actionIconView->forAction($spell, 'span') .'
         </td>
         <td>
             ' . $cost . '
@@ -238,7 +260,8 @@ foreach($ownedSpells as $e){
             }
         }
 
-        echo '<td>'. $bonus .'</td>';
+        echo '<td align="center">'. $bonus .'</td>';
+        echo '<td align="center">'. $toHit .'</td>';
 
 
         echo '
