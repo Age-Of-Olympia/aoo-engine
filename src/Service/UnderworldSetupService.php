@@ -133,6 +133,13 @@ final class UnderworldSetupService
     private const LAVA_LANE_HALF_WIDTH = 0;
     private const LAVA_SEED = 1717;
 
+    /**
+     * Brambles in patches between the lava, where their own noise passes
+     * the threshold: the passage to the temple hides in one, a bramble
+     * among many, without a stair to give it away.
+     */
+    private const BRAMBLE = ['ronce', 0.25, 4242];
+
     /** The noise's patches span about this many cells */
     private const NOISE_SCALE = 8;
 
@@ -183,7 +190,7 @@ final class UnderworldSetupService
         if (!$raised) {
             $report[] = 'Le niveau 0 actuel, ses morts et ses PNJ compris, monte au niveau ' . UnderworldService::TARTARUS_LEVEL . ' ; la lave prend le niveau 0.';
             $report[] = 'Le temple de Mylame (plan « ' . self::TEMPLE_PLAN . ' ») rejoint le niveau ' . UnderworldService::TEMPLE_LEVEL
-                . ' tel quel ; son escalier, en ' . implode(',', self::TEMPLE_DOOR) . ', part de la lave.';
+                . ' tel quel ; son passage, en ' . implode(',', self::TEMPLE_DOOR) . ', part de la lave, caché dans les ronces.';
             $report[] = 'Depuis les autres plans (la Croisée des chemins), on arrive dans la lave en ' . implode(',', self::ENTRY) . '.';
             if ($apply) {
                 $this->raiseLevels((int) $planId, $plan);
@@ -374,11 +381,22 @@ final class UnderworldSetupService
         $report = [...$report, ...$this->layFields($plan)];
 
         $noise = new GroundNoise(self::LAVA_SEED);
+        [$bramble, $brambleThreshold, $brambleSeed] = self::BRAMBLE;
+        $brambles = new GroundNoise($brambleSeed);
         $rows = [];
         $lanes = self::lavaLanes();
-        $ids = $this->squareCoords($plan, UnderworldService::BOTTOMS_LEVEL, function (int $x, int $y, bool $used) use ($noise, $kept, $lanes, &$rows): bool {
+        $door = self::TEMPLE_DOOR;
+        $ids = $this->squareCoords($plan, UnderworldService::BOTTOMS_LEVEL, function (int $x, int $y, bool $used) use ($noise, $brambles, $bramble, $brambleThreshold, $door, $kept, $lanes, &$rows): bool {
             if (max(abs($x), abs($y)) > UnderworldService::RADIUS[UnderworldService::BOTTOMS_LEVEL] - self::LAVA_RIM) {
                 $rows["$x,$y"] = ['lave'];
+
+                return true;
+            }
+            // The passage, and a patch around it: no lava there, brambles thicker
+            $byDoor = self::near($x, $y, [$door]);
+            $thorns = $brambles->at($x / self::NOISE_SCALE, $y / self::NOISE_SCALE) > $brambleThreshold - ($byDoor ? 0.2 : 0);
+            if ([$x, $y] === $door || ($byDoor && $thorns)) {
+                $rows["$x,$y"] = [$bramble];
 
                 return true;
             }
@@ -391,6 +409,9 @@ final class UnderworldSetupService
                     $rows["$x,$y"][] = $element;
                 }
             }
+            if (!isset($rows["$x,$y"]) && $thorns) {
+                $rows["$x,$y"] = [$bramble];
+            }
 
             return isset($rows["$x,$y"]);
         });
@@ -401,7 +422,7 @@ final class UnderworldSetupService
             }
         }
         $this->insertRows('map_elements', ['name', 'coords_id'], $elements);
-        $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($elements) . ' éléments de lave et de feu, en coulées.';
+        $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($elements) . ' éléments de lave, de feu et de ronces, en coulées et en fourrés.';
 
         return $report;
     }
@@ -740,7 +761,7 @@ final class UnderworldSetupService
         }
     }
 
-    /** The stairs down, raised with the Tartarus, go back to the lava and lead into the temple, now on the same plan */
+    /** The way down, raised with the Tartarus, goes back to the lava and leads into the temple, now on the same plan: no stair shows it */
     private function moveTempleDoor(string $plan): void
     {
         [$x, $y] = self::TEMPLE_DOOR;
@@ -750,7 +771,7 @@ final class UnderworldSetupService
             "UPDATE map_triggers SET coords_id = ?, params = REPLACE(params, ?, ?) WHERE coords_id = ? AND name = 'tp'",
             [$to, ',' . self::TEMPLE_PLAN, ',' . $plan, $from]
         );
-        $this->db->executeStatement("UPDATE map_tiles SET coords_id = ? WHERE coords_id = ? AND name LIKE 'escalier%'", [$to, $from]);
+        $this->db->executeStatement("DELETE FROM map_tiles WHERE coords_id IN (?, ?) AND name LIKE 'escalier%'", [$from, $to]);
     }
 
     /**
