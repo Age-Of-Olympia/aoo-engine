@@ -249,6 +249,8 @@
         var viewBox = svg.getAttribute('viewBox');
         svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
         svg.classList.add('level-projection-top');
+        /* Above level 0 the board's ground is the sky: hidden, the levels below show through; at 0 and below it is the floor */
+        svg.classList.toggle('level-projection-air', Number(template.dataset.level) > 0);
 
         var placeholder = document.createComment('level projection');
         host.insertBefore(placeholder, svg);
@@ -334,7 +336,7 @@
         built = null;
         b.added.forEach(function (n) { n.remove(); });
         b.svg.setAttribute('viewBox', b.viewBox);
-        b.svg.classList.remove('level-projection-top');
+        b.svg.classList.remove('level-projection-top', 'level-projection-air');
         b.placeholder.parentNode.insertBefore(b.svg, b.placeholder);
         b.placeholder.remove();
         if (b.weather && b.weatherHome) {
@@ -354,6 +356,10 @@
         var controls = document.getElementById('hud-projection-controls');
         if (button) {
             button.classList.toggle('hud-layer--on', !!built);
+        }
+        var quick = document.getElementById('hud-projection-quick');
+        if (quick) {
+            quick.classList.toggle('hud-projection-quick--on', !!built);
         }
         if (controls) {
             controls.hidden = !built;
@@ -417,6 +423,27 @@
         var rot = document.getElementById('hud-projection-rot');
         gap.value = state.gap;
         rot.value = state.rot;
+        /* At hand on the board too, with the zoom: the same switch as the display menu's */
+        var quick = document.createElement('button');
+        quick.id = 'hud-projection-quick';
+        quick.title = 'Vue en projection';
+        quick.setAttribute('aria-label', 'Vue en projection');
+        // The game's icon font: a plain character may miss from the player's fonts
+        var icon = document.createElement('span');
+        icon.className = 'ra ra-level-three';
+        quick.appendChild(icon);
+        quick.addEventListener('click', function () { button.click(); });
+        // The HUD builds its zoom group once the page is ready, maybe after this script
+        var placeQuick = function () {
+            var zoomGroup = document.getElementById('hud-zoom');
+            if (!zoomGroup) {
+                setTimeout(placeQuick, 100);
+                return;
+            }
+            zoomGroup.insertBefore(quick, document.getElementById('hud-zoom-in'));
+            showControls();
+        };
+        placeQuick();
         button.addEventListener('click', function () {
             if (folding) {
                 return;
