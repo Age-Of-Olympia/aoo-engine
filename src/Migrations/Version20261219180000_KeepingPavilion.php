@@ -23,8 +23,8 @@ final class Version20261219180000_KeepingPavilion extends AbstractMigration
     /** Charon's words, and the way to his counter */
     private const DIALOG = [[
         'id' => 'bonjour',
-        'text' => 'Charon vous toise, PLAYER_NAME. « Hadès aime les champignons. Pour quelques mycéliums, je garde ce que vous ne voulez pas perdre, trois objets au plus : vous mourrez sans les lâcher. Je vous les rends pour rien. »',
-        'options' => [['url' => 'merchant.php?targetId=TARGET_ID&keep', 'text' => 'Je veux <font color=\'#f39c12\'>confier</font> un objet à Charon.']],
+        'text' => 'Charon vous toise, PLAYER_NAME. « Hadès aime les champignons. Pour quelques mycéliums, j\'enregistre ce que vous ne voulez pas perdre, trois objets au plus : vous mourrez sans les lâcher. Les désenregistrer ne coûte rien. »',
+        'options' => [['url' => 'merchant.php?targetId=TARGET_ID&keep', 'text' => 'Je veux <font color=\'#f39c12\'>enregistrer</font> un objet auprès de Charon.']],
     ]];
 
     public function getDescription(): string
@@ -47,8 +47,8 @@ final class Version20261219180000_KeepingPavilion extends AbstractMigration
             [json_encode(self::DIALOG, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]
         );
         $this->addSql(
-            "INSERT IGNORE INTO keeping_rules (building_type, label, slots, price_item, price_step)
-             VALUES ('pavillon_charon', 'Gardés par Charon', 3, 'mycelium', 10)"
+            "INSERT IGNORE INTO keeping_rules (building_type, mode, label, slots, price_item, price_step, release_price)
+             VALUES ('pavillon_charon', 'register', 'Enregistrés auprès de Charon', 3, 'mycelium', 10, 0)"
         );
         $this->addSql(
             "INSERT IGNORE INTO entity_type_footprints (type_name, w, h, offsets, roles) VALUES ('pavillon_charon', 3, 3, '" . self::OFFSETS . "', '" . self::ROLES . "')"

@@ -102,6 +102,13 @@ $validate = static function (): ?string {
             return "Caractéristique manquante ou invalide : {$key}.";
         }
     }
+    // A keeping counter needs a currency the catalogue knows
+    if (isset($_POST['keeping_shown']) && booleanCheckbox('keeping')) {
+        $currency = trim((string) ($_POST['keeping_price_item'] ?? ''));
+        if (\Classes\Item::get_item_by_name($currency) === false) {
+            return 'Consigne : monnaie inconnue (« ' . $currency . ' »). Indiquez le nom d\'un objet du catalogue.';
+        }
+    }
     return null;
 };
 
@@ -241,6 +248,17 @@ $applyForm = static function (Race $race) use ($face, $action): array {
     // Same guard: only the building form carries the "Se ferme" box.
     if (isset($_POST['lockable_shown'])) {
         $race->setLockable(booleanCheckbox('lockable'));
+    }
+    // And the keeping counter: only the building form shows it
+    if (isset($_POST['keeping_shown'])) {
+        (new \App\Service\ItemKeepingService())->saveRules($race->getName(), booleanCheckbox('keeping') ? [
+            'mode' => (string) ($_POST['keeping_mode'] ?? 'register') === 'deposit' ? 'deposit' : 'register',
+            'label' => (string) ($_POST['keeping_label'] ?? ''),
+            'slots' => (int) ($_POST['keeping_slots'] ?? 1),
+            'price_item' => trim((string) ($_POST['keeping_price_item'] ?? '')),
+            'price_step' => (int) ($_POST['keeping_price_step'] ?? 0),
+            'release_price' => (int) ($_POST['keeping_release_price'] ?? 0),
+        ] : null);
     }
     /* The footprint: a full w×h box, only when the dimensions CHANGED —
      * a hand-tuned figure (holes, per-cell roles from Cartes → Emprises)

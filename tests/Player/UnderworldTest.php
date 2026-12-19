@@ -211,7 +211,7 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         $item = $this->itemOrSkip('gladius');
         $player = $this->createRealPlayer('GmTrois');
         $keeping = new ItemKeepingService($this->link);
-        $rules = ['label' => 'Gardés', 'slots' => 3, 'price_item' => 'mycelium', 'price_step' => 10];
+        $rules = ['mode' => 'register', 'label' => 'Gardés', 'slots' => 3, 'price_item' => 'mycelium', 'price_step' => 10, 'release_price' => 0];
         $instances = new ItemInstanceService();
         $entities = [];
         for ($i = 0; $i < 4; $i++) {
@@ -266,6 +266,29 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
             $this->assertSame('Haut.', $texts->forRank(3)['fate'] ?? null);
         } finally {
             $texts->save($before);
+        }
+    }
+
+    /** A building type's keeping rules are data: set with their mode, read back with both prices, removed; an unknown currency is refused */
+    public function testKeepingRulesAreSetReadAndRemoved(): void
+    {
+        $keeping = new ItemKeepingService($this->link);
+        $type = 'zz_consigne';
+        try {
+            $keeping->saveRules($type, ['mode' => 'deposit', 'label' => 'Gardés', 'slots' => 2, 'price_item' => 'gladius', 'price_step' => 4, 'release_price' => 7]);
+            $rules = $keeping->rulesFor($type);
+            $this->assertNotNull($rules);
+            $this->assertSame(8, $keeping->nextPrice($rules, 1)['n'], 'the second costs twice the first');
+            $this->assertSame(7, $keeping->releasePrice($rules)['n']);
+            $this->assertSame(ItemKeepingService::DEPOSIT, $rules['mode']);
+
+            $keeping->saveRules($type, null);
+            $this->assertNull($keeping->rulesFor($type), 'no rules: the type keeps nothing');
+
+            $this->expectException(\InvalidArgumentException::class);
+            $keeping->saveRules($type, ['mode' => 'register', 'label' => 'Gardés', 'slots' => 1, 'price_item' => 'zz_inconnu', 'price_step' => 1, 'release_price' => 0]);
+        } finally {
+            $this->link->executeStatement('DELETE FROM keeping_rules WHERE building_type = ?', [$type]);
         }
     }
 

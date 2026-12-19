@@ -155,6 +155,37 @@ function item_options(): array
 }
 
 /** Sortes d'entités — valeurs de la source unique EntityCategory. */
+/**
+ * The keeping counter of a building type: whether it keeps objects, how
+ * (registered, kept by the player and protected at death, or deposited,
+ * kept by the building), the kept pane's title, how many, the currency,
+ * the price of the first (the n-th costs n times more) and the price to
+ * unregister or take back.
+ *
+ * @param array{mode: string, label: string, slots: int, price_item: string, price_step: int, release_price: int}|null $rules
+ */
+function race_keeping_fields(?array $rules): string
+{
+    $number = static fn (string $name, int $value, string $title): string => '<input type="number" class="form-control form-control-sm d-inline-block" style="width:70px"'
+        . ' name="' . $name . '" min="0" max="9999" value="' . $value . '" title="' . e($title) . '">';
+
+    return '<div class="mt-2"><input type="hidden" name="keeping_shown" value="1">'
+        . '<label class="mr-3"><input type="checkbox" name="keeping" ' . checked($rules !== null)
+        . ' title="Coché : le bâtiment est une consigne. Son dialogue doit mener à l\'onglet « Consigne » (merchant.php?targetId=TARGET_ID&amp;keep)."> Consigne</label>'
+        . '<label class="mr-3">Mode <select name="keeping_mode" class="form-control form-control-sm d-inline-block" style="width:auto"'
+        . ' title="Enregistrer : le joueur garde l\'objet, qui ne tombe pas et ne s\'use pas à sa mort. Déposer : l\'objet quitte le sac, le bâtiment le garde.">'
+        . '<option value="register"' . (($rules['mode'] ?? 'register') === 'register' ? ' selected' : '') . '>Enregistrer</option>'
+        . '<option value="deposit"' . (($rules['mode'] ?? '') === 'deposit' ? ' selected' : '') . '>Déposer</option></select></label>'
+        . '<label class="mr-3">Volet <input type="text" class="form-control form-control-sm d-inline-block" style="width:170px" name="keeping_label" maxlength="100"'
+        . ' value="' . e($rules['label'] ?? 'Objets confiés') . '" title="Titre du volet des objets confiés"></label>'
+        . '<label class="mr-3">Objets ' . $number('keeping_slots', $rules['slots'] ?? 1, 'Nombre d\'objets confiés au plus, par joueur') . '</label>'
+        . '<label class="mr-3">Monnaie <input type="text" class="form-control form-control-sm d-inline-block" style="width:120px" name="keeping_price_item"'
+        . ' value="' . e($rules['price_item'] ?? '') . '" title="Nom de l\'objet qui sert de monnaie (items.name)"></label>'
+        . '<label class="mr-3">Premier objet ' . $number('keeping_price_step', $rules['price_step'] ?? 0, 'Prix du premier objet enregistré ou déposé ; le deuxième coûte deux fois plus, etc. 0 : gratuit') . '</label>'
+        . '<label class="mr-3">Retrait ' . $number('keeping_release_price', $rules['release_price'] ?? 0, 'Prix pour désenregistrer ou reprendre un objet. 0 : gratuit') . '</label>'
+        . '</div>';
+}
+
 function kind_select(bool $isStructure): string
 {
     $labels = \App\Enum\EntityCategory::options();
@@ -565,7 +596,8 @@ HTML;
                     /* The hidden field tells the save the box was on the form: an unticked box sends nothing. */
                     . '<label class="mr-3"><input type="hidden" name="lockable_shown" value="1">'
                     . '<input type="checkbox" name="lockable" ' . checked($isEdit && $race->isLockable())
-                    . ' title="Coché : une porte se ferme et s\'ouvre depuis la page de faction ; un bâtiment a une serrure."> Se ferme</label> ' : '')
+                    . ' title="Coché : une porte se ferme et s\'ouvre depuis la page de faction ; un bâtiment a une serrure."> Se ferme</label> '
+                    . race_keeping_fields($isEdit ? (new \App\Service\ItemKeepingService())->rulesFor($race->getName()) : null) : '')
                     . '<label class="mr-3">Emprise '
                     . '<input type="number" class="form-control form-control-sm d-inline-block" style="width:64px" name="fp_w"'
                     . ' min="1" max="8" value="' . $w . '" title="Largeur en cases"> × '
