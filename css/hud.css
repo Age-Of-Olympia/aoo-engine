@@ -2916,15 +2916,37 @@ body:has(#hud) #debug-flags {
         gap: 4px;
     }
 
-    /* Les ornements, le zoom et les calques sont des items de la
-     * grille desktop : en colonne flex ils deviendraient des enfants
-     * parasites (le zoom mobile reste le pincement natif ; les
-     * calques restent accessibles via le Profil). */
+    /* Ornaments and zoom are desktop grid items: in the flex column they
+     * would become stray children (phones zoom by pinching). The display
+     * menu floats over the board instead, since the projection switch
+     * lives only there. */
     #hud::before,
     #hud::after,
-    #hud-zoom,
-    #hud-layers {
+    #hud-zoom {
         display: none;
+    }
+
+    #hud #hud-layers {
+        display: block;
+        position: fixed;
+        top: 84px;
+        right: 16px;
+        margin: 0;
+        z-index: 50;
+    }
+
+    #hud #hud-layers-btn {
+        width: 36px;
+        height: 36px;
+    }
+
+    #hud #hud-layers-pop {
+        right: 0;
+        bottom: auto;
+        top: 42px;
+        width: min(265px, 90vw);
+        max-height: 60vh;
+        overflow-y: auto;
     }
 
     /* --- Barre compacte : grille deux rangées ---
@@ -3771,6 +3793,13 @@ body:has(#hud) #debug-flags {
 
     .hud-seg--active::after {
         content: none;
+    }
+
+    /* the board is the left column here: keep the menu on its top right */
+    #hud #hud-layers {
+        top: 12px;
+        right: auto;
+        left: calc(min(100dvh - 8px, 55vw) - 46px);
     }
 }
 
