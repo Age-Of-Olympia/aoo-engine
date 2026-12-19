@@ -96,6 +96,31 @@ final class AnimatedLayersView
     }
 
     /**
+     * A still version of an image: the image itself unless it animates,
+     * then the file of the same name in PNG or WebP that does not (lave.svg
+     * → lave.png, feu.gif → feu.png). The image itself when there is none.
+     * Memoised.
+     */
+    public static function still(string $img): string
+    {
+        static $stills = [];
+
+        return $stills[$img] ??= (function () use ($img): string {
+            if (!self::animates($img)) {
+                return $img;
+            }
+            $base = substr($img, 0, -strlen(pathinfo($img, PATHINFO_EXTENSION)));
+            foreach (['png', 'webp'] as $extension) {
+                if (is_file($base . $extension) && !self::animates($base . $extension)) {
+                    return $base . $extension;
+                }
+            }
+
+            return $img;
+        })();
+    }
+
+    /**
      * One cell (or one elbow half) of an element's image. $shift is the
      * phase offset along the texture's own axes, as the per-cell drawing
      * applied it.
@@ -162,8 +187,20 @@ final class AnimatedLayersView
             $texture = 'left:-'. $t .'px;top:-'. $t .'px;right:-'. $t .'px;bottom:-'. $t .'px;'
                 . 'background:url(\''. self::textureUri($group['img']) .'\') '. $group['shift'][0] .'px '. $group['shift'][1] .'px/'. $t .'px '. $t .'px;';
 
-            $inner = '<div class="anim-layer-texture" style="'. $texture .'"></div>';
-            foreach (array_reverse(self::moves($group['img']), true) as $n => $move) {
+            /* An image that animates itself (GIF, animated WebP) gets its own
+             * compositing layer: otherwise each of its frames repaints what
+             * the board draws under it, the blurred levels below included.
+             * Its still version stands in when the player turns animations off. */
+            $moves = self::moves($group['img']);
+            $class = 'anim-layer-texture';
+            $stillAttr = '';
+            if ($moves === []) {
+                $class .= ' anim-layer-self';
+                $still = self::still($group['img']);
+                $stillAttr = $still === $group['img'] ? '' : ' data-still="'. htmlspecialchars($still, ENT_QUOTES) .'"';
+            }
+            $inner = '<div class="'. $class .'"'. $stillAttr .' style="'. $texture .'"></div>';
+            foreach (array_reverse($moves, true) as $n => $move) {
                 $inner = '<div class="anim-layer-move" data-segments="'. $move['segments'] .'" style="animation-name:'. $id .'-'. $n .';animation-duration:'. $move['seconds'] .'s;'
                     . 'animation-timing-function:'. self::steps($move['seconds'], $move['segments']) .'">'. $inner .'</div>';
                 $css .= '@keyframes '. $id .'-'. $n .'{'. $move['keyframes'] .'}';
@@ -185,8 +222,8 @@ final class AnimatedLayersView
         return '<g id="anim-layers-'. $this->table .'" class="anim-layers">'
             . ($body === '' ? '' : View::elementEdgeDefs(array_values($edges)) .'<defs>'. View::elementHalfDefs(array_values($clips)) .'</defs>'
                 . '<style>.anim-layer-frame,.anim-layer-move,.anim-layer-texture{position:absolute;max-width:none;max-height:none}'
-                . '.anim-layer-move{inset:0;will-change:transform;animation-iteration-count:infinite}'
-                . '.chromium-android .anim-layer-move{will-change:auto}'
+                . '.anim-layer-move{inset:0;will-change:transform;animation-iteration-count:infinite}.anim-layer-self{will-change:transform}'
+                . '.chromium-android .anim-layer-move,.chromium-android .anim-layer-self{will-change:auto}'
                 . '@media (prefers-reduced-motion:reduce){.anim-layer-move{animation:none}}'. $css .'</style>'. $body)
             .'</g>';
     }

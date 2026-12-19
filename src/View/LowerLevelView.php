@@ -19,6 +19,8 @@ use Doctrine\DBAL\Connection;
  *
  * The board draws this layer over its floors and under everything else
  * (Classes\View), and keeps its grid on the floors only (gridMask()).
+ * Animated images are drawn still: one per cell, they would make the
+ * browser repaint every such cell of every level below on each frame.
  */
 final class LowerLevelView
 {
@@ -32,6 +34,9 @@ final class LowerLevelView
     private const GLOW_BLUR = 4;
     /** How much the grid of a level below shows */
     private const GRID_OPACITY = 0.8;
+    /** What a level below shows through its transparent tiles, and the grid of its cells */
+    private const SKY_IMAGE = 'img/tiles/sky.webp';
+    private const GRID_IMAGE = 'img/ui/view/grid.webp';
     /** The colour the levels fade into, sRGB 0..1 */
     private const MIST = [0.66, 0.70, 0.76];
     /** The torn edge: noise frequency, and how far it bites, in px */
@@ -171,35 +176,44 @@ final class LowerLevelView
          * down elsewhere, along a torn edge that casts its shadow */
         $full = $this->cellsWith('map_materials', $plan, $below, $box);
         $ground = $below === 0 ? null : $this->cellsWith('map_tiles', $plan, $below, $box) + $full;
-        $cells = [];
-        for ($x = $box[0]; $x <= $box[1]; $x++) {
-            for ($y = $box[2]; $y <= $box[3]; $y++) {
-                if ($ground === null || isset($ground[$x . ',' . $y])) {
-                    $cells[] = [$x, $y];
-                }
+        // Its cells as one white shape: the whole box at z 0, its ground above
+        $shape = '<rect ' . $at($box[0], $box[3]) . ' width="' . (($box[1] - $box[0] + 1) * $px) . '" height="' . (($box[3] - $box[2] + 1) * $px) . '" fill="#fff"/>';
+        if ($ground !== null) {
+            $squares = '';
+            foreach (array_keys($ground) as $key) {
+                [$x, $y] = array_map('intval', explode(',', (string) $key));
+                $squares .= $square($x, $y);
             }
+            $shape = $shapeOf($squares);
         }
+        $defs .= self::pattern($prefix . '-grid-' . $below, self::GRID_IMAGE);
         $svg = '';
         $mask = '';
         $base = '';
         if ($ground !== null) {
-            $shape = $shapeOf(implode('', array_map(static fn (array $c): string => $square($c[0], $c[1]), $cells)));
             $defs .= '<mask id="' . $prefix . '-ground-' . $below . '" maskUnits="userSpaceOnUse" x="-9000" y="-9000" width="20000" height="20000">'
-                . '<g filter="url(#' . $prefix . '-tear)">' . $shape . '</g></mask>';
+                . '<g filter="url(#' . $prefix . '-tear)">' . $shape . '</g></mask>'
+                . self::pattern($prefix . '-sky-' . $below, self::SKY_IMAGE);
             $svg .= '<g' . $transform . '><g style="filter: url(#' . $prefix . '-shadow)" opacity="' . self::SHADOW[2] . '">' . str_replace('#fff', '#000', $shape) . '</g></g>';
             $mask = ' mask="url(#' . $prefix . '-ground-' . $below . ')"';
             // Opaque under its ground: one solid shape, then the sky its transparent tiles show, as on the viewer's level
-            $base = str_replace('#fff', self::GROUND_BASE, $shape)
-                . implode('', array_map(static fn (array $c): string => '<image ' . $at($c[0], $c[1]) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="img/tiles/sky.webp"/>', $cells));
+            $base = str_replace('#fff', self::GROUND_BASE, $shape) . str_replace('#fff', 'url(#' . $prefix . '-sky-' . $below . ')', $shape);
         }
 
-        $svg .= '<g' . $transform . $mask . '><g style="filter: url(#' . $prefix . '-fog-' . $below . ')">' . $base;
-        // A pixel wider: shrunk, the images land between pixels and would leave seams between them
-        $glowing = '';
-        foreach ($this->drawn($plan, $below, $box, $viewerId) as [$x, $y, $image, $glows]) {
-            $tag = '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
-            $glows ? $glowing .= $tag : $svg .= $tag;
+        // At z 0, the plan's background under everything
+        $background = $below === 0 ? $this->background($plan) : null;
+        if ($background !== null) {
+            $defs .= self::pattern($prefix . '-bg', $background);
+            $base = str_replace('#fff', 'url(#' . $prefix . '-bg)', $shape);
         }
+        $svg .= '<g' . $transform . $mask . '><g style="filter: url(#' . $prefix . '-fog-' . $below . ')">' . $base;
+        $plain = [];
+        $glows = [];
+        foreach ($this->drawn($plan, $below, $box, $viewerId) as [$x, $y, $image, $glowing]) {
+            $glowing ? $glows[] = [$x, $y, $image] : $plain[] = [$x, $y, $image];
+        }
+        $svg .= self::patterned($prefix . '-' . $below, $plain, $square, $defs);
+        $glowing = self::patterned($prefix . '-' . $below . '-glow', $glows, $square, $defs);
         // What glows (lava, fire) passes the mist by, with a halo
         if ($glowing !== '') {
             $defs .= '<filter id="' . $prefix . '-glow-' . $below . '" ' . $region . '><feGaussianBlur stdDeviation="' . self::GLOW_BLUR . '" result="halo"/>'
@@ -207,11 +221,8 @@ final class LowerLevelView
             $svg .= '</g><g style="filter: url(#' . $prefix . '-glow-' . $below . ')">' . $glowing;
         }
         // Its own grid on its ground, under a lighter mist: every level shows its cells
-        $svg .= '</g><g style="filter: url(#' . $prefix . '-grid-fog)" opacity="' . self::GRID_OPACITY . '">';
-        foreach ($cells as [$x, $y]) {
-            $svg .= '<image ' . $at($x, $y) . ' width="' . $px . '" height="' . $px . '" href="img/ui/view/grid.webp"/>';
-        }
-        $svg .= '</g></g>';
+        $svg .= '</g><g style="filter: url(#' . $prefix . '-grid-fog)" opacity="' . self::GRID_OPACITY . '">'
+            . str_replace('#fff', 'url(#' . $prefix . '-grid-' . $below . ')', $shape) . '</g></g>';
 
         return ['defs' => $defs, 'svg' => $svg, 'ground' => $ground, 'full' => $full];
     }
@@ -267,7 +278,7 @@ final class LowerLevelView
         }
         // Underground, what is above stays unknown
         for ($above = $z + 1; $z >= 0 && $above <= $z + self::ABOVE; $above++) {
-            $planes .= $this->above($plan, $above, $z, $box, $w, $h, $at, $square, $viewerId);
+            $planes .= $this->above($plan, $above, $z, $box, $w, $h, $square, $viewerId);
         }
         // With no other level in sight, the template still comes: the projection tilts the viewer's level alone
 
@@ -282,7 +293,7 @@ final class LowerLevelView
      *
      * @param array{int, int, int, int} $box
      */
-    private function above(string $plan, int $level, int $z, array $box, int $w, int $h, callable $at, callable $square, ?int $viewerId): string
+    private function above(string $plan, int $level, int $z, array $box, int $w, int $h, callable $square, ?int $viewerId): string
     {
         // One cell more around the sight: a cell on the sight's side is on the edge only if its ground stops there
         $wider = [$box[0] - 1, $box[1] + 1, $box[2] - 1, $box[3] + 1];
@@ -306,24 +317,57 @@ final class LowerLevelView
                 }
             }
         }
-        $px = View::TILE_PX;
         $shape = static fn (array $cells): string => implode('', array_map(static function (string $key) use ($square): string {
             [$x, $y] = array_map('intval', explode(',', $key));
 
             return $square($x, $y);
         }, array_keys($cells)));
-        $images = '';
+        $onEdge = [];
         foreach ($this->drawn($plan, $level, $box, $viewerId) as [$x, $y, $image]) {
             if (isset($edge[$x . ',' . $y])) {
-                $images .= '<image ' . $at($x, $y) . ' width="' . ($px + 1) . '" height="' . ($px + 1) . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/>';
+                $onEdge[] = [$x, $y, $image];
             }
         }
+        $defs = '';
+        $images = self::patterned('proj-above-' . $level, $onEdge, $square, $defs);
 
         return '<svg class="level-plane level-plane--above" data-level="' . $level . '" data-depth="' . ($z - $level) . '" viewBox="0 0 ' . $w . ' ' . $h . '"'
-            . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none">'
+            . ' xmlns="http://www.w3.org/2000/svg" pointer-events="none"><defs>' . $defs . '</defs>'
             . '<path d="' . $shape(array_diff_key($ground, $edge)) . '" fill="' . self::ABOVE_MIST . '"/>'
             . '<path d="' . $shape($edge) . '" fill="' . self::GROUND_BASE . '"/>' . $images
             . self::frame($w, $h, $level) . '</svg>';
+    }
+
+    /** A pattern repeating $image once per cell, aligned on the board's grid */
+    private static function pattern(string $id, string $image): string
+    {
+        return '<pattern id="' . $id . '" patternUnits="userSpaceOnUse" width="' . View::TILE_PX . '" height="' . View::TILE_PX . '">'
+            . '<image width="' . View::TILE_PX . '" height="' . View::TILE_PX . '" href="' . htmlspecialchars($image, ENT_QUOTES) . '"/></pattern>';
+    }
+
+    /**
+     * What drawn() gives, as one shape per image filled with that image's
+     * pattern instead of one image per cell: the browser lays out and paints
+     * a handful of shapes, not thousands of images. Shapes stack in the
+     * order their images first come, bottom to top as drawn() lists them.
+     * Adds the patterns to $defs.
+     *
+     * @param list<array{int, int, string}> $drawn x, y, image
+     */
+    private static function patterned(string $idPrefix, array $drawn, callable $square, string &$defs): string
+    {
+        $paths = [];
+        foreach ($drawn as [$x, $y, $image]) {
+            $paths[$image] = ($paths[$image] ?? '') . $square($x, $y);
+        }
+        $svg = '';
+        foreach (array_keys($paths) as $n => $image) {
+            $id = $idPrefix . '-img-' . $n;
+            $defs .= self::pattern($id, $image);
+            $svg .= '<path d="' . $paths[$image] . '" fill="url(#' . $id . ')"/>';
+        }
+
+        return $svg;
     }
 
     /** The dotted frame of a plane and its number, as the projection draws them for every level, the viewer's included */
@@ -365,8 +409,8 @@ final class LowerLevelView
     }
 
     /**
-     * What to draw on that level in the box, bottom to top: the plan's
-     * background at z 0, the floors, the materials, the elements, then the
+     * What to draw on that level in the box, bottom to top: the floors,
+     * the materials, the elements, then the
      * characters and structures that have an image.
      *
      * @param array{int, int, int, int} $box
@@ -375,20 +419,12 @@ final class LowerLevelView
     private function drawn(string $plan, int $z, array $box, ?int $viewerId): array
     {
         $drawn = [];
-        $background = $z === 0 ? $this->background($plan) : null;
-        if ($background !== null) {
-            for ($x = $box[0]; $x <= $box[1]; $x++) {
-                for ($y = $box[2]; $y <= $box[3]; $y++) {
-                    $drawn[] = [$x, $y, $background, false];
-                }
-            }
-        }
         $inBox = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
         $params = [$plan, $z, $box[0], $box[1], $box[2], $box[3]];
         $elements = new \App\Service\MapElementService();
         foreach (['tiles' => 'map_tiles', \App\Service\Map\MaterialService::LAYER => 'map_materials', 'elements' => 'map_elements'] as $layer => $table) {
             foreach ($this->db->fetchAllAssociative('SELECT t.name, c.x, c.y FROM ' . $table . ' t JOIN coords c ON c.id = t.coords_id WHERE ' . $inBox, $params) as $row) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], View::layerImage($layer, (string) $row['name']), $layer === 'elements' && $elements->glows((string) $row['name'])];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], AnimatedLayersView::still(View::layerImage($layer, (string) $row['name'])), $layer === 'elements' && $elements->glows((string) $row['name'])];
             }
         }
         // ponytail: one image per character, on its anchor cell; sprites by pieces and footprints stay on the viewer's own level
@@ -399,20 +435,20 @@ final class LowerLevelView
             [...$params, (int) $viewerId]
         ) as $row) {
             if (is_file((string) $row['avatar'])) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], (string) $row['avatar'], false];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], AnimatedLayersView::still((string) $row['avatar']), false];
             }
         }
 
         return $drawn;
     }
 
-    /** The plan's ground image, as the board draws it at z 0 */
+    /** The plan's ground image, as the board draws it at z 0, still */
     private function background(string $plan): ?string
     {
         $config = plans()->read($plan);
         foreach ([is_object($config) && !empty($config->bg) ? (string) $config->bg : '', 'img/tiles/' . $plan . '.webp', 'img/tiles/' . $plan . '.png'] as $image) {
             if ($image !== '' && is_file($image)) {
-                return $image;
+                return AnimatedLayersView::still($image);
             }
         }
 

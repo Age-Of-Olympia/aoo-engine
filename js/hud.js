@@ -1403,6 +1403,13 @@
             var segments = parseInt(el.dataset.segments, 10) || 1;
             el.style.animationTimingFunction = 'steps(' + Math.max(1, Math.round(seconds * Number(quality) / segments)) + ')';
         });
+
+        /* An image that animates itself (GIF, animated WebP) cannot be
+         * paused: off, its still version replaces it */
+        Array.prototype.forEach.call(document.querySelectorAll('.anim-layer-self[data-still]'), function (el) {
+            el.dataset.animated = el.dataset.animated || el.style.backgroundImage;
+            el.style.backgroundImage = quality === 'off' ? 'url("' + el.dataset.still + '")' : el.dataset.animated;
+        });
     }
 
     function chooseAnimationQuality(quality) {

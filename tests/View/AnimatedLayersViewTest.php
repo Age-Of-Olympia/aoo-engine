@@ -52,6 +52,22 @@ class AnimatedLayersViewTest extends TestCase
         $this->assertTrue(AnimatedLayersView::animates($this->composed('e.svg', 'drift_v')));
     }
 
+    public function testStillVersionIsTheSiblingThatDoesNotAnimate(): void
+    {
+        $frame = "\x21\xF9\x04";
+        $lava = $this->composed('lava.svg', 'drift_v');
+        $lavaPng = $this->file('lava.png', 'PNG');
+        $fire = $this->file('fire.gif', 'GIF89a' . $frame . 'x' . $frame . 'y');
+        $this->file('fire.webp', 'RIFF....WEBPVP8XANIMANMF');
+        $water = $this->file('water.webp', 'RIFF....WEBPVP8XANIMANMF');
+        $grass = $this->file('grass.png', 'PNG');
+
+        $this->assertSame($lavaPng, AnimatedLayersView::still($lava));
+        $this->assertSame($fire, AnimatedLayersView::still($fire), 'an animated sibling is no still version');
+        $this->assertSame($water, AnimatedLayersView::still($water), 'no sibling: the image itself');
+        $this->assertSame($grass, AnimatedLayersView::still($grass));
+    }
+
     public function testSlidingTileIsFrozenAndMovedByCss(): void
     {
         $layers = new AnimatedLayersView();
@@ -87,6 +103,20 @@ class AnimatedLayersViewTest extends TestCase
         $this->assertLessThan($clipped, $whole, 'the clipped half goes over the whole one');
         $this->assertLessThan(strpos($html, 'fire.gif'), $clipped, 'fire, a later row, goes over lava');
         $this->assertStringContainsString('opacity:0.3', $html);
+    }
+
+    public function testSelfAnimatedImageGetsItsOwnLayerAndItsStillVersion(): void
+    {
+        $water = $this->file('water.webp', 'RIFF....WEBPVP8XANIMANMF');
+        $still = $this->file('water.png', 'PNG');
+        $layers = new AnimatedLayersView();
+        $layers->add($water, 1.0, 0, [0, 0], 0, 0, 0, '');
+        $layers->add($this->composed('lava.svg', 'drift_v'), 1.0, 0, [0, 0], 50, 0, 0, '');
+        $html = $layers->render();
+
+        $this->assertSame(1, substr_count($html, 'class="anim-layer-texture anim-layer-self"'), 'the slid lava is no self-animated layer');
+        $this->assertStringContainsString('data-still="' . $still . '"', $html, 'what animations off show');
+        $this->assertStringContainsString('.anim-layer-self{will-change:transform}', $html);
     }
 
     public function testLayerEdgeStaysAnEmptyTileAwayFromTheMaskedBox(): void

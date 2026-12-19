@@ -52,7 +52,7 @@ class LowerLevelViewTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('scale(0.9)', $svg);
         $this->assertStringContainsString('<feFuncR type="linear" slope="0.65"', $svg, 'the mist of one level down');
         $this->assertStringContainsString('tiles/test_herbe', $svg);
-        $this->assertStringContainsString('img/ui/view/grid.webp', $svg, 'its own grid');
+        $this->assertSame(1, substr_count($svg, 'img/ui/view/grid.webp'), 'its own grid, one pattern for all its cells');
         $this->assertSame(' mask="url(#lower-floor)"', $view->gridMask(), 'the board grid stays on the floors');
 
         $this->assertSame('', (new LowerLevelView($this->link))->render($this->at(0, 0, 0), 1, 3, 3, null), 'nothing below the surface');
