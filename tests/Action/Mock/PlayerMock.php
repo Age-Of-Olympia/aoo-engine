@@ -84,7 +84,7 @@ class PlayerMock implements ActorInterface
   }
 
   /** @return list<string> */
-  public function add_effect($name, $duration = 1, int $value = 1, bool $stackable = false): array
+  public function add_effect($name, $duration = 1, int $value = 1, bool $stackable = false, bool $degressive = false): array
   {
     return [];
   }

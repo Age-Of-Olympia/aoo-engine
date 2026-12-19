@@ -340,6 +340,17 @@ class Player implements ActorInterface, HasMatriculeInterface {
             }
         }
 
+        // Reincarnation weakens perception and action capacity with floors.
+        foreach ($effectsList as $effect) {
+            if ($effect->getName() !== 'reincarne') {
+                continue;
+            }
+
+            $intensity = max(0, (int) ($effect->getValue() ?? 1));
+            $this->caracs->a = max(2, $this->caracs->a - intdiv($intensity, 4));
+            $this->caracs->p = max(4, $this->caracs->p - $intensity);
+        }
+
 
         // Reincarnation weakens perception and action capacity with floors.
         foreach ($effectsList as $effect) {
@@ -686,11 +697,12 @@ class Player implements ActorInterface, HasMatriculeInterface {
      * logged for the walker, and told in the step's notices.
      *
      * @param list<mixed> $notices the step's notices, added to
+     * @param bool $degressive the status loses one intensity per turn
      */
-    private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices): void
+    private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices, bool $degressive = false): void
     {
         $alreadyOn = $this->have_effect($effect) > 0;
-        $ended = $this->add_effect($effect, $duration, $value);
+        $ended = $this->add_effect($effect, $duration, $value, false, $degressive);
 
         // The walker's log keeps what the ground did (effect, PV). Not a
         // "move": those stay out of the events feed.
@@ -915,7 +927,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $effect = $elements->effectOf($row->name);
             if($effect !== null){
 
-                $this->stepStatus($effect, $elements->effectDurationOf($row->name), $elements->effectValueOf($row->name), $elements->labelOf($row->name), $notices);
+                $this->stepStatus($effect, $elements->effectDurationOf($row->name), $elements->effectValueOf($row->name), $elements->labelOf($row->name), $notices, $elements->effectDegressiveOf($row->name));
             }
         }
 
@@ -1641,8 +1653,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
     /**
      * @param int|null $instanceId instance PRÉCISE à équiper (clic sur une
-     *        ligne d'instance de l'inventaire) — null : la plus ancienne
-     *        disponible, sinon promotion depuis la pile
+     *        ligne d'instance de l'inventaire) — null : pile entière si
+     *        présente pour une arme de jet, sinon instance ou promotion
      */
     /**
      * @param bool|null $clickedEquippedLine la ligne d'inventaire cliquée
@@ -1733,6 +1745,10 @@ class Player implements ActorInterface, HasMatriculeInterface {
                 player_id = ?
                 AND
                 item_id = ?
+                AND
+                equiped <> ""
+                AND
+                slot = ""
                 ';
 
                 $db->exe($sql, array(
@@ -1820,9 +1836,16 @@ class Player implements ActorInterface, HasMatriculeInterface {
             // branche UNEQUIP l'aurait intercepté — donc libérer des
             // emplacements ne peut pas le rendre disponible).
             $instanceService = new \App\Service\ItemInstanceService();
-            $available = $instanceId !== null
+            $stackEquipmentSlot = in_array($catalogSlot, ['munition', 'trophee'], true);
+            $equipJetStack = !$stackEquipmentSlot
+                && (string) ($item->data->subtype ?? '') === 'jet'
+                && $instanceId === null
+                && $instanceService->hasStackedUnit((int) $this->id, (int) $item->id);
+            $equipWholeStack = $stackEquipmentSlot || $equipJetStack;
+
+            $available = $equipWholeStack || ($instanceId !== null
                 ? $instanceService->isInstanceEquippable($this->id, (int) $item->id, $instanceId)
-                : $instanceService->hasEquippableUnit($this->id, (int) $item->id);
+                : $instanceService->hasEquippableUnit($this->id, (int) $item->id));
             if($item->data->emplacement != 'munition' && $item->data->emplacement != 'trophee'
                 && !$available){
 
@@ -1833,9 +1856,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
             if ($bagGuard) {
                 $bag = new \App\Service\ContainerService();
                 $capacity = $bag->capacityOf((int) $this->id);
-                $wholeStack = in_array($catalogSlot, ['munition', 'trophee'], true);
                 $added = $bag->linesToUnequip((int) $this->id, $emplacementsToClear)
-                    - (int) ($wholeStack || $instanceService->equipFreesALine((int) $this->id, (int) $item->id, $instanceId));
+                    - (int) ($equipWholeStack || $instanceService->equipFreesALine((int) $this->id, (int) $item->id, $instanceId));
                 if ($capacity !== null && $added > 0 && $bag->lineCountOf((int) $this->id) + $added > $capacity) {
                     return EquipResult::BagFull;
                 }
@@ -1867,27 +1889,12 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
             $instanceService->unequipEmplacements($this->id, $emplacementsToClear);
 
-            if($item->data->emplacement == 'munition' || $item->data->emplacement == 'trophee'){
+            if ($equipWholeStack) {
 
-                // Sémantique de PILE conservée : tout le carquois est équipé
-                // d'un bloc et consommé unité par unité (RequiresAmmo) — une
-                // instance par flèche n'aurait aucun sens.
-                $sql = '
-                UPDATE
-                players_items
-                SET
-                equiped = ?
-                WHERE
-                player_id = ?
-                AND
-                item_id = ?
-                ';
-
-                $db->exe($sql, array(
-                    $item->data->emplacement,
-                    $this->id,
-                    $item->id
-                ));
+                // Ammunition and thrown weapons stay stack-backed while worn.
+                // The whole stack occupies one hand slot and each throw takes
+                // one unit from that equipped row.
+                $instanceService->equipStack((int) $this->id, (int) $item->id, $storageSlot);
             }
             else{
 
@@ -2094,14 +2101,14 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $db->exe('DELETE FROM players_effects WHERE player_id = ?', $this->id);
         $db->exe('DELETE FROM players_bonus WHERE player_id = ?', $this->id);
 
-        // Wake with PV = R and PM = RM, capped at each pool's maximum.
+        // Wake with PV = R and PM = RM, even when either exceeds its base pool.
         $this->get_caracs();
         foreach (['pv' => 'r', 'pm' => 'rm'] as $pool => $recovery) {
             $maximum = max(0, (int) $this->caracs->$pool);
-            $remaining = min($maximum, max(0, (int) $this->caracs->$recovery));
+            $remaining = max(0, (int) $this->caracs->$recovery);
             $bonus = $remaining - $maximum;
 
-            if ($bonus < 0) {
+            if ($bonus !== 0) {
                 $db->exe(
                     'INSERT INTO players_bonus (player_id, name, n) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE n = VALUES(n)',

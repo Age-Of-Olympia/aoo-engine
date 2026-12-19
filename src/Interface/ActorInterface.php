@@ -30,7 +30,7 @@ interface ActorInterface
   public function isSimulated(): bool;
   public function have_effect(string $name): int;
   /** @return list<string> effects the new one cancelled */
-  public function add_effect($name, $duration=1, int $value=1, bool $stackable=false): array;
+  public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array;
   public function end_effect(string $name): void;
   /** @return int how many effects ended */
   public function purge_effects(): int;

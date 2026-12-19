@@ -115,8 +115,9 @@ class Effect
 
     /**
      * Carac dont la récupération est bloquée au nouveau tour ('pv' pour
-     * le poison, 'pm' pour le poison magique) — l'effet expire en
-     * bloquant. '' = aucun blocage.
+     * le poison, 'pm' pour le poison magique, 'all' pour les deux) —
+     * les blocages simples expirent au déclenchement ; 'all' reste actif
+     * jusqu'à l'expiration normale de l'effet. '' = aucun blocage.
      */
     #[ORM\Column(type: "string", length: 4, options: ["default" => ""], name: "block_recovery")]
     private string $blockRecovery = '';
@@ -128,6 +129,13 @@ class Effect
     /** Au nouveau tour, retire sa valeur en mouvements (ralentissement). */
     #[ORM\Column(type: "boolean", options: ["default" => false], name: "turn_mvt_malus")]
     private bool $turnMvtMalus = false;
+
+    /** Pool reduced at the turn boundary by the carried effect's value. */
+    #[ORM\Column(type: "string", length: 4, options: ["default" => ""], name: "turn_loss_carac")]
+    private string $turnLossCarac = '';
+
+    #[ORM\Column(type: "string", length: 100, options: ["default" => "{}"], name: "remove_malus_distance")]
+    private string $removeMalusDistance = '{}';
 
     /**
      * Posture de défense : portée d'annulation d'une attaque subie —
@@ -295,6 +303,28 @@ class Effect
         return array_filter(array_map('intval', $this->caracMods ?? []));
     }
 
+    /** Whether lowering this carried effect's value weakens an active behavior. */
+    public function usesIntensity(): bool
+    {
+        if ($this->getCaracMods() !== []
+            || $this->isTurnMvtMalus()
+            || $this->getTurnLossCarac() !== ''
+            || $this->isCostMultiplier()) {
+            return true;
+        }
+
+        foreach ([
+            'getRollAttackMod', 'getRollDefenseMod', 'getDamageDealtMod',
+            'getDamageTakenMod', 'getPushAttackMod', 'getPushDefenseMod',
+        ] as $getter) {
+            if ($this->{$getter}() !== 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @param array<string, int> $mods */
     public function setCaracMods(array $mods): void
     {
@@ -408,6 +438,46 @@ class Effect
     public function setTurnMvtMalus(bool $turnMvtMalus): void
     {
         $this->turnMvtMalus = $turnMvtMalus;
+    }
+
+    public function getTurnLossCarac(): string
+    {
+        return $this->turnLossCarac;
+    }
+
+    public function setTurnLossCarac(string $carac): void
+    {
+        $this->turnLossCarac = in_array($carac, ['pv', 'pm'], true) ? $carac : '';
+    }
+
+    /** @return array<string, list<string>> */
+    public function getRemoveMalusDistance(): array
+    {
+        return self::normalizeDistanceExemptions(json_decode($this->removeMalusDistance, true));
+    }
+
+    public function setRemoveMalusDistance(mixed $exemptions): void
+    {
+        $this->removeMalusDistance = json_encode((object) self::normalizeDistanceExemptions($exemptions), JSON_THROW_ON_ERROR);
+    }
+
+    /** @return array<string, list<string>> */
+    private static function normalizeDistanceExemptions(mixed $exemptions): array
+    {
+        $result = [];
+        foreach (['tir', 'jet'] as $weaponType) {
+            $components = is_array($exemptions) ? ($exemptions[$weaponType] ?? null) : null;
+            if (!is_array($components)) {
+                continue;
+            }
+            foreach (['touche', 'dmg'] as $component) {
+                if (in_array($component, $components, true)) {
+                    $result[$weaponType][] = $component;
+                }
+            }
+        }
+
+        return $result;
     }
 
     public function getDodgeScope(): string

@@ -764,6 +764,11 @@
      * in parallel, the feed only when something new may show in it.
      * onApplied runs once the board is in place. */
     window.hudApplyMove = function (data, onApplied) {
+        if (data.death) {
+            document.location.reload();
+            return;
+        }
+
         if (boardSlide) {
             clearStepPending(boardSlide);
         }

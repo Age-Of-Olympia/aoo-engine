@@ -19,12 +19,13 @@ class ApplyStatusOutcomeInstructionCharacterizationTest extends TestCase
             'duration' => 0,
             'value' => 2,
             'stackable' => false,
+            'degressive' => true,
         ]);
         self::onSelf($instruction);
 
         $actor = $this->createMock(Player::class);
         $actor->data = (object) ['name' => 'Actor'];
-        $actor->expects($this->once())->method('add_effect')->with('adrenaline', 0, 2, false);
+        $actor->expects($this->once())->method('add_effect')->with('adrenaline', 0, 2, false, true);
 
         $target = $this->createMock(Player::class);
         $target->data = (object) ['name' => 'Target'];
@@ -49,7 +50,7 @@ class ApplyStatusOutcomeInstructionCharacterizationTest extends TestCase
 
         $actor = $this->createMock(Player::class);
         $actor->data = (object) ['name' => 'Actor'];
-        $actor->expects($this->once())->method('add_effect')->with('adrenaline', 0, 2, false);
+        $actor->expects($this->once())->method('add_effect')->with('adrenaline', 0, 2, false, false);
         $target = $this->createMock(Player::class);
         $target->data = (object) ['name' => 'Target'];
 

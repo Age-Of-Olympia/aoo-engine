@@ -102,9 +102,13 @@ final class EffectImporter extends AbstractObjectImporter
         $effect->setPushDefenseMod(max(-1, min(1, (int) ($plan['pushDefenseMod'] ?? 0))));
         $factor = (float) ($plan['damageTakenFactor'] ?? 1);
         $effect->setDamageTakenFactor($factor > 0 ? $factor : 1.0);
+        if (array_key_exists('removeMalusDistance', $plan)) {
+            $effect->setRemoveMalusDistance($plan['removeMalusDistance']);
+        }
         $effect->setBlockRecovery((string) ($plan['blockRecovery'] ?? ''));
         $effect->setTurnRegen((bool) ($plan['turnRegen'] ?? false));
         $effect->setTurnMvtMalus((bool) ($plan['turnMvtMalus'] ?? false));
+        $effect->setTurnLossCarac((string) ($plan['turnLossCarac'] ?? ''));
         $effect->setDodgeScope((string) ($plan['dodgeScope'] ?? ''));
         $effect->setDodgeAttackerWeapon((string) ($plan['dodgeAttackerWeapon'] ?? ''));
         $effect->setDodgeDefenderWeapon((string) ($plan['dodgeDefenderWeapon'] ?? ''));

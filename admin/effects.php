@@ -76,6 +76,9 @@ function effect_modifiers(Effect $effect): string
     if ($effect->isTurnMvtMalus()) {
         $parts[] = '−valeur Mvt au tour';
     }
+    if ($effect->getTurnLossCarac() !== '') {
+        $parts[] = '−valeur ' . strtoupper($effect->getTurnLossCarac()) . ' au tour';
+    }
     if ($effect->getDodgeScope() !== '') {
         $scopes = ['any' => 'tout', 'physical' => 'mêlée', 'distance' => 'tirs', 'spell' => 'sorts'];
         $parts[] = 'posture (' . ($scopes[$effect->getDodgeScope()] ?? $effect->getDodgeScope()) . ')';
@@ -101,13 +104,15 @@ function effect_modifiers(Effect $effect): string
  */
 function effect_render_list(array $effects): string
 {
-    $carriersByEffect = (new EffectService())->countCarriersByEffectName();
+    $effectService = new EffectService();
+    $carriersByEffect = $effectService->countCarriersByEffectName();
 
     $rows = [];
     foreach ($effects as $effect) {
         $carriers = $carriersByEffect[$effect->getName()] ?? 0;
         $rows[] = '<tr>'
-            . '<td><span class="ra ' . e($effect->getIcon()) . '" title="' . e($effect->getIcon()) . '"></span></td>'
+            . '<td><span class="ra ' . e($effect->getIcon()) . '"'
+            . ' title="' . e($effect->getIcon()) . '"></span></td>'
             . '<td><code>' . e($effect->getName()) . '</code></td>'
             . '<td>' . e($effect->getLabel()) . '</td>'
             . '<td>' . effect_flag_badges($effect) . '</td>'
@@ -250,6 +255,20 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
             . ' un effet qui annule celui-ci, les deux sont retirés. Ctrl+clic pour en choisir plusieurs.')
         . '</div>';
 
+    $distanceExemptions = $isEdit ? $effect->getRemoveMalusDistance() : [];
+    $distanceFields = '';
+    foreach (['tir' => 'Tir', 'jet' => 'Arme de jet'] as $weaponType => $label) {
+        $checkboxes = '';
+        foreach (['touche' => 'Jet de touche', 'dmg' => 'Dégâts'] as $component => $componentLabel) {
+            $checkboxes .= '<div>' . formCheckbox(
+                'remove_malus_distance[' . $weaponType . '][' . $component . ']',
+                in_array($component, $distanceExemptions[$weaponType] ?? [], true),
+                $componentLabel
+            ) . '</div>';
+        }
+        $distanceFields .= formField($label, $checkboxes, 'form-group col-md-3');
+    }
+
     $combat = '<div class="row">'
         . effect_mod_select('roll_attack_mod', 'Jet d\'attaque', $isEdit ? $effect->getRollAttackMod() : 0, 'Ex-dextérité (+1) / maladresse (−1)')
         . effect_mod_select('roll_defense_mod', 'Jet de défense', $isEdit ? $effect->getRollDefenseMod() : 0, 'Ex-protection (+1) / vulnérabilité (−1)')
@@ -265,7 +284,8 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
                 'type="number" step="0.05" min="0.05" max="5"'),
             'form-group col-md-3',
             '1 = neutre ; 0,75 = dégâts réduits d\'un quart (les facteurs de plusieurs effets se multiplient, minimum 1 dégât).')
-        . '</div>';
+        . '</div>'
+        . '<h3>Malus de distance annulés</h3><div class="row">' . $distanceFields . '</div>';
 
     $posture = '<div class="row">'
         . formField('Annule les attaques',
@@ -311,7 +331,7 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
 
     $tour = '<div class="row">'
         . formField('Bloque la récupération',
-            formSelect('block_recovery', ['pv' => 'PV (ex-poison)', 'pm' => 'PM (ex-poison magique)'],
+            formSelect('block_recovery', ['pv' => 'PV', 'pm' => 'PM'],
                 $isEdit ? $effect->getBlockRecovery() : '', '— non —'),
             'form-group col-md-3',
             'Récupération de la carac nulle jusqu\'à expiration de l\'effet. Prioritaire sur la régénération.')
@@ -323,6 +343,11 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
             '<div>' . formCheckbox('turn_mvt_malus', $isEdit && $effect->isTurnMvtMalus(),
                 'Retire sa valeur en Mvt au tour suivant') . '</div>',
             'form-group col-md-3')
+        . formField('Perte de caractéristique au nouveau tour',
+            formSelect('turn_loss_carac', ['pv' => 'PV', 'pm' => 'PM'],
+                $isEdit ? $effect->getTurnLossCarac() : '', '— aucune —'),
+            'form-group col-md-3',
+            'Retire la valeur portée de la réserve au début du nouveau tour; la perte de PV peut tuer et la perte de PM peut passer sous zéro.')
         . '</div>';
 
     return '<form method="post" action="/admin/effects-save.php?action=' . $action . '">'
