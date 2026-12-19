@@ -3,6 +3,7 @@ namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
+use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
@@ -23,13 +24,17 @@ use Classes\View;
  * An opposed roll: the actor rolls on a trait, the target on its defence, the
  * higher total wins. The registry builds one per condition type (MeleeCompute,
  * DistancePureCompute...), each with its defence, its reach and whether the
- * roll is pure. A pure roll ignores effects, malus and dodge.
+ * roll is pure. A pure roll ignores effects, malus and dodge. Obstacles and
+ * characters on the line (ObstacleCondition) lower the actor's total, pure or
+ * not. A melee roll is followed by a landing roll when the action jumps.
  */
 class ComputeCondition extends BaseCondition implements HasParameterSchemaInterface, DeclaresSimulationInputsInterface
 {
     /** Shields that let couverture take over the ranged defence. */
     // Contact until check() measures it: BuffCompute never does.
     protected int $distance = 1;
+    // The action's level, which a spell's threshold rises with
+    protected int $level = 0;
     protected string $actorRollTrait;
     protected string $targetRollTrait;
 
@@ -39,6 +44,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         public readonly RollReach $reach = RollReach::None,
         public readonly bool $pure = false,
         public readonly string $throwName = 'Le tir',
+        public readonly bool $landsJump = false,
     ) {
     }
 
@@ -97,6 +103,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $this->applyTargetPassives($target, $conditionObject);
 
         $this->distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
+        $this->level = (int) ($condition->getAction()?->getLevel() ?? 0);
 
         $result = $this->computeAttack($actor, $target, $conditionObject);
 
@@ -104,7 +111,58 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             $condition->getAction()->addAutomaticOutcomeInstruction(new MalusOutcomeInstruction());
         }
 
-        return $result;
+        return $this->landsJump ? $this->landJump($result, $actor, $condition, $conditionObject) : $result;
+    }
+
+    /**
+     * A jumping attack (a LifeLoss with `saut`) ends in a landing roll, hit or
+     * miss: the average of cc and agi against the triangular number of the
+     * distance plus one, raised by the obstacles and characters crossed; each
+     * point short is a PV lost in the fall.
+     */
+    private function landJump(ConditionResult $result, ActorInterface $actor, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
+    {
+        if (!$actor instanceof \Classes\Player || !self::jumps($condition)) {
+            return $result;
+        }
+
+        $roll = (new CombatResolver($this->dice))->roll(intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2));
+        $total = array_sum($roll);
+        $obstacleMalus = $conditionObject->getObstacleMalus();
+        $characterMalus = $conditionObject->getCharacterMalus();
+        $threshold = RollReach::triangular($this->distance + 1) + $obstacleMalus + $characterMalus;
+        $details = array_filter([
+            $obstacleMalus > 0 ? '+' . $obstacleMalus . ' obstacle' . ($obstacleMalus > 1 ? 's' : '') : '',
+            $characterMalus > 0 ? '+' . $characterMalus . ' personnages' : '',
+        ]);
+        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . ($details !== [] ? ' (' . implode(', ', $details) . ')' : '') . '.';
+
+        if ($total < $threshold) {
+            $damage = $threshold - $total;
+            $actor->putBonus(['pv' => -$damage]);
+            $message .= ' ' . $actor->get_data()->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.';
+        } else {
+            $message .= ' ' . $actor->get_data()->name . ' se réceptionne parfaitement !';
+        }
+
+        $success = $result->getConditionSuccessMessages() ?? [];
+        $failure = $result->getConditionFailureMessages() ?? [];
+        $result->isSuccess() ? $success[] = $message : $failure[] = $message;
+
+        return new ConditionResult($result->isSuccess(), $success, $failure, $result->isBlocking());
+    }
+
+    private static function jumps(ActionCondition $condition): bool
+    {
+        foreach ($condition->getAction()?->getOutcomes() ?? [] as $outcome) {
+            foreach ($outcome->getInstructions() as $instruction) {
+                if ($instruction instanceof LifeLossOutcomeInstruction && ($instruction->getParameters()['saut'] ?? false)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function applyActorPassives(ActorInterface $actor, ConditionObject $conditionObject): void
@@ -150,8 +208,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             $conditionDetailsSuccess[1] = $targetDetail;
         }
 
-        $threshold = $this->reach->threshold($this->distance, $actor);
-        $reachesTarget = $this->distance <= 1 || $actorTotal >= $threshold;
+        $threshold = $this->reach->threshold($this->distance, $actor, $this->level);
+        $reachesTarget = ($this->distance <= 1 && !$this->reach->thresholdAtContact()) || $actorTotal >= $threshold;
 
         $rollResult = (new CombatResolver())->resolve($actorTotal, $targetTotal, $reachesTarget);
         $success = !AUTO_FAIL && $rollResult->hit;
@@ -180,8 +238,9 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $mods = $this->pure
             ? ['pos' => 0, 'neg' => 0]
             : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
-        $distanceMalus = $this->reach->malus($this->distance);
-        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus;
+        $distanceMalus = $this->reach->malus($this->distance, $actor);
+        $obstacleMalus = $conditionObject->getLineOfFireMalus();
+        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $obstacleMalus;
 
         $detail = new RollDetail(
             name: $actor->data->name,
@@ -190,6 +249,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             positiveEffect: $mods['pos'],
             negativeEffect: $mods['neg'],
             distanceMalus: $distanceMalus,
+            obstacleMalus: $obstacleMalus,
             total: $total,
             advantage: $actorRoll,
             isActor: true,

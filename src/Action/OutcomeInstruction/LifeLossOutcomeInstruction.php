@@ -149,9 +149,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $cellsLost = null;
         $cellsGained = null;
         if (($params['distance'] ?? false) || ($params['saut'] ?? false)) {
-            $cellCount = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords()) - 1;
+            $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
+            $cellCount = $distance - 1;
             if ($params['distance'] ?? false) {
-                $cellsLost = $cellCount;
+                $cellsLost = \App\Enum\RollReach::rangedDamageMalus($distance, $actor);
                 $total -= $cellsLost;
             }
             if ($params['saut'] ?? false) {
