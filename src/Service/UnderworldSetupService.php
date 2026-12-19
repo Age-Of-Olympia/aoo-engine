@@ -65,7 +65,7 @@ final class UnderworldSetupService
      * a central isle around the gate, five isles around it, one of them the
      * Pavillon de Charon's, and bridges from the centre to each isle, from
      * isle to isle, and out to the ring. Paved like the Praetorium, roads on
-     * the bridges, grass patches with flowers at their heart.
+     * the bridges, grass patches; the adonis grows on them all (POPULATIONS).
      */
     private const FIELDS_TILE = 'praetorium';
     private const FIELDS_SEED = 7771;
@@ -99,6 +99,10 @@ final class UnderworldSetupService
     /** The high ranks land on the Fields at most this many days of walk from the Fields' gate */
     private const DAYS_IN_FIELDS = 2;
 
+    /** The choice the Tartarus' gate offers the high ranks: back now, still weakened, or up to the Fields */
+    private const ELEVATE_QUESTION = 'La porte du Tartare peut vous rendre au monde dès maintenant, encore affaibli par la mort.'
+        . ' Vous pouvez aussi monter aux Champs Élysées : vous en ressortirez en pleine santé.' . "\n\n" . 'Monter aux Champs Élysées ?';
+
     /** The building type of the keeping counter set on the Fields (game data: KeepingPavilion migration) */
     private const PAVILION_TYPE = 'pavillon_charon';
 
@@ -106,9 +110,15 @@ final class UnderworldSetupService
     private const FIELDS_PAVILION_ISLE = 0;
     private const FIELDS_GRASS = [9991, 0.2, 'herbe'];
 
-    /** Salt flowers bloom on the Tartarus in clusters where this noise runs high (about 4 % of its floor): [seed, threshold] */
-    private const SALT_FLOWERS = [5551, 0.3];
-    private const FIELDS_FLOWERS = 0.3;
+    /**
+     * What grows on each level, through the biomes' nightly growth: a type,
+     * 1 chance in N per free cell and per night, up to a density per 100
+     * cells with ground. level => list of [type, N, density]
+     */
+    private const POPULATIONS = [
+        UnderworldService::TARTARUS_LEVEL => [['fleur_de_sel', 10, 4.0]],
+        UnderworldService::ELYSIUM_LEVEL => [['adonis', 10, 3.0]],
+    ];
 
     /**
      * The lava of level 0 comes in patches, as in Zagnadar: the `lave`
@@ -201,7 +211,14 @@ final class UnderworldSetupService
             $admin->saveRules($typeId, ['free_moves' => $freeMoves, 'compass' => $z === UnderworldService::BOTTOMS_LEVEL ? 1 : null]);
             $admin->saveAllowedActions($typeId, $allowed);
             $biomeId = (int) ($this->db->fetchOne('SELECT id FROM biomes WHERE plan_id = ? AND biome_type_id = ?', [$planId, $typeId]) ?: 0);
-            $admin->saveBiome($biomeId, $plan, $typeId, $levelName, self::outline($z), 0, null, $z, $z);
+            $saved = $admin->saveBiome($biomeId, $plan, $typeId, $levelName, self::outline($z), 0, null, $z, $z);
+            // What grows there, night after night (the biomes' growth): regrows once picked
+            foreach (self::POPULATIONS[$z] ?? [] as [$race, $chance, $density]) {
+                $raceId = $this->db->fetchOne('SELECT id FROM races WHERE name = ?', [$race]);
+                if ($raceId !== false) {
+                    $admin->savePopulation($saved['id'], (int) $raceId, $chance, $density, $z, $z);
+                }
+            }
         }
 
         $report[] = 'Sorties des Champs Élysées en 0,0 (niveau ' . UnderworldService::ELYSIUM_LEVEL . ').';
@@ -210,7 +227,7 @@ final class UnderworldSetupService
             $report[] = "Escalier en $x,$y entre les niveaux $z et " . ($z + 1) . '.';
         }
         $report[] = 'Écran de mort et arrivée des morts : les réglages des Enfers (modifiables dans l\'admin).';
-        $report[] = 'Porte du Tartare : un déclencheur « elevate » fait monter les rangs ' . UnderworldService::ELYSIUM_RANK . ' et plus aux Champs Élysées.';
+        $report[] = 'Porte du Tartare : un déclencheur « elevate » propose aux rangs ' . UnderworldService::ELYSIUM_RANK . ' et plus de monter aux Champs Élysées ; leur porte rend la santé (« restore »).';
         if ($apply) {
             (new DeathScreenTextService())->save(self::DEATH_SCREEN);
             // The dead land in the lava, away from the gate, inside its rim
@@ -223,8 +240,10 @@ final class UnderworldSetupService
             ]);
             // The Tartarus' gate lifts the high ranks onto the Fields, two days of walk from their gate
             foreach (self::EXIT_CELLS as [$x, $y]) {
-                $this->putTrigger('elevate', UnderworldService::ELYSIUM_LEVEL . ',' . UnderworldService::ELYSIUM_RANK . ',' . self::DAYS_IN_FIELDS,
+                $this->putTrigger('elevate', UnderworldService::ELYSIUM_LEVEL . ',' . UnderworldService::ELYSIUM_RANK . ',' . self::DAYS_IN_FIELDS . ',' . self::ELEVATE_QUESTION,
                     $this->coordsId($x, $y, UnderworldService::TARTARUS_LEVEL, $plan));
+                // The Fields' gate gives back full health before sending to the world
+                $this->putTrigger('restore', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
             }
             foreach (self::EXIT_CELLS as [$x, $y]) {
                 $this->putTrigger('rez', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
@@ -350,7 +369,6 @@ final class UnderworldSetupService
         $rows = array_map(fn (int $id) => [$tile, $id], array_values(array_filter([...array_values($ids), ...$outside], fn (int $id) => !isset($tiled[$id]))));
         $this->insertRows('map_tiles', ['name', 'coords_id'], $rows);
         $report[] = 'Niveau ' . $z . ' : ' . count($rows) . ' cases de sol « ' . $tile . ' », troué sur le niveau du dessous.';
-        $report[] = $this->saltFlowers($plan, $ids, $kept);
         $report = [...$report, ...$this->layFields($plan)];
 
         $noise = new GroundNoise(self::LAVA_SEED);
@@ -384,36 +402,6 @@ final class UnderworldSetupService
         $report[] = 'Niveau ' . UnderworldService::BOTTOMS_LEVEL . ' : ' . count($elements) . ' éléments de lave et de feu, en coulées.';
 
         return $report;
-    }
-
-    /**
-     * Salt flowers on the Tartarus' floor, in clusters, off what stands
-     * there and off the stairs and the gate.
-     *
-     * @param array<string, int> $floor "x,y" => coords id
-     * @param list<array{int, int}> $kept
-     */
-    private function saltFlowers(string $plan, array $floor, array $kept): string
-    {
-        if ($this->db->fetchOne("SELECT 1 FROM races WHERE name = 'fleur_de_sel'") === false) {
-            return 'Pas de type « fleur_de_sel » : migration à passer, pas de fleurs de sel.';
-        }
-        $taken = array_flip(array_map('intval', $this->db->fetchFirstColumn(
-            'SELECT coords_id FROM entity_cells WHERE plan = ? AND z = ?',
-            [$plan, UnderworldService::TARTARUS_LEVEL]
-        )));
-        [$seed, $threshold] = self::SALT_FLOWERS;
-        $noise = new GroundNoise($seed);
-        $flowers = [];
-        foreach ($floor as $key => $id) {
-            [$x, $y] = array_map('intval', explode(',', $key));
-            if (!isset($taken[$id]) && !self::near($x, $y, $kept) && $noise->at($x / self::NOISE_SCALE, $y / self::NOISE_SCALE) > $threshold) {
-                $flowers[] = ['race' => 'fleur_de_sel', 'coordsId' => $id, 'name' => 'Fleur de sel', 'avatar' => 'img/plants/fleur_de_sel.png'];
-            }
-        }
-        (new EntityPlacementService($this->db))->createMany('plant', $flowers);
-
-        return 'Niveau ' . UnderworldService::TARTARUS_LEVEL . ' : ' . count($flowers) . ' fleurs de sel.';
     }
 
     /** @return list<string> */
@@ -512,7 +500,7 @@ final class UnderworldSetupService
 
     /**
      * The Fields' arch over their gate and the Pavillon de Charon, before
-     * the roads and flowers take the free cells.
+     * the roads take the free cells.
      *
      * @param array<string, int> $floor "x,y" => coords id of the Fields' floor
      * @param array{int, int} $pavilion its top-left cell
@@ -541,7 +529,7 @@ final class UnderworldSetupService
      * fountain at the centre (not on the Pavillon's), statues and pillars
      * around its edge; pillars framing the gate on the central isle;
      * torches spaced along the ring. Only on isle cells, before the roads
-     * and flowers.
+     * and the growth of flowers.
      *
      * @param array<string, int> $floor "x,y" => coords id of the Fields' floor
      * @param array<string, bool> $cells "x,y" => whether a bridge
@@ -612,7 +600,6 @@ final class UnderworldSetupService
         $grassNoise = new GroundNoise(self::FIELDS_GRASS[0]);
         $roads = [];
         $grass = [];
-        $flowers = [];
         foreach ($floor as $key => $id) {
             if (isset($taken[$id])) {
                 continue;
@@ -623,12 +610,8 @@ final class UnderworldSetupService
                 $roads[] = ['race' => 'route', 'coordsId' => $id, 'name' => 'Route', 'avatar' => 'img/routes/route.png'];
                 continue;
             }
-            $green = $grassNoise->at($nx, $ny);
-            if ($green > self::FIELDS_GRASS[1]) {
+            if ($grassNoise->at($nx, $ny) > self::FIELDS_GRASS[1]) {
                 $grass[] = $id;
-            }
-            if ($green > self::FIELDS_FLOWERS) {
-                $flowers[] = ['race' => 'adonis', 'coordsId' => $id, 'name' => 'Adonis', 'avatar' => 'img/plants/adonis.png'];
             }
         }
         foreach (array_chunk($grass, 500) as $chunk) {
@@ -639,9 +622,8 @@ final class UnderworldSetupService
         }
         $placement = new EntityPlacementService($this->db);
         $placement->createMany('route', $roads);
-        $placement->createMany('plant', $flowers);
 
-        return 'Niveau ' . UnderworldService::ELYSIUM_LEVEL . ' : ' . count($roads) . ' cases de route, ' . count($grass) . ' d\'herbe, ' . count($flowers) . ' fleurs.';
+        return 'Niveau ' . UnderworldService::ELYSIUM_LEVEL . ' : ' . count($roads) . ' cases de route, ' . count($grass) . ' d\'herbe.';
     }
 
     /**
@@ -818,11 +800,15 @@ final class UnderworldSetupService
         $this->putTrigger('tp', "$x,$y,$to,$plan", $coordsId);
     }
 
+    /** The trigger on the cell, with these params: added, or its params brought up to date */
     private function putTrigger(string $name, string $params, int $coordsId): void
     {
         if ($this->db->fetchOne('SELECT 1 FROM map_triggers WHERE coords_id = ? AND name = ?', [$coordsId, $name]) === false) {
             $this->db->insert('map_triggers', ['name' => $name, 'coords_id' => $coordsId, 'params' => $params]);
+
+            return;
         }
+        $this->db->executeStatement('UPDATE map_triggers SET params = ? WHERE coords_id = ? AND name = ?', [$params, $coordsId, $name]);
     }
 
     private function coordsId(int $x, int $y, int $z, string $plan): int
