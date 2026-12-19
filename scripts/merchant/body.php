@@ -90,8 +90,8 @@ switch($tab){
         AtelierView::render($target, $tab);
         break;
 
-    case 'charon':
-        \App\View\Merchant\CharonView::render($player, $target);
+    case 'keep':
+        \App\View\Merchant\KeepingView::render($player, $target);
         break;
 
     case 'inventory':
@@ -121,7 +121,7 @@ switch($tab){
 
         $bg = 'img/dialogs/bg/'. $target->id .'.webp';
 
-        // The type's picture, for every building of the type (the Pavillon de Charon)
+        // The type's picture, for every building of the type
         if(!file_exists($bg)){
 
             $bg = 'img/dialogs/bg/'. ($target->data->race ?? '') .'.webp';

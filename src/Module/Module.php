@@ -87,9 +87,8 @@ enum Module: string
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
                 . ' que le mot qui la précède.',
-            self::Underworld => 'Sur le plan des morts : un mort de rang 1 ou 2 arrive au Tartare (niveau 0), un mort de rang 3'
-                . ' ou plus aux Champs Élysées (niveau 1), à deux tours de marche au plus de la sortie en 0,0.'
-                . ' Les règles des biomes du plan remplacent l\'interdiction d\'agir, et Charon garde un objet confié.'
+            self::Underworld => 'Sur le plan des morts : les morts arrivent au niveau 0, loin de la porte, et remontent.'
+                . ' Là où un biome du plan dit ce qu\'on peut faire, ses règles remplacent l\'interdiction d\'agir.'
                 . ' Suit le module Biomes, plan par plan.',
         };
     }

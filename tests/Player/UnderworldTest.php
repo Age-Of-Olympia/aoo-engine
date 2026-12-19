@@ -4,13 +4,13 @@ namespace Tests\Player;
 
 use App\Module\Module;
 use App\Module\Modules;
-use App\Service\CharonService;
+use App\Service\ItemKeepingService;
 use App\Service\ItemInstanceService;
 use App\Service\UnderworldService;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
-/** The new underworld: where the dead land, and what they pledged to Charon. */
+/** The new underworld: where the dead land, and what they keep through death. */
 #[Group('database')]
 class UnderworldTest extends LegacyPlayerFixtureTestCase
 {
@@ -173,7 +173,7 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
             $kept = $instances->create((int) $player->id, (int) $item->id);
             $lost = $instances->create((int) $player->id, (int) $item->id);
             $entity = fn (int $instance): int => (int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$instance]);
-            (new CharonService($this->link))->pledge((int) $player->id, $entity($kept));
+            (new ItemKeepingService($this->link))->record((int) $player->id, $entity($kept));
 
             $player->get_caracs();
             $player->death(1);
@@ -189,43 +189,44 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
     }
 
     /** Three objects at most, each dearer than the last; taking one back frees its place */
-    public function testCharonKeepsThreeObjectsEachDearerThanTheLast(): void
+    public function testAKeepingCounterKeepsItsSlotsEachDearerThanTheLast(): void
     {
         $item = $this->itemOrSkip('gladius');
         $player = $this->createRealPlayer('GmTrois');
-        $charon = new CharonService($this->link);
+        $keeping = new ItemKeepingService($this->link);
+        $rules = ['label' => 'Gardés', 'slots' => 3, 'price_item' => 'mycelium', 'price_step' => 10];
         $instances = new ItemInstanceService();
         $entities = [];
         for ($i = 0; $i < 4; $i++) {
             $entities[] = (int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$instances->create((int) $player->id, (int) $item->id)]);
         }
-        $this->assertSame(10, $charon->nextPrice(0)['n']);
-        $this->assertSame(20, $charon->nextPrice(1)['n']);
-        $this->assertSame(30, $charon->nextPrice(2)['n']);
+        $this->assertSame(10, $keeping->nextPrice($rules, 0)['n']);
+        $this->assertSame(20, $keeping->nextPrice($rules, 1)['n']);
+        $this->assertSame(30, $keeping->nextPrice($rules, 2)['n']);
 
         foreach (array_slice($entities, 0, 3) as $entity) {
-            $charon->pledge((int) $player->id, $entity);
+            $keeping->record((int) $player->id, $entity);
         }
-        $this->assertSame(array_slice($entities, 0, 3), $charon->pledgedExemplars((int) $player->id));
+        $this->assertSame(array_slice($entities, 0, 3), $keeping->keptExemplars((int) $player->id));
         foreach ($entities as $entity) {
             $this->trackEntityId($entity);
         }
     }
 
-    /** Charon takes what the bank takes: an object the bank refuses is not offered at his counter */
-    public function testCharonTakesWhatTheBankTakes(): void
+    /** A keeping counter takes what the bank takes: an object the bank refuses is not offered there */
+    public function testAKeepingCounterTakesWhatTheBankTakes(): void
     {
         $item = $this->itemOrSkip('gladius');
         $bankable = $this->link->fetchOne('SELECT is_bankable FROM items WHERE id = ?', [(int) $item->id]);
         $player = $this->createRealPlayer('GmBanque');
         $instance = (new ItemInstanceService())->create((int) $player->id, (int) $item->id);
         $this->trackEntityId((int) $this->link->fetchOne('SELECT entity_id FROM item_instances WHERE id = ?', [$instance]));
-        $charon = new CharonService($this->link);
+        $keeping = new ItemKeepingService($this->link);
         try {
             $this->link->executeStatement('UPDATE items SET is_bankable = 1 WHERE id = ?', [(int) $item->id]);
-            $this->assertCount(1, $charon->heldExemplars((int) $player->id));
+            $this->assertCount(1, $keeping->heldExemplars((int) $player->id));
             $this->link->executeStatement('UPDATE items SET is_bankable = 0 WHERE id = ?', [(int) $item->id]);
-            $this->assertSame([], $charon->heldExemplars((int) $player->id));
+            $this->assertSame([], $keeping->heldExemplars((int) $player->id));
         } finally {
             $this->link->executeStatement('UPDATE items SET is_bankable = ? WHERE id = ?', [$bankable, (int) $item->id]);
         }
@@ -236,6 +237,6 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         $player = $this->createRealPlayer('GmRuse');
 
         $this->expectException(\InvalidArgumentException::class);
-        (new CharonService($this->link))->pledge((int) $player->id, (int) $player->id);
+        (new ItemKeepingService($this->link))->record((int) $player->id, (int) $player->id);
     }
 }

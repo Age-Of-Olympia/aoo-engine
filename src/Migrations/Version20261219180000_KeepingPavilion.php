@@ -8,13 +8,13 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * The Pavillon de Charon, where a dead entrusts what they will not lose: a
- * building of the Elysian Fields, three cells by three, copied from the
- * workshop so every other column keeps a sane value, and its dialogue that
- * leads to Charon's counter. Its picture is uploaded in admin → Découpes →
+ * Game data for the underworld's keeping counter: the Pavillon de Charon,
+ * a building three cells by three copied from the workshop so every other
+ * column keeps a sane value, its dialogue that leads to the keeping tab,
+ * and its keeping rules (three objects, 10, 20 then 30 mycelium). Its picture is uploaded in admin → Découpes →
  * Images, which cuts it into its pieces.
  */
-final class Version20261219180000_CharonPavilion extends AbstractMigration
+final class Version20261219180000_KeepingPavilion extends AbstractMigration
 {
     /** Three rows of three, from the top-left cell; the roof row covers, the rest blocks */
     private const OFFSETS = '[[0,0],[1,0],[2,0],[0,-1],[1,-1],[2,-1],[0,-2],[1,-2],[2,-2]]';
@@ -24,7 +24,7 @@ final class Version20261219180000_CharonPavilion extends AbstractMigration
     private const DIALOG = [[
         'id' => 'bonjour',
         'text' => 'Charon vous toise, PLAYER_NAME. « Hadès aime les champignons. Pour quelques mycéliums, je garde ce que vous ne voulez pas perdre, trois objets au plus : vous mourrez sans les lâcher. Je vous les rends pour rien. »',
-        'options' => [['url' => 'merchant.php?targetId=TARGET_ID&charon', 'text' => 'Je veux <font color=\'#f39c12\'>confier</font> un objet à Charon.']],
+        'options' => [['url' => 'merchant.php?targetId=TARGET_ID&keep', 'text' => 'Je veux <font color=\'#f39c12\'>confier</font> un objet à Charon.']],
     ]];
 
     public function getDescription(): string
@@ -47,6 +47,10 @@ final class Version20261219180000_CharonPavilion extends AbstractMigration
             [json_encode(self::DIALOG, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]
         );
         $this->addSql(
+            "INSERT IGNORE INTO keeping_rules (building_type, label, slots, price_item, price_step)
+             VALUES ('pavillon_charon', 'Gardés par Charon', 3, 'mycelium', 10)"
+        );
+        $this->addSql(
             "INSERT IGNORE INTO entity_type_footprints (type_name, w, h, offsets, roles) VALUES ('pavillon_charon', 3, 3, '" . self::OFFSETS . "', '" . self::ROLES . "')"
         );
     }
@@ -56,5 +60,6 @@ final class Version20261219180000_CharonPavilion extends AbstractMigration
         $this->addSql("DELETE FROM entity_type_footprints WHERE type_name = 'pavillon_charon'");
         $this->addSql("DELETE FROM races WHERE name = 'pavillon_charon'");
         $this->addSql("DELETE FROM dialogs WHERE name = 'charon'");
+        $this->addSql("DELETE FROM keeping_rules WHERE building_type = 'pavillon_charon'");
     }
 }

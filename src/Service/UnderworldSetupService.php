@@ -84,6 +84,9 @@ final class UnderworldSetupService
     private const FIELDS_BRIDGE_HALF_WIDTH = 1;
     /** Two bridges from each isle out to the ring, this far apart either side, in radians */
     private const FIELDS_SPOKE_SPREAD = 0.3;
+    /** The building type of the keeping counter set on the Fields (game data: KeepingPavilion migration) */
+    private const PAVILION_TYPE = 'pavillon_charon';
+
     /** The isle that carries the Pavillon de Charon, among the five */
     private const FIELDS_PAVILION_ISLE = 0;
     private const FIELDS_GRASS = [9991, 0.2, 'herbe'];
@@ -491,12 +494,12 @@ final class UnderworldSetupService
         $placement->create('scenery', $arch, $floor["$ax,$ay"], $archLabel, $archSprite);
         $report = ['Niveau ' . UnderworldService::ELYSIUM_LEVEL . ' : la porte des enfers au-dessus de la sortie.'];
 
-        $type = CharonService::PAVILION;
+        $type = self::PAVILION_TYPE;
         [$px, $py] = $pavilion;
         if ($this->db->fetchOne('SELECT 1 FROM races WHERE name = ?', [$type]) === false) {
             return [...$report, 'Pas de type « ' . $type . ' » : migration à passer, Pavillon de Charon non posé.'];
         }
-        // As a building, with its row and its dialogue: Charon's counter
+        // As a building, with its row and its dialogue: the keeping counter
         (new BuildingService())->place($type, (object) ['x' => $px, 'y' => $py, 'z' => UnderworldService::ELYSIUM_LEVEL, 'plan' => $plan]);
 
         return [...$report, 'Niveau ' . UnderworldService::ELYSIUM_LEVEL . " : le Pavillon de Charon en $px,$py."];

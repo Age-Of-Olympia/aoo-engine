@@ -304,8 +304,8 @@ class WearService
             self::PROFILE_NEUTRAL,
         ]);
 
-        // What the dead pledged to Charon does not wear out either
-        $pledged = (new CharonService())->pledgedExemplars($playerId);
+        // What the dead entrusted to a keeping counter does not wear out either
+        $pledged = (new ItemKeepingService())->keptExemplars($playerId);
 
         foreach ($worn as $row) {
             if (in_array((int) $row['entity_id'], $pledged, true)) {
