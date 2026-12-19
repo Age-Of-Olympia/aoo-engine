@@ -47,7 +47,24 @@ final class ActionIconView
         return $this->render($action->getIcon(), $action->getIconColor(), $tag, $classes);
     }
 
-    /** Renders the compact source, tree, level and effect-type marks used in the action bar. */
+    public function toneForAction(Action $action): ?string
+    {
+        $categoryParts = explode('-', (string) $action->getCategory(), 2);
+
+        return match ($categoryParts[1] ?? '') {
+            'off' => 'offensive',
+            'support' => 'blessing',
+            'buff' => 'defensive',
+            'curse' => 'curse',
+            default => match ($action->getOrmType()) {
+                'heal' => 'blessing',
+                'buff' => 'defensive',
+                default => null,
+            },
+        };
+    }
+
+    /** Renders the compact tree, level and effect-type marks used in the action bar. */
     public function forActionBar(Action $action): string
     {
         $categoryParts = explode('-', (string) $action->getCategory(), 2);
@@ -67,24 +84,13 @@ final class ActionIconView
             $tree = $isSpell ? 'spell' : 'technique';
         }
 
-        $tone = match ($categoryParts[1] ?? '') {
-            'off' => 'offensive',
-            'support' => 'blessing',
-            'buff' => 'defensive',
-            'curse' => 'curse',
-            default => match ($ormType) {
-                'heal' => 'blessing',
-                'buff' => 'defensive',
-                default => null,
-            },
-        };
+        $tone = $this->toneForAction($action);
 
         $classes = ['action-bar-icon', 'action-bar-icon--tree-' . $tree];
         if ($tone !== null) {
             $classes[] = 'action-bar-icon--type-' . $tone;
         }
 
-        $source = $isSpell ? 'S' : 'T';
         $sourceLabel = $isSpell ? 'Sort' : 'Technique';
         $treeLabel = match ($tree) {
             'melee' => 'Mêlée',
@@ -119,7 +125,6 @@ final class ActionIconView
 
         return '<span class="' . $classAttr . '" role="img" aria-label="' . $labelAttr . '">'
             . '<span class="action-bar-icon__plate">' . $glyph . '</span>'
-            . '<span class="action-bar-icon__source" aria-hidden="true">' . $source . '</span>'
             . $levelBadge
             . '</span>';
     }
