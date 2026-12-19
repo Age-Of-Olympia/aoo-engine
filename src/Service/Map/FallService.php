@@ -114,9 +114,14 @@ final class FallService
             $faller->putBonus(['pv' => -$damage]);
             $faller->get_caracs();
         }
-        // The fall hurts first; a faller killed by it does not meet the element down there
+        // The fall hurts first; a faller killed by it does not meet the element down there,
+        // but lies down there all the same: its death drops what it carried where it landed
         if ($faller->getRemaining('pv') > 0) {
             $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
+        } else {
+            (new CharacterMoveService())->move((int) $faller->id, (int) View::get_coords_id($arrival), BiomeEvents::None);
+            $faller->refresh_data();
+            $faller->getCoords(true);
         }
 
         if ($landedOn !== null) {

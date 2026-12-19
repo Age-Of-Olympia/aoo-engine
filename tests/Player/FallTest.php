@@ -139,6 +139,7 @@ class FallTest extends LegacyPlayerFixtureTestCase
             $this->falls->fall($dead, settleDeath: false);
             $this->assertLessThan(1, $this->fresh($dead)->getRemaining('pv'));
             $this->assertEmpty($this->fresh($dead)->have_effect(self::LAVA), 'killed by the fall: no lava');
+            $this->assertSame(0, (int) $this->fresh($dead)->getCoords()->z, 'killed by the fall: lies down where it landed, its loot with it');
         } finally {
             $rules->set(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL, $before);
         }
