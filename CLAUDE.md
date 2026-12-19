@@ -23,8 +23,9 @@ This file holds what applies to every session. Everything else is a path-scoped 
 | `admin.md` | `admin/` |
 
 Longer write-ups live in `docs/`: `tutorial-system-overview.md`, `cypress-testing-guide.md`,
-`conventions-code.md`, `tiled-editor-guide.md`, `roadmap.html`, and the `design-*.md` /
-`plan-*.md` notes for the entity chantiers.
+`conventions-code.md`, `tiled-editor-guide.md`, and the `design-*.md` / `plan-*.md` notes for
+the entity chantiers. The roadmap is `roadmap.html` at the repository root: every deploy copies
+the root `*.html` files, so it is published at `/roadmap.html`.
 
 ## Development Environment
 
