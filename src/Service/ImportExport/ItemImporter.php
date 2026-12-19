@@ -66,7 +66,7 @@ final class ItemImporter extends AbstractDbalImporter
         $params = [];
 
         foreach ([
-            'private', 'vorpal', 'cursed', 'is_deprecated', 'is_bankable',
+            'private', 'vorpal', 'cursed', 'is_deprecated', 'is_bankable', 'fragile',
             'wear_rate',
         ] as $col) {
             $set[] = "`{$col}` = ?";
@@ -115,6 +115,8 @@ final class ItemImporter extends AbstractDbalImporter
                 'duration' => (int) ($entry['duration'] ?? 1),
                 'outcome' => (string) ($entry['outcome'] ?? 'hit'),
                 'target' => (string) ($entry['target'] ?? 'target'),
+                'value' => (int) ($entry['value'] ?? 1),
+                'degressive' => (bool) ($entry['degressive'] ?? false),
             ];
         }
         $itemId = (int) $conn->fetchOne('SELECT id FROM items WHERE name = ?', [$name]);

@@ -159,7 +159,7 @@ class WearService
         }
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
-            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ",
+            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ", it.fragile,
                     i.custom_name, " . ItemInstanceService::DISPLAY_NAME . " AS catalog_name, it.wear_rate
              FROM item_instances i
              JOIN players e ON e.id = i.entity_id
@@ -201,13 +201,23 @@ class WearService
             [(int) $row['entity_id'], $after - (int) $row['durability_max']]
         );
 
-        return self::wearLine($row, $before - $after, isBroken: $after === 0);
+        return $this->wearLine($row, $before - $after, isBroken: $after === 0);
     }
 
     /** @param array<string, mixed> $row */
-    private static function wearLine(array $row, int $loss, bool $isBroken): RuleMessage
+    private function wearLine(array $row, int $loss, bool $isBroken): RuleMessage
     {
         $label = ItemInstanceService::plainLabel($row['custom_name'], (string) $row['catalog_name']);
+
+        // A fragile object does not break: it is destroyed
+        if ($isBroken && !empty($row['fragile'])) {
+            (new ItemInstanceService())->destroy((int) $row['id']);
+
+            return new RuleMessage('{objet} a été {etat} !', [
+                'objet' => new MessagePart($label, icon: 'ra-broken-shield'),
+                'etat' => new MessagePart('détruit', style: TextStyle::Bold),
+            ]);
+        }
 
         return $isBroken
             ? new RuleMessage('{objet} s\'est {etat} !', [
@@ -332,7 +342,7 @@ class WearService
         $conn = $this->entityManager->getConnection();
 
         $armed = $conn->fetchAllAssociative(
-            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ",
+            "SELECT i.id, i.entity_id, " . ItemInstanceService::WEAR_SELECT . ", it.fragile,
                     i.custom_name, " . ItemInstanceService::DISPLAY_NAME . " AS catalog_name, it.wear_rate
              FROM item_instances i
              JOIN players e ON e.id = i.entity_id
@@ -359,7 +369,7 @@ class WearService
                 [(int) $row['id']]
             );
 
-            $recap[] = self::wearLine($row, $before - $after, isBroken: $after === 0 && $before > 0);
+            $recap[] = $this->wearLine($row, $before - $after, isBroken: $after === 0 && $before > 0);
         }
 
         return $recap;

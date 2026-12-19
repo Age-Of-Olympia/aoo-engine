@@ -29,7 +29,7 @@ class Item{
         'esquive', 'pr', 'pf', 'malus', 'spellMalus', 'fixedF', 'mDamage',
         'demolition', 'lootChance', 'grow_rate', 'xp',
     ];
-    public const FLAG_KEYS = ['cursed', 'vorpal', 'is_bankable', 'is_deprecated', 'vanish_on_break', 'magique', 'lockable', 'blocks_passage', 'blocks_projectiles'];
+    public const FLAG_KEYS = ['cursed', 'vorpal', 'is_bankable', 'is_deprecated', 'vanish_on_break', 'fragile', 'magique', 'lockable', 'blocks_passage', 'blocks_projectiles'];
     /**
      * The events the PER-TURN engine still covers. `attack` and `defense`
      * left it: striking and taking a hit now wear immediately, by the
@@ -883,7 +883,7 @@ class Item{
         return !empty($this->row->magique);
     }
 
-    /** @return list<object{name: string, duration: int, value: int, outcome: string, target: string}> */
+    /** @return list<object{name: string, duration: int, value: int, outcome: string, target: string, degressive: bool}> */
     public function getItemEffects() : array {
         return (new \App\Service\ItemEffectService())->listForItems([(int) $this->row->id]);
     }
