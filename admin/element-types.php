@@ -20,6 +20,15 @@ $db = new Db();
 $csrf = new CsrfProtectionService();
 $elements = new MapElementService();
 
+if (isset($_POST['delete_element'])) {
+    handleAdminPost('element-types.php', function () use ($elements): string {
+        $name = (string) $_POST['delete_element'];
+        $images = $elements->deleteType($name);
+
+        return "Élément « {$name} » supprimé ({$images} image(s)).";
+    });
+}
+
 if (isset($_POST['element_type'])) {
     handleAdminPost('element-types.php', function () use ($elements): string {
         $name = (string) $_POST['element_type'];
@@ -135,6 +144,11 @@ foreach ($names as $name) {
         . '<td>' . ($count > 0
             ? '<a href="/admin/map-elements.php">' . $count . '</a>'
             : '<span class="text-muted">0</span>') . '</td>'
+        // Only what is placed nowhere: the service refuses the rest anyway
+        . '<td>' . ($count > 0 ? '' : '<form method="post" class="mb-0" onsubmit="return confirm(\'Supprimer l\\\'élément « ' . e($name) . ' » et son image ?\');">'
+            . $csrf->renderTokenField()
+            . '<input type="hidden" name="delete_element" value="' . e($name) . '">'
+            . '<button class="btn btn-sm btn-outline-danger" title="Supprime son image et ses réglages">Supprimer</button></form>') . '</td>'
         . '</tr>';
 }
 
@@ -162,6 +176,7 @@ $content = renderTable(
             'Nom',
             ['Nom affiché · effet appliqué', 'title="Nom vu par le joueur ; effet appliqué en marchant sur la case"'],
             ['Posés', 'title="Cases où cet élément est posé"'],
+            '',
         ],
         $rows,
         'class="table table-striped table-sm" data-admin-list data-page-size="30"'

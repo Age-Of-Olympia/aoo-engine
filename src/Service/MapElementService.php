@@ -452,6 +452,37 @@ class MapElementService
         return $purged;
     }
 
+    /**
+     * Delete an element type: its images in img/elements and its settings.
+     * Refused while it is placed somewhere: the board would draw nothing there.
+     *
+     * @return int the images deleted
+     * @throws RuntimeException when the name is not an element name, or the element is still placed
+     */
+    public function deleteType(string $element): int
+    {
+        if (preg_match('/^[a-z0-9_]+$/i', $element) !== 1) {
+            throw new RuntimeException("Nom d'élément invalide : « {$element} ».");
+        }
+        $placed = (int) ((new Db())->exe('SELECT COUNT(*) AS n FROM map_elements WHERE name = ?', $element)->fetch_object()->n ?? 0);
+        if ($placed > 0) {
+            throw new RuntimeException("« {$element} » est encore posé sur {$placed} case(s) : retirez-les d'abord (Éléments posés).");
+        }
+
+        $deleted = 0;
+        foreach (TileCatalogService::IMAGE_EXTENSIONS as $extension) {
+            $file = $this->root() . '/img/elements/' . $element . '.' . $extension;
+            if (is_file($file) && unlink($file)) {
+                $deleted++;
+            }
+        }
+        (new Db())->exe('DELETE FROM element_types WHERE name = ?', $element);
+        self::clearCache();
+        BoardChanges::world();
+
+        return $deleted;
+    }
+
     private function root(): string
     {
         return ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: dirname(__DIR__, 2);
