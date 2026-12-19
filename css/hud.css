@@ -2935,24 +2935,10 @@ body:has(#hud) #debug-flags {
         z-index: 50;
     }
 
-    #hud #hud-layers-btn {
-        width: 36px;
-        height: 36px;
-    }
-
+    /* On a phone the medallion is only the projection's switch, when its
+     * module is on: the board's display options are set from the profile */
+    #hud #hud-layers-btn,
     #hud #hud-layers-pop {
-        right: 0;
-        bottom: auto;
-        top: 42px;
-        width: min(265px, 90vw);
-        max-height: 60vh;
-        overflow-y: auto;
-    }
-
-    /* On a phone the medallion is the projection's switch: the board's
-     * display options are set from the profile */
-    #hud #hud-layers:has(#hud-projection-quick) #hud-layers-btn,
-    #hud #hud-layers:has(#hud-projection-quick) #hud-layers-pop {
         display: none;
     }
 
