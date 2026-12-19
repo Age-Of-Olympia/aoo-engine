@@ -30,7 +30,7 @@ class TriggerPaletteServiceTest extends TestCase
     public function testThePaletteIsWhatTheGameConsumes(): void
     {
         $this->assertSame(
-            ['forbidden', 'grow', 'need', 'rez', 'tp'],
+            ['elevate', 'forbidden', 'grow', 'need', 'rez', 'tp'],
             TriggerPaletteService::playableNames()
         );
     }

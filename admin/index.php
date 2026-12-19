@@ -91,6 +91,13 @@ $settingForms = [
 
         return 'Atelier : réglages enregistrés.';
     },
+    'death_arrival' => function (): string {
+        $keys = [\App\Service\DeathArrivalService::LEVEL, \App\Service\DeathArrivalService::CENTER_X, \App\Service\DeathArrivalService::CENTER_Y,
+            \App\Service\DeathArrivalService::MIN, \App\Service\DeathArrivalService::MAX];
+        (new \App\Service\DeathArrivalService())->save(array_map('strval', array_intersect_key($_POST, array_flip($keys))));
+
+        return 'Arrivée des morts enregistrée.';
+    },
     'death_screen' => function (): string {
         $keys = [\App\Service\DeathScreenTextService::LEAD, \App\Service\DeathScreenTextService::GUIDE, \App\Service\DeathScreenTextService::FATE_LOW,
             \App\Service\DeathScreenTextService::FATE_HIGH, \App\Service\DeathScreenTextService::FATE_RANK];
@@ -273,6 +280,13 @@ ob_start();
             . $row('Dégâts par niveau', $number(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL, $fallRules->get(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL)),
                 'Le jeu retire un jet d\'Agilité et l\'Endurance.',
                 'Module « Niveaux : chutes ». Avec 40, une chute de 1 niveau fait peu de mal à un personnage agile, 2 niveaux font très mal, 3 laissent rarement debout, 4 tuent. Le champ « Dégâts de chute » d\'un effet modifie ensuite les dégâts.')
+            . $group('Arrivée des morts')
+            . $row('Niveau et centre', $number(\App\Service\DeathArrivalService::LEVEL, (int) $settings->get(\App\Service\DeathArrivalService::LEVEL, '0'), 'niveau', 'min="-20" max="20"')
+                . ' ' . $number(\App\Service\DeathArrivalService::CENTER_X, (int) $settings->get(\App\Service\DeathArrivalService::CENTER_X, '0'), 'x', 'min="-999" max="999"')
+                . ' ' . $number(\App\Service\DeathArrivalService::CENTER_Y, (int) $settings->get(\App\Service\DeathArrivalService::CENTER_Y, '0'), 'y', 'min="-999" max="999"'))
+            . $row('Distance du centre', $number(\App\Service\DeathArrivalService::MIN, (int) $settings->get(\App\Service\DeathArrivalService::MIN, '0'), 'à', 'min="0" max="999"')
+                . ' ' . $number(\App\Service\DeathArrivalService::MAX, (int) $settings->get(\App\Service\DeathArrivalService::MAX, '0'), 'cases', 'min="0" max="999"'),
+                'Sur le plan des morts, le jeu pose le mort au hasard dans cette bande, loin de tout élément (lave…). Distance maximale à 0 : l\'arrivée d\'origine.')
             . $group('Écran de mort')
             . $row('Accroche', '<textarea name="' . \App\Service\DeathScreenTextService::LEAD . '" rows="2" class="form-control form-control-sm">' . e($settings->get(\App\Service\DeathScreenTextService::LEAD)) . '</textarea>',
                 'Vide : l\'écran garde son texte d\'origine.')

@@ -143,6 +143,11 @@ if($res->num_rows){
         $params = $row->params;
 
         include($path);
+
+        // A trigger that moved the player elsewhere (`elevate`) ends the cell's triggers
+        if (!empty($stopTriggers)) {
+            break;
+        }
     }
 }
 

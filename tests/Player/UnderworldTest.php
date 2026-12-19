@@ -4,7 +4,10 @@ namespace Tests\Player;
 
 use App\Module\Module;
 use App\Module\Modules;
+use App\Service\AdminSettingsService;
+use App\Service\DeathArrivalService;
 use App\Service\ItemKeepingService;
+use App\Service\Map\ElevationService;
 use App\Service\ItemInstanceService;
 use App\Service\UnderworldService;
 use PHPUnit\Framework\Attributes\Group;
@@ -18,30 +21,48 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
     {
         parent::setUp();
         Modules::force(Module::Biomes, true);
-        Modules::force(Module::Underworld, true);
+        // The arrival band of the underworld's setup: level 0, 20 to 55 cells around 0,0
+        $settings = new AdminSettingsService();
+        foreach (self::ARRIVAL as $key => $value) {
+            $this->arrivalBefore[$key] = $settings->get($key);
+        }
+        (new DeathArrivalService())->save(self::ARRIVAL);
     }
 
     protected function tearDown(): void
     {
+        (new DeathArrivalService())->save($this->arrivalBefore);
         Modules::reset();
         parent::tearDown();
     }
 
+    private const ARRIVAL = [
+        DeathArrivalService::LEVEL => 0, DeathArrivalService::CENTER_X => 0, DeathArrivalService::CENTER_Y => 0,
+        DeathArrivalService::MIN => 20, DeathArrivalService::MAX => 55,
+    ];
+
+    /** @var array<string, string> */
+    private array $arrivalBefore = [];
+
     /**
-     * Everyone lands in the lava, where moves are free: anywhere between 20
-     * cells of the gate and the lava's rim. What counts is the climb: every
-     * stairs up lands within 20 cells of the Tartarus' gate.
+     * The dead land in the arrival band the data sets (level 0, 20 to 55
+     * cells of the gate); none set, the death keeps its built-in arrival.
+     * What counts then is the climb: every stairs up lands within 20 cells
+     * of the Tartarus' gate.
      */
-    public function testEveryDeadLandsInTheLavaAndEveryStairsIsNearTheGate(): void
+    public function testEveryDeadLandsInTheArrivalBandAndEveryStairsIsNearTheGate(): void
     {
-        $underworld = new UnderworldService();
+        $arrivals = new DeathArrivalService();
         for ($i = 0; $i < 30; $i++) {
-            $arrival = $underworld->arrival();
-            $this->assertSame(UnderworldService::BOTTOMS_LEVEL, $arrival->z);
-            $walk = UnderworldService::walk([$arrival->x, $arrival->y], UnderworldService::EXIT);
+            $arrival = $arrivals->arrival();
+            $this->assertNotNull($arrival);
+            $this->assertSame(0, $arrival->z);
+            $walk = UnderworldService::walk([$arrival->x, $arrival->y], [0, 0]);
             $this->assertGreaterThanOrEqual(20, $walk);
-            $this->assertLessThanOrEqual(UnderworldService::RADIUS[UnderworldService::BOTTOMS_LEVEL] - 4, $walk, 'inside the lava\'s rim');
+            $this->assertLessThanOrEqual(55, $walk);
         }
+        $arrivals->save([DeathArrivalService::MAX => 0]);
+        $this->assertNull($arrivals->arrival(), 'no band: the built-in arrival');
         $this->assertCount(5, UnderworldService::STAIRS_UP);
         foreach (UnderworldService::STAIRS_UP as $stairs) {
             $this->assertLessThanOrEqual(20, UnderworldService::walk($stairs, UnderworldService::EXIT));
@@ -94,7 +115,8 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         try {
             $burning = array_flip(array_map(fn (array $c) => $c[0] . ',' . $c[1], $lava));
             for ($i = 0; $i < 30; $i++) {
-                $arrival = (new UnderworldService())->arrival();
+                $arrival = (new DeathArrivalService())->arrival();
+                $this->assertNotNull($arrival);
                 for ($dx = -1; $dx <= 1; $dx++) {
                     for ($dy = -1; $dy <= 1; $dy++) {
                         $this->assertArrayNotHasKey(($arrival->x + $dx) . ',' . ($arrival->y + $dy), $burning, 'landed against the lava');
@@ -110,42 +132,37 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
     }
 
     /**
-     * The Tartarus' gate lifts the high ranks onto the Fields' floor, at
-     * random among the furthest cells their two days reach (one short of
-     * it: they land next to the cell), and only where floor is.
+     * An `elevate` trigger lifts the player onto a level above, at random
+     * among the furthest floor cells their walk reaches from the trigger's
+     * cell, and only where floor is.
      */
-    public function testTheTartarusGateLeadsTheHighRanksAsFarAsTwoDaysReachOnTheFields(): void
+    public function testElevationLandsOnTheFurthestFloorWithinReach(): void
     {
-        $underworld = new UnderworldService();
-        $plan = plans()->deathPlan();
-        $gate = (object) ['x' => 0, 'y' => 0, 'z' => UnderworldService::TARTARUS_LEVEL, 'plan' => $plan];
-        $z = UnderworldService::ELYSIUM_LEVEL;
-        $this->link->executeStatement('DELETE t FROM map_tiles t INNER JOIN coords c ON c.id = t.coords_id WHERE c.plan = ? AND c.z = ?', [$plan, $z]);
-        $this->assertNull($underworld->gateLeadsUp($gate, 6, 10), 'no Fields drawn: the gate leads to the world');
+        $elevation = new ElevationService($this->link);
+        $plan = 'zz_elevation';
+        $from = (object) ['x' => 0, 'y' => 0, 'plan' => $plan];
+        $this->assertNull($elevation->landing($from, 2, 10), 'no floor up there: nowhere to land');
 
         foreach ([[3, 0], [7, 0], [0, -6], [9, 9]] as [$x, $y]) {
-            $this->link->executeStatement('INSERT IGNORE INTO coords (x, y, z, plan) VALUES (?, ?, ?, ?)', [$x, $y, $z, $plan]);
+            $this->link->executeStatement('INSERT IGNORE INTO coords (x, y, z, plan) VALUES (?, ?, 2, ?)', [$x, $y, $plan]);
             $this->link->executeStatement(
-                "INSERT INTO map_tiles (name, coords_id) SELECT 'praetorium', id FROM coords WHERE x = ? AND y = ? AND z = ? AND plan = ?",
-                [$x, $y, $z, $plan]
+                "INSERT INTO map_tiles (name, coords_id) SELECT 'praetorium', id FROM coords WHERE x = ? AND y = ? AND z = 2 AND plan = ?",
+                [$x, $y, $plan]
             );
         }
-
-        $this->assertNull($underworld->gateLeadsUp($gate, 2, 10), 'rank 2 goes back to the world');
-        for ($i = 0; $i < 6; $i++) {
-            $up = $underworld->gateLeadsUp($gate, 3, 4);
-            $this->assertNotNull($up);
-            $this->assertSame($z, $up->z);
-            $this->assertContains([$up->x, $up->y], [[7, 0], [0, -6]], 'the furthest within two days of 4 moves');
+        try {
+            for ($i = 0; $i < 6; $i++) {
+                $up = $elevation->landing($from, 2, 7);
+                $this->assertNotNull($up);
+                $this->assertSame(2, $up->z);
+                $this->assertContains([$up->x, $up->y], [[7, 0], [0, -6]], 'the furthest within 7 cells');
+            }
+            $far = $elevation->landing($from, 2, 39);
+            $this->assertNotNull($far);
+            $this->assertSame([9, 9], [$far->x, $far->y], 'a long reach: the furthest floor there is');
+        } finally {
+            $this->link->executeStatement('DELETE t FROM map_tiles t INNER JOIN coords c ON c.id = t.coords_id WHERE c.plan = ?', [$plan]);
         }
-        $far = $underworld->gateLeadsUp($gate, 3, 20);
-        $this->assertNotNull($far);
-        $this->assertSame([9, 9], [$far->x, $far->y], 'many moves: the furthest floor there is');
-        $this->assertNull(
-            $underworld->gateLeadsUp((object) ['x' => 0, 'y' => 0, 'z' => $z, 'plan' => $plan], 6, 10),
-            "the fields' own gate leads to the world"
-        );
-        $this->link->executeStatement('DELETE t FROM map_tiles t INNER JOIN coords c ON c.id = t.coords_id WHERE c.plan = ? AND c.z = ?', [$plan, $z]);
     }
 
     public function testADeadPlayerOfRankThreeLandsInTheLava(): void
@@ -159,7 +176,7 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         $player->getCoords();
 
         $this->assertSame(plans()->deathPlan(), $player->coords->plan);
-        $this->assertSame(UnderworldService::BOTTOMS_LEVEL, (int) $player->coords->z);
+        $this->assertSame(0, (int) $player->coords->z, 'in the arrival band, on level 0');
     }
 
     public function testThePledgedExemplarNeitherFallsNorStaysBehind(): void

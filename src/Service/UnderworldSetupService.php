@@ -93,6 +93,12 @@ final class UnderworldSetupService
         DeathScreenTextService::FATE_RANK => '3',
     ];
 
+    /** The dead land at least this far from the gate (DeathArrivalService) */
+    private const ARRIVAL_MIN = 20;
+
+    /** The high ranks land on the Fields at most this many days of walk from the Fields' gate */
+    private const DAYS_IN_FIELDS = 2;
+
     /** The building type of the keeping counter set on the Fields (game data: KeepingPavilion migration) */
     private const PAVILION_TYPE = 'pavillon_charon';
 
@@ -203,9 +209,23 @@ final class UnderworldSetupService
         foreach (self::STAIRS as [$x, $y, $z]) {
             $report[] = "Escalier en $x,$y entre les niveaux $z et " . ($z + 1) . '.';
         }
-        $report[] = 'Écran de mort : les textes des Enfers (modifiables dans l\'admin).';
+        $report[] = 'Écran de mort et arrivée des morts : les réglages des Enfers (modifiables dans l\'admin).';
+        $report[] = 'Porte du Tartare : un déclencheur « elevate » fait monter les rangs ' . UnderworldService::ELYSIUM_RANK . ' et plus aux Champs Élysées.';
         if ($apply) {
             (new DeathScreenTextService())->save(self::DEATH_SCREEN);
+            // The dead land in the lava, away from the gate, inside its rim
+            (new DeathArrivalService())->save([
+                DeathArrivalService::LEVEL => UnderworldService::BOTTOMS_LEVEL,
+                DeathArrivalService::CENTER_X => UnderworldService::EXIT[0],
+                DeathArrivalService::CENTER_Y => UnderworldService::EXIT[1],
+                DeathArrivalService::MIN => self::ARRIVAL_MIN,
+                DeathArrivalService::MAX => UnderworldService::RADIUS[UnderworldService::BOTTOMS_LEVEL] - self::LAVA_RIM - 1,
+            ]);
+            // The Tartarus' gate lifts the high ranks onto the Fields, two days of walk from their gate
+            foreach (self::EXIT_CELLS as [$x, $y]) {
+                $this->putTrigger('elevate', UnderworldService::ELYSIUM_LEVEL . ',' . UnderworldService::ELYSIUM_RANK . ',' . self::DAYS_IN_FIELDS,
+                    $this->coordsId($x, $y, UnderworldService::TARTARUS_LEVEL, $plan));
+            }
             foreach (self::EXIT_CELLS as [$x, $y]) {
                 $this->putTrigger('rez', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
             }

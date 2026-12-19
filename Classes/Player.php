@@ -2026,10 +2026,10 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
         $db = new Db();
 
-        // Anywhere in the lava; the climb to the gate is the walk
-        $underworld = new \App\Service\UnderworldService();
-        if ($underworld->on()) {
-            $coords = $underworld->arrival();
+        // The death plan's arrival band, when the game data sets one
+        $arrival = (new \App\Service\DeathArrivalService())->arrival();
+        if ($arrival !== null) {
+            $coords = $arrival;
         }
         else {
             // Mvt as death leaves it: what fell or broke no longer carries its bonus
