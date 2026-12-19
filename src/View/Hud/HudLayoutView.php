@@ -21,10 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    /** The options that change the board, as js/hud.js lists them (BOARD_OPTIONS) */
-    private const BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders'];
-
-    public const VERSION = '20261219h';
+    public const VERSION = '20261219k';
 
     public static function render(Player $player): void
     {
@@ -37,9 +34,7 @@ final class HudLayoutView
             echo Ui::themedPaperCss($paperBg);
         }
 
-        // The board options that are on, as classes the HUD script reads and keeps in step (hudApplyBoardOption)
-        $boardOptions = array_filter(self::BOARD_OPTIONS, static fn (string $option): bool => (bool) $player->have_option($option));
-        echo '<div id="hud"' . ($boardOptions === [] ? '' : ' class="' . implode(' ', array_map(static fn (string $o): string => 'hud-opt-' . $o, $boardOptions)) . '"') . '>';
+        echo '<div id="hud">';
 
         TopBarView::render($player);
 
@@ -62,7 +57,7 @@ final class HudLayoutView
             echo '<a href="faction.php?faction=' . htmlspecialchars(rawurlencode($faction), ENT_QUOTES)
                 . '" id="show-faction" title="Faction"><button><span class="ra ra-castle-flag"></span></button></a>';
         }
-        /* Animation quality in the phone drawer, as in the profile */
+        /* Mobile drawer only: the board options popover is hidden there */
         echo '</div><div class="hud-rail-anim"><div class="hud-layers-title">Animations</div>'
             . AnimationQualityView::render() . '</div></nav>';
 
@@ -80,14 +75,42 @@ final class HudLayoutView
          * boutons d'action vivent ici, comme sur le wireframe. */
         echo '<div id="hud-actions"></div>';
 
-        /* The projection view's switch, on the board: levels below stacked
-         * under it, levels above over it (js/level-projection.js). The
-         * board's display options live in the profile. */
+        /* Calques d'affichage de la carte (façon applis de carto) :
+         * médaillon boussole au-dessus du zoom, popover papier de
+         * bascules. Chaque entrée bascule son option via account.php
+         * (POST option) — showBlockedTiles s'applique à chaud, les
+         * calques rendus côté serveur rechargent la vue (js/hud.js). */
+        $mapLayers = [
+            'raceHint'         => 'Indice de race',
+            'raceHintMax'      => 'Indice de race maximale',
+            'showBlockedTiles' => 'Cases infranchissables',
+            'hideGrid'         => 'Masquer la grille',
+            'noMask'           => 'Désactiver les masques météo',
+            'hideBoardCoords'  => 'Masquer les coordonnées du bord',
+            'hideBuildingsLayer' => 'Masquer les bâtiments (cartes)',
+            'hideStructureBorders' => 'Masquer la bordure des décors',
+        ];
+        echo '<div id="hud-layers">'
+            . '<button id="hud-layers-btn" title="Options d\'affichage du plateau" aria-label="Options d\'affichage du plateau"></button>'
+            . '<div id="hud-layers-pop" hidden>'
+            . '<div class="hud-layers-title">Affichage</div>';
+        foreach ($mapLayers as $option => $label) {
+            $on = $player->have_option($option) ? ' hud-layer--on' : '';
+            echo '<button class="hud-layer' . $on . '" data-option="' . $option . '">'
+                . '<span class="hud-layer-dot"></span>' . $label . '</button>';
+        }
+        // The projection view: levels below stacked under the board, levels above over it (js/level-projection.js)
         $projection = \App\Module\Modules::on(\App\Module\Module::LevelProjection, (int) $player->id, (string) $player->getCoords()->plan);
         if ($projection) {
-            echo '<div id="hud-layers"><button id="hud-projection" title="Vue en projection" aria-label="Vue en projection">'
-                . '<span class="ra ra-level-three"></span></button></div>';
+            echo '<div class="hud-layers-title hud-layers-title--next">Niveaux</div>'
+                . '<button class="hud-layer" id="hud-projection"><span class="hud-layer-dot"></span>Vue en projection</button>'
+                . '<div id="hud-projection-controls" hidden>'
+                . '<label>Écartement<input type="range" id="hud-projection-gap" min="30" max="260" value="150"></label>'
+                . '<label>Rotation<input type="range" id="hud-projection-rot" min="0" max="359" value="45"></label>'
+                . '</div>';
         }
+        echo '<div class="hud-layers-title hud-layers-title--next">Animations</div>' . AnimationQualityView::render();
+        echo '</div></div>';
 
         PanelView::render();
 

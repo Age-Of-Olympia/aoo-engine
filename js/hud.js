@@ -1254,6 +1254,38 @@
     }
 
     /*
+     * Calques d'affichage de la carte (popover boussole, façon applis
+     * de carto) : chaque bascule flippe son option joueur via
+     * account.php. showBlockedTiles s'applique à chaud ; les calques
+     * rendus côté serveur (indices de race, grille, masques)
+     * rechargent la vue.
+     */
+    function initMapLayers() {
+        $('#hud-layers-btn').on('click', function (e) {
+            e.stopPropagation();
+            var pop = document.getElementById('hud-layers-pop');
+            pop.hidden = !pop.hidden;
+        });
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#hud-layers').length) {
+                $('#hud-layers-pop').prop('hidden', true);
+            }
+        });
+
+        $('#hud-layers-pop').on('click', '.hud-layer[data-option]', function () {
+            var $layer = $(this);
+            var option = $layer.data('option');
+            var willBeOn = !$layer.hasClass('hud-layer--on');
+
+            $.post('account.php', { option: option })
+                .done(function () {
+                    window.hudApplyBoardOption(option, willBeOn);
+                });
+        });
+    }
+
+    /*
      * WebKit (Safari, and every browser on iOS) applies no SVG mask to a
      * <foreignObject>, and leaves its composited content out of the board's
      * scaling: an animated layer (AnimatedLayersView) then covered the whole
@@ -1397,22 +1429,25 @@
         next.focus();
     });
 
-    /* Board display options, set from the Profile panel (js/account.js);
-     * the server marks those on as hud-opt-* classes (HudLayoutView). */
+    /* Options d'affichage du plateau — liste partagée entre le popover
+     * de calques et les options du panneau Profil (js/account.js). */
     var BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders'];
 
     /*
-     * Applies on the client a board option the server has just switched:
-     * keeps its hud-opt-* class in step (buildMapRulers reads it), applies
-     * what can be applied live, reloads the view otherwise. Returns false
-     * for an option foreign to the board: the caller keeps its behaviour.
+     * Applique côté client une option de plateau que le serveur vient
+     * de basculer : synchronise le popover de calques (buildMapRulers
+     * lit son état), applique à chaud ce qui peut l'être, recharge la
+     * vue sinon (les panneaux persistent). Renvoie false pour une
+     * option étrangère au plateau — l'appelant garde alors son
+     * comportement. Exposée : le panneau Profil rafraîchit ainsi le
+     * plateau exactement comme le popover.
      */
     window.hudApplyBoardOption = function (option, isOn) {
         if (BOARD_OPTIONS.indexOf(option) === -1) {
             return false;
         }
 
-        $('#hud').toggleClass('hud-opt-' + option, isOn);
+        $('.hud-layer[data-option="' + option + '"]').toggleClass('hud-layer--on', isOn);
 
         if (option === 'showBlockedTiles') {
             window.showBlockedTiles = isOn;
@@ -1809,11 +1844,11 @@
             svg.setAttribute('viewBox', svg.dataset.origViewbox);
         }
 
-        /* Option d'affichage (profil) : bordure graduée
+        /* Option d'affichage (popover calques) : bordure graduée
          * masquée — le nettoyage ci-dessus a déjà rendu la planche
          * nue, on recale juste les masques météo sur le viewBox
          * d'origine. */
-        if ($('#hud').hasClass('hud-opt-hideBoardCoords')) {
+        if ($('.hud-layer[data-option="hideBoardCoords"]').hasClass('hud-layer--on')) {
             fitWeatherMasks();
             return;
         }
@@ -3242,6 +3277,7 @@
         initTheaterMode();
         initItemSheet();
         initSelectionMemory();
+        initMapLayers();
         applyAnimationQuality();
         fixWebkitAnimLayers();
         /* Chromium on Android drops, on some frames, what the board paints
