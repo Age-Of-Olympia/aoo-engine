@@ -232,6 +232,26 @@ class UnderworldTest extends LegacyPlayerFixtureTestCase
         }
     }
 
+    /** The death screen's words are data: none set keeps the built-in text; the last word follows the rank */
+    public function testTheDeathScreenWordsFollowTheRank(): void
+    {
+        $settings = new \App\Service\AdminSettingsService();
+        $texts = new \App\Service\DeathScreenTextService($settings);
+        $keys = [\App\Service\DeathScreenTextService::LEAD, \App\Service\DeathScreenTextService::GUIDE, \App\Service\DeathScreenTextService::FATE_LOW,
+            \App\Service\DeathScreenTextService::FATE_HIGH, \App\Service\DeathScreenTextService::FATE_RANK];
+        $before = array_combine($keys, array_map(fn (string $k) => $settings->get($k), $keys));
+        try {
+            $texts->save([\App\Service\DeathScreenTextService::LEAD => '']);
+            $this->assertNull($texts->forRank(5), 'no lead: the built-in text');
+
+            $texts->save(array_combine($keys, ['La scène.', "Un.\r\n\nDeux.", 'Bas.', 'Haut.', '3']));
+            $this->assertSame(['lead' => 'La scène.', 'guide' => ['Un.', 'Deux.'], 'fate' => 'Bas.'], $texts->forRank(2));
+            $this->assertSame('Haut.', $texts->forRank(3)['fate'] ?? null);
+        } finally {
+            $texts->save($before);
+        }
+    }
+
     public function testOnlyAHeldExemplarCanBePledged(): void
     {
         $player = $this->createRealPlayer('GmRuse');

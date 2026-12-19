@@ -88,20 +88,18 @@ class DeathView
         echo '<img class="aoo-notice-flourish" src="img/ui/paper/flourish-sep.png" alt="" />';
         echo '<img class="aoo-notice-medallion" src="img/ui/illustrations/enfers.webp" alt="" />';
 
-        if ((new \App\Service\UnderworldService())->on()) {
-            // The new underworld: the scene, the way out of the lava, then what the rank opens
-            $player->get_data();
-            echo '<p class="aoo-notice-lead">On ne vous attendait pas si tôt : le Styx vous a recraché'
-                . ' sur les rives brûlantes du Phlégéthon, tout au fond du royaume de Hadès.</p>';
-            echo '<div class="aoo-notice-guide">'
-                . '<p>Tant que vous êtes à cet étage, marcher ne fatigue pas, mais la lave brûle : trouvez votre chemin.</p>'
-                . '<p>Cinq escaliers montent au Tartare ; trouvez-en un. Là&#8209;haut, la porte se trouvera au centre.</p>'
-                . '</div>';
-            echo '<p class="aoo-notice-fate">'
-                . ((int) ($player->data->rank ?? 0) >= \App\Service\UnderworldService::ELYSIUM_RANK
-                    ? 'Les âmes de votre rang pourront continuer à monter : la porte du Tartare les mène aux Champs Élysées, où Charon attend.'
-                    : 'Une âme débutante comme la vôtre y trouvera un portail pour retourner sur Olympia. Si vous progressez assez, qui sait… Vous atteindrez peut&#8209;être les Champs Élysées.')
-                . '</p>';
+        $player->get_data();
+        $words = (new \App\Service\DeathScreenTextService())->forRank((int) ($player->data->rank ?? 0));
+        if ($words !== null) {
+            // The words are game data (admin home): the scene, the way out, then what the rank opens
+            $html = static fn (string $text): string => str_replace('-', '&#8209;', htmlspecialchars($text, ENT_QUOTES));
+            echo '<p class="aoo-notice-lead">' . htmlspecialchars($words['lead'], ENT_QUOTES) . '</p>';
+            if ($words['guide'] !== []) {
+                echo '<div class="aoo-notice-guide">' . implode('', array_map(fn (string $line) => '<p>' . $html($line) . '</p>', $words['guide'])) . '</div>';
+            }
+            if ($words['fate'] !== '') {
+                echo '<p class="aoo-notice-fate">' . $html($words['fate']) . '</p>';
+            }
         } else {
             echo '<p class="aoo-notice-lead">Votre dernière aventure s\'est mal terminée :'
                 . ' le Styx vous a recraché quelque part dans le royaume de Hadès.<br />'

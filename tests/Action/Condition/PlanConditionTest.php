@@ -16,7 +16,7 @@ class PlanConditionTest extends TestCase
     private function actorOnPlan(string $plan): Player
     {
         $actor = $this->createMock(Player::class);
-        $actor->coords = (object) ['plan' => $plan];
+        $actor->coords = (object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => $plan];
 
         return $actor;
     }

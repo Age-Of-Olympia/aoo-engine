@@ -32,10 +32,10 @@ class PlanCondition extends BaseCondition implements HasParameterSchemaInterface
         $actionName = $condition->getAction()?->getName();
         $isDeathPlan = $plan === plans()->deathPlan();
 
-        /* The new underworld: where one of its biomes lists what one may do,
-         * that list decides; anywhere else, the rule below still holds, so
-         * a cell no biome covers never lets anyone fight */
-        if ($isDeathPlan && (new \App\Service\UnderworldService())->on() && (new \App\Service\Map\BiomeRulesService())->listsActions($actor->coords)) {
+        /* Where a biome of the cell lists what one may do, that list decides;
+         * anywhere else on the plan, the rule below still holds, so a cell
+         * no biome covers never lets anyone fight */
+        if ($actor->coords->plan == $plan && (new \App\Service\Map\BiomeRulesService())->listsActions($actor->coords)) {
             return $result;
         }
 

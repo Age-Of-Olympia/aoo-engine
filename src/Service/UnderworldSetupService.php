@@ -84,6 +84,15 @@ final class UnderworldSetupService
     private const FIELDS_BRIDGE_HALF_WIDTH = 1;
     /** Two bridges from each isle out to the ring, this far apart either side, in radians */
     private const FIELDS_SPOKE_SPREAD = 0.3;
+    /** The death screen's words for this underworld (DeathScreenTextService) */
+    private const DEATH_SCREEN = [
+        DeathScreenTextService::LEAD => 'On ne vous attendait pas si tôt : le Styx vous a recraché sur les rives brûlantes du Phlégéthon, tout au fond du royaume de Hadès.',
+        DeathScreenTextService::GUIDE => "Tant que vous êtes à cet étage, marcher ne fatigue pas, mais la lave brûle : trouvez votre chemin.\nCinq escaliers montent au Tartare ; trouvez-en un. Là-haut, la porte se trouvera au centre.",
+        DeathScreenTextService::FATE_LOW => 'Une âme débutante comme la vôtre y trouvera un portail pour retourner sur Olympia. Si vous progressez assez, qui sait… Vous atteindrez peut-être les Champs Élysées.',
+        DeathScreenTextService::FATE_HIGH => 'Les âmes de votre rang pourront continuer à monter : la porte du Tartare les mène aux Champs Élysées, où Charon attend.',
+        DeathScreenTextService::FATE_RANK => '3',
+    ];
+
     /** The building type of the keeping counter set on the Fields (game data: KeepingPavilion migration) */
     private const PAVILION_TYPE = 'pavillon_charon';
 
@@ -194,7 +203,9 @@ final class UnderworldSetupService
         foreach (self::STAIRS as [$x, $y, $z]) {
             $report[] = "Escalier en $x,$y entre les niveaux $z et " . ($z + 1) . '.';
         }
+        $report[] = 'Écran de mort : les textes des Enfers (modifiables dans l\'admin).';
         if ($apply) {
+            (new DeathScreenTextService())->save(self::DEATH_SCREEN);
             foreach (self::EXIT_CELLS as [$x, $y]) {
                 $this->putTrigger('rez', '', $this->coordsId($x, $y, UnderworldService::ELYSIUM_LEVEL, $plan));
             }

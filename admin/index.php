@@ -91,6 +91,13 @@ $settingForms = [
 
         return 'Atelier : réglages enregistrés.';
     },
+    'death_screen' => function (): string {
+        $keys = [\App\Service\DeathScreenTextService::LEAD, \App\Service\DeathScreenTextService::GUIDE, \App\Service\DeathScreenTextService::FATE_LOW,
+            \App\Service\DeathScreenTextService::FATE_HIGH, \App\Service\DeathScreenTextService::FATE_RANK];
+        (new \App\Service\DeathScreenTextService())->save(array_map('strval', array_intersect_key($_POST, array_flip($keys))));
+
+        return 'Écran de mort enregistré.';
+    },
     'reassign_settings' => function (): string {
         $free = isset($_POST[PlayerCaracsService::SETTING_FREE_REASSIGN]);
         (new AdminSettingsService())->set(PlayerCaracsService::SETTING_FREE_REASSIGN, $free ? '1' : '0');
@@ -266,6 +273,14 @@ ob_start();
             . $row('Dégâts par niveau', $number(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL, $fallRules->get(\App\Service\Map\FallRulesService::DAMAGE_PER_LEVEL)),
                 'Le jeu retire un jet d\'Agilité et l\'Endurance.',
                 'Module « Niveaux : chutes ». Avec 40, une chute de 1 niveau fait peu de mal à un personnage agile, 2 niveaux font très mal, 3 laissent rarement debout, 4 tuent. Le champ « Dégâts de chute » d\'un effet modifie ensuite les dégâts.')
+            . $group('Écran de mort')
+            . $row('Accroche', '<textarea name="' . \App\Service\DeathScreenTextService::LEAD . '" rows="2" class="form-control form-control-sm">' . e($settings->get(\App\Service\DeathScreenTextService::LEAD)) . '</textarea>',
+                'Vide : l\'écran garde son texte d\'origine.')
+            . $row('Conseils', '<textarea name="' . \App\Service\DeathScreenTextService::GUIDE . '" rows="3" class="form-control form-control-sm">' . e($settings->get(\App\Service\DeathScreenTextService::GUIDE)) . '</textarea>',
+                'Un paragraphe par ligne.')
+            . $row('Pour les rangs moins élevés', '<textarea name="' . \App\Service\DeathScreenTextService::FATE_LOW . '" rows="2" class="form-control form-control-sm">' . e($settings->get(\App\Service\DeathScreenTextService::FATE_LOW)) . '</textarea>')
+            . $row('À partir du rang', $number(\App\Service\DeathScreenTextService::FATE_RANK, (int) $settings->get(\App\Service\DeathScreenTextService::FATE_RANK, '0'), '', 'min="0" max="99"')
+                . '<textarea name="' . \App\Service\DeathScreenTextService::FATE_HIGH . '" rows="2" class="form-control form-control-sm mt-1">' . e($settings->get(\App\Service\DeathScreenTextService::FATE_HIGH)) . '</textarea>')
             . $row('Si on tombe sur quelqu\'un', $number(\App\Service\Map\FallRulesService::LANDED_ON, $fallRules->get(\App\Service\Map\FallRulesService::LANDED_ON), '% pour lui, en moins pour celui qui tombe'))) ?>
         <?= $card('Ressources et artisanat',
             $row('PV d\'une ressource', $number('harvest_default_pv', $harvestDefaults->pv(), '', 'min="1" max="10000"'),
