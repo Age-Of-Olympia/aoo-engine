@@ -55,3 +55,12 @@ if [ "${ENABLE_TUTORIAL_V2:-}" = "1" ]; then
       ON DUPLICATE KEY UPDATE enabled = 1;
     "
 fi
+
+# 7. Cypress only (ENABLE_BOARD_V2=1): the new board on for everyone
+#    (cypress/e2e/new-board.cy.js).
+if [ "${ENABLE_BOARD_V2:-}" = "1" ]; then
+    mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" aoo4 -e "
+      INSERT INTO modules (name, enabled, players) VALUES ('board_v2', 1, '[]')
+      ON DUPLICATE KEY UPDATE enabled = 1;
+    "
+fi

@@ -226,6 +226,8 @@ cypress_endpoint_job:
     CYPRESS_CONTAINER: "true"
     CYPRESS_PLAYER_NAME: TestFreshPlayer
     CYPRESS_PLAYER_PASSWORD: testpass
+    # Le nouveau plateau (new-board.cy.js) a besoin de son module
+    ENABLE_BOARD_V2: "1"
   before_script:
     - make setup-ci-env
     - composer install --no-progress --no-interaction
