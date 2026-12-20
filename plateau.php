@@ -52,10 +52,14 @@ HudLayoutView::render($player, static function (): void {
 <script type="module">
     import { loadBoard } from './js/board/board.js';
     import { mountMapControls } from './js/board/map-controls.js';
+    import { mountSidePanel } from './js/board/side-panel.js';
     const svg = document.getElementById('svg-view');
     const frame = mountMapControls(svg, document.getElementById('game-map'), document.getElementById('hud'));
-    loadBoard(svg, document.getElementById('board-status'), {
+    let board = null;
+    const side = mountSidePanel({ onMessage: () => board?.refreshSelection() });
+    board = await loadBoard(svg, document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),
         actions: document.getElementById('hud-actions'),
-    }, { onMoved: frame.recenter }).then(frame.refit);
+    }, { onMoved: frame.recenter, onChanged: side.refresh });
+    frame.refit();
 </script>

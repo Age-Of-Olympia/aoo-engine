@@ -225,7 +225,8 @@ function sightBox(sight) {
 /* The rulers' band around the board, in units (js/hud.js RULER_BAND); none
  * when the player hides the board's coordinates (the layers popover) */
 const RULER_BAND = 16;
-const rulerBand = () => (document.querySelector('.hud-layer[data-option="hideBoardCoords"].hud-layer--on') ? 0 : RULER_BAND);
+const optionOn = (option) => document.querySelector(`.hud-layer[data-option="${option}"].hud-layer--on`) !== null;
+const rulerBand = () => (optionOn('hideBoardCoords') ? 0 : RULER_BAND);
 
 /** What the view shows: the sight and the rulers' band around it. */
 function viewBoxOf(sight) {
@@ -405,16 +406,17 @@ async function drawBoard(svg, board) {
     const inElement = new Set(placedIn(['element']).map((cell) => `${cell.x},${cell.y}`));
     content.push(
         drawPlaced(placedIn(GROUND_LAYERS), defs, 'board', { edges: true }),
-        node('rect', {
+        // The player may hide the grid and the weather (the layers popover)
+        ...(optionOn('hideGrid') ? [] : [node('rect', {
             x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none',
             ...(board.below.length ? { mask: 'url(#board-floor)' } : {}),
-        }),
+        })]),
         drawEntities(entitiesOf((type) => WALKED_ON.includes(type)), inElement),
         drawPlaced(placedIn(LYING_LAYERS), defs, 'board-lying'),
         drawEntities(entitiesOf((type) => CHARACTERS.includes(type)), inElement),
         drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), inElement),
         drawPlaced(placedIn(['foreground']), defs, 'board-front'),
-        ...(board.weather ? [await drawWeather(board.weather, defs, [left, top, width, height])] : []),
+        ...(board.weather && !optionOn('noMask') ? [await drawWeather(board.weather, defs, [left, top, width, height])] : []),
         drawRulers(board.sight),
         node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );
@@ -575,7 +577,7 @@ async function showCounters() {
  * click on a cell shows it in `panels.strip`, its actions in
  * `panels.actions`; `status` tells what the server answered.
  */
-export async function loadBoard(svg, status, panels, { onMoved = () => {} } = {}) {
+export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {} } = {}) {
     let board;
     await redraw();
 
@@ -625,12 +627,19 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {} } = {}
                 // The old cell's selection is stale: one's own cell, at the centre again
                 window.aooStore?.remove('hudSelCoords');
                 onMoved();
+                onChanged();
                 lookAtOwnCell();
             }
         } finally {
             moving = false;
         }
     }
+
+    // A display option switched in the layers popover: drawn again at once
+    document.addEventListener('board:options', async () => {
+        await drawBoard(svg, board);
+        svg.setAttribute('viewBox', viewBoxOf(board.sight).join(' '));
+    });
 
     document.addEventListener('keydown', (event) => {
         const delta = STEP_KEYS[event.key];
@@ -669,6 +678,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {} } = {}
         });
         showResult(html, ran ? () => act(card, action, body) : null);
         if (ran) {
+            onChanged();
             await redraw();
             await observe(observed[0], observed[1], panels, act, card.id, cellActions);
         }
@@ -742,7 +752,16 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {} } = {}
         const [x, y] = saved.split(',').map(Number);
         observed = [x, y];
         observe(x, y, panels, act, Number(window.aooStore.get('hudSelEntity')) || 0, cellActions);
-        return;
+    } else {
+        lookAtOwnCell();
     }
-    lookAtOwnCell();
+
+    return {
+        // Looks again at the cell in the strip (one's message of the day shows on one's card)
+        refreshSelection() {
+            if (panels.strip.querySelector('.hud-sel') && observed) {
+                observe(...observed, panels, act, Number(window.aooStore?.get('hudSelEntity')) || 0, cellActions);
+            }
+        },
+    };
 }

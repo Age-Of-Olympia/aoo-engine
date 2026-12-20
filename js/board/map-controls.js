@@ -101,6 +101,8 @@ export function mountMapControls(svg, frame, hud) {
     });
 
     new ResizeObserver(() => fit()).observe(frame);
+    mountMinimap();
+    mountLayers();
     if (store()?.get('hudTheater') === '1') {
         setTheater(true);
     }
@@ -129,4 +131,69 @@ function button(id, title, text) {
     element.setAttribute('aria-label', title);
     element.textContent = text;
     return element;
+}
+
+/*
+ * The minimap (MinimapView): its picture sized to the ratio it carries, to
+ * fit its cell like object-fit: contain while the marker, placed in
+ * percentages, stays on the picture (js/hud.js fitMinimap).
+ */
+function mountMinimap() {
+    const box = document.getElementById('hud-minimap');
+    const map = box?.querySelector('.hud-minimap-map');
+    const ratio = Number(map?.dataset.ratio);
+    if (!map || !ratio) {
+        return;
+    }
+    const fit = () => {
+        const status = box.querySelector('.hud-minimap-divine-status');
+        const margins = status ? parseFloat(getComputedStyle(status).marginTop) + parseFloat(getComputedStyle(status).marginBottom) : 0;
+        const statusHeight = status ? status.offsetHeight + margins : 0;
+        const width = Math.min(box.clientWidth - 8, (box.clientHeight - statusHeight - 8) * ratio);
+        map.style.width = `${width}px`;
+        map.style.height = `${width / ratio}px`;
+    };
+    new ResizeObserver(fit).observe(box);
+    fit();
+}
+
+/* The board's display options the new board draws itself, at once; any
+ * other reloads the page, as js/hud.js hudApplyBoardOption does */
+const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask'];
+
+/**
+ * The layers popover (#hud-layers): opened by its medallion, closed by a
+ * click elsewhere; each entry switches its option (account.php).
+ */
+function mountLayers() {
+    const button = document.getElementById('hud-layers-btn');
+    const pop = document.getElementById('hud-layers-pop');
+    if (!button || !pop) {
+        return;
+    }
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        pop.hidden = !pop.hidden;
+    });
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('#hud-layers')) {
+            pop.hidden = true;
+        }
+    });
+    pop.addEventListener('click', async (event) => {
+        const layer = event.target.closest('.hud-layer[data-option]');
+        if (!layer) {
+            return;
+        }
+        const response = await fetch('account.php', { method: 'POST', body: new URLSearchParams({ option: layer.dataset.option }) });
+        if (!response.ok) {
+            return;
+        }
+        if (!LIVE_OPTIONS.includes(layer.dataset.option)) {
+            location.reload();
+            return;
+        }
+        layer.classList.toggle('hud-layer--on');
+        document.dispatchEvent(new CustomEvent('board:options'));
+    });
 }
