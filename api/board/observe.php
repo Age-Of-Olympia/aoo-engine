@@ -1,7 +1,8 @@
 <?php
 /**
  * What the character sees on a cell in sight, for the new board (module
- * BoardV2): ?x=&y= on the character's level. The same rules as observe.php.
+ * BoardV2): ?x=&y= on the character's level, &entity= to look at one of
+ * several entities there. The same rules as observe.php.
  */
 
 use App\Board\CellObserver;
@@ -30,7 +31,8 @@ if (filter_var($_GET['x'] ?? null, FILTER_VALIDATE_INT) === false || filter_var(
     ExitError('Invalid request');
 }
 
-$observation = (new CellObserver(EntityManagerFactory::getEntityManager()->getConnection()))->observe($player, (int) $_GET['x'], (int) $_GET['y']);
+$observation = (new CellObserver(EntityManagerFactory::getEntityManager()->getConnection()))
+    ->observe($player, (int) $_GET['x'], (int) $_GET['y'], (int) ($_GET['entity'] ?? 0));
 if ($observation === null) {
     http_response_code(403);
     ExitError('Cette case est hors de votre vue.');

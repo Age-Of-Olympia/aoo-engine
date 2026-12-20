@@ -246,30 +246,50 @@ async function postStep(body) {
  * Asks the step's question in a dialog: the question's own choices, or
  * Oui / Non. Resolves to the chosen value, or null when dismissed.
  */
-function ask(question) {
+async function ask(question) {
+    const choices = question.choices.length ? question.choices : [{ value: 1, label: 'Oui' }, { value: 0, label: 'Non' }];
+    const answer = await openDialog(question.text, choices.map((choice) => [String(choice.value), choice.label]));
+    const value = answer === null ? null : Number(answer.button);
+    // A yes/no question is only answered by yes
+    return question.choices.length || value === 1 ? value : null;
+}
+
+/** Asks for a text (an inscription…), pre-filled; null when cancelled. */
+async function askText(label, initial) {
+    const answer = await openDialog(label, [['ok', 'Valider'], ['', 'Annuler']], initial);
+    return answer && answer.button === 'ok' ? answer.text : null;
+}
+
+/**
+ * A modal dialog with a text, its buttons [value, label] and, when
+ * `initial` is given, a text field. Resolves to the button pressed and the
+ * text, or null when dismissed.
+ */
+function openDialog(text, buttons, initial = undefined) {
     const dialog = document.createElement('dialog');
     dialog.className = 'board-dialog';
-    const text = document.createElement('p');
-    text.textContent = question.text;
-    const choices = question.choices.length ? question.choices : [{ value: 1, label: 'Oui' }, { value: 0, label: 'Non' }];
-    const buttons = document.createElement('form');
-    buttons.method = 'dialog';
-    for (const choice of choices) {
-        const button = document.createElement('button');
-        button.value = String(choice.value);
-        button.textContent = choice.label;
-        buttons.append(button);
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    const field = initial === undefined ? null : element('input');
+    if (field) {
+        field.value = initial;
+        form.append(field);
     }
-    dialog.append(text, buttons);
+    const row = element('div', 'board-dialog-buttons');
+    for (const [value, label] of buttons) {
+        const button = element('button', '', label);
+        button.value = value;
+        row.append(button);
+    }
+    form.append(row);
+    dialog.append(element('p', '', text), form);
     document.body.append(dialog);
     dialog.showModal();
 
     return new Promise((resolve) => {
         dialog.addEventListener('close', () => {
             dialog.remove();
-            const answer = dialog.returnValue === '' ? null : Number(dialog.returnValue);
-            // A yes/no question is only answered by yes
-            resolve(question.choices.length || answer === 1 ? answer : null);
+            resolve(dialog.returnValue === '' ? null : { button: dialog.returnValue, text: field?.value ?? '' });
         });
     });
 }
@@ -288,10 +308,53 @@ function element(tag, className, text) {
 
 /* What a look at a cell tells (api/board/observe.php): who is there,
  * topmost first, the elements, then what the cell itself says. */
-function observationPanel(cell) {
+/** The card of the entity looked at: portrait, type, health, then what the viewer can do with it. */
+function entityCard(card, act) {
+    const box = element('div', 'board-entity');
+    const portrait = element('img', 'board-portrait');
+    portrait.src = card.portrait;
+    portrait.alt = '';
+    box.append(portrait, element('h2', '', card.name), element('p', 'board-type', card.typeLabel));
+    if (card.pvPct !== null) {
+        const health = element('div', 'board-health');
+        health.style.setProperty('--pv', `${card.pvPct}%`);
+        health.title = `${card.pvPct} %`;
+        box.append(health);
+    }
+    const buttons = element('div', 'board-actions');
+    for (const action of card.actions) {
+        const button = element('button', 'board-action');
+        const icon = element('span', `ra ${action.icon}`);
+        if (action.iconColor) {
+            icon.style.color = action.iconColor;
+        }
+        button.append(icon, ' ', element('span', '', action.label));
+        button.title = action.usable ? (action.costs.length ? `Coût : ${action.costs.join(', ')}` : '') : 'Action indisponible, les pré-requis ne sont pas remplis';
+        button.disabled = !action.usable;
+        button.addEventListener('click', () => (action.url ? location.assign(action.url) : act(card, action)));
+        buttons.append(button);
+    }
+    for (const link of card.links) {
+        const button = element('button', 'board-action');
+        button.append(element('span', `ra ${link.icon}`), ' ', element('span', '', link.label));
+        button.disabled = link.url === null;
+        button.title = link.title ?? '';
+        button.addEventListener('click', () => location.assign(link.url));
+        buttons.append(button);
+    }
+    box.append(buttons, element('div', 'board-report'));
+    return box;
+}
+
+function observationPanel(cell, act, look) {
     const panel = element('div', 'board-observation');
-    for (const entity of cell.entities) {
-        const card = element('div', 'board-card');
+    if (cell.card) {
+        panel.append(entityCard(cell.card, act));
+    }
+    // The others on the cell: a click looks at them instead, as the current panel's "aussi ici"
+    for (const entity of cell.entities.filter((entity) => entity.id !== cell.card?.id)) {
+        const card = element('button', 'board-card board-other');
+        card.addEventListener('click', () => look(entity.id));
         const image = element('img');
         image.src = entity.image;
         image.alt = '';
@@ -326,14 +389,26 @@ function observationPanel(cell) {
     return panel;
 }
 
-async function observe(x, y, panel) {
-    const response = await fetch(`api/board/observe.php?x=${x}&y=${y}`);
+async function observe(x, y, panel, act, entity = 0) {
+    const response = await fetch(`api/board/observe.php?x=${x}&y=${y}${entity ? `&entity=${entity}` : ''}`);
     if (!response.ok) {
         panel.replaceChildren(element('p', 'board-note', (await response.json()).error ?? `${response.status}`));
         return;
     }
-    panel.replaceChildren(observationPanel(await response.json()));
+    panel.replaceChildren(observationPanel(await response.json(), act, (id) => observe(x, y, panel, act, id)));
     panel.hidden = false;
+}
+
+async function postAction(body) {
+    const response = await fetch('api/board/act.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        throw new Error(`api/board/act.php: ${response.status}`);
+    }
+    return response.json();
 }
 
 export async function loadBoard(svg, status, panel) {
@@ -394,6 +469,33 @@ export async function loadBoard(svg, status, panel) {
             step(...delta);
         }
     });
+    /* An action from the card: asks its text first when it carries one,
+     * runs, shows the report in the card, then the board and the card
+     * read the cell again (wounds, a building gone…). */
+    let observed = null;
+    async function act(card, action) {
+        const body = { action: action.name, targetId: card.id, seenAt: card.at };
+        if (action.askText) {
+            const text = await askText(action.askText.label, action.askText.default);
+            if (text === null) {
+                return;
+            }
+            body.text = text;
+        }
+        const result = await postAction(body);
+        if (result.status !== 'ran') {
+            tell(element('span', '', result.message).outerHTML);
+            return;
+        }
+        await redraw();
+        await observe(observed[0], observed[1], panel, act, card.id);
+        // The report is the game's own HTML (rolls, damage), as the current board shows it
+        const report = panel.querySelector('.board-report');
+        if (report) {
+            report.innerHTML = result.deathReport + result.report;
+        }
+    }
+
     /* A click on one of the eight cells around the character shows the
      * step arrow there, unless the server would refuse the step; a second
      * click on that cell takes the step, as on the current board. */
@@ -422,6 +524,7 @@ export async function loadBoard(svg, status, panel) {
         const blocked = board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
         aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
         // Any cell in sight: what is there, as the current board's panel
-        observe(cell[0], cell[1], panel);
+        observed = cell;
+        observe(cell[0], cell[1], panel, act);
     });
 }

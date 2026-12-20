@@ -70,6 +70,20 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
         $this->assertFalse($cell->forbidden);
     }
 
+    public function testTheCardIsTheTopmostEntityOrTheOneAskedFor(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+        $other = $this->placed('GmLookOther', 1, 0);
+        $plant = $this->placed('GmLookPlant', 1, 0);
+        $this->link->executeStatement("UPDATE players SET player_type = 'plant' WHERE id = ?", [$plant->id]);
+
+        $card = $this->look($viewer, 1, 0)->card;
+        $this->assertSame((int) $other->id, $card['id']);
+        $this->assertSame(['x' => 1, 'y' => 0, 'z' => 0], $card['at'], 'the cell an action names');
+        $this->assertSame((int) $plant->id, (new CellObserver($this->link))->observe($this->loadedCharacter((int) $viewer->id), 1, 0, (int) $plant->id)->card['id']);
+        $this->assertNull($this->look($viewer, -1, 0)->card, 'nobody there');
+    }
+
     public function testAnInvisibleCharacterShowsToThemselvesOnly(): void
     {
         $viewer = $this->placed('GmLookViewer', 0, 0);

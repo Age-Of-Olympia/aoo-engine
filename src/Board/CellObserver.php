@@ -9,6 +9,8 @@ use App\Service\Map\BiomeCellService;
 use App\Service\Map\CompassService;
 use App\Service\Map\SceneryFiguresInSight;
 use App\Service\MapElementService;
+use App\Service\Observe\EntityButtons;
+use App\View\Entity\EntityProfile;
 use App\View\AnimatedLayersView;
 use Classes\Player;
 use Doctrine\DBAL\Connection;
@@ -26,8 +28,8 @@ final readonly class CellObserver
     {
     }
 
-    /** Null when the cell is out of the viewer's sight. */
-    public function observe(Player $viewer, int $x, int $y): ?CellObservation
+    /** Null when the cell is out of the viewer's sight. $focus: the entity asked for, if it is there. */
+    public function observe(Player $viewer, int $x, int $y, int $focus = 0): ?CellObservation
     {
         $here = $viewer->getCoords();
         $z = (int) $here->z;
@@ -40,13 +42,16 @@ final readonly class CellObserver
 
         $fire = (new BuildingService())->lineOfFireReport($here, $at);
         $biomes = (new BiomeCellService())->namesAt($plan, $x, $y, $z, (int) $viewer->id);
+        $entities = $this->entities($viewer, $cell);
+        $ids = array_column($entities, 'id');
+        $looked = in_array($focus, $ids, true) ? $focus : ($ids[0] ?? null);
 
         return new CellObservation(
             $x,
             $y,
             $z,
             $this->elements($cell),
-            $this->entities($viewer, $cell),
+            $entities,
             (bool) $this->db->fetchOne(
                 "SELECT 1 FROM map_triggers t JOIN coords c ON c.id = t.coords_id WHERE " . self::CELL . " AND t.name = 'forbidden'",
                 $cell
@@ -55,7 +60,36 @@ final readonly class CellObserver
             // The way up shows where a biome shows it
             $biomes === [] ? null : (new CompassService())->line($at),
             $fire['tiles'] !== [] ? $fire['blockerName'] : null,
+            $looked === null ? null : self::card($viewer, $looked),
         );
+    }
+
+    /**
+     * The card of the entity looked at, as the current panel's
+     * (EntityCardView): portrait, type, health when the viewer may see it,
+     * the viewer's actions on it and the screens it leads to.
+     *
+     * @return array{id: int, at: array{x: int, y: int, z: int}, name: string, portrait: string, typeLabel: string, pvPct: ?int, actions: list<array<string, mixed>>, links: list<array{label: string, icon: string, url: ?string, title: ?string}>}
+     */
+    private static function card(Player $viewer, int $entityId): array
+    {
+        $profile = EntityProfile::of($viewer, $entityId);
+        $target = $profile->target;
+        $missive = EntityButtons::missive($viewer, $target);
+
+        $at = $target->getCoords();
+
+        return [
+            'id' => $entityId,
+            // Where it stands (its anchor cell): what an action names as the target's cell
+            'at' => ['x' => (int) $at->x, 'y' => (int) $at->y, 'z' => (int) $at->z],
+            'name' => $profile->name(),
+            'portrait' => $profile->portraitUrl(),
+            'typeLabel' => $profile->typeLabel(),
+            'pvPct' => $profile->pvPct,
+            'actions' => EntityButtons::actions($viewer, $target),
+            'links' => [...($missive === null ? [] : [$missive]), ...EntityButtons::links($viewer, $target, $profile->details, $profile->closure)],
+        ];
     }
 
     /**

@@ -33,7 +33,20 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
         #board-panel[hidden] { display: none; }
         .board-card { display: flex; align-items: center; gap: .6em; margin-bottom: .6em; }
         .board-card img { width: 48px; height: 48px; object-fit: contain; }
+        .board-other { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+        .board-other:hover { background: #e6dcc3; }
         .board-note { margin: .4em 0; }
+        .board-entity { margin-bottom: 1em; }
+        .board-entity h2 { margin: .3em 0 0; font-size: 1.15em; }
+        .board-type { margin: 0 0 .4em; color: #6b5a3e; }
+        .board-portrait { width: 100%; max-height: 14em; object-fit: contain; }
+        .board-health { height: 6px; background: linear-gradient(to right, #8b1a1a var(--pv), #d8c9a8 var(--pv)); border-radius: 3px; margin-bottom: .6em; }
+        .board-actions { display: flex; flex-wrap: wrap; gap: .3em; }
+        .board-action { padding: .3em .6em; font: inherit; cursor: pointer; }
+        .board-action:disabled { opacity: .45; cursor: not-allowed; }
+        .board-report:not(:empty) { margin-top: .8em; padding-top: .6em; border-top: 1px solid #d8c9a8; }
+        .board-dialog input { width: 100%; margin-bottom: .6em; box-sizing: border-box; }
+        .board-dialog-buttons { display: flex; gap: .5em; justify-content: flex-end; }
         @media (max-width: 700px) {
             body { flex-direction: column; }
             #board-panel { width: 100%; max-height: 40vh; }
@@ -43,7 +56,6 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
         #board-status:empty { display: none; }
         .board-dialog { max-width: 28em; border: 0; border-radius: 6px; font: 15px sans-serif; white-space: pre-line; }
         .board-dialog::backdrop { background: rgba(0, 0, 0, .4); }
-        .board-dialog form { display: flex; gap: .5em; justify-content: flex-end; }
         .board-dialog button { padding: .4em 1em; font: inherit; cursor: pointer; }
     </style>
 </head>
