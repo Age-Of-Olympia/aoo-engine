@@ -85,6 +85,36 @@ function abovePlane(level, viewer) {
     return svg;
 }
 
+/**
+ * The weather tilted: its plane just above the board, cut to the viewer's
+ * floor when there are levels below. An SVG foreignObject is not drawn in
+ * a 3D-turned plane, so its HTML moves into a plane of its own, scaled
+ * from the board's units to the plane (fitWeather); `back()` returns it.
+ */
+function weatherPlane(svg, box) {
+    const object = svg.querySelector('.board-weather');
+    if (!object) {
+        return null;
+    }
+    const layer = object.firstElementChild;
+    const plane = wrap(layer, 0.4);
+    plane.classList.add('level-projection-weather');
+    Object.assign(layer.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' });
+    const floor = svg.querySelector('#board-floor path');
+    if (floor) {
+        const cut = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" preserveAspectRatio="none"><path d="${floor.getAttribute('d')}" fill="#fff"/></svg>`;
+        plane.style.maskImage = plane.style.webkitMaskImage = `url("data:image/svg+xml,${encodeURIComponent(cut)}")`;
+    }
+    return {
+        plane,
+        fit: (side) => { layer.style.transform = `scale(${side / box[2]})`; },
+        back: () => {
+            Object.assign(layer.style, { position: 'relative', left: '', top: '', transform: '', transformOrigin: '' });
+            object.append(layer);
+        },
+    };
+}
+
 function wrap(child, k) {
     const div = document.createElement('div');
     div.className = 'level-plane-wrap';
@@ -152,6 +182,7 @@ class Projection {
         const flat = known ?? { x: 0, y: 0, size: side };
         const s = flat.size / side;
         view.style.height = `${this.frame.clientHeight}px`;
+        this.built.weather?.fit(side);
         const pose = (scale) => `translate3d(${flat.x + flat.size / 2 - side / 2}px,${flat.y + flat.size / 2 - side / 2}px,0px) scale3d(${scale},${scale},${scale}) rotateX(0deg) rotateZ(0deg)`;
         for (const plane of stage.children) {
             /* A level below lies as the flat board shows it, shrunk by its
@@ -176,6 +207,7 @@ class Projection {
         const { view, stage, deepest, highest } = this.built;
         const w = this.frame.clientWidth * this.zoom();
         view.style.width = `${w}px`;
+        this.built.weather?.fit(w);
         const lift = Math.sin(TILT * Math.PI / 180);
         const half = w * 0.707 * Math.cos(TILT * Math.PI / 180);
         const gap = this.state.gap * this.zoom();
@@ -265,11 +297,12 @@ class Projection {
         const added = this.dressTopPlane(box, this.board.sight.z);
         const placeholder = document.createComment('level projection');
         this.svg.before(placeholder);
-        stage.append(...below, wrap(this.svg, 0), ...above);
+        const weather = weatherPlane(this.svg, box);
+        stage.append(...below, wrap(this.svg, 0), ...(weather ? [weather.plane] : []), ...above);
         placeholder.before(view);
         this.frame.scrollLeft = 0;
         this.frame.scrollTop = 0;
-        this.built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll };
+        this.built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll, weather };
         if (!instant) {
             // The flat pose at once, transitions off, then on again: the tilt starts from it
             view.classList.add('level-projection--instant');
@@ -289,8 +322,9 @@ class Projection {
         if (!this.built) {
             return;
         }
-        const { added, viewBox, placeholder, view, entryScroll } = this.built;
+        const { added, viewBox, placeholder, view, entryScroll, weather } = this.built;
         this.built = null;
+        weather?.back();
         added.forEach((node) => node.remove());
         this.svg.setAttribute('viewBox', viewBox);
         this.svg.classList.remove('level-projection-top', 'level-projection-air');

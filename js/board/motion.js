@@ -269,7 +269,7 @@ export function weatherLayer(weather, [w, h], [left, top, width, height]) {
     }
     const box = html('div', { position: 'relative', width: `${width}px`, height: `${height}px`, overflow: 'hidden' });
     box.append(inner);
-    const object = node('foreignObject', { x: left, y: top, width, height, 'pointer-events': 'none' });
+    const object = node('foreignObject', { x: left, y: top, width, height, 'pointer-events': 'none', class: 'board-weather' });
     object.append(box);
     return object;
 }
