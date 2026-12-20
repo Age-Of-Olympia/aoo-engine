@@ -4,38 +4,85 @@
  * the levels below the viewer stack under it like floors, the levels above
  * over it, every level keeping its size. Orthographic: the stage is scaled,
  * tilted 58°, turned, and the levels spread apart; the player sets the gap
- * and the turn. The planes are the server's (LowerLevelView::planes, one
- * SVG per level cut to the sight, framed); the viewer's board joins them as
- * the top plane, cut to the same sight. The projection is a view only: no
- * click reaches the board while it is on.
+ * and the turn. Each level is a plane cut to the viewer's sight, framed
+ * and numbered: the levels below drawn as on the board (below.js) without
+ * shrinking, the levels above only by the edge of their ground, the rest
+ * under a mist (LowerLevelView::above), the viewer's board as the top
+ * plane. The projection is a view only: no click reaches the board while
+ * it is on.
  */
+
+import { drawLevel, levelFilters } from './below.js';
+import { drawEntities, drawPlaced } from './layers.js';
+import { cellPath, node, sightBox } from './svg.js';
 
 const KEY = 'aooLevelProjection';
 const TILT = 58;
 const SCALE = 0.6;
-const NS = 'http://www.w3.org/2000/svg';
-
-function svgNode(name, attrs) {
-    const node = document.createElementNS(NS, name);
-    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
-    return node;
-}
+/* The inside of a level above, and the base under its edge */
+const ABOVE_MIST = '#a8b3c2';
+const GROUND_BASE = '#6f7f90';
 
 /* The dotted frame and the level's number, as LowerLevelView::frame() draws
  * them on the planes below, here in the board's world units */
 function frame([left, top, w, h], level) {
     const k = w / 1050;
-    const group = svgNode('g', { class: 'level-plane-frame', 'pointer-events': 'none' });
+    const group = node('g', { class: 'level-plane-frame', 'pointer-events': 'none' });
     const box = { x: left + 3 * k, y: top + 3 * k, width: w - 6 * k, height: h - 6 * k, fill: 'none' };
     // A dark outline under the light dashes: readable on light floors too
-    group.append(svgNode('rect', { stroke: '#2b3440', 'stroke-opacity': '.5', 'stroke-width': 9 * k, ...box }));
-    group.append(svgNode('rect', { stroke: '#c9d6e2', 'stroke-opacity': '.9', 'stroke-width': 5 * k, 'stroke-dasharray': `${22 * k} ${14 * k}`, ...box }));
-    const tag = svgNode('text', { x: (left + w * 0.025).toFixed(1), y: (top + w * 0.08).toFixed(1), class: 'level-plane-tag' });
+    group.append(node('rect', { stroke: '#2b3440', 'stroke-opacity': '.5', 'stroke-width': 9 * k, ...box }));
+    group.append(node('rect', { stroke: '#c9d6e2', 'stroke-opacity': '.9', 'stroke-width': 5 * k, 'stroke-dasharray': `${22 * k} ${14 * k}`, ...box }));
+    const tag = node('text', { x: (left + w * 0.025).toFixed(1), y: (top + w * 0.08).toFixed(1), class: 'level-plane-tag' });
     tag.style.fontSize = `${(w * 0.06).toFixed(1)}px`;
     tag.style.strokeWidth = `${(w * 0.012).toFixed(1)}px`;
     tag.textContent = `z ${level}`;
     group.append(tag);
     return group;
+}
+
+/** A plane: one SVG over the viewer's sight, with its own defs. */
+function planeSvg(sight, depth) {
+    const svg = node('svg', { class: 'level-plane', viewBox: sightBox(sight).join(' '), 'pointer-events': 'none' });
+    svg.dataset.depth = depth;
+    const defs = node('defs');
+    svg.append(defs);
+    return { svg, defs };
+}
+
+/** A level below, flat, cut to the viewer's sight. */
+function belowPlane(level, viewer) {
+    const depth = viewer.z - level.sight.z;
+    const { svg, defs } = planeSvg(viewer, depth);
+    svg.append(...drawLevel(level, depth, levelFilters(defs, `proj-${level.sight.z}`)), frame(sightBox(viewer), level.sight.z));
+    return svg;
+}
+
+/**
+ * A level above: the cells on the edge of its ground (beside a cell
+ * without ground, diagonals included) drawn plainly, the rest under an
+ * opaque mist — one sees where it is, not what is on it. Null when nothing
+ * is built there in sight.
+ */
+function abovePlane(level, viewer) {
+    const ground = new Set(level.placed.filter((cell) => cell.layer === 'ground' || cell.layer === 'material').map((cell) => `${cell.x},${cell.y}`));
+    const inSight = ([x, y]) => x >= viewer.minX && x <= viewer.maxX && y >= viewer.minY && y <= viewer.maxY;
+    const cells = [...ground].map((key) => key.split(',').map(Number)).filter(inSight);
+    if (!cells.length) {
+        return null;
+    }
+    const bare = (x, y) => !ground.has(`${x},${y}`);
+    const edge = new Set(cells.filter(([x, y]) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => bare(x + dx, y + dy)))).map(([x, y]) => `${x},${y}`));
+    const onEdge = (thing) => edge.has(`${thing.x},${thing.y}`);
+    const shape = (keep) => cells.filter(keep).map(([x, y]) => cellPath(x, y)).join('');
+    const { svg, defs } = planeSvg(viewer, viewer.z - level.sight.z);
+    svg.append(
+        node('path', { d: shape(([x, y]) => !edge.has(`${x},${y}`)), fill: ABOVE_MIST }),
+        node('path', { d: shape(([x, y]) => edge.has(`${x},${y}`)), fill: GROUND_BASE }),
+        drawPlaced(level.placed.filter(onEdge), defs, `proj-above-${level.sight.z}`),
+        drawEntities(level.entities.filter(onEdge)),
+        frame(sightBox(viewer), level.sight.z),
+    );
+    return svg;
 }
 
 function wrap(child, k) {
@@ -63,7 +110,7 @@ export function mountProjection(svg, frameNode, zoom) {
     const save = () => localStorage.setItem(KEY, JSON.stringify(state));
     let built = null;
     let folding = null;
-    let planes = { html: '', sight: null };
+    let current = null;
 
     /* Flat: the stage as the board lies on the page, every level on it, the
      * levels above faded out; the CSS transitions carry it to the tilt and back */
@@ -134,19 +181,14 @@ export function mountProjection(svg, frameNode, zoom) {
         }
     }
 
-    // Tilts the board: false when the server sent no planes
+    // Tilts the board, its levels from the board's data
     function enter(instant) {
-        if (built || !planes.html || !planes.sight) {
+        if (built || !current) {
             return false;
         }
-        const template = document.createElement('div');
-        template.innerHTML = planes.html;
-        const source = template.querySelector('#level-planes');
-        if (!source) {
-            return false;
-        }
-        const level = Number(source.dataset.level);
-        const sightBox = planes.sight;
+        const viewer = current.sight;
+        const level = viewer.z;
+        const box = sightBox(viewer);
 
         // Where the sight lies on screen while the board is flat: the flat pose of the transitions
         const entryScroll = [frameNode.scrollLeft, frameNode.scrollTop];
@@ -154,7 +196,7 @@ export function mountProjection(svg, frameNode, zoom) {
         const svgBox = svg.getBoundingClientRect();
         const vb = svg.viewBox.baseVal;
         const k = vb.width ? svgBox.width / vb.width : 1;
-        const flat = vb.width ? { x: svgBox.left - mapBox.left + (sightBox[0] - vb.x) * k, y: svgBox.top - mapBox.top + (sightBox[1] - vb.y) * k, size: sightBox[2] * k } : null;
+        const flat = vb.width ? { x: svgBox.left - mapBox.left + (box[0] - vb.x) * k, y: svgBox.top - mapBox.top + (box[1] - vb.y) * k, size: box[2] * k } : null;
 
         const view = document.createElement('div');
         view.className = `level-projection${instant ? ' level-projection--instant' : ''}`;
@@ -162,22 +204,15 @@ export function mountProjection(svg, frameNode, zoom) {
         stage.className = 'level-projection-stage';
         view.append(stage);
 
-        // Painted in page order, deepest first; the levels above over the board
-        const levels = [...source.content.querySelectorAll('svg.level-plane')].map((p) => p.cloneNode(true))
-            .sort((a, b) => Number(b.dataset.depth) - Number(a.dataset.depth));
-        let deepest = 0;
-        let highest = 0;
-        const above = [];
-        for (const clone of levels) {
-            const depth = Number(clone.dataset.depth);
-            deepest = Math.max(deepest, depth);
-            highest = Math.max(highest, -depth);
-            if (depth < 0) {
-                above.push(wrap(clone, -depth));
-            } else {
-                stage.append(wrap(clone, -depth));
-            }
+        // Painted in page order, deepest first; the levels above over the board, nearest first
+        const below = [...current.below].sort((a, b) => a.sight.z - b.sight.z);
+        for (const plane of below) {
+            stage.append(wrap(belowPlane(plane, viewer), -(viewer.z - plane.sight.z)));
         }
+        const above = current.above.map((plane) => abovePlane(plane, viewer)).filter(Boolean)
+            .map((svgPlane) => wrap(svgPlane, -Number(svgPlane.dataset.depth)));
+        const deepest = below.length ? viewer.z - below[0].sight.z : 0;
+        const highest = Math.max(0, ...above.map((plane) => Number(plane.dataset.k)));
 
         // The viewer's board, cut to the sight: an opaque base and a shadow under its floors
         const added = [];
@@ -194,11 +229,11 @@ export function mountProjection(svg, frameNode, zoom) {
             firstLayer.before(shadow, base);
             added.push(shadow, base);
         }
-        const tag = frame(sightBox, level);
+        const tag = frame(box, level);
         svg.append(tag);
         added.push(tag);
         const viewBox = svg.getAttribute('viewBox');
-        svg.setAttribute('viewBox', sightBox.join(' '));
+        svg.setAttribute('viewBox', box.join(' '));
         svg.classList.add('level-projection-top');
         // Above level 0 the board's ground is the sky: hidden, the levels below show through
         svg.classList.toggle('level-projection-air', level > 0);
@@ -273,7 +308,7 @@ export function mountProjection(svg, frameNode, zoom) {
     /* After a step every level slides one cell into its new place, as the
      * flat board does, while the viewer's own sprites stay in the middle */
     function slide(step, viewerId) {
-        const cells = planes.sight[2] / 50;
+        const cells = sightBox(current.sight)[2] / 50;
         const from = `translate(${step[0] * 100 / cells}%,${-step[1] * 100 / cells}%)`;
         for (const plane of built.stage.querySelectorAll('.level-plane-wrap > svg')) {
             plane.animate([{ transform: from }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
@@ -348,9 +383,9 @@ export function mountProjection(svg, frameNode, zoom) {
             leave();
             return was;
         },
-        // The new board is in: its planes, tilted again at once, sliding by the step taken
-        afterRedraw(html, sightBox, step = null, viewerId = 0) {
-            planes = { html, sight: sightBox };
+        // The new board is in: tilted again at once, sliding by the step taken
+        afterRedraw(board, step = null, viewerId = 0) {
+            current = board.projection ? board : null;
             apply(true, step, viewerId);
         },
     };

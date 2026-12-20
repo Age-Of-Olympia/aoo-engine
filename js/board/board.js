@@ -16,7 +16,7 @@ import { CHARACTERS, drawBoard, slideView } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
-import { TILE, cellLeft, cellTop, sightBox } from './svg.js';
+import { TILE, cellLeft, cellTop } from './svg.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -41,7 +41,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         // Tilted, the projection slides its planes itself
         tilted ? svg.setAttribute('viewBox', viewBoxOf(board.sight, options).join(' ')) : slideView(svg, viewBoxOf(board.sight, options));
         const viewer = board.entities.find((entity) => entity.x === board.sight.x && entity.y === board.sight.y && CHARACTERS.includes(entity.type));
-        projection?.afterRedraw(board.planes, sightBox(board.sight), step, viewer?.id ?? 0);
+        projection?.afterRedraw(board, step, viewer?.id ?? 0);
     }
 
     /* Notices are the game's own HTML (biome names in colour…), as the

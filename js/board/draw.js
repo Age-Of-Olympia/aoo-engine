@@ -28,7 +28,7 @@ export async function drawBoard(svg, board, options) {
         const [x, y, width, height] = area;
         content.push(node('rect', { x, y, width, height, fill: pattern(defs, 'ground-pattern', board.background, w, h) }));
     }
-    if (board.below.length) {
+    if (board.lowerView && board.below.length) {
         content.push(drawLevelsBelow(board, defs));
     }
     const placedIn = (layers) => board.placed.filter((cell) => layers.includes(cell.layer));

@@ -30,13 +30,18 @@ final readonly class BoardReader
     private const HIDDEN_BELOW = ['plant'];
     /** What the board draws under the entities, and what a level below shows */
     private const UNDER = [Layer::Ground, Layer::Material, Layer::Element];
+    /** Levels over the viewer shown in the projection view, at most (LowerLevelView) */
+    private const ABOVE = 2;
 
     public function __construct(private Connection $db)
     {
     }
 
-    /** @param bool $levelsBelow above the surface, the levels under the viewer too, seen through its empty cells */
-    public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false): Board
+    /**
+     * @param bool $levelsBelow above the surface, the levels under the viewer too, seen through its empty cells
+     * @param bool $levelsAbove for the projection view, the levels over the viewer (none underground, where what is above stays unknown)
+     */
+    public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false): Board
     {
         $below = [];
         for ($z = 0; $levelsBelow && $z < $sight->z; $z++) {
@@ -61,7 +66,30 @@ final readonly class BoardReader
             $this->blocked($sight, $cells, (int) $viewerId),
             $below === [] ? [] : $this->floorAround($sight),
             $this->weather($sight, (int) $viewerId),
+            $levelsAbove && $sight->z >= 0 ? $this->above($sight, $viewerId) : [],
         );
+    }
+
+    /**
+     * The levels over the viewer shown in the projection view, nearest
+     * first, each one cell wider than the sight: a cell on the sight's side
+     * is on the edge of a level's ground only if the ground stops there.
+     * The client draws the edge plainly and the rest under a mist.
+     *
+     * @return list<Board>
+     */
+    private function above(Sight $sight, ?int $viewerId): array
+    {
+        $above = [];
+        for ($z = $sight->z + 1; $z <= $sight->z + self::ABOVE; $z++) {
+            $ring = new Sight($sight->plan, $sight->x, $sight->y, $z, $sight->minX - 1, $sight->maxX + 1, $sight->minY - 1, $sight->maxY + 1);
+            $placed = $this->placed($ring, self::UNDER);
+            if ($placed !== []) {
+                $above[] = new Board($ring, null, $placed, $this->entities($ring, $viewerId));
+            }
+        }
+
+        return $above;
     }
 
     /**

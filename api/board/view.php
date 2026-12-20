@@ -12,7 +12,6 @@ use App\Module\Modules;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Tutorial\TutorialHelper;
 use App\View\Hud\HudLayoutView;
-use App\View\LowerLevelView;
 use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
@@ -39,24 +38,12 @@ $sight = Sight::around(
     $footprint?->height() ?? 1,
 );
 
-$board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read(
-    $sight,
-    (int) $player->id,
-    Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan),
-);
-
-/* The projection view's planes (module « Niveaux : vue en projection »), as
- * the current board's server draws them: one SVG per level in sight, cut to
- * the sight; '' with the module off */
-$planes = (new LowerLevelView())->planes(
-    (object) ['x' => $sight->x, 'y' => $sight->y, 'z' => $sight->z, 'plan' => $sight->plan],
-    $sight->x - $sight->minX,
-    $sight->maxX - $sight->minX + 1,
-    $sight->maxY - $sight->minY + 1,
-    (int) $player->id,
-);
+// The levels below show on the board (« vue des niveaux inférieurs ») and in the projection view, each by its module
+$lowerView = Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan);
+$projection = Modules::on(Module::LevelProjection, (int) $player->id, (string) $coords->plan);
+$board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, (int) $player->id, $lowerView || $projection, $projection);
 
 // The display options the player switched on, as the layers popover shows them
 $options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => $player->have_option($option)));
 
-EchoCompressedJson((string) json_encode(get_object_vars($board) + ['planes' => $planes, 'options' => $options]));
+EchoCompressedJson((string) json_encode(get_object_vars($board) + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection]));

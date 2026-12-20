@@ -10,6 +10,7 @@ final readonly class Board
      * @param list<Placed> $placed bottom to top, layer by layer
      * @param list<Entity> $entities
      * @param list<Board> $below the levels under this one, deepest first, each wide enough to fill the view once shrunk
+     * @param list<Board> $above for the projection view, the levels over this one, nearest first, one cell wider than the sight
      * @param list<array{int, int}> $blocked the cells in sight a step to would be refused, x and y
      * @param ?array{label: string, image: string, direction: string, seconds: float} $weather laid over the whole view, null for none
      * @param list<array{int, int}> $floorAround the cells with ground just outside the view, when levels below show: they shade the holes at its edge
@@ -23,6 +24,7 @@ final readonly class Board
         public array $blocked = [],
         public array $floorAround = [],
         public ?array $weather = null,
+        public array $above = [],
     ) {
     }
 }

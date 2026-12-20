@@ -252,6 +252,19 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($byId[(int) $plant->id]['color'], 'no border on a plant');
     }
 
+    public function testTheProjectionGetsTheLevelsAboveOneCellWiderButNotUnderground(): void
+    {
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0, 1)]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, 3)]);
+
+        $above = $this->reader()->read($this->sight(), null, levelsAbove: true)->above;
+
+        $this->assertSame([1], array_map(static fn ($level): int => $level->sight->z, $above), 'z 1 has ground in reach; z 2 has none; z 3 is too high');
+        $this->assertSame([-3, 3], [$above[0]->sight->minX, $above[0]->sight->maxX], 'one cell wider: (3,0) tells whether (2,0) is an edge');
+        $this->assertSame([], $this->reader()->read(Sight::around(self::PLAN, 0, 0, -1, 2), null, levelsAbove: true)->above, 'what is above stays unknown underground');
+        $this->assertSame([], $this->reader()->read($this->sight(), null)->above, 'only on request');
+    }
+
     public function testAPlantKeepsItsLayerPictureEvenMissing(): void
     {
         $this->assertSame('img/plants/test_nowhere.png', BoardReader::entityImage('plant', 'test_nowhere', 'Nulle part', ''), 'as the old board: a broken picture, not a structure frame');

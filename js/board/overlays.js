@@ -28,7 +28,7 @@ export function drawGrid(board, defs) {
     const [x, y, width, height] = sightBox(board.sight);
     return node('rect', {
         x, y, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none',
-        ...(board.below.length ? { mask: 'url(#board-floor)' } : {}),
+        ...(board.lowerView && board.below.length ? { mask: 'url(#board-floor)' } : {}),
     });
 }
 
