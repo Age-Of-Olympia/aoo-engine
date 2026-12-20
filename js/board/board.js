@@ -21,6 +21,7 @@
  */
 
 import { renderActions, renderSelection } from './selection.js';
+import { showNodes, showResult, withDice } from './sheet.js';
 
 const TILE = 50;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -478,6 +479,7 @@ async function observe(x, y, panels, act, entity = 0, cellActions = {}) {
     }
     const cell = await response.json();
     renderSelection(cell, panels.strip, {
+        showNodes,
         look: (id) => observe(x, y, panels, act, id, cellActions),
         pick: cellActions.pick,
         takePassage: cellActions.takePassage,
@@ -523,11 +525,20 @@ async function showCounters() {
 }
 
 /**
- * Keeps the board a square as large as its frame allows, as js/hud.js
- * fitDamier does on the desktop (2 px spare for rounding).
+ * Sizes the board as js/hud.js fitDamier does: on a narrow touch screen
+ * it takes its natural layout (its frame's width, capped at the frame's
+ * height when that is shorter); elsewhere a square as large as the frame
+ * allows (2 px spare for rounding).
  */
 export function fitInto(svg, frame) {
+    const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
     const fit = () => {
+        if (phone()) {
+            svg.style.width = '';
+            svg.style.height = '';
+            svg.style.maxWidth = frame.clientHeight < frame.clientWidth ? `${Math.max(120, frame.clientHeight - 2)}px` : '';
+            return;
+        }
         const side = Math.max(120, Math.min(frame.clientWidth, frame.clientHeight) - 2);
         svg.style.width = `${side}px`;
         svg.style.height = `${side}px`;
@@ -612,28 +623,29 @@ export async function loadBoard(svg, status, panels) {
         observed = [board.sight.x, board.sight.y];
         observe(...observed, panels, act, 0, cellActions);
     }
-    async function act(card, action) {
-        const body = { action: action.name, targetId: card.id, seenAt: card.at };
-        if (action.askText) {
-            const text = await askText(action.askText.label, action.askText.default);
-            if (text === null) {
-                return;
+    async function act(card, action, request = null) {
+        let body = request;
+        if (!body) {
+            body = { action: action.name, targetId: card.id, seenAt: card.at };
+            if (action.askText) {
+                const text = await askText(action.askText.label, action.askText.default);
+                if (text === null) {
+                    return;
+                }
+                body.text = text;
             }
-            body.text = text;
         }
-        const result = await postAction(body);
-        if (result.status !== 'ran') {
-            tell(element('span', '', result.message).outerHTML);
-            return;
-        }
-        await redraw();
-        await observe(observed[0], observed[1], panels, act, card.id, cellActions);
-        // The report is the game's own HTML (rolls, damage), in place of the card's text as the current card without the HUD shows it
-        const main = panels.strip.querySelector('.hud-sel-main');
-        if (main) {
-            const text = main.querySelector('.card-text') ?? main.appendChild(element('div', 'card-text hud-plaque'));
-            text.classList.add('action-text');
-            text.innerHTML = result.deathReport + result.report;
+        // The result in the HUD's sheet, dice first when the action rolls some; the card stays as it is
+        let ran = false;
+        const html = await withDice(async () => {
+            const result = await postAction(body);
+            ran = result.status === 'ran';
+            return ran ? result.deathReport + result.report : element('div', 'action-blocked', result.message).outerHTML;
+        });
+        showResult(html, ran ? () => act(card, action, body) : null);
+        if (ran) {
+            await redraw();
+            await observe(observed[0], observed[1], panels, act, card.id, cellActions);
         }
     }
 

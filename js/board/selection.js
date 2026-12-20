@@ -224,21 +224,28 @@ export function renderSelection(cell, strip, handlers) {
     const lines = tileLines(cell, handlers);
     const tile = element('div', 'hud-sel-tile');
     tile.append(element('div', 'hud-sel-tile-title', 'Sur la case'), ...lines);
+    const coords = element('div');
+    coords.id = 'case-coords';
+    const copy = element('button', '', `x${cell.x},y${cell.y},z${cell.z}`);
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(copy.textContent));
+    coords.append(copy);
+    // Phones: the cell's contents and coordinates open in the sheet; an empty floor gets a line
+    const showTile = () => {
+        if (!tile.isConnected) {
+            tile.append(element('p', 'hud-sel-tile-empty', 'Il n\'y a rien ici.'));
+            selection.insertBefore(tile, coords);
+        }
+        handlers.showNodes([tile, coords], selection);
+    };
     if (cell.card) {
-        const statusless = !cell.card.statusHtml.includes('building-status');
-        selection.classList.toggle('hud-sel--building', !statusless);
-        selection.append(entityCard(cell.card, () => tile.scrollIntoView({ behavior: 'smooth' })));
+        selection.classList.toggle('hud-sel--building', cell.card.statusHtml.includes('building-status'));
+        selection.append(entityCard(cell.card, showTile));
     } else {
         selection.classList.add('hud-sel--nocard');
     }
     if (lines.length) {
         selection.append(tile);
     }
-    const coords = element('div');
-    coords.id = 'case-coords';
-    const copy = element('button', '', `x${cell.x},y${cell.y},z${cell.z}`);
-    copy.addEventListener('click', () => navigator.clipboard?.writeText(copy.textContent));
-    coords.append(copy);
     selection.append(coords);
     strip.replaceChildren(selection);
 }

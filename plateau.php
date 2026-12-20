@@ -21,7 +21,11 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords
     exit();
 }
 
-$script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
+// Each module of the new board at its file's date, so a new version is never served from cache
+$imports = [];
+foreach (glob('js/board/*.js') as $module) {
+    $imports['./' . $module] = './' . $module . '?v=' . filemtime($module);
+}
 $ui = new Ui('Nouveau plateau');
 ?>
 <style>
@@ -43,9 +47,9 @@ HudLayoutView::render($player, static function (): void {
 }, newBoard: true);
 ?>
 <p id="board-status" role="status"></p>
-<script type="importmap"><?= json_encode(['imports' => ['./js/board/selection.js' => './js/board/selection.js?v=' . filemtime('js/board/selection.js')]], JSON_UNESCAPED_SLASHES) ?></script>
+<script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module">
-    import { fitInto, loadBoard } from './<?= $script ?>';
+    import { fitInto, loadBoard } from './js/board/board.js';
     fitInto(document.getElementById('svg-view'), document.getElementById('game-map'));
     loadBoard(document.getElementById('svg-view'), document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),
