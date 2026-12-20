@@ -81,6 +81,18 @@ function ExitSuccess($success): never {
     exit(json_encode(["result" => $success]));
 }
 
+/* The host's proxy compresses HTML but not JSON, and strips
+ * Accept-Encoding before PHP sees it: a missing header means "hidden",
+ * so only a client that lists encodings without gzip gets it raw. */
+function EchoCompressedJson(string $json): void {
+    if (str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? 'gzip', 'gzip')) {
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        $json = (string) gzencode($json);
+    }
+    echo $json;
+}
+
 function SanitizeIntChecked(&$var, $error = null)
 {
     if (is_numeric($var)) {

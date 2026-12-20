@@ -406,16 +406,8 @@ if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '')
     // The ground's notice opens a window; what the biomes changed goes in the banner with the biome's name
     $json = (string) json_encode(\App\View\Hud\MoveResponseView::render($player, (int) ($_POST['feedLogId'] ?? 0))
         + ['notice' => implode("\n", $stepNotices), 'biome' => $player->biomeNotices]);
-    /* The host's proxy compresses HTML but not JSON, and strips
-     * Accept-Encoding before PHP sees it: a missing header means "hidden",
-     * so only a client that lists encodings without gzip gets it raw.
-     * ~500 KB raw, ~35 KB gzipped. */
-    if (str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? 'gzip', 'gzip')) {
-        header('Content-Encoding: gzip');
-        header('Vary: Accept-Encoding');
-        $json = (string) gzencode($json);
-    }
-    echo $json;
+    // ~500 KB raw, ~35 KB gzipped
+    EchoCompressedJson($json);
 }
 elseif ([...$player->biomeNotices, ...$stepNotices] !== []) {
     // The step printed something (an alert): view.js then skips its refresh, so reload here.

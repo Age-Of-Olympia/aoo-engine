@@ -27,6 +27,7 @@ enum Module: string
     case LevelProjection = 'level_projection';
     case GroundNotices = 'ground_notices';
     case FrenchSpacing = 'french_spacing';
+    case BoardV2 = 'board_v2';
 
     public function label(): string
     {
@@ -46,6 +47,7 @@ enum Module: string
             self::LevelProjection => 'Niveaux : vue en projection',
             self::GroundNotices => 'Éléments au sol : message détaillé',
             self::FrenchSpacing => 'Ponctuation française',
+            self::BoardV2 => 'Nouveau plateau',
         };
     }
 
@@ -85,6 +87,8 @@ enum Module: string
                 . ' et sa durée. Désactivé : elle n\'affiche que les points perdus ou gagnés et les effets annulés.',
             self::FrenchSpacing => 'Dans les fenêtres de message, la ponctuation ! ? : ; reste sur la même ligne'
                 . ' que le mot qui la précède.',
+            self::BoardV2 => 'Le plateau en cours de construction, à côté du plateau actuel : le jeu sert ce que voit le'
+                . ' personnage sous forme de données (api/board/view.php). Désactivé : le point d\'accès refuse de répondre.',
         };
     }
 

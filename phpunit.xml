@@ -41,6 +41,9 @@
          <testsuite name="Service">
             <directory suffix="Test.php">./tests/Service</directory>
         </testsuite>
+         <testsuite name="Board">
+            <directory suffix="Test.php">./tests/Board</directory>
+        </testsuite>
     </testsuites>
 
     <source ignoreIndirectDeprecations="true" restrictNotices="true" restrictWarnings="true">

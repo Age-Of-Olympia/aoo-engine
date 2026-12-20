@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Board;
+
+use App\Board\BoardReader;
+use App\Board\Entity;
+use App\Board\Placed;
+use App\Board\Sight;
+use Classes\View;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
+use Tests\Support\PlanFixtureTrait;
+
+/** The new board reads what the old one draws, as data in world coordinates. */
+#[Group('database')]
+class BoardReaderTest extends LegacyPlayerFixtureTestCase
+{
+    use PlanFixtureTrait;
+
+    private const PLAN = 'test_board_data';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->purgePlan($this->link, self::PLAN);
+        $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->link->executeStatement("DELETE FROM players_options WHERE name = 'invisibleMode' AND player_id IN (SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id WHERE c.plan = ?)", [self::PLAN]);
+        // The characters first: purgePlan removes entities, not real players
+        parent::tearDown();
+        $this->purgePlan($this->link, self::PLAN);
+    }
+
+    private function reader(): BoardReader
+    {
+        return new BoardReader($this->link);
+    }
+
+    private function sight(int $p = 2): Sight
+    {
+        return Sight::around(self::PLAN, 0, 0, 0, $p);
+    }
+
+    public function testEachLayerInSightComesInWorldCoordinatesBottomToTop(): void
+    {
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0), 'rotation' => 90]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0)]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, 1)]);
+        $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 1)]);
+        $this->link->insert('map_elements', ['name' => 'test_eau', 'coords_id' => $this->coordsIdOn(self::PLAN, -1, -2), 'rotation' => 0, 'endTime' => 0]);
+
+        $placed = array_map(
+            static fn (Placed $p): string => $p->layer->value . ':' . $p->name . '@' . $p->x . ',' . $p->y . '/' . $p->rotation,
+            $this->reader()->read($this->sight(), null)->placed
+        );
+
+        $this->assertSame(['ground:test_herbe@0,0/90', 'material:test_roche@1,1/0', 'element:test_eau@-1,-2/0'], $placed, 'out of the box (3,0) or on another level: not read');
+    }
+
+    public function testEntitiesLeaveOutDroppedItemsAndOthersWhoAreInvisible(): void
+    {
+        $viewer = $this->createRealPlayer('GmBoardViewer');
+        $other = $this->createRealPlayer('GmBoardOther');
+        $hidden = $this->createRealPlayer('GmBoardHidden');
+        $dropped = $this->createRealPlayer('GmBoardDropped');
+        $far = $this->createRealPlayer('GmBoardFar');
+        foreach ([[$viewer, 0, 0], [$other, 1, 0], [$hidden, 0, 1], [$dropped, -1, -1], [$far, 5, 5]] as [$who, $x, $y]) {
+            $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y), $who->id]);
+        }
+        $this->link->executeStatement("UPDATE players SET slot = 'dropped' WHERE id = ?", [$dropped->id]);
+        foreach ([$viewer, $hidden] as $invisible) {
+            $this->link->insert('players_options', ['player_id' => $invisible->id, 'name' => 'invisibleMode']);
+        }
+
+        $seen = array_map(static fn (Entity $e): int => $e->id, $this->reader()->read($this->sight(), $viewer->id)->entities);
+        sort($seen);
+
+        $this->assertSame([$viewer->id, $other->id], $seen, 'an invisible viewer still sees themselves');
+    }
+
+    public function testTheSightBoxIsTheOldBoardBoxFootprintIncluded(): void
+    {
+        for ($x = -5; $x <= 5; $x++) {
+            for ($y = -5; $y <= 5; $y++) {
+                $this->coordsIdOn(self::PLAN, $x, $y);
+            }
+        }
+        // A viewer two cells wide and three tall, as Classes\View grows its box
+        $old = [];
+        $oldIds = [];
+        View::get_coords_id_arround($old, $oldIds, $this->tile(0, 0, self::PLAN), 2, 1, 2);
+        $oldCells = array_map(static fn (object $c): string => $c->x . ',' . $c->y, array_values($old));
+        sort($oldCells);
+
+        $sight = Sight::around(self::PLAN, 0, 0, 0, 2, 2, 3);
+        $cells = [];
+        for ($x = $sight->minX; $x <= $sight->maxX; $x++) {
+            for ($y = $sight->minY; $y <= $sight->maxY; $y++) {
+                $cells[] = $x . ',' . $y;
+            }
+        }
+        sort($cells);
+
+        $this->assertSame($oldCells, $cells);
+    }
+}
