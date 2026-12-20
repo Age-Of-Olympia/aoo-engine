@@ -5,6 +5,7 @@
  * board's scripts. The game's page keeps the current board.
  */
 
+use App\Board\BoardChoice;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Tutorial\TutorialHelper;
@@ -15,6 +16,12 @@ use Classes\Player;
 use Classes\Ui;
 
 require_once('config.php');
+
+// Chosen with the top bar's toggle (?board=new): kept, then the plain page
+if (BoardChoice::keepAsked()) {
+    header('Location: plateau.php');
+    exit();
+}
 
 $player = new Player(TutorialHelper::getActivePlayerId());
 $player->get_data(false);

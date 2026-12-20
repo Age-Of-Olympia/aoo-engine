@@ -110,8 +110,8 @@ final class TopBarView
         if (\App\Module\Modules::on(\App\Module\Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
             // A switch: lit while the new board is on
             $shortcuts[] = $newBoard
-                ? ['kind' => 'link', 'href' => 'index.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau activé : revenir à l\'ancien', 'on' => true]
-                : ['kind' => 'link', 'href' => 'plateau.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau désactivé : l\'essayer', 'on' => false];
+                ? ['kind' => 'link', 'href' => 'index.php?board=old', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau activé : revenir à l\'ancien', 'on' => true]
+                : ['kind' => 'link', 'href' => 'plateau.php?board=new', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau désactivé : l\'essayer', 'on' => false];
         }
         // Impersonation stop: a full identity switch moves mainPlayerId too and shows nothing
         $mainId = (int) ($_SESSION['mainPlayerId'] ?? 0);

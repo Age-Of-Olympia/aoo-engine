@@ -5,6 +5,7 @@ use App\View\Hud\HudLayoutView;
 use App\View\InfosView;
 use App\View\MainView;
 use App\View\MenuView;
+use App\Board\BoardChoice;
 use App\View\DeathView;
 use App\View\NewTurnView;
 use App\Factory\PlayerFactory;
@@ -43,6 +44,18 @@ if (isset($_GET['replay_tutorial']) && $_GET['replay_tutorial'] == '1' && !empty
 
 // Death screen dismissal: POST + redirect, must run before any output.
 DeathView::handleDismissRequest();
+
+/* The board chosen with the top bar's toggle: back to this page when asked
+ * (?board=old), else the plain page leads to the new board while it is
+ * chosen. A poll never leaves (js/hud.js). */
+if (BoardChoice::keepAsked()) {
+    header('Location: index.php');
+    exit();
+}
+if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()) {
+    header('Location: plateau.php');
+    exit();
+}
 
 $ui = new Ui($title="Index");
 
