@@ -185,8 +185,7 @@ final readonly class BoardReader
      *  - an item lying on the ground stays out (the cell's purse mark shows it);
      *  - an invisible character shows to themselves only, and on a plan that
      *    hides characters, real players other than the viewer stay out;
-     *  - a plant or a road shows its type's picture (img/plants, img/routes);
-     *  - a structure without a picture gets its type's, else its initials;
+     *  - its picture follows entityImage();
      *  - an entity whose type covers several cells spans them, with the
      *    sprite stitched from its pieces, and a building being raised shows the site.
      *
@@ -217,16 +216,7 @@ final readonly class BoardReader
                 continue;
             }
 
-            $image = match ($type) {
-                'plant' => View::layerImage('plants', $race),
-                'route' => View::layerImage('routes', $race),
-                default => (string) $row['avatar'],
-            };
-            if ($isStructure && ($image === '' || !file_exists($image))) {
-                $image = $type === 'item'
-                    ? View::boardExemplarSprite($race, (string) $row['name'])
-                    : View::structureSprite($race, (string) $row['name']);
-            }
+            $image = self::entityImage($type, $race, (string) $row['name'], (string) $row['avatar']);
             $footprint = $footprints[$race] ?? null;
             $spans = $footprint !== null && !$footprint->isSingleCell();
             if ($spans) {
@@ -250,6 +240,25 @@ final readonly class BoardReader
         }
 
         return $entities;
+    }
+
+    /**
+     * The picture of an entity on its own cell: a plant or a road shows its
+     * type's (img/plants, img/routes), a structure without a picture gets
+     * its type's, else its initials (Classes\View).
+     */
+    public static function entityImage(string $type, string $race, string $name, string $avatar): string
+    {
+        $image = match ($type) {
+            'plant' => View::layerImage('plants', $race),
+            'route' => View::layerImage('routes', $race),
+            default => $avatar,
+        };
+        if (EntityCategory::fromPlayerType($type)->isStructure() && ($image === '' || !file_exists($image))) {
+            $image = $type === 'item' ? View::boardExemplarSprite($race, $name) : View::structureSprite($race, $name);
+        }
+
+        return $image;
     }
 
     /**

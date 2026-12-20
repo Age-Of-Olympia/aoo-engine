@@ -24,9 +24,20 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Age of Olympia - Nouveau plateau</title>
+    <link rel="stylesheet" href="css/rpg-awesome.min.css">
     <style>
         html, body { margin: 0; height: 100%; background: #b5b5b5; }
-        #board { display: block; width: 100%; height: 100%; }
+        body { display: flex; }
+        #board { display: block; flex: 1; min-width: 0; height: 100%; }
+        #board-panel { width: 18em; overflow-y: auto; padding: .8em; background: #f3ecdc; font: 14px sans-serif; box-sizing: border-box; }
+        #board-panel[hidden] { display: none; }
+        .board-card { display: flex; align-items: center; gap: .6em; margin-bottom: .6em; }
+        .board-card img { width: 48px; height: 48px; object-fit: contain; }
+        .board-note { margin: .4em 0; }
+        @media (max-width: 700px) {
+            body { flex-direction: column; }
+            #board-panel { width: 100%; max-height: 40vh; }
+        }
         #board-status { position: fixed; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
             padding: .4em .8em; background: rgba(0, 0, 0, .7); color: #fff; font: 15px sans-serif; border-radius: 4px; }
         #board-status:empty { display: none; }
@@ -38,10 +49,11 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
 </head>
 <body>
     <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+    <aside id="board-panel" hidden></aside>
     <p id="board-status" role="status"></p>
     <script type="module">
         import { loadBoard } from './<?= $script ?>';
-        loadBoard(document.getElementById('board'), document.getElementById('board-status'));
+        loadBoard(document.getElementById('board'), document.getElementById('board-status'), document.getElementById('board-panel'));
     </script>
 </body>
 </html>

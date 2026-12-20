@@ -83,6 +83,10 @@ final class AnimatedLayersView
         static $animated = [];
 
         return $animated[$img] ??= (function () use ($img): bool {
+            // No picture (an entity without avatar) animates nothing; PHP refuses to read an empty path
+            if ($img === '') {
+                return false;
+            }
             $data = (string) @file_get_contents($img);
 
             return match (strtolower(pathinfo($img, PATHINFO_EXTENSION))) {

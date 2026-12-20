@@ -1,0 +1,82 @@
+<?php
+
+namespace Tests\Board;
+
+use App\Board\CellObserver;
+use App\Service\Map\EntityCellService;
+use Classes\Player;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
+use Tests\Support\PlanFixtureTrait;
+
+/** A look at a cell, with the rules of observe.php: sight, order of who is there, invisibility. */
+#[Group('database')]
+class CellObserverTest extends LegacyPlayerFixtureTestCase
+{
+    use PlanFixtureTrait;
+
+    private const PLAN = 'test_board_observe';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->purgePlan($this->link, self::PLAN);
+        $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->link->executeStatement("DELETE FROM players_options WHERE name = 'invisibleMode' AND player_id IN (SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id WHERE c.plan = ?)", [self::PLAN]);
+        // The characters first: purgePlan removes entities, not real players
+        parent::tearDown();
+        $this->purgePlan($this->link, self::PLAN);
+    }
+
+    private function placed(string $name, int $x, int $y): Player
+    {
+        $id = (int) $this->createRealPlayer($name)->id;
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y), $id]);
+        (new EntityCellService($this->link))->syncCells($id);
+
+        return $this->loadedCharacter($id);
+    }
+
+    private function look(Player $viewer, int $x, int $y): ?\App\Board\CellObservation
+    {
+        return (new CellObserver($this->link))->observe($this->loadedCharacter((int) $viewer->id), $x, $y);
+    }
+
+    public function testACellOutOfSightTellsNothing(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+
+        $this->assertNull($this->look($viewer, 500, 0));
+        $this->assertNotNull($this->look($viewer, 1, 0));
+    }
+
+    public function testTheCellTellsItsElementsAndWhoIsThereTopmostFirst(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+        $other = $this->placed('GmLookOther', 1, 0);
+        $plant = $this->placed('GmLookPlant', 1, 0);
+        $this->link->executeStatement("UPDATE players SET player_type = 'plant' WHERE id = ?", [$plant->id]);
+        $this->link->insert('map_elements', ['name' => 'test_eau', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0), 'rotation' => 90, 'endTime' => 0]);
+
+        $cell = $this->look($viewer, 1, 0);
+
+        $this->assertSame([(int) $other->id, (int) $plant->id], array_column($cell->entities, 'id'), 'a character over the plant it stands on');
+        $this->assertSame(['test_eau'], array_column($cell->elements, 'name'));
+        $this->assertSame(90, $cell->elements[0]['rotation']);
+        $this->assertFalse($cell->forbidden);
+    }
+
+    public function testAnInvisibleCharacterShowsToThemselvesOnly(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+        $hidden = $this->placed('GmLookHidden', 1, 0);
+        $this->link->insert('players_options', ['player_id' => $hidden->id, 'name' => 'invisibleMode']);
+
+        $this->assertSame([], $this->look($viewer, 1, 0)->entities);
+        $this->assertSame([(int) $hidden->id], array_column($this->look($hidden, 1, 0)->entities, 'id'));
+    }
+}

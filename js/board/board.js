@@ -274,7 +274,69 @@ function ask(question) {
     });
 }
 
-export async function loadBoard(svg, status) {
+/** A DOM element with its text, built without parsing any HTML. */
+function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) {
+        el.className = className;
+    }
+    if (text !== undefined) {
+        el.textContent = text;
+    }
+    return el;
+}
+
+/* What a look at a cell tells (api/board/observe.php): who is there,
+ * topmost first, the elements, then what the cell itself says. */
+function observationPanel(cell) {
+    const panel = element('div', 'board-observation');
+    for (const entity of cell.entities) {
+        const card = element('div', 'board-card');
+        const image = element('img');
+        image.src = entity.image;
+        image.alt = '';
+        card.append(image, element('span', '', entity.name));
+        panel.append(card);
+    }
+    for (const found of cell.elements) {
+        const card = element('div', 'board-card');
+        const image = element('img');
+        image.src = found.image;
+        image.alt = '';
+        if (found.rotation) {
+            image.style.transform = `rotate(${found.rotation}deg)`;
+        }
+        const text = element('span', '', found.label);
+        if (found.effectIcon) {
+            text.append(' ', element('span', `ra ${found.effectIcon}`));
+        }
+        card.append(image, text);
+        panel.append(card);
+    }
+    const notes = [
+        cell.forbidden && '⛔ Case non praticable.',
+        cell.biomes.length && `🗺️ ${cell.biomes.length > 1 ? 'Biomes' : 'Biome'} : ${cell.biomes.join(' / ')}`,
+        cell.wayUp && `🧭 ${cell.wayUp}`,
+        cell.lineOfFireBlockedBy && `🏹 Ligne de tir bloquée par ${cell.lineOfFireBlockedBy}.`,
+        `x${cell.x}, y${cell.y}, z${cell.z}`,
+    ];
+    for (const note of notes.filter(Boolean)) {
+        panel.append(element('p', 'board-note', note));
+    }
+    return panel;
+}
+
+async function observe(x, y, panel) {
+    const response = await fetch(`api/board/observe.php?x=${x}&y=${y}`);
+    if (!response.ok) {
+        panel.replaceChildren(element('p', 'board-note', (await response.json()).error ?? `${response.status}`));
+        return;
+    }
+    panel.replaceChildren(observationPanel(await response.json()));
+    panel.hidden = false;
+}
+
+export async function loadBoard(svg, status, panel) {
     let board;
     await redraw();
 
@@ -359,5 +421,7 @@ export async function loadBoard(svg, status) {
         }
         const blocked = board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
         aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
+        // Any cell in sight: what is there, as the current board's panel
+        observe(cell[0], cell[1], panel);
     });
 }

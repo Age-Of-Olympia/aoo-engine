@@ -66,6 +66,7 @@ class AnimatedLayersViewTest extends TestCase
         $this->assertSame($fire, AnimatedLayersView::still($fire), 'an animated sibling is no still version');
         $this->assertSame($water, AnimatedLayersView::still($water), 'no sibling: the image itself');
         $this->assertSame($grass, AnimatedLayersView::still($grass));
+        $this->assertSame('', AnimatedLayersView::still(''), 'no picture at all');
     }
 
     public function testSlidingTileIsFrozenAndMovedByCss(): void
