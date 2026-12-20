@@ -18,7 +18,18 @@ const post = async (url, body) => json(await fetch(url, {
     body: JSON.stringify(body),
 }), url);
 
-export const fetchBoard = () => get('api/board/view.php');
+/**
+ * A board's placed things come by groups of one image (Placed::grouped):
+ * spread back to one record per cell, in the same order, for the drawing.
+ */
+function spread(board) {
+    board.placed = board.placed.flatMap(({ cells, ...group }) => cells.map(([x, y, rotation = 0, shiftX = 0, shiftY = 0]) => ({ ...group, x, y, rotation, shift: [shiftX, shiftY] })));
+    board.below.forEach(spread);
+    board.above.forEach(spread);
+    return board;
+}
+
+export const fetchBoard = async () => spread(await get('api/board/view.php'));
 export const fetchCharacter = () => get('api/board/character.php');
 export const postStep = (body) => post('api/board/move.php', body);
 export const postAction = (body) => post('api/board/act.php', body);

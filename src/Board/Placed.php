@@ -22,4 +22,29 @@ final readonly class Placed
         public array $shift = [0.0, 0.0],
     ) {
     }
+
+    /**
+     * Placed things grouped by what they show (layer, name, image and how
+     * it is drawn), in the order each group first comes, with their cells:
+     * [x, y], or [x, y, rotation, shift x, shift y] for a turned or shifted
+     * one.
+     *
+     * @param list<self> $placed
+     * @return list<array{layer: string, name: string, image: string, opacity: float, glows: bool, fluid: bool, cells: list<list<int|float>>}>
+     */
+    public static function grouped(array $placed): array
+    {
+        $groups = [];
+        foreach ($placed as $thing) {
+            $key = implode('|', [$thing->layer->value, $thing->name, $thing->image, $thing->opacity, (int) $thing->glows, (int) $thing->fluid]);
+            $groups[$key] ??= [
+                'layer' => $thing->layer->value, 'name' => $thing->name, 'image' => $thing->image,
+                'opacity' => $thing->opacity, 'glows' => $thing->glows, 'fluid' => $thing->fluid, 'cells' => [],
+            ];
+            $plain = $thing->rotation === 0 && $thing->shift === [0.0, 0.0];
+            $groups[$key]['cells'][] = $plain ? [$thing->x, $thing->y] : [$thing->x, $thing->y, $thing->rotation, ...$thing->shift];
+        }
+
+        return array_values($groups);
+    }
 }

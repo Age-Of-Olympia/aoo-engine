@@ -2,8 +2,13 @@
 
 namespace App\Board;
 
-/** What a viewer sees, as data: the client draws it. */
-final readonly class Board
+/**
+ * What a viewer sees, as data: the client draws it. Sent as JSON, the
+ * placed things go by groups of one image (Placed::grouped): the client
+ * draws one shape per image anyway, and a board of a thousand tiles weighs
+ * a tenth as much.
+ */
+final readonly class Board implements \JsonSerializable
 {
     /**
      * @param ?string $background the image under every cell, null for none
@@ -26,5 +31,11 @@ final readonly class Board
         public ?array $weather = null,
         public array $above = [],
     ) {
+    }
+
+    /** @return array<string, mixed> */
+    public function jsonSerialize(): array
+    {
+        return ['placed' => Placed::grouped($this->placed)] + get_object_vars($this);
     }
 }

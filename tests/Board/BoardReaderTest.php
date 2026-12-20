@@ -295,4 +295,16 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame($oldCells, $cells);
     }
+
+    public function testPlacedThingsTravelGroupedByWhatTheyShow(): void
+    {
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0), 'rotation' => 90]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0)]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 2, 0)]);
+
+        $json = $this->reader()->read($this->sight(), null)->jsonSerialize();
+
+        $this->assertCount(1, $json['placed'], 'one group per image');
+        $this->assertSame([[0, 0, 90, 0.0, 0.0], [1, 0], [2, 0]], $json['placed'][0]['cells'], 'a turned cell says so, the others are bare coordinates');
+    }
 }

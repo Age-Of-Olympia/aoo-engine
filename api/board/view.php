@@ -46,4 +46,4 @@ $board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnectio
 // The display options the player switched on, as the layers popover shows them
 $options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => $player->have_option($option)));
 
-EchoCompressedJson((string) json_encode(get_object_vars($board) + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection]));
+EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection]));
