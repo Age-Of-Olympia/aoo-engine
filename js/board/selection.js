@@ -7,16 +7,7 @@
  * badges, equipment, action icons) come as the server's own HTML.
  */
 
-function element(name, className = '', text = '') {
-    const node = document.createElement(name);
-    if (className) {
-        node.className = className;
-    }
-    if (text) {
-        node.textContent = text;
-    }
-    return node;
-}
+import { element } from './dom.js';
 
 function html(name, className, markup) {
     const node = element(name, className);

@@ -1,0 +1,158 @@
+/*
+ * What lies on the cells, as the current board draws it (Classes\View).
+ *
+ * Scenery repeats one image per cell: each image becomes a pattern and
+ * every cell showing it one shape filled with it, so the browser lays out a
+ * few dozen shapes instead of one node per cell. A turned cell cannot share
+ * a pattern and stays an image of its own. Entities are one image each.
+ */
+
+import { TILE, cellLeft, cellPath, cellTop, node, pattern, worldMask } from './svg.js';
+
+/* A fluid element fades over this fraction of a cell on its sides open to
+ * another family; every entity but plants, roads and scenery casts a
+ * narrower grey copy of itself (main.css .avatar-shadow) */
+const EDGE_FADE = 0.3;
+const SHADOW_WIDTH = 35;
+const NO_SHADOW = ['plant', 'route', 'scenery'];
+const SIDES = [[0, 1, 'n'], [1, 0, 'e'], [0, -1, 's'], [-1, 0, 'w']];
+const CORNERS = [[1, 1, 'ne'], [1, -1, 'se'], [-1, -1, 'sw'], [-1, 1, 'nw']];
+
+/** An element's family: its name up to the first underscore (eau, eau_cascade join). */
+const familyOf = (name) => name.split('_')[0];
+
+/**
+ * One cell's fade toward a side or a corner, as a pattern repeating on the
+ * grid: a whole family's cells fading that way are then one path filled
+ * with it. Linear on a side, round on the inside of a bend.
+ */
+function fadeTile(defs, side) {
+    const id = `board-fade-${side}`;
+    if (defs.querySelector(`#${id}`)) {
+        return `url(#${id})`;
+    }
+    const [x1, y1, x2, y2] = { n: [0, 0, 0, 1], e: [1, 0, 0, 0], s: [0, 1, 0, 0], w: [0, 0, 1, 0] }[side] ?? [0, 0, 0, 0];
+    const gradient = side.length === 1
+        ? node('linearGradient', { id: `${id}-g`, x1, y1, x2, y2 })
+        : node('radialGradient', { id: `${id}-g`, cx: side.includes('e') ? 1 : 0, cy: side.includes('n') ? 0 : 1, r: EDGE_FADE, fx: side.includes('e') ? 1 : 0, fy: side.includes('n') ? 0 : 1 });
+    gradient.append(node('stop', { offset: 0, 'stop-color': '#000' }), node('stop', { offset: side.length === 1 ? EDGE_FADE : 1, 'stop-color': '#000', 'stop-opacity': 0 }));
+    const tile = node('pattern', { id, patternUnits: 'userSpaceOnUse', width: TILE, height: TILE });
+    tile.append(node('rect', { width: TILE, height: TILE, fill: `url(#${id}-g)` }));
+    defs.append(gradient, tile);
+    return `url(#${id})`;
+}
+
+/**
+ * The soft shore of one family of fluid elements: on each side whose
+ * neighbour is not of the family the element fades out, and on the inside
+ * of a bend a round fade lets the margins of the two branches meet.
+ */
+function shoreMask(defs, id, cells) {
+    const taken = new Set(cells.map((cell) => `${cell.x},${cell.y}`));
+    const fading = new Map();
+    for (const cell of cells) {
+        const has = (dx, dy) => taken.has(`${cell.x + dx},${cell.y + dy}`);
+        const add = (side) => fading.set(side, `${fading.get(side) ?? ''}${cellPath(cell.x, cell.y)}`);
+        SIDES.filter(([dx, dy]) => !has(dx, dy)).forEach(([, , side]) => add(side));
+        CORNERS.filter(([dx, dy]) => !has(dx, dy) && has(dx, 0) && has(0, dy)).forEach(([, , corner]) => add(corner));
+    }
+    const shapes = [...fading].map(([side, d]) => node('path', { d, fill: fadeTile(defs, side) }));
+    return worldMask(defs, id, node('rect', { x: -1e5, y: -1e5, width: 2e5, height: 2e5, fill: '#fff' }), ...shapes);
+}
+
+/* What stands in an element sinks into it: opaque at the top, gone at the
+ * bottom (main.css .transparent-gradient) */
+const SUNK = 'url(#board-sunk)';
+
+/** The mask that sinks what stands in an element. */
+export function sunkMask(defs) {
+    const fade = node('linearGradient', { id: 'board-sunk-fade', x1: 0, y1: 0, x2: 0, y2: 1 });
+    fade.append(node('stop', { offset: 0, 'stop-color': '#fff' }), node('stop', { offset: 1, 'stop-color': '#000' }));
+    const mask = node('mask', { id: 'board-sunk', maskContentUnits: 'objectBoundingBox' });
+    mask.append(node('rect', { width: 1, height: 1, fill: 'url(#board-sunk-fade)' }));
+    defs.append(fade, mask);
+}
+
+/**
+ * Placed things, one shape per layer and image, turned cells apart, bottom
+ * to top. On the viewer's level (`shores`) fluid elements fade at their
+ * shores, one mask per family (fire on lava fades on its own), and half the
+ * cells shift their texture (BoardReader); the levels below do neither.
+ */
+export function drawPlaced(placed, defs, idPrefix, { shores = false } = {}) {
+    const layer = node('g', { class: 'board-placed' });
+    const paths = new Map();
+    const fluid = shores ? placed.filter((cell) => cell.fluid) : [];
+    for (const cell of placed) {
+        if (fluid.includes(cell)) {
+            continue;
+        }
+        if (cell.rotation) {
+            const cx = cellLeft(cell.x) + TILE / 2;
+            const cy = cellTop(cell.y) + TILE / 2;
+            layer.append(node('image', {
+                href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE,
+                transform: `rotate(${cell.rotation} ${cx} ${cy})`, opacity: cell.opacity,
+            }));
+            continue;
+        }
+        const shift = cell.shift ?? [0, 0];
+        const key = `${cell.layer}|${cell.image}|${cell.opacity}|${shift}`;
+        if (!paths.has(key)) {
+            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image, TILE, TILE, shift), opacity: cell.opacity });
+            paths.set(key, { shape, d: [] });
+            layer.append(shape);
+        }
+        paths.get(key).d.push(cellPath(cell.x, cell.y));
+    }
+    for (const { shape, d } of paths.values()) {
+        shape.setAttribute('d', d.join(''));
+    }
+    const families = new Map();
+    for (const cell of fluid) {
+        families.set(familyOf(cell.name), [...(families.get(familyOf(cell.name)) ?? []), cell]);
+    }
+    for (const [family, cells] of families) {
+        const shore = node('g', { mask: shoreMask(defs, `${idPrefix}-shore-${family}`, cells) });
+        shore.append(drawPlaced(cells, defs, `${idPrefix}-fluid-${family}`));
+        layer.append(shore);
+    }
+    return layer;
+}
+
+/**
+ * The entities, each an image spanning its box (a figure, a wide type),
+ * with its race hint under it when the player shows them (optional on
+ * structures) and its grey shadow; what stands in an element sinks.
+ */
+export function drawEntities(entities, { sunkAt = new Set(), options = new Set() } = {}) {
+    const layer = node('g', { class: 'board-entities' });
+    for (const entity of entities) {
+        if (!entity.avatar) {
+            continue;
+        }
+        const box = { x: cellLeft(entity.x), y: cellTop(entity.y), width: entity.width * TILE, height: entity.height * TILE };
+        const sinks = sunkAt.has(`${entity.x},${entity.y}`) ? { mask: SUNK } : {};
+        const spanned = entity.width !== 1 || entity.height !== 1 ? { preserveAspectRatio: 'none' } : {};
+        if (entity.raceColor && options.has('raceHint') && !(entity.structure && options.has('hideStructureBorders'))) {
+            layer.append(node('rect', {
+                ...box, 'pointer-events': 'none',
+                style: options.has('raceHintMax') ? `fill: ${entity.raceColor}` : `fill: transparent; stroke-width: 5; stroke: ${entity.raceColor}`,
+            }));
+        }
+        if (!NO_SHADOW.includes(entity.type)) {
+            layer.append(node('image', {
+                ...box, width: SHADOW_WIDTH, href: entity.avatar, opacity: 0.5,
+                style: 'filter: contrast(0) brightness(.5)', 'pointer-events': 'none', ...spanned, ...sinks,
+            }));
+        }
+        const image = node('image', { ...box, href: entity.avatar, preserveAspectRatio: 'none', ...sinks });
+        image.dataset.id = entity.id;
+        image.dataset.type = entity.type;
+        const title = node('title');
+        title.textContent = entity.name;
+        image.append(title);
+        layer.append(image);
+    }
+    return layer;
+}

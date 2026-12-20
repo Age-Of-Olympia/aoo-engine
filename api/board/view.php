@@ -11,6 +11,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Tutorial\TutorialHelper;
+use App\View\Hud\HudLayoutView;
 use App\View\LowerLevelView;
 use Classes\Player;
 
@@ -55,4 +56,7 @@ $planes = (new LowerLevelView())->planes(
     (int) $player->id,
 );
 
-EchoCompressedJson((string) json_encode(get_object_vars($board) + ['planes' => $planes]));
+// The display options the player switched on, as the layers popover shows them
+$options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => $player->have_option($option)));
+
+EchoCompressedJson((string) json_encode(get_object_vars($board) + ['planes' => $planes, 'options' => $options]));

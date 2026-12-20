@@ -55,7 +55,7 @@ final readonly class BoardReader
         return new Board(
             $sight,
             self::background($sight),
-            $this->placed($sight, Layer::cases(), $scenery['covered'], hideUnderMaterials: true),
+            $this->placed($sight, Layer::cases(), $scenery['covered'], viewersLevel: true),
             [...$this->entities($sight, $viewerId), ...self::figures($scenery['figures'])],
             $below,
             $this->blocked($sight, $cells, (int) $viewerId),
@@ -148,13 +148,14 @@ final readonly class BoardReader
      * The layers asked for, in their order, as the current board draws them:
      * foreground pieces skip the cells a scenery figure covers whole; on the
      * viewer's level, what lies under a material (ground, element, item)
-     * stays hidden until dug.
+     * stays hidden until dug, and half the cells of a fluid shift its
+     * texture.
      *
      * @param list<Layer> $layers
      * @param array<int, true> $covered coords ids drawn by a figure: their pieces are not
      * @return list<Placed>
      */
-    private function placed(Sight $sight, array $layers, array $covered = [], bool $hideUnderMaterials = false): array
+    private function placed(Sight $sight, array $layers, array $covered = [], bool $viewersLevel = false): array
     {
         $rowsByLayer = [];
         foreach ($layers as $layer) {
@@ -162,7 +163,7 @@ final readonly class BoardReader
             $rowsByLayer[$layer->value] = $this->db->fetchAllAssociative($sql, $params);
         }
         $full = [];
-        foreach ($hideUnderMaterials ? $rowsByLayer[Layer::Material->value] ?? [] : [] as $row) {
+        foreach ($viewersLevel ? $rowsByLayer[Layer::Material->value] ?? [] : [] as $row) {
             $full[$row['x'] . ',' . $row['y']] = true;
         }
 
@@ -188,7 +189,8 @@ final readonly class BoardReader
                     self::opacity($layer, $image, (string) $row['name'], $elements),
                     $layer === Layer::Element && $elements->glows((string) $row['name']),
                     $fluid,
-                    $fluid ? self::shift($image, (int) $row['rotation'], (int) $row['x'], (int) $row['y']) : [0.0, 0.0],
+                    // The levels below draw their textures unshifted (LowerLevelView)
+                    $fluid && $viewersLevel ? self::shift($image, (int) $row['rotation'], (int) $row['x'], (int) $row['y']) : [0.0, 0.0],
                 );
             }
         }

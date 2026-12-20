@@ -1,0 +1,50 @@
+/* The board's questions: a step's (dig, jump, a choice) and an action's text. */
+
+import { element } from './dom.js';
+
+/**
+ * A modal dialog with a text, its buttons [value, label] and, when
+ * `initial` is given, a text field. Resolves to the button pressed and the
+ * text, or null when dismissed.
+ */
+function openDialog(text, buttons, initial = undefined) {
+    const dialog = element('dialog', 'board-dialog');
+    const form = element('form');
+    form.method = 'dialog';
+    const field = initial === undefined ? null : element('input');
+    if (field) {
+        field.value = initial;
+        form.append(field);
+    }
+    const row = element('div', 'board-dialog-buttons');
+    for (const [value, label] of buttons) {
+        const button = element('button', '', label);
+        button.value = value;
+        row.append(button);
+    }
+    form.append(row);
+    dialog.append(element('p', '', text), form);
+    document.body.append(dialog);
+    dialog.showModal();
+
+    return new Promise((resolve) => {
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            resolve(dialog.returnValue === '' ? null : { button: dialog.returnValue, text: field?.value ?? '' });
+        });
+    });
+}
+
+/** A step's question: its own choices, or Oui / Non. The chosen value, or null when dismissed or answered no. */
+export async function ask(question) {
+    const choices = question.choices.length ? question.choices : [{ value: 1, label: 'Oui' }, { value: 0, label: 'Non' }];
+    const answer = await openDialog(question.text, choices.map((choice) => [String(choice.value), choice.label]));
+    const value = answer === null ? null : Number(answer.button);
+    return question.choices.length || value === 1 ? value : null;
+}
+
+/** A text to give (an inscription…), pre-filled; null when cancelled. */
+export async function askText(label, initial) {
+    const answer = await openDialog(label, [['ok', 'Valider'], ['', 'Annuler']], initial);
+    return answer && answer.button === 'ok' ? answer.text : null;
+}

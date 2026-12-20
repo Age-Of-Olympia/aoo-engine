@@ -194,7 +194,7 @@ function mountLayers() {
             location.reload();
             return;
         }
-        layer.classList.toggle('hud-layer--on');
-        document.dispatchEvent(new CustomEvent('board:options'));
+        const on = layer.classList.toggle('hud-layer--on');
+        document.dispatchEvent(new CustomEvent('board:option', { detail: { option: layer.dataset.option, on } }));
     });
 }

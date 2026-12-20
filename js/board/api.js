@@ -1,0 +1,33 @@
+/*
+ * The new board's endpoints (api/board/): what the character sees, a look
+ * at a cell, a step, an action, the character's counters. Each answers
+ * JSON; a failed request throws.
+ */
+
+async function json(response, url) {
+    if (!response.ok) {
+        throw new Error(`${url}: ${response.status}`);
+    }
+    return response.json();
+}
+
+const get = async (url) => json(await fetch(url), url);
+const post = async (url, body) => json(await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+}), url);
+
+export const fetchBoard = () => get('api/board/view.php');
+export const fetchCharacter = () => get('api/board/character.php');
+export const postStep = (body) => post('api/board/move.php', body);
+export const postAction = (body) => post('api/board/act.php', body);
+
+/** A look at a cell, at an entity there when asked: null and the reason when out of sight. */
+export async function fetchCell(x, y, entity = 0) {
+    const response = await fetch(`api/board/observe.php?x=${x}&y=${y}${entity ? `&entity=${entity}` : ''}`);
+    if (!response.ok) {
+        return { cell: null, error: (await response.json().catch(() => ({}))).error ?? String(response.status) };
+    }
+    return { cell: await response.json(), error: null };
+}

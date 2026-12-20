@@ -61,6 +61,6 @@ async function measure(url, sel) {
 }
 
 (async () => {
-    const result = { old: await measure('index.php', '#svg-view'), new: await measure('plateau.php', '#board') };
+    const result = { old: await measure('index.php', '#svg-view'), new: await measure('plateau.php', '#svg-view') };
     console.log(JSON.stringify(result));
 })();
