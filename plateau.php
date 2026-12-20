@@ -44,7 +44,12 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
         .board-actions { display: flex; flex-wrap: wrap; gap: .3em; }
         .board-action { padding: .3em .6em; font: inherit; cursor: pointer; }
         .board-action:disabled { opacity: .45; cursor: not-allowed; }
-        .board-report:not(:empty) { margin-top: .8em; padding-top: .6em; border-top: 1px solid #d8c9a8; }
+        .board-block { margin: .8em 0; }
+        .board-block h3 { margin: 0 0 .3em; font-size: 1em; }
+        .board-line { display: flex; align-items: center; gap: .4em; }
+        .board-line img { max-height: 22px; }
+        .board-take { margin-left: auto; cursor: pointer; }
+                .board-report:not(:empty) { margin-top: .8em; padding-top: .6em; border-top: 1px solid #d8c9a8; }
         .board-dialog input { width: 100%; margin-bottom: .6em; box-sizing: border-box; }
         .board-dialog-buttons { display: flex; gap: .5em; justify-content: flex-end; }
         @media (max-width: 700px) {

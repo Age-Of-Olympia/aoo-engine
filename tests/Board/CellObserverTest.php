@@ -84,6 +84,25 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($this->look($viewer, -1, 0)->card, 'nobody there');
     }
 
+    public function testOnOnesOwnCellWhatLiesThereAndThePassageCanBeTaken(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+        $itemId = (int) $this->link->fetchOne('SELECT id FROM items LIMIT 1');
+        foreach ([[0, 0], [1, 0]] as [$x, $y]) {
+            $this->link->insert('map_items', ['item_id' => $itemId, 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y), 'n' => 2, 'name' => 'test']);
+        }
+        $this->link->insert('map_triggers', ['name' => 'tp', 'params' => 'x,y,1,plan', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0)]);
+
+        $own = $this->look($viewer, 0, 0);
+        $this->assertTrue($own->loot['onOwnCell']);
+        $this->assertSame([['itemId' => $itemId, 'n' => 2]], array_map(static fn (array $s): array => ['itemId' => $s['itemId'], 'n' => $s['n']], $own->loot['stacks']));
+        $this->assertSame('Monter', $own->passage, 'the passage leads a level up');
+
+        $next = $this->look($viewer, 1, 0);
+        $this->assertFalse($next->loot['onOwnCell'], 'picking up needs being there');
+        $this->assertNull($next->passage);
+    }
+
     public function testAnInvisibleCharacterShowsToThemselvesOnly(): void
     {
         $viewer = $this->placed('GmLookViewer', 0, 0);

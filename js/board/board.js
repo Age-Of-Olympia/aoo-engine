@@ -346,10 +346,74 @@ function entityCard(card, act) {
     return box;
 }
 
-function observationPanel(cell, act, look) {
+/** A line with a small picture and a text. */
+function thumbLine(image, text) {
+    const line = element('div', 'board-line');
+    const picture = element('img');
+    picture.src = image;
+    picture.alt = '';
+    line.append(picture, element('span', '', text));
+    return line;
+}
+
+/**
+ * What lies on the cell: on one's own cell, each line and the whole can
+ * be picked up (pickup.php); elsewhere, where to go to do it.
+ */
+function lootBlock(loot, pick) {
+    const block = element('div', 'board-block');
+    block.append(element('h3', '', 'Au sol'));
+    const takeButton = (fields) => {
+        const button = element('button', 'board-take', '✋');
+        button.title = 'Ramasser cette ligne';
+        button.addEventListener('click', () => pick(fields));
+        return button;
+    };
+    for (const stack of loot.stacks) {
+        const line = thumbLine(stack.image, `${stack.label} x${stack.n}`);
+        if (loot.onOwnCell) {
+            line.append(takeButton({ itemId: stack.itemId }));
+        }
+        block.append(line);
+    }
+    for (const exemplar of loot.exemplars) {
+        const state = exemplar.broken ? ' — brisé' : ` — durabilité ${exemplar.durability}/${exemplar.durabilityMax}`;
+        const line = thumbLine(exemplar.image, exemplar.label + state);
+        if (loot.onOwnCell) {
+            line.append(takeButton({ instanceId: exemplar.instanceId }));
+        }
+        block.append(line);
+    }
+    if (loot.onOwnCell) {
+        const all = element('button', 'board-action');
+        all.append(element('span', 'ra ra-hand'), ' Tout ramasser');
+        all.addEventListener('click', () => pick({}));
+        block.append(all);
+    } else {
+        block.append(element('p', 'board-note', 'Allez sur la case pour pouvoir ramasser.'));
+    }
+    return block;
+}
+
+function observationPanel(cell, act, look, pick, takePassage) {
     const panel = element('div', 'board-observation');
     if (cell.card) {
         panel.append(entityCard(cell.card, act));
+    }
+    if (cell.passage) {
+        const passage = element('button', 'board-action');
+        passage.append(element('span', 'ra ra-hole-ladder'), ` ${cell.passage}`);
+        passage.addEventListener('click', takePassage);
+        panel.append(passage);
+    }
+    if (cell.loot) {
+        panel.append(lootBlock(cell.loot, pick));
+    }
+    for (const container of cell.containers) {
+        const block = element('div', 'board-block');
+        block.append(element('h3', '', `Dans ${container.name}`));
+        container.entries.forEach((entry) => block.append(thumbLine(entry.image, entry.label)));
+        panel.append(block);
     }
     // The others on the cell: a click looks at them instead, as the current panel's "aussi ici"
     for (const entity of cell.entities.filter((entity) => entity.id !== cell.card?.id)) {
@@ -389,13 +453,19 @@ function observationPanel(cell, act, look) {
     return panel;
 }
 
-async function observe(x, y, panel, act, entity = 0) {
+async function observe(x, y, panel, act, entity = 0, cellActions = {}) {
     const response = await fetch(`api/board/observe.php?x=${x}&y=${y}${entity ? `&entity=${entity}` : ''}`);
     if (!response.ok) {
         panel.replaceChildren(element('p', 'board-note', (await response.json()).error ?? `${response.status}`));
         return;
     }
-    panel.replaceChildren(observationPanel(await response.json(), act, (id) => observe(x, y, panel, act, id)));
+    panel.replaceChildren(observationPanel(
+        await response.json(),
+        act,
+        (id) => observe(x, y, panel, act, id, cellActions),
+        cellActions.pick,
+        cellActions.takePassage,
+    ));
     panel.hidden = false;
 }
 
@@ -488,13 +558,26 @@ export async function loadBoard(svg, status, panel) {
             return;
         }
         await redraw();
-        await observe(observed[0], observed[1], panel, act, card.id);
+        await observe(observed[0], observed[1], panel, act, card.id, cellActions);
         // The report is the game's own HTML (rolls, damage), as the current board shows it
         const report = panel.querySelector('.board-report');
         if (report) {
             report.innerHTML = result.deathReport + result.report;
         }
     }
+
+    /* What the cell offers itself: picking up what lies on one's own cell
+     * (pickup.php answers a sentence), and the passage under one's feet,
+     * a step onto one's own cell. */
+    const cellActions = {
+        pick: async (fields) => {
+            const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
+            tell(element('span', '', await response.text()).outerHTML);
+            await redraw();
+            await observe(observed[0], observed[1], panel, act, 0, cellActions);
+        },
+        takePassage: () => step(0, 0),
+    };
 
     /* A click on one of the eight cells around the character shows the
      * step arrow there, unless the server would refuse the step; a second
@@ -525,6 +608,6 @@ export async function loadBoard(svg, status, panel) {
         aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
         // Any cell in sight: what is there, as the current board's panel
         observed = cell;
-        observe(cell[0], cell[1], panel, act);
+        observe(cell[0], cell[1], panel, act, 0, cellActions);
     });
 }

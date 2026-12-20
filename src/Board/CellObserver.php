@@ -9,6 +9,7 @@ use App\Service\Map\BiomeCellService;
 use App\Service\Map\CompassService;
 use App\Service\Map\SceneryFiguresInSight;
 use App\Service\MapElementService;
+use App\Service\Observe\CellContents;
 use App\Service\Observe\EntityButtons;
 use App\View\Entity\EntityProfile;
 use App\View\AnimatedLayersView;
@@ -17,8 +18,7 @@ use Doctrine\DBAL\Connection;
 
 /**
  * What a character learns by looking at a cell, with the rules of the
- * current observation panel (observe.php). The entity card, the cell's
- * dialog, what lies there, the passage and the containers come later.
+ * current observation panel (observe.php). The cell's dialogue comes later.
  */
 final readonly class CellObserver
 {
@@ -61,6 +61,9 @@ final readonly class CellObserver
             $biomes === [] ? null : (new CompassService())->line($at),
             $fire['tiles'] !== [] ? $fire['blockerName'] : null,
             $looked === null ? null : self::card($viewer, $looked),
+            CellContents::loot($viewer, $x, $y, $z, $plan),
+            CellContents::passage($viewer, $x, $y, $z, $plan),
+            CellContents::containers($viewer, $x, $y, $z, $plan),
         );
     }
 
