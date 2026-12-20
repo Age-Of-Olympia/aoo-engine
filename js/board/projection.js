@@ -19,6 +19,8 @@ import { cellPath, node, sightBox } from './svg.js';
 const KEY = 'aooLevelProjection';
 const TILT = 58;
 const SCALE = 0.6;
+// The planes' transition to flat, as css/hud.css .level-plane-wrap
+const FOLD_MS = 900;
 /* The inside of a level above, and the base under its edge */
 const ABOVE_MIST = '#a8b3c2';
 const GROUND_BASE = '#6f7f90';
@@ -275,7 +277,9 @@ class Projection {
             return null;
         }
         const k = svgBox.width / vb.width;
-        return { x: svgBox.left - mapBox.left + (box[0] - vb.x) * k, y: svgBox.top - mapBox.top + (box[1] - vb.y) * k, size: box[2] * k };
+        // From inside the frame's border, where the tilted view is laid out
+        const [left, top] = [mapBox.left + this.frame.clientLeft, mapBox.top + this.frame.clientTop];
+        return { x: svgBox.left - left + (box[0] - vb.x) * k, y: svgBox.top - top + (box[1] - vb.y) * k, size: box[2] * k };
     }
 
     // Tilts the board, its levels from the board's data; false without the module
@@ -350,11 +354,22 @@ class Projection {
         }
         this.flatten();
         this.frame.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
-        this.folding = setTimeout(() => {
-            this.folding = null;
-            this.leave();
-            this.showControls();
-        }, 900);
+        /* The board goes home once every plane lies flat: when their
+         * transitions end, not on a clock that can be a few frames early
+         * (the board would jump the last pixels); the clock stays as a
+         * safety, should a transition never run */
+        const { stage } = this.built;
+        const settled = stage.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}));
+        const home = () => {
+            if (this.folding) {
+                clearTimeout(this.folding);
+                this.folding = null;
+                this.leave();
+                this.showControls();
+            }
+        };
+        this.folding = setTimeout(home, FOLD_MS + 300);
+        Promise.all(settled).then(home);
     }
 
     showControls() {
