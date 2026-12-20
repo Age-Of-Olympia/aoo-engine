@@ -5,6 +5,7 @@
  */
 
 use App\Board\BoardReader;
+use App\Service\Map\BoardChanges;
 use App\Board\Sight;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
@@ -42,6 +43,8 @@ $sight = Sight::around(
 $lowerView = Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan);
 $projection = Modules::on(Module::LevelProjection, (int) $player->id, (string) $coords->plan);
 $board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, (int) $player->id, $lowerView || $projection, $projection);
+// The board polls whether something changed in what it shows since (js/board/live.js)
+BoardChanges::drawn((int) $player->id, $sight->area());
 
 // The display options the player switched on, as the layers popover shows them
 $options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => $player->have_option($option)));

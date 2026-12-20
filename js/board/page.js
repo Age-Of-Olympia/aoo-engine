@@ -7,6 +7,7 @@
 import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
 import { installLegacyBridge } from './legacy-bridge.js';
+import { keepLive } from './live.js';
 import { mountMapControls } from './map-controls.js';
 import { mountAnimationQuality } from './motion.js';
 import { mountPanels } from './panels.js';
@@ -31,4 +32,5 @@ export async function mountPage() {
     }, { onMoved: controls.recenter, onChanged: side.refresh, projection });
     controls.refit();
     mountAnimationQuality();
+    keepLive({ refresh: () => board.refresh(), refreshCounters: showCounters });
 }

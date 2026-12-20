@@ -25,4 +25,15 @@ final readonly class Sight
     {
         return new self($plan, $x, $y, $z, $x - $p, $x + $p + $width - 1, $y - $p - $height + 1, $y + $p);
     }
+
+    /**
+     * The box as BoardChanges records a drawn board, to be told when
+     * something changes in it.
+     *
+     * @return array{plan: string, z: int, x_min: int, x_max: int, y_min: int, y_max: int}
+     */
+    public function area(): array
+    {
+        return ['plan' => $this->plan, 'z' => $this->z, 'x_min' => $this->minX, 'x_max' => $this->maxX, 'y_min' => $this->minY, 'y_max' => $this->maxY];
+    }
 }
