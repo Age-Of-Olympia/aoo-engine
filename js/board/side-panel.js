@@ -2,14 +2,17 @@
  * The HUD's side panel (SidePanelView), as js/hud.js runs it on the game's
  * page: the « Général » tab (messages of the day, and a form to post one
  * or edit one's own) and the « Événements » tab with its unread count.
- * The feeds are load_chat.php's and load_events.php's HTML (FeedRenderer),
- * shared with the game's page; the tab and the read mark are kept under
- * the same keys (window.aooStore).
+ * The feeds come as data (api/board/feed.php, FeedRenderer) and are drawn
+ * as the game's page shows them (feeds.js); the tab and the read mark are
+ * kept under the same keys (window.aooStore).
  */
 
+import { element } from './dom.js';
+import { eventItems, mdjItems } from './feeds.js';
+
 const FEEDS = {
-    mdj: { url: 'load_chat.php', pane: 'hud-feed-mdj' },
-    events: { url: 'load_events.php', pane: 'hud-feed-events' },
+    mdj: { pane: 'hud-feed-mdj', draw: mdjItems },
+    events: { pane: 'hud-feed-events', draw: eventItems },
 };
 const SEEN_KEY = 'hudEventsSeen';
 const store = () => window.aooStore;
@@ -43,13 +46,13 @@ function markSeen() {
 async function loadFeed(name) {
     const pane = byId(FEEDS[name].pane);
     try {
-        const response = await fetch(FEEDS[name].url, { method: 'POST' });
+        const response = await fetch(`api/board/feed.php?feed=${name}`);
         if (!response.ok) {
             throw new Error(String(response.status));
         }
-        pane.innerHTML = await response.text();
+        pane.replaceChildren(...FEEDS[name].draw(await response.json()));
     } catch {
-        pane.innerHTML = '<p class="hud-feed-empty">Impossible de charger le flux.</p>';
+        pane.replaceChildren(element('p', 'hud-feed-empty', 'Impossible de charger le flux.'));
         return;
     }
     if (name === 'events') {
@@ -57,11 +60,6 @@ async function loadFeed(name) {
     }
 }
 
-/**
- * Brings the side panel to life. `onMessage` runs after one's message of
- * the day changed (it shows on one's card). Returns `refresh()`, for after
- * an action: both feeds again.
- */
 function selectTab(tab) {
     document.querySelectorAll('.hud-tab').forEach((button) => button.classList.toggle('hud-tab--active', button.dataset.tab === tab));
     byId('hud-feed-mdj').style.display = tab === 'mdj' ? '' : 'none';

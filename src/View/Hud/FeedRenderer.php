@@ -5,6 +5,7 @@ namespace App\View\Hud;
 use App\Service\PlayerService;
 use Classes\Log;
 use Classes\Player;
+use App\View\HtmlTree;
 use Classes\Str;
 
 /**
@@ -17,6 +18,68 @@ use Classes\Str;
  */
 final class FeedRenderer
 {
+    /**
+     * The messages of the day as data, newest first: the player's current
+     * one can be edited (its id and raw text come along), the text is a
+     * rich text tree (Str::richTextTree).
+     *
+     * @return list<array{logId: int, own: bool, author: array{id: int, name: string}, text: list<mixed>, raw: string, when: string}>
+     */
+    public static function mdjData(Player $player): array
+    {
+        $player->getCoords();
+        $playerService = new PlayerService($player->id);
+        $items = [];
+        $currentFound = false;
+        foreach (Log::get($player, THREE_DAYS, 'mdj') ?: [] as $e) {
+            $own = !$currentFound && (int) $e->player_id === (int) $player->id;
+            $currentFound = $currentFound || $own;
+            $raw = self::mdjRaw((string) $e->hiddenText);
+            $items[] = [
+                'logId' => (int) $e->id,
+                'own' => $own,
+                'author' => self::author($playerService, (int) $e->player_id),
+                'text' => Str::richTextTree($raw),
+                'raw' => $own ? $raw : '',
+                'when' => self::humanDate((int) $e->time),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * The events seen as data, newest first, with the last log id the feed
+     * is current to: each its stored text as a tree (HtmlTree), and the
+     * action's detail when the reader shows them.
+     *
+     * @return array{lastLogId: int, items: list<array{time: int, own: bool, outcome: ?string, type: string, text: list<mixed>, detail: ?list<mixed>, author: array{id: int, name: string}, when: string, plan: string}>}
+     */
+    public static function eventsData(Player $player): array
+    {
+        $player->getCoords();
+        $playerService = new PlayerService($player->id);
+        $showDetails = (bool) $player->have_option('showActionDetails');
+        $items = [];
+        foreach (Log::get($player, THREE_DAYS, 'light') ?: [] as $e) {
+            $hidden = (string) $e->hiddenText;
+            $planJson = plans()->read($e->plan);
+            $items[] = [
+                'time' => (int) $e->time,
+                'own' => (int) $e->player_id === (int) $player->id,
+                'outcome' => $showDetails ? self::outcome($hidden) : null,
+                'type' => (string) $e->type,
+                'text' => HtmlTree::of((string) $e->text),
+                'detail' => $showDetails && $hidden !== '' ? HtmlTree::of(self::detailBody($hidden)) : null,
+                'author' => self::author($playerService, (int) $e->player_id),
+                'when' => self::humanDate((int) $e->time),
+                'plan' => is_object($planJson) ? (string) $planJson->name : '?',
+            ];
+        }
+
+        return ['lastLogId' => Log::lastId(), 'items' => $items];
+    }
+
     public static function renderMdj(Player $player): string
     {
         $player->getCoords();
@@ -152,24 +215,28 @@ final class FeedRenderer
             return '';
         }
 
-        /* Le <style> embarqué masque .action-details partout où le
-         * texte est réinjecté : on le retire et on renomme la classe,
-         * comme le fait déjà renderMdj(). */
+        return '<details class="hud-feed-detail">'
+            . '<summary>Détails</summary>'
+            . self::detailBody($hiddenText)
+            . '</details>';
+    }
+
+    /**
+     * An action's stored result, for the feed: the embedded <style> hid
+     * .action-details wherever the text is put back, so it goes and the
+     * class is renamed, as renderMdj() does. The scripts go too: the
+     * result as it was shown (ObstacleCondition draws the line of fire)
+     * would run again on every load.
+     */
+    private static function detailBody(string $hiddenText): string
+    {
         $body = str_replace(
             ['<style>.action-details{display: none;}</style>', 'class="action-details"'],
             ['', 'class="hud-feed-detail-body"'],
             $hiddenText
         );
 
-        /* The detail is the action's result as it was shown, scripts
-         * included (ObstacleCondition draws the line of fire): injected
-         * into the feed, they would run again on every load. */
-        $body = preg_replace('#<script\b.*?</script>#is', '', $body) ?? $body;
-
-        return '<details class="hud-feed-detail">'
-            . '<summary>Détails</summary>'
-            . $body
-            . '</details>';
+        return preg_replace('#<script\b.*?</script>#is', '', $body) ?? $body;
     }
 
     /**
@@ -180,28 +247,37 @@ final class FeedRenderer
      */
     private static function outcomeClass(string $hiddenText): string
     {
-        if ($hiddenText === '') {
-            return '';
-        }
-        if (strpos($hiddenText, 'Réussite') !== false) {
-            return ' hud-feed-item--ok';
-        }
-        if (strpos($hiddenText, 'Echec') !== false || strpos($hiddenText, 'Échec') !== false) {
-            return ' hud-feed-item--ko';
-        }
-        if (strpos($hiddenText, 'Impossible') !== false) {
-            return ' hud-feed-item--na';
-        }
+        $outcome = self::outcome($hiddenText);
 
-        return '';
+        return $outcome === null ? '' : ' hud-feed-item--' . $outcome;
     }
 
-    private static function authorName(PlayerService $playerService, int $playerId): string
+    /** ok, ko, na (impossible) from the verdict the stored result starts with, or null */
+    private static function outcome(string $hiddenText): ?string
+    {
+        return match (true) {
+            $hiddenText === '' => null,
+            str_contains($hiddenText, 'Réussite') => 'ok',
+            str_contains($hiddenText, 'Echec') || str_contains($hiddenText, 'Échec') => 'ko',
+            str_contains($hiddenText, 'Impossible') => 'na',
+            default => null,
+        };
+    }
+
+    /** @return array{id: int, name: string} */
+    private static function author(PlayerService $playerService, int $playerId): array
     {
         $author = $playerService->GetPlayer($playerId);
         $author->get_data(false);
 
-        return '<a href="infos.php?targetId=' . $author->id . '">' . $author->data->name . '</a>';
+        return ['id' => (int) $author->id, 'name' => (string) $author->data->name];
+    }
+
+    private static function authorName(PlayerService $playerService, int $playerId): string
+    {
+        $author = self::author($playerService, $playerId);
+
+        return '<a href="infos.php?targetId=' . $author['id'] . '">' . $author['name'] . '</a>';
     }
 
     /** Même humanisation de date que logs.php (Aujourd'hui / Hier / d/m/Y). */

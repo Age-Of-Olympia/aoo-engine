@@ -8,6 +8,7 @@
 
 import { element } from './dom.js';
 import { showSheet } from './sheet.js';
+import { drawTree } from './tree.js';
 
 /** A game icon (rpg-awesome), with its own classes. */
 export const glyph = (name, ...classes) => element('span', ['ra', name, ...classes].join(' '));
@@ -18,23 +19,6 @@ function link(href, ...content) {
     anchor.href = href;
     anchor.append(...content);
     return anchor;
-}
-
-/** A player's rich text: strings and the few tags Str::richText allows. */
-function richText(nodes) {
-    const fragment = document.createDocumentFragment();
-    for (const piece of nodes) {
-        if (typeof piece === 'string') {
-            fragment.append(piece);
-        } else if (piece.tag === 'br') {
-            fragment.append(element('br'));
-        } else {
-            const tag = element(piece.tag);
-            tag.append(richText(piece.children ?? []));
-            fragment.append(tag);
-        }
-    }
-    return fragment;
 }
 
 /** An action's icon: its glyph, and for a spell or a technique the plate of the action bar (ActionIconView). */
@@ -154,7 +138,7 @@ function itemSheet(slot) {
         caracs.append(...(i ? [', ', value] : [value]));
     });
     const text = element('p', 'hud-item-sheet-text');
-    text.append(richText(sheet.text));
+    text.append(drawTree(sheet.text));
     const main = element('div', 'hud-item-sheet-main');
     main.append(element('h1', '', sheet.name), text, caracs, element('p', 'hud-item-sheet-meta', slot.title));
     const box = element('div', 'hud-item-sheet');
@@ -239,7 +223,7 @@ export function pickHint(card, pick) {
 /** What it says: its rich text, or why the viewer cannot read it. */
 function cardText(text) {
     const box = element('div', 'card-text hud-plaque');
-    box.append(text.rich ? richText(text.rich) : element('em', '', text.notice));
+    box.append(text.rich ? drawTree(text.rich) : element('em', '', text.notice));
     return box;
 }
 
