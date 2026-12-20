@@ -93,12 +93,6 @@ function wrap(child, k) {
     return div;
 }
 
-/**
- * Mounts the projection's switches (the display options' entry, its gap and
- * turn sliders, and a quick button among the board's) around `svg` in
- * `frame` (#game-map). `zoom()` is the board's zoom. Returns the hooks the
- * board calls around a redraw.
- */
 /** The plane corner facing the viewer for a turn: the one the turn brings closest to the bottom. */
 function facingCorner(rot) {
     const corners = [[1, 1], [0, 1], [0, 0], [1, 0]];
