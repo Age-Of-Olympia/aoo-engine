@@ -6,6 +6,8 @@
  * under the same keys as the game's page, so both pages share them.
  */
 
+import { mountMinimap } from './minimap.js';
+
 const ZOOM_STEP = 1.25;
 const ZOOM_KEY = 'hudDamierZoom';
 const PAN_KEY = 'hudDamierPan';
@@ -159,30 +161,6 @@ function button(id, title, text) {
     element.setAttribute('aria-label', title);
     element.textContent = text;
     return element;
-}
-
-/*
- * The minimap (MinimapView): its picture sized to the ratio it carries, to
- * fit its cell like object-fit: contain while the marker, placed in
- * percentages, stays on the picture (js/hud.js fitMinimap).
- */
-function mountMinimap() {
-    const box = document.getElementById('hud-minimap');
-    const map = box?.querySelector('.hud-minimap-map');
-    const ratio = Number(map?.dataset.ratio);
-    if (!map || !ratio) {
-        return;
-    }
-    const fit = () => {
-        const status = box.querySelector('.hud-minimap-divine-status');
-        const margins = status ? parseFloat(getComputedStyle(status).marginTop) + parseFloat(getComputedStyle(status).marginBottom) : 0;
-        const statusHeight = status ? status.offsetHeight + margins : 0;
-        const width = Math.min(box.clientWidth - 8, (box.clientHeight - statusHeight - 8) * ratio);
-        map.style.width = `${width}px`;
-        map.style.height = `${width / ratio}px`;
-    };
-    new ResizeObserver(fit).observe(box);
-    fit();
 }
 
 /* The board's display options the new board draws itself, at once; any

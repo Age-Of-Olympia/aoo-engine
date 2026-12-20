@@ -26,13 +26,10 @@ final class TopBarView
     {
         $player->get_data(false);
 
-        $coords = $player->getCoords();
-
         $raceJson = (new RaceService())->getRaceData($player->data->race);
         $raceName = is_object($raceJson) ? $raceJson->name : $player->data->race;
 
-        $planJson = plans()->read($coords->plan);
-        $planName = is_object($planJson) ? $planJson->name : '?';
+        $place = self::place($player);
 
         ob_start();
 
@@ -73,9 +70,9 @@ final class TopBarView
             /* Plan name in its own span: the mobile bar hides it and
              * keeps the coordinates (css/hud.css). */
             . '<span id="hud-location" title="Position actuelle">'
-            . '<span class="hud-plan">' . $planName . ' — </span>'
-            . '(' . $coords->x . ', ' . $coords->y . ', ' . $coords->z . ')'
-            . self::biomes($coords, (int) $player->id)
+            . '<span class="hud-plan">' . $place['plan'] . ' — </span>'
+            . '(' . $place['x'] . ', ' . $place['y'] . ', ' . $place['z'] . ')'
+            . ($place['biome'] === null ? '' : '<span class="hud-biome"> · ' . htmlspecialchars($place['biome'], ENT_QUOTES, 'UTF-8') . '</span>')
             . '</span>'
             . '<sup>' . self::nextTurn($player) . '</sup>'
             . '</div>';
@@ -253,13 +250,25 @@ final class TopBarView
     }
 
     /** The top biome of the player's cell, after the coordinates; the cell panel lists them all. */
-    private static function biomes(object $coords, int $viewerId): string
+    /**
+     * Where the character stands, as the top bar says it: the plan's name,
+     * the coordinates and the first biome of the cell, if any.
+     *
+     * @return array{plan: string, x: int, y: int, z: int, biome: ?string}
+     */
+    public static function place(Player $player): array
     {
-        $names = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, (int) $coords->z, $viewerId);
+        $coords = $player->getCoords();
+        $planJson = plans()->read($coords->plan);
+        $biomes = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, (int) $coords->z, (int) $player->id);
 
-        return $names === []
-            ? ''
-            : '<span class="hud-biome"> · ' . htmlspecialchars($names[0], ENT_QUOTES, 'UTF-8') . '</span>';
+        return [
+            'plan' => is_object($planJson) ? (string) $planJson->name : '?',
+            'x' => (int) $coords->x,
+            'y' => (int) $coords->y,
+            'z' => (int) $coords->z,
+            'biome' => $biomes[0] ?? null,
+        ];
     }
 
     /**

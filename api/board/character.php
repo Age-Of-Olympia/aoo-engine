@@ -7,6 +7,8 @@
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Player\CharacterCounters;
+use App\View\Hud\MinimapView;
+use App\View\Hud\TopBarView;
 use App\Tutorial\TutorialHelper;
 use Classes\Player;
 
@@ -30,4 +32,6 @@ echo json_encode([
     'name' => (string) $player->data->name,
     'avatar' => (string) $player->data->avatar,
     'counters' => CharacterCounters::of($player),
+    'place' => TopBarView::place($player),
+    'minimap' => MinimapView::data($player),
 ], JSON_UNESCAPED_UNICODE);
