@@ -160,7 +160,7 @@ function mountMinimap() {
 
 /* The board's display options the new board draws itself, at once; any
  * other reloads the page, as js/hud.js hudApplyBoardOption does */
-const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask'];
+const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask', 'raceHint', 'raceHintMax', 'showBlockedTiles', 'hideStructureBorders'];
 
 /**
  * The layers popover (#hud-layers): opened by its medallion, closed by a

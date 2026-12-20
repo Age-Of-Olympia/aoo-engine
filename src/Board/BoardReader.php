@@ -11,6 +11,7 @@ use App\Service\Map\SceneryFiguresInSight;
 use App\Service\Map\TileOccupancyService;
 use App\Service\Map\WeatherService;
 use App\Service\MapElementService;
+use App\Service\RaceService;
 use App\View\AnimatedLayersView;
 use App\View\LowerLevelView;
 use Classes\View;
@@ -308,6 +309,8 @@ final readonly class BoardReader
                 AnimatedLayersView::still($image),
                 $spans ? $footprint->width() : 1,
                 $spans ? $footprint->height() : 1,
+                in_array($type, ['plant', 'route', 'scenery'], true) ? null : RaceService::getRaceColor($race),
+                EntityCategory::fromPlayerType($type)->isStructure(),
             );
         }
 

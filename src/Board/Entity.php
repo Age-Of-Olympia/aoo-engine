@@ -19,6 +19,10 @@ final readonly class Entity
         public string $avatar,
         public int $width = 1,
         public int $height = 1,
+        // The race's colour, for the race hint the player may show (none on plants, roads, scenery)
+        public ?string $raceColor = null,
+        // A wall, a chest…: the race hint on it is the player's choice (hideStructureBorders)
+        public bool $structure = false,
     ) {
     }
 }

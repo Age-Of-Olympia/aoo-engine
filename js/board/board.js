@@ -195,6 +195,15 @@ function drawEntities(entities, sunkAt = new Set()) {
         }
         const sinks = sunkAt.has(`${entity.x},${entity.y}`) ? { mask: SUNK } : {};
         const spanned = entity.width !== 1 || entity.height !== 1;
+        /* The race hint (display options): who one deals with at a glance, a
+         * border in the race's colour, or the whole cell filled; optional on
+         * structures (Classes\View) */
+        if (entity.raceColor && optionOn('raceHint') && !(entity.structure && optionOn('hideStructureBorders'))) {
+            layer.append(node('rect', {
+                x: cellLeft(entity.x), y: cellTop(entity.y), width: entity.width * TILE, height: entity.height * TILE, 'pointer-events': 'none',
+                style: optionOn('raceHintMax') ? `fill: ${entity.raceColor}` : `fill: transparent; stroke-width: 5; stroke: ${entity.raceColor}`,
+            }));
+        }
         if (!NO_SHADOW.includes(entity.type ?? '')) {
             layer.append(node('image', {
                 href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y), width: SHADOW_WIDTH, height: entity.height * TILE,
@@ -227,6 +236,27 @@ function sightBox(sight) {
 const RULER_BAND = 16;
 const optionOn = (option) => document.querySelector(`.hud-layer[data-option="${option}"].hud-layer--on`) !== null;
 const rulerBand = () => (optionOn('hideBoardCoords') ? 0 : RULER_BAND);
+
+/**
+ * The ⛔ on every cell a step to would be refused (display option
+ * showBlockedTiles, js/blocked-tiles.js): a small sign about a quarter of a
+ * cell, in the middle, over everything but the rulers.
+ */
+function drawBlocked(board) {
+    const signs = node('g', { class: 'board-blocked', 'pointer-events': 'none' });
+    if (!optionOn('showBlockedTiles')) {
+        return signs;
+    }
+    for (const [x, y] of board.blocked) {
+        const sign = node('text', {
+            x: cellLeft(x) + TILE / 2, y: cellTop(y) + TILE / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+            'font-size': 14, style: 'filter: drop-shadow(0 0 3px rgba(0,0,0,.7)) drop-shadow(0 0 1px #000)',
+        });
+        sign.textContent = '⛔';
+        signs.append(sign);
+    }
+    return signs;
+}
 
 /** What the view shows: the sight and the rulers' band around it. */
 function viewBoxOf(sight) {
@@ -418,6 +448,7 @@ async function drawBoard(svg, board) {
         drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), inElement),
         drawPlaced(placedIn(['foreground']), defs, 'board-front'),
         ...(board.weather && !optionOn('noMask') ? [await drawWeather(board.weather, defs, [left, top, width, height])] : []),
+        drawBlocked(board),
         drawRulers(board.sight),
         node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );

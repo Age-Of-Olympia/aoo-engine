@@ -238,6 +238,20 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         }
     }
 
+    public function testEntitiesCarryTheirRaceColourExceptPlants(): void
+    {
+        $character = $this->createRealPlayer('GmBoardRace');
+        $plant = $this->createRealPlayer('GmBoardRacePlant');
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, 0, 0), $character->id]);
+        $this->link->executeStatement("UPDATE players SET coords_id = ?, player_type = 'plant' WHERE id = ?", [$this->coordsIdOn(self::PLAN, 1, 0), $plant->id]);
+
+        $byId = array_column(array_map(static fn (Entity $e): array => ['id' => $e->id, 'color' => $e->raceColor, 'structure' => $e->structure], $this->reader()->read($this->sight(), null)->entities), null, 'id');
+
+        $this->assertSame(\App\Service\RaceService::getRaceColor('nain'), $byId[(int) $character->id]['color'], 'the race hint of the current board');
+        $this->assertFalse($byId[(int) $character->id]['structure']);
+        $this->assertNull($byId[(int) $plant->id]['color'], 'no border on a plant');
+    }
+
     public function testAPlantKeepsItsLayerPictureEvenMissing(): void
     {
         $this->assertSame('img/plants/test_nowhere.png', BoardReader::entityImage('plant', 'test_nowhere', 'Nulle part', ''), 'as the old board: a broken picture, not a structure frame');
