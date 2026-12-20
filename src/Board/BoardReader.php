@@ -199,6 +199,7 @@ final readonly class BoardReader
 
         $placed = [];
         $elements = new MapElementService();
+        $elbows = $viewersLevel ? $this->elbows($sight, $elements) : [];
         foreach ($layers as $layer) {
             $underMaterial = in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true);
             foreach ($rowsByLayer[$layer->value] as $row) {
@@ -209,25 +210,66 @@ final readonly class BoardReader
                 }
                 $image = View::layerImage($layer->imageDir(), (string) $row['name']);
                 $fluid = $layer === Layer::Element && $elements->isFluid((string) $row['name']);
-                $placed[] = new Placed(
-                    $layer,
-                    (int) $row['x'],
-                    (int) $row['y'],
-                    (string) $row['name'],
-                    AnimatedLayersView::still($image),
-                    (int) $row['rotation'],
-                    self::opacity($layer, $image, (string) $row['name'], $elements),
-                    $layer === Layer::Element && $elements->glows((string) $row['name']),
-                    $fluid,
-                    // The levels below draw their textures unshifted (LowerLevelView)
-                    $fluid && $viewersLevel ? self::shift($image, (int) $row['rotation'], (int) $row['x'], (int) $row['y']) : [0.0, 0.0],
-                    // As Classes\View: the ground, elements and marks of the viewer's level move, the levels below stay still
-                    $viewersLevel && in_array($layer, self::MOVING, true) && is_file($image) ? AnimatedLayersView::motion($image) : null,
-                );
+                [$x, $y] = [(int) $row['x'], (int) $row['y']];
+                // A bend of a fluid is two halves, each turned to the run it joins; one cell otherwise
+                $halves = $fluid ? $elbows["$x,$y"] ?? null : null;
+                foreach ($halves ?? [['rotation' => (int) $row['rotation'], 'clip' => '']] as $half) {
+                    $placed[] = new Placed(
+                        $layer,
+                        $x,
+                        $y,
+                        (string) $row['name'],
+                        AnimatedLayersView::still($image),
+                        $half['rotation'],
+                        self::opacity($layer, $image, (string) $row['name'], $elements),
+                        $layer === Layer::Element && $elements->glows((string) $row['name']),
+                        $fluid,
+                        // The levels below draw their textures unshifted (LowerLevelView)
+                        $fluid && $viewersLevel ? self::shift($image, $half['rotation'], $x, $y) : [0.0, 0.0],
+                        // As Classes\View: the ground, elements and marks of the viewer's level move, the levels below stay still
+                        $viewersLevel && in_array($layer, self::MOVING, true) && is_file($image) ? AnimatedLayersView::motion($image) : null,
+                        $half['clip'],
+                    );
+                }
             }
         }
 
         return $placed;
+    }
+
+    /**
+     * The bends of the fluid elements in sight, as Classes\View finds them
+     * (elementElbow): its two halves by "x,y", read with the ring around
+     * the view as the current board reads it.
+     *
+     * @return array<string, list<array{side: string, rotation: int, clip: string}>>
+     */
+    private function elbows(Sight $sight, MapElementService $elements): array
+    {
+        $ring = new Sight($sight->plan, $sight->x, $sight->y, $sight->z, $sight->minX - 1, $sight->maxX + 1, $sight->minY - 1, $sight->maxY + 1);
+        [$sql, $params] = $this->layerQuery(Layer::Element, $ring);
+        $elementAt = [];
+        $rotationAt = [];
+        foreach ($this->db->fetchAllAssociative($sql, $params) as $row) {
+            $elementAt[$row['x'] . ',' . $row['y']] = (string) $row['name'];
+            $rotationAt[$row['x'] . ',' . $row['y']] = (int) $row['rotation'];
+        }
+        $axes = [];
+        $elbows = [];
+        foreach ($elementAt as $key => $name) {
+            [$x, $y] = array_map('intval', explode(',', $key));
+            if ($x < $sight->minX || $x > $sight->maxX || $y < $sight->minY || $y > $sight->maxY || !$elements->isFluid($name)) {
+                continue;
+            }
+            $family = View::elementFamily($name);
+            $axes[$family] ??= View::elementAxes($elementAt, $rotationAt, $family);
+            $elbow = View::elementElbow($elementAt, $rotationAt, $axes[$family], $x, $y, $name);
+            if ($elbow !== null) {
+                $elbows[$key] = $elbow;
+            }
+        }
+
+        return $elbows;
     }
 
     /**

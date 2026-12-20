@@ -61,6 +61,32 @@ function shoreMask(defs, id, cells) {
     return worldMask(defs, id, node('rect', { x: -1e5, y: -1e5, width: 2e5, height: 2e5, fill: '#fff' }), ...shapes);
 }
 
+/* A bend's second half fades out across this band around the mitre (Classes\View::ELBOW_BLEND) */
+const ELBOW_BLEND = 0.3;
+const CORNERS_AT = { NW: [0, 0], NE: [1, 0], SE: [1, 1], SW: [0, 1] };
+const OPPOSITE = { NW: 'SE', NE: 'SW', SE: 'NW', SW: 'NE' };
+const EDGE = { N: ['NW', 'NE'], E: ['NE', 'SE'], S: ['SW', 'SE'], W: ['NW', 'SW'] };
+
+/**
+ * The mask of a bend's second half (Classes\View::elementHalfDefs), in
+ * the masked shape's own units: opaque on its side, fading out across the
+ * mitre. Its id names the side and the bend's outer corner: elem-half-ESW.
+ */
+export function halfMask(defs, id) {
+    if (!defs.querySelector(`#${id}`)) {
+        const [side, outer] = [id.slice(10, 11), id.slice(11)];
+        const inner = OPPOSITE[outer];
+        const own = EDGE[side][0] === inner ? EDGE[side][1] : EDGE[side][0];
+        const [[x1, y1], [x2, y2]] = [CORNERS_AT[own], CORNERS_AT[OPPOSITE[own]]];
+        const ramp = node('linearGradient', { id: `${id}-g`, x1, y1, x2, y2 });
+        ramp.append(node('stop', { offset: 0.5 - ELBOW_BLEND / 2, 'stop-color': '#fff' }), node('stop', { offset: 0.5 + ELBOW_BLEND / 2, 'stop-color': '#000' }));
+        const mask = node('mask', { id, maskContentUnits: 'objectBoundingBox' });
+        mask.append(node('rect', { width: 1, height: 1, fill: `url(#${id}-g)` }));
+        defs.append(ramp, mask);
+    }
+    return `url(#${id})`;
+}
+
 /* What stands in an element sinks into it: opaque at the top, gone at the
  * bottom (main.css .transparent-gradient) */
 const SUNK = 'url(#board-sunk)';
@@ -79,12 +105,13 @@ export function sunkMask(defs) {
 function movingLayers(cells, defs, idPrefix) {
     const groups = new Map();
     for (const cell of cells) {
-        const key = `${cell.image}|${cell.rotation}|${cell.shift}`;
+        const key = `${cell.image}|${cell.rotation}|${cell.shift}|${cell.clip ?? ''}`;
         groups.set(key, [...(groups.get(key) ?? []), cell]);
     }
     return [...groups.values()].map(([first, ...rest], n) => movingLayer(defs, `${idPrefix}-move-${n}`, {
         cells: [first, ...rest].map((cell) => [cell.x, cell.y]),
         motion: first.motion, still: first.image, opacity: first.opacity, turn: first.rotation, shift: first.shift,
+        cellMask: first.clip ? halfMask(defs, first.clip) : null,
     }));
 }
 
@@ -107,14 +134,18 @@ export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = ne
             continue;
         }
         const sinks = cell.layer !== 'mark' && sunkAt.has(`${cell.x},${cell.y}`);
-        if (cell.rotation || sinks) {
+        if (cell.rotation || sinks || cell.clip) {
             const cx = cellLeft(cell.x) + TILE / 2;
             const cy = cellTop(cell.y) + TILE / 2;
-            layer.append(node('image', {
+            const image = node('image', {
                 href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, opacity: cell.opacity,
                 ...(cell.rotation ? { transform: `rotate(${cell.rotation} ${cx} ${cy})` } : {}),
                 ...(sinks ? { mask: SUNK } : {}),
-            }));
+            });
+            // The half's mask goes around the turned image: on it, it would turn with it
+            const half = cell.clip ? node('g', { mask: halfMask(defs, cell.clip) }) : null;
+            half?.append(image);
+            layer.append(half ?? image);
             continue;
         }
         const shift = cell.shift ?? [0, 0];

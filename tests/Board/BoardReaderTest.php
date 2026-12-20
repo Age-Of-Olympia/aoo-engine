@@ -203,6 +203,19 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         }
     }
 
+    public function testAFluidBendIsTwoHalvesTheSecondFadedAcrossTheMitre(): void
+    {
+        // An L of lava: (0,1) above the bend (0,0), (1,0) beside it, nothing in the corner
+        foreach ([[0, 1], [0, 0], [1, 0]] as [$x, $y]) {
+            $this->link->insert('map_elements', ['name' => 'lave', 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y), 'rotation' => 0, 'endTime' => 0]);
+        }
+
+        $bend = array_values(array_filter($this->reader()->read($this->sight(), null)->placed, static fn (Placed $p): bool => $p->x === 0 && $p->y === 0));
+
+        $this->assertSame(['', 'elem-half-ESW'], array_map(static fn (Placed $p): string => $p->clip, $bend), 'the vertical half whole, the horizontal one over it through its ramp');
+        $this->assertSame([0, 90], array_map(static fn (Placed $p): int => $p->rotation, $bend), 'each half turned to the run it joins');
+    }
+
     public function testWhenLevelsBelowShowTheFloorJustOutsideTheViewComesToo(): void
     {
         foreach ([[3, 0], [4, 0], [0, -3]] as [$x, $y]) {

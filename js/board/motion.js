@@ -161,7 +161,7 @@ function frameStyle(turn, width, height) {
  * masked layer whose texture slides or animates itself. `still` stands in
  * for a self-animated image while the animations are paused.
  */
-export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0] }) {
+export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0], cellMask = null }) {
     const xs = cells.map(([x]) => cellLeft(x));
     const ys = cells.map(([, y]) => cellTop(y));
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
@@ -173,9 +173,13 @@ export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn 
     const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: left - TILE, y: top - TILE, width: width + 2 * TILE, height: height + 2 * TILE });
     for (const [x, y] of cells) {
         const cell = { x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE };
-        mask.append(motion.shape
+        const shape = motion.shape
             ? node('image', { ...cell, href: motion.shape, ...(turn ? { transform: `rotate(${turn} ${cell.x + TILE / 2} ${cell.y + TILE / 2})` } : {}) })
-            : node('rect', { ...cell, fill: '#fff' }));
+            : node('rect', { ...cell, fill: '#fff' });
+        // A bend's second half: faded across the mitre, the mask around the turned shape
+        const half = cellMask ? node('g', { mask: cellMask }) : null;
+        half?.append(shape);
+        mask.append(half ?? shape);
     }
     defs.append(mask);
 
