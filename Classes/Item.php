@@ -657,151 +657,99 @@ class Item{
     }
 
 
-    // print item carac
     /**
+     * An item's characteristics as HTML pieces, one per value: a bonus in
+     * blue, a malus in red (Item::caracs says which).
+     *
      * @param ?array $strikeEffects the item's item_effects rows when the caller
      *                              fetched them for a whole list (mapForItems);
      *                              null = read them here
+     * @return list<string>
      */
     public static function get_item_carac($itemJson, ?array $strikeEffects = null){
 
+        return array_map(static function (array $carac): string {
+            $text = htmlspecialchars($carac['text'], ENT_QUOTES, 'UTF-8');
+            if ($carac['tone'] === 'magic') {
+                return '<font color="green">'. $text .'</font>';
+            }
 
-        $return = array();
+            return '<span class="tx-'. $carac['tone'] .'">'. ($carac['struck'] ? '<del>'. $text .'</del>' : $text) .'</span>';
+        }, self::caracs($itemJson, $strikeEffects));
+    }
 
+    /**
+     * An item's characteristics, one per value, as data: its text, its tone
+     * (bonus, fail for a malus, magic) and whether it is struck out (a
+     * spell malus).
+     *
+     * @param ?array $strikeEffects as get_item_carac
+     * @return list<array{text: string, tone: string, struck: bool}>
+     */
+    public static function caracs(object $itemJson, ?array $strikeEffects = null): array
+    {
+        $carac = static fn (string $text, string $tone = 'bonus', bool $struck = false): array => ['text' => $text, 'tone' => $tone, 'struck' => $struck];
+        // Positive is a bonus, negative a malus; zero is not shown
+        $signed = static fn (string $label, int|float|string $value): array => (float) $value > 0 ? [$carac($label .'+'. $value)] : ((float) $value < 0 ? [$carac($label . $value, 'fail')] : []);
+        $return = [];
 
-        // spellMalus
-        if(!empty($itemJson->spellMalus))
-            $return[] = '<span class="tx-fail"><del>M</del></span>';
-
-
-        // objet à sort intégré (items.spell) — le sort s'affiche en bleu
-        elseif(!empty($itemJson->spell)){
-
-            /* Resolved against the actions catalogue in DB. The legacy JSON
-             * gateway fataled on $spellJson->name for a name it did not
-             * know; an unknown one is simply not shown. */
+        if (!empty($itemJson->spellMalus)) {
+            $return[] = $carac('M', 'fail', true);
+        } elseif (!empty($itemJson->spell)) {
+            /* An item with a spell (items.spell), resolved against the actions
+             * catalogue in DB; an unknown one is not shown */
             $spell = (new \App\Service\ActionService())->getCastableSpellNames()[$itemJson->spell] ?? null;
-
             if ($spell !== null) {
-                $return[] = '<span class="tx-bonus">'. htmlspecialchars($spell, ENT_QUOTES, 'UTF-8') .'</span>';
+                $return[] = $carac($spell);
             }
         }
 
-
-        // search for item bonus carac
-        foreach(CARACS as $k=>$e){
-
-
-            // special fF
-            if($k == 'f' && !empty($itemJson->fixedF)){
-
-                $return[] = '<span class="tx-bonus">'. $e .'='. $itemJson->fixedF .'</span>';
+        foreach (CARACS as $k => $e) {
+            if ($k == 'f' && !empty($itemJson->fixedF)) {
+                $return[] = $carac($e .'='. $itemJson->fixedF);
                 continue;
             }
-
-            // special mDamage
-            if($k == 'f' && !empty($itemJson->mDamage)){
-
-                $return[] = '<span class="tx-bonus">'. $e .'=M</span>';
+            if ($k == 'f' && !empty($itemJson->mDamage)) {
+                $return[] = $carac($e .'=M');
                 continue;
             }
-
-
-            // item have not this bonus
-            if(!isset($itemJson->$k))
-                continue;
-
-
-            // item have this bonus
-            $carac = $itemJson->$k;
-
-
-            // bonus blue or malus red
-            if( $carac > 0 )
-                $return[] = '<span class="tx-bonus">'. $e .'+'. $carac .'</span>';
-            if( $carac < 0 )
-                $return[] = '<span class="tx-fail">'. $e .''. $carac .'</span>';
-        }
-
-        //special effets
-        if(!empty($itemJson->effet)){
-            foreach($itemJson->effet as $effet){
-                if (str_starts_with($effet,"-")){
-                    $return[] = '<span class="tx-bonus">'. $effet .'</span>';
-                } else {
-                    $return[] = '<span class="tx-fail">'. $effet .'</span>';
-                }
+            if (isset($itemJson->$k)) {
+                array_push($return, ...$signed($e, $itemJson->$k));
             }
         }
-        
-        
-        //special pf
-        if(!empty($itemJson->pf)){
 
-            // item have this bonus
-            $carac = $itemJson->pf;
-
-            // bonus blue or malus red
-            if( $carac > 0 )
-                $return[] = '<span class="tx-bonus">PF+'. $carac .'</span>';
-            if( $carac < 0 )
-                $return[] = '<span class="tx-fail">PF'. $carac .'</span>';
+        // Special effects: one starting with a minus helps
+        foreach ($itemJson->effet ?? [] as $effet) {
+            $return[] = $carac($effet, str_starts_with($effet, '-') ? 'bonus' : 'fail');
+        }
+        if (!empty($itemJson->pf)) {
+            array_push($return, ...$signed('PF', $itemJson->pf));
+        }
+        if (!empty($itemJson->xp)) {
+            array_push($return, ...$signed('XP', $itemJson->xp));
+        }
+        // A malus is the other way round: less is better
+        if (!empty($itemJson->malus)) {
+            $return[] = $itemJson->malus < 0 ? $carac('Malus'. $itemJson->malus) : $carac('Malus+'. $itemJson->malus, 'fail');
+        }
+        if (!empty($itemJson->demolition)) {
+            $return[] = $carac('démolition+'. $itemJson->demolition);
+        }
+        if (!empty($itemJson->esquive)) {
+            $return[] = $carac('Esq'. $itemJson->esquive, $itemJson->esquive > 0 ? 'bonus' : 'fail');
+        }
+        if (!empty($itemJson->magique)) {
+            $return[] = $carac('Magique', 'magic');
         }
 
-        //special xp
-        if(!empty($itemJson->xp)){
-
-            $carac = $itemJson->xp;
-
-            if( $carac > 0 )
-                $return[] = '<span class="tx-bonus">XP+'. $carac .'</span>';
-            if( $carac < 0 )
-                $return[] = '<span class="tx-fail">XP'. $carac .'</span>';
-        }
-
-        //special malus
-        if(!empty($itemJson->malus)){
-
-            // item have this bonus
-            $carac = $itemJson->malus;
-
-            // bonus blue or malus red
-            if( $carac < 0 )
-                $return[] = '<span class="tx-bonus">Malus'. $carac .'</span>';
-            if( $carac > 0 )
-                $return[] = '<span class="tx-fail">Malus+'. $carac .'</span>';
-        }
-        
-        // special demolition
-        if(!empty($itemJson->demolition)){
-
-            $return[] = '<span class="tx-bonus">démolition+'. $itemJson->demolition .'</span>';
-        }
-
-         // special esquive
-         if(!empty($itemJson->esquive)){
-            $class = $itemJson->esquive > 0 ? 'tx-bonus' : 'tx-fail';
-            $return[] = '<span class="' . $class . '">Esq'. $itemJson->esquive .'</span>';
-        }
-
-        // special magique
-        if(!empty($itemJson->magique)){
-            $return[] = '<font color="green">Magique</font>';
-        }
-        
-        // strike effects
-        if($strikeEffects === null && !empty($itemJson->id)){
-
+        if ($strikeEffects === null && !empty($itemJson->id)) {
             $strikeEffects = (new \App\Service\ItemEffectService())->listForItems([(int) $itemJson->id]);
         }
-        foreach($strikeEffects ?? [] as $e){
-
-            $return[] = '<span class="tx-bonus">+'. $e->name . ($e->outcome === 'miss' ? ' (raté)' : '') .'</span>';
+        foreach ($strikeEffects ?? [] as $effect) {
+            $return[] = $carac('+'. $effect->name . ($effect->outcome === 'miss' ? ' (raté)' : ''));
         }
-
-        // pr
-        if(!empty($itemJson->pr)){
-            $return[] = '<span class="tx-bonus">Pr+'. $itemJson->pr .'</span>';
+        if (!empty($itemJson->pr)) {
+            $return[] = $carac('Pr+'. $itemJson->pr);
         }
 
         return $return;

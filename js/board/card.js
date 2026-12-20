@@ -7,6 +7,7 @@
  */
 
 import { element } from './dom.js';
+import { showSheet } from './sheet.js';
 
 /** A game icon (rpg-awesome), with its own classes. */
 export const glyph = (name, ...classes) => element('span', ['ra', name, ...classes].join(' '));
@@ -132,7 +133,36 @@ function cardName(card) {
     return name;
 }
 
-/** What it wears (EquipmentSlotsView): picture, wear gauge, the viewer's mark on its exemplars. */
+/**
+ * A worn item's sheet, as js/hud.js shows it: its picture, name,
+ * description and characteristics, and the slot's title (its hand, its
+ * durability).
+ */
+function itemSheet(slot) {
+    const { sheet } = slot;
+    const picture = element('img', 'hud-item-sheet-img');
+    picture.alt = '';
+    picture.src = sheet.img;
+    const caracs = element('p', 'hud-item-sheet-caracs');
+    sheet.caracs.forEach((carac, i) => {
+        // A magic item says so in green, as Item::get_item_carac
+        const value = element('span', carac.tone === 'magic' ? '' : `tx-${carac.tone}`);
+        if (carac.tone === 'magic') {
+            value.style.color = 'green';
+        }
+        value.append(carac.struck ? element('del', '', carac.text) : carac.text);
+        caracs.append(...(i ? [', ', value] : [value]));
+    });
+    const text = element('p', 'hud-item-sheet-text');
+    text.append(richText(sheet.text));
+    const main = element('div', 'hud-item-sheet-main');
+    main.append(element('h1', '', sheet.name), text, caracs, element('p', 'hud-item-sheet-meta', slot.title));
+    const box = element('div', 'hud-item-sheet');
+    box.append(picture, main);
+    return box;
+}
+
+/** What it wears (EquipmentSlotsView): picture, wear gauge, the viewer's mark on its exemplars; a click opens its sheet. */
 function equipment(slots) {
     const strip = element('div', 'equip-strip');
     const row = element('div', 'equip-slots');
@@ -143,6 +173,7 @@ function equipment(slots) {
         img.title = slot.title;
         img.alt = slot.alt;
         img.src = slot.image;
+        img.addEventListener('click', () => showSheet(itemSheet(slot)));
         cell.append(img);
         if (slot.wear) {
             const gauge = element('span', `equip-wear equip-wear--${slot.wear.level}`);

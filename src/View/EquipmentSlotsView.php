@@ -28,15 +28,22 @@ final class EquipmentSlotsView
      * they are (name, characteristics, slot, wear), their wear gauge, and
      * the viewer's mark on the exemplars they registered.
      *
-     * @return list<array{itemId: int, image: string, title: string, alt: string, wear: ?array{pct: int, level: string}, kept: bool}>
+     * Its sheet comes as data: the name, the description as a rich text
+     * tree, the picture and the characteristics (Item::caracs).
+     *
+     * @return list<array{itemId: int, image: string, title: string, alt: string, wear: ?array{pct: int, level: string}, kept: bool, sheet: array{name: string, text: list<mixed>, img: string, caracs: list<array{text: string, tone: string, struck: bool}>}}>
      */
     public static function slots(int $targetId): array
     {
-        return array_map(static function (array $slot): array {
-            unset($slot['sheet']);
-
-            return $slot;
-        }, self::read($targetId));
+        return array_map(static fn (array $slot): array => [
+            ...$slot,
+            'sheet' => [
+                'name' => $slot['sheet']['name'],
+                'text' => Str::richTextTree($slot['sheet']['text']),
+                'img' => $slot['sheet']['img'],
+                'caracs' => $slot['sheet']['caracList'],
+            ],
+        ], self::read($targetId));
     }
 
     public static function render(int $targetId): string
@@ -77,7 +84,7 @@ final class EquipmentSlotsView
      * The slots with what the legacy item sheet reads off the picture
      * (js/infos.js: name, count, text, price, type, picture, characteristics).
      *
-     * @return list<array{itemId: int, image: string, title: string, alt: string, wear: ?array{pct: int, level: string}, kept: bool, sheet: array{name: string, n: int|string, text: string, price: int|string, type: string, img: string, caracs: string}}>
+     * @return list<array{itemId: int, image: string, title: string, alt: string, wear: ?array{pct: int, level: string}, kept: bool, sheet: array{name: string, n: int|string, text: string, price: int|string, type: string, img: string, caracs: string, caracList: list<array{text: string, tone: string, struck: bool}>}}>
      */
     private static function read(int $targetId): array
     {
@@ -98,6 +105,7 @@ final class EquipmentSlotsView
             $item->get_data();
 
             $itemName = Item::get_formatted_name(ucfirst($item->data->name), $row);
+            $caracList = Item::caracs($item->data, $strikeByItem[(int) $row->id] ?? []);
             $caracs = implode(', ', Item::get_item_carac($item->data, $strikeByItem[(int) $row->id] ?? []));
 
             // Some items have no _mini picture: the full one always exists, the slot shrinks it
@@ -144,6 +152,7 @@ final class EquipmentSlotsView
                     'type' => !empty($item->data->type) ? (string) $item->data->type : '',
                     'img' => 'img/items/' . $item->row->name . '.webp',
                     'caracs' => $caracs,
+                    'caracList' => $caracList,
                 ],
             ];
         }

@@ -73,6 +73,12 @@ export function showResult(html, replay = null) {
     sheet.querySelector('.hud-action-modal-again').hidden = !replay || blocked;
 }
 
+/** Shows `nodes` in the sheet, made for it. */
+export function showSheet(...nodes) {
+    open().replaceChildren(...nodes);
+    sheet.querySelector('.hud-action-modal-again').hidden = true;
+}
+
 /** Moves `nodes` into the sheet; they go back into `home` when it closes. */
 export function showNodes(nodes, home) {
     const body = open();
