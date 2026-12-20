@@ -61,6 +61,24 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('img/tiles/test_herbe.png', $this->reader()->read($this->sight(), null)->placed[0]->image, 'the image file the client draws');
     }
 
+    public function testAboveTheSurfaceTheLevelsBelowComeWiderAndWithoutTheirPlants(): void
+    {
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0, 0)]);
+        $plant = $this->createRealPlayer('GmBoardPlant');
+        $this->link->executeStatement("UPDATE players SET coords_id = ?, player_type = 'plant' WHERE id = ?", [$this->coordsIdOn(self::PLAN, 1, 0, 0), $plant->id]);
+
+        $board = $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 2), null, levelsBelow: true);
+
+        $this->assertCount(1, $board->below, 'one level under z 1');
+        $below = $board->below[0];
+        $this->assertSame(0, $below->sight->z);
+        // Drawn at 0.9 about the viewer, a 5-cell box needs one more cell on each side
+        $this->assertSame([-3, 3], [$below->sight->minX, $below->sight->maxX]);
+        $this->assertSame(['test_herbe'], array_map(static fn (Placed $p): string => $p->name, $below->placed), '(3,0) is out of the sight, in the wider box');
+        $this->assertSame([], $below->entities, 'plants stay out of the levels below');
+        $this->assertSame([], $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 2), null)->below, 'only on request');
+    }
+
     public function testTheBackgroundIsTheOldBoardOne(): void
     {
         $this->assertNull($this->reader()->read($this->sight(), null)->background, 'a plan without ground image');

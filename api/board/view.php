@@ -36,5 +36,9 @@ $sight = Sight::around(
 );
 
 EchoCompressedJson((string) json_encode(
-    (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, (int) $player->id)
+    (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read(
+        $sight,
+        (int) $player->id,
+        Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan),
+    )
 ));

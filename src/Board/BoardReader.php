@@ -15,14 +15,37 @@ use Doctrine\DBAL\Connection;
 final readonly class BoardReader
 {
     private const IN_SIGHT = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
+    /** Seen from above, a level shows its characters and structures, not its plants nor its scenery (LowerLevelView) */
+    private const HIDDEN_BELOW = ['plant', 'scenery'];
 
     public function __construct(private Connection $db)
     {
     }
 
-    public function read(Sight $sight, ?int $viewerId): Board
+    /** @param bool $levelsBelow above the surface, the levels under the viewer too, seen through its empty cells */
+    public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false): Board
     {
-        return new Board($sight, self::background($sight), $this->placed($sight), $this->entities($sight, $viewerId));
+        $below = [];
+        for ($z = 0; $levelsBelow && $z < $sight->z; $z++) {
+            $level = self::shrunkSight($sight, $z);
+            // Only the surface has a ground image: a level above it shows what is under it
+            $entities = array_values(array_filter(
+                $this->entities($level, $viewerId),
+                static fn (Entity $entity): bool => !in_array($entity->type, self::HIDDEN_BELOW, true)
+            ));
+            $below[] = new Board($level, $z === 0 ? self::background($level) : null, $this->placed($level), $entities);
+        }
+
+        return new Board($sight, self::background($sight), $this->placed($sight), $this->entities($sight, $viewerId), $below);
+    }
+
+    /** Level z seen from above: drawn smaller about the viewer, so a wider box fills the view (LowerLevelView). */
+    private static function shrunkSight(Sight $sight, int $z): Sight
+    {
+        $scale = LowerLevelView::SCALE ** ($sight->z - $z);
+        $grow = (int) ceil(max($sight->maxX - $sight->minX + 1, $sight->maxY - $sight->minY + 1) / 2 * (1 / $scale - 1));
+
+        return new Sight($sight->plan, $sight->x, $sight->y, $z, $sight->minX - $grow, $sight->maxX + $grow, $sight->minY - $grow, $sight->maxY + $grow);
     }
 
     /** As Classes\View: the plan's ground at the surface, rock below it, sky above. */

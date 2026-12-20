@@ -10,6 +10,10 @@
  * share a pattern and stays an image of its own. Entities are one image
  * each, the nodes later steps will move and click.
  *
+ * Above the surface, the levels below show through the empty cells:
+ * each a little smaller about the character and mistier the deeper it
+ * is, as the current board draws them (LowerLevelView).
+ *
  * A step goes through api/board/move.php (the game's step rules). Moved,
  * the board reloads its data and the view slides one cell; a question
  * (dig bare-handed, jump, a choice) opens a dialog and the answer goes
@@ -21,6 +25,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const GRID_IMAGE = 'img/ui/view/grid.webp';
 const SLIDE_MS = 200;
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+/* Per level down: kept contrast and blur, as LowerLevelView; deeper levels take the last */
+const LEVEL_SCALE = 0.9;
+const FOG = [[0.65, 0.6], [0.35, 1.6], [0.18, 2.6]];
+const MIST = [0.66, 0.70, 0.76];
 
 function node(name, attributes = {}) {
     const element = document.createElementNS(SVG_NS, name);
@@ -55,7 +63,7 @@ async function imageSize(src) {
 }
 
 /** Placed things, one shape per layer and image, turned cells apart, bottom to top. */
-function drawPlaced(placed, defs) {
+function drawPlaced(placed, defs, idPrefix) {
     const layer = node('g', { class: 'board-placed' });
     const paths = new Map();
     for (const cell of placed) {
@@ -70,7 +78,7 @@ function drawPlaced(placed, defs) {
         }
         const key = `${cell.layer}|${cell.image}`;
         if (!paths.has(key)) {
-            const shape = node('path', { fill: pattern(defs, `board-img-${paths.size}`, cell.image) });
+            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image) });
             paths.set(key, { shape, d: [] });
             layer.append(shape);
         }
@@ -125,6 +133,54 @@ function slideView(svg, to) {
     requestAnimationFrame(frame);
 }
 
+/** The mist of a level `depth` levels down: less contrast, toward the mist colour, and a blur. */
+function fogFilter(defs, depth) {
+    const [contrast, blur] = FOG[Math.min(depth, FOG.length) - 1];
+    const filter = node('filter', { id: `board-fog-${depth}`, x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' });
+    const transfer = node('feComponentTransfer');
+    ['feFuncR', 'feFuncG', 'feFuncB'].forEach((channel, i) => {
+        transfer.append(node(channel, { type: 'linear', slope: contrast, intercept: ((1 - contrast) * MIST[i]).toFixed(3) }));
+    });
+    filter.append(transfer, node('feGaussianBlur', { stdDeviation: blur }));
+    defs.append(filter);
+    return `url(#board-fog-${depth})`;
+}
+
+/** The levels below, deepest first, seen only through the cells of this level that have no ground. */
+function drawLevelsBelow(board, defs) {
+    const covered = new Set(board.placed.filter((cell) => cell.layer !== 'element').map((cell) => `${cell.x},${cell.y}`));
+    const { sight } = board;
+    const empty = [];
+    for (let x = sight.minX; x <= sight.maxX; x++) {
+        for (let y = sight.minY; y <= sight.maxY; y++) {
+            if (!covered.has(`${x},${y}`)) {
+                empty.push(cellPath(x, y));
+            }
+        }
+    }
+    const mask = node('mask', { id: 'board-void', maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 });
+    mask.append(node('path', { d: empty.join(''), fill: '#fff' }));
+    defs.append(mask);
+
+    const cx = cellLeft(sight.x) + TILE / 2;
+    const cy = cellTop(sight.y) + TILE / 2;
+    const levels = node('g', { class: 'board-below', mask: 'url(#board-void)', 'pointer-events': 'none' });
+    for (const level of board.below) {
+        const depth = sight.z - level.sight.z;
+        const shrunk = node('g', {
+            transform: `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`,
+            filter: fogFilter(defs, depth),
+        });
+        const [left, top, width, height] = viewBoxOf(level.sight);
+        if (level.background) {
+            shrunk.append(node('rect', { x: left, y: top, width, height, fill: pattern(defs, `board-below-${depth}-ground`, level.background) }));
+        }
+        shrunk.append(drawPlaced(level.placed, defs, `board-below-${depth}`), drawEntities(level.entities));
+        levels.append(shrunk);
+    }
+    return levels;
+}
+
 async function drawBoard(svg, board) {
     const [left, top, width, height] = viewBoxOf(board.sight);
 
@@ -136,8 +192,11 @@ async function drawBoard(svg, board) {
             x: left, y: top, width, height, fill: pattern(defs, 'board-ground', board.background, w, h),
         }));
     }
+    if (board.below.length) {
+        content.push(drawLevelsBelow(board, defs));
+    }
     content.push(
-        drawPlaced(board.placed, defs),
+        drawPlaced(board.placed, defs, 'board'),
         node('rect', { x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none' }),
         drawEntities(board.entities),
     );

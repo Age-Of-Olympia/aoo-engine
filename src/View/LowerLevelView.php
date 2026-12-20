@@ -27,7 +27,7 @@ final class LowerLevelView
     /** Per level down: the contrast kept and the blur, in px; deeper levels take the last */
     private const FOG = [1 => [0.65, 0.6], 2 => [0.35, 1.6], 3 => [0.18, 2.6]];
     /** Each level down is drawn this much smaller, about the board's centre */
-    private const SCALE = 0.9;
+    public const SCALE = 0.9;
     /** The solid colour under the ground of a level below, so nothing further down shows through it */
     private const GROUND_BASE = '#6f7f90';
     /** The halo of what glows on a level below (lava, fire), in px */
