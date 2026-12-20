@@ -28,15 +28,6 @@ function legacyNodes(html) {
     return [...template.content.childNodes];
 }
 
-/**
- * A build from the inventory: its cell is picked on the game's board
- * (js/build_picker.js reads `pending` there); the new board has no picker yet.
- */
-export function buildOnLegacyBoard(pending) {
-    window.aooStore.set('pendingBuild', JSON.stringify(pending));
-    document.location = 'index.php';
-}
-
 /** The missives' unread counts (js/main.js), after a thread was read. */
 export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
 

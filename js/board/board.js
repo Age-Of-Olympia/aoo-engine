@@ -11,6 +11,7 @@
 import { showAdminCoords } from './admin-coords.js';
 import { fetchBoard, postAction, postStep } from './api.js';
 import { showCounters } from './counters.js';
+import { BuildPicker } from './build-picker.js';
 import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
 import { CHARACTERS, drawBoard, slideView } from './draw.js';
@@ -19,7 +20,7 @@ import { mountLineOfFire } from './line-of-fire.js';
 import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
-import { TILE, cellLeft, cellTop } from './svg.js';
+import { TILE, cellLeft, cellTop, node } from './svg.js';
 import { addTutorialHooks, tutorialActed, tutorialMoved } from './tutorial-hooks.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -68,6 +69,30 @@ class BoardPlay {
     async draw() {
         await drawBoard(this.svg, this.board, this.options);
         addTutorialHooks(this.svg, this.board, this.viewerId());
+        // A cell being chosen for a build stays over the board drawn again
+        if (this.picker) {
+            this.svg.append(this.pickerLayer);
+            this.picker.board = this.board;
+            this.picker.draw();
+        }
+    }
+
+    /**
+     * Chooses the cell for a build from the inventory (`pending`: the
+     * action, the item, its form and picture, for whom), then builds there.
+     */
+    pickBuildCell(pending) {
+        this.picker?.leave();
+        this.aim(null);
+        this.pickerLayer = node('g', { id: 'board-build-picker' });
+        this.svg.append(this.pickerLayer);
+        this.picker = new BuildPicker(pending, this.board, this.pickerLayer, (x, y) => this.perform({
+            action: pending.action, itemId: pending.itemId, buildX: x, buildY: y, buildFor: pending.buildFor ?? 'self',
+        }, null), () => {
+            this.picker = null;
+            this.pickerLayer.remove();
+        });
+        this.picker.start();
     }
 
     // What the server said of a step: deaths, its message, then what the biomes and the ground did
@@ -212,6 +237,10 @@ class BoardPlay {
 
     click(event) {
         const cell = this.cellAt(event);
+        if (this.picker) {
+            this.picker.click(cell);
+            return;
+        }
         const [dx, dy] = [cell[0] - this.board.sight.x, cell[1] - this.board.sight.y];
         if (this.aimed && this.aimed[0] === cell[0] && this.aimed[1] === cell[1]) {
             this.aim(null);
@@ -246,6 +275,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         }
     });
     svg.addEventListener('contextmenu', (event) => play.traceTo(event));
+    svg.addEventListener('pointermove', (event) => play.picker?.hover(play.cellAt(event)));
     // On a touch screen, a long press (half a second without moving) traces it
     let pressTimer = null;
     let pressedUntil = 0;
@@ -279,6 +309,8 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
         refreshSelection: () => play.selection.lookAgain(),
+        // A build from the inventory: its cell chosen on the board
+        pickBuildCell: (pending) => play.pickBuildCell(pending),
         // An action on oneself from a screen in the panel (equipping…): its result in the sheet, the card looked at again
         async actOnSelf(body, replay) {
             if (await play.perform(body, replay)) {

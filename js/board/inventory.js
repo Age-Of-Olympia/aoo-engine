@@ -10,7 +10,7 @@
 import { ask, askCount, confirm, tell } from './dialog.js';
 import { element } from './dom.js';
 import { mountItemFilter } from './item-filter.js';
-import { buildOnLegacyBoard, injectLegacyFragment } from './legacy-bridge.js';
+import { injectLegacyFragment } from './legacy-bridge.js';
 
 const cellOf = (row, ...children) => {
     const td = element('td');
@@ -180,9 +180,9 @@ class InventoryGestures {
         await run();
     }
 
-    /* A constructible is built from the item: the cell is picked on the
-     * game's board (js/build_picker.js), after asking a faction member
-     * whose a chest will be */
+    /* A constructible is built from the item: its cell is picked on the
+     * board (build-picker.js), after asking a faction member whose a
+     * chest will be */
     async build(row) {
         let buildFor = 'self';
         if (row.lockable && this.data.hasFaction) {
@@ -191,8 +191,9 @@ class InventoryGestures {
                 return;
             }
         }
-        this.panel.forget('load_inventory.php');
-        buildOnLegacyBoard({
+        // Picking a cell needs the board: the panel closes
+        this.panel.close();
+        this.panel.build({
             action: row.build.action, itemId: row.id, name: label(row),
             footprint: row.build.footprint, ghostImg: row.build.ghost, buildFor,
         });
@@ -239,8 +240,8 @@ function clicked(event, row, preview, gestures) {
 
 /**
  * Draws the inventory in `content`. `panel` is what the panel and the
- * board offer: open, reload, forget, refresh (the board) and act (an
- * action on oneself, its result in the sheet).
+ * board offer: open, close, reload, refresh (the board), act (an action
+ * on oneself, its result in the sheet) and build (a cell picked first).
  */
 export async function showInventory(content, panel) {
     const response = await fetch('api/board/inventory.php');

@@ -323,6 +323,7 @@ export function mountPanels(hud, screens = {}) {
             fragment ? router.open(fragment, panelTitle(url)) : (document.location = url);
         },
         forget: (part) => router.forget(part),
+        close: () => router.close(),
         refreshForumBadge,
     };
 }

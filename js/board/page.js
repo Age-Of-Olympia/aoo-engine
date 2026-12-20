@@ -31,8 +31,9 @@ export async function mountPage() {
     const inventory = (content) => showInventory(content, {
         open: (url, title) => panels.open(url, title),
         reload: () => panels.reload(),
-        forget: (part) => panels.forget(part),
+        close: () => panels.close(),
         refresh: () => board?.refresh(),
+        build: (pending) => board?.pickBuildCell(pending),
         act: (body, replay) => board?.actOnSelf(body, replay),
     });
     panels = mountPanels(hud, { 'load_inventory.php': inventory });
