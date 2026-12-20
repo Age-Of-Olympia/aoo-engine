@@ -337,6 +337,17 @@ body:has(#hud)::after {
     color: var(--hud-ink);
 }
 
+/* A switch of the bar (the new board) lit while it is on, as the projection's */
+.hud-quick > a > button.hud-quick--on,
+#hud-rail #menu > a > button.hud-quick--on {
+    box-shadow: inset 0 0 0 2px var(--hud-bronze-bright);
+    background: var(--hud-parchment);
+}
+.hud-quick > a > button.hud-quick--on .ra,
+#hud-rail #menu > a > button.hud-quick--on .ra {
+    color: var(--hud-bronze-bright);
+}
+
 /* Reprendre son personnage : le seul geste « de sortie » du bandeau */
 #hud-stop-impersonation .ra {
     color: var(--hud-blood);

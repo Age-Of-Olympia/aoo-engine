@@ -108,9 +108,10 @@ final class TopBarView
         $shortcuts = [];
         // While both boards live side by side, those who try the new one switch from one to the other
         if (\App\Module\Modules::on(\App\Module\Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
+            // A switch: lit while the new board is on
             $shortcuts[] = $newBoard
-                ? ['kind' => 'link', 'href' => 'index.php', 'icon' => 'ra-chessboard', 'label' => 'Ancien plateau', 'title' => 'Revenir à l\'ancien plateau']
-                : ['kind' => 'link', 'href' => 'plateau.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Essayer le nouveau plateau'];
+                ? ['kind' => 'link', 'href' => 'index.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau activé : revenir à l\'ancien', 'on' => true]
+                : ['kind' => 'link', 'href' => 'plateau.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau désactivé : l\'essayer', 'on' => false];
         }
         // Impersonation stop: a full identity switch moves mainPlayerId too and shows nothing
         $mainId = (int) ($_SESSION['mainPlayerId'] ?? 0);
@@ -150,7 +151,7 @@ final class TopBarView
      * A shortcut as the top bar draws it, icon only, or as the phone
      * drawer draws it, named (`$named`).
      *
-     * @param array{kind: string, icon: string, label: string, title: string, href?: string, badge?: int} $shortcut
+     * @param array{kind: string, icon: string, label: string, title: string, href?: string, badge?: int, on?: bool} $shortcut a switch carries `on`, lit while it is
      */
     public static function shortcutHtml(array $shortcut, bool $named = false): string
     {
@@ -167,7 +168,7 @@ final class TopBarView
                 ? '<a' . $clone . ' title="' . $title . '" data-label="' . $shortcut['label'] . '"><button class="hud-sudo-open" data-href="' . $shortcut['href'] . '">' . $icon . '</button></a>'
                 : '<button class="hud-sudo-open" data-href="' . $shortcut['href'] . '" data-label="' . $shortcut['label'] . '" title="' . $title . '">' . $icon . '</button>',
             default => '<a' . $clone . ' href="' . $shortcut['href'] . '"' . ($shortcut['href'] === 'forum.php' ? ' data-label="Forum"' : '') . ' title="' . $title . '">'
-                . '<button>' . $icon . $badge . '</button></a>',
+                . '<button' . (($shortcut['on'] ?? false) ? ' class="hud-quick--on" aria-pressed="true"' : (isset($shortcut['on']) ? ' aria-pressed="false"' : '')) . '>' . $icon . $badge . '</button></a>',
         };
     }
 
