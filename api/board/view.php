@@ -52,4 +52,7 @@ $options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), s
 // During a tutorial the board marks its enemies, the step's highlights hang on them (js/board/tutorial-hooks.js)
 $tutorial = empty($_SESSION['in_tutorial']) ? null : ['enemies' => array_keys(TutorialHelper::getSessionEnemyIds())];
 
-EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection, 'tutorial' => $tutorial]));
+// An admin gets the coordinate tool on a right click (js/board/admin-coords.js)
+$admin = \App\Service\AdminAuthorizationService::isAdmin();
+
+EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection, 'tutorial' => $tutorial, 'admin' => $admin]));

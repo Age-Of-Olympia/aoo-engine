@@ -8,6 +8,7 @@
  * character it also shows the step arrow, a second click takes the step.
  */
 
+import { showAdminCoords } from './admin-coords.js';
 import { fetchBoard, postAction, postStep } from './api.js';
 import { showCounters } from './counters.js';
 import { ask, askText } from './dialog.js';
@@ -187,6 +188,14 @@ class BoardPlay {
     async traceTo(event) {
         event.preventDefault();
         const cell = this.cellAt(event);
+        // An admin also gets the cell's coordinates and a way to teleport there
+        if (this.board.admin) {
+            showAdminCoords(cell, this.board.sight, event, async () => {
+                await this.redraw();
+                this.hooks.onMoved();
+                this.hooks.onChanged();
+            });
+        }
         await this.selection.look(...cell);
         await this.lineOfFire.ask(...cell);
     }
