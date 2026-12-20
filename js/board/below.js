@@ -15,7 +15,7 @@ import { drawEntities, drawPlaced } from './layers.js';
 import { GRID_IMAGE } from './overlays.js';
 import { TILE, cellLeft, cellPath, cellTop, filterNode, node, pattern, sightBox, worldMask } from './svg.js';
 
-const LEVEL_SCALE = 0.9;
+export const LEVEL_SCALE = 0.9;
 /* Per level down: kept contrast and blur; deeper levels take the last */
 const FOG = [[0.65, 0.6], [0.35, 1.6], [0.18, 2.6]];
 const MIST = [0.66, 0.70, 0.76];

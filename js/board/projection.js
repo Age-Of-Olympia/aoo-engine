@@ -12,7 +12,7 @@
  * it is on.
  */
 
-import { drawLevel, levelFilters } from './below.js';
+import { LEVEL_SCALE, drawLevel, levelFilters } from './below.js';
 import { drawEntities, drawPlaced } from './layers.js';
 import { cellPath, node, sightBox } from './svg.js';
 
@@ -152,9 +152,12 @@ class Projection {
         const flat = known ?? { x: 0, y: 0, size: side };
         const s = flat.size / side;
         view.style.height = `${this.frame.clientHeight}px`;
-        const pose = `translate3d(${flat.x + flat.size / 2 - side / 2}px,${flat.y + flat.size / 2 - side / 2}px,0px) scale3d(${s},${s},${s}) rotateX(0deg) rotateZ(0deg)`;
+        const pose = (scale) => `translate3d(${flat.x + flat.size / 2 - side / 2}px,${flat.y + flat.size / 2 - side / 2}px,0px) scale3d(${scale},${scale},${scale}) rotateX(0deg) rotateZ(0deg)`;
         for (const plane of stage.children) {
-            plane.style.transform = `${pose} translateZ(0px)`;
+            /* A level below lies as the flat board shows it, shrunk by its
+             * depth about the character (below.js): the tilt starts from there */
+            const depth = Math.max(0, -Number(plane.dataset.k));
+            plane.style.transform = `${pose(s * LEVEL_SCALE ** depth)} translateZ(0px)`;
             if (Number(plane.dataset.k) >= 1) {
                 plane.style.opacity = '0';
             }
@@ -166,7 +169,8 @@ class Projection {
      * carries the whole tilt and its own height, painted as flat layers in
      * page order. recenter: the frame scrolls back to the middle */
     layout(recenter = false) {
-        if (!this.built) {
+        // Folding back, the planes go flat: a resize of the frame (its scrollbars going) must not tilt them again
+        if (!this.built || this.folding) {
             return;
         }
         const { view, stage, deepest, highest } = this.built;
