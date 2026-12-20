@@ -481,11 +481,36 @@ async function postAction(body) {
     return response.json();
 }
 
-export async function loadBoard(svg, status, panel) {
+/**
+ * The character's counters (api/board/character.php), as the current
+ * board's top bar: a pool shows the part already spent as a gauge.
+ */
+async function showCounters(bar) {
+    const response = await fetch('api/board/character.php');
+    if (!response.ok) {
+        return;
+    }
+    const character = await response.json();
+    const name = element('strong', 'board-name', character.name);
+    const pills = character.counters.map((counter) => {
+        const pill = element('span', `board-pill${counter.tone ? ` board-pill--${counter.tone}` : ''}`);
+        pill.title = counter.title;
+        if (counter.missingPct !== null) {
+            pill.style.setProperty('--missing', `${counter.missingPct}%`);
+        }
+        pill.append(element('span', 'board-pill-label', counter.label), element('span', '', counter.value));
+        return pill;
+    });
+    bar.replaceChildren(name, ...pills);
+}
+
+export async function loadBoard(svg, status, panel, bar) {
     let board;
     await redraw();
 
     async function redraw() {
+        // The counters change with every step and action
+        showCounters(bar);
         board = await fetchBoard();
         await drawBoard(svg, board);
         slideView(svg, viewBoxOf(board.sight));

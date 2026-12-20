@@ -27,8 +27,13 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
     <link rel="stylesheet" href="css/rpg-awesome.min.css">
     <style>
         html, body { margin: 0; height: 100%; background: #b5b5b5; }
-        body { display: flex; }
-        #board { display: block; flex: 1; min-width: 0; height: 100%; }
+        body { display: grid; grid-template: auto 1fr / 1fr auto; }
+        #board-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; padding: .4em .8em; background: #3b2f22; color: #f3ecdc; font: 14px sans-serif; }
+        .board-pill { padding: .15em .5em; border-radius: 1em; color: #3b2f22; background: linear-gradient(to left, #c9b89a var(--missing, 0%), #f3ecdc var(--missing, 0%)); }
+        .board-pill--warn { background: #e9a8a0; }
+        .board-pill--bonus { background: #b7d7a8; }
+        .board-pill-label { font-weight: bold; margin-right: .3em; }
+        #board { display: block; min-width: 0; width: 100%; height: 100%; min-height: 0; }
         #board-panel { width: 18em; overflow-y: auto; padding: .8em; background: #f3ecdc; font: 14px sans-serif; box-sizing: border-box; }
         #board-panel[hidden] { display: none; }
         .board-card { display: flex; align-items: center; gap: .6em; margin-bottom: .6em; }
@@ -53,7 +58,7 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
         .board-dialog input { width: 100%; margin-bottom: .6em; box-sizing: border-box; }
         .board-dialog-buttons { display: flex; gap: .5em; justify-content: flex-end; }
         @media (max-width: 700px) {
-            body { flex-direction: column; }
+            body { grid-template: auto 1fr auto / 1fr; }
             #board-panel { width: 100%; max-height: 40vh; }
         }
         #board-status { position: fixed; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
@@ -65,12 +70,18 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
     </style>
 </head>
 <body>
+    <header id="board-bar"></header>
     <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
     <aside id="board-panel" hidden></aside>
     <p id="board-status" role="status"></p>
     <script type="module">
         import { loadBoard } from './<?= $script ?>';
-        loadBoard(document.getElementById('board'), document.getElementById('board-status'), document.getElementById('board-panel'));
+        loadBoard(
+            document.getElementById('board'),
+            document.getElementById('board-status'),
+            document.getElementById('board-panel'),
+            document.getElementById('board-bar'),
+        );
     </script>
 </body>
 </html>
