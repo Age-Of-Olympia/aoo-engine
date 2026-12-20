@@ -33,7 +33,7 @@ $script = 'js/board/board.js?v=' . filemtime('js/board/board.js');
         .board-pill--warn { background: #e9a8a0; }
         .board-pill--bonus { background: #b7d7a8; }
         .board-pill-label { font-weight: bold; margin-right: .3em; }
-        #board { display: block; min-width: 0; width: 100%; height: 100%; min-height: 0; }
+        #board { display: block; min-width: 0; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
         #board-panel { width: 18em; overflow-y: auto; padding: .8em; background: #f3ecdc; font: 14px sans-serif; box-sizing: border-box; }
         #board-panel[hidden] { display: none; }
         .board-card { display: flex; align-items: center; gap: .6em; margin-bottom: .6em; }

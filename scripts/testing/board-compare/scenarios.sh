@@ -1,10 +1,11 @@
 #!/bin/bash
 # Places a character on each scenario cell, compares the two boards, then puts it back.
+# PERF=1 measures what each board costs instead of comparing the pictures.
 # Moves the character by SQL: a local database only, never a shared one.
 #
 #   scenarios.sh <database> <player id> <AOO_LOCAL cookie> name:plan:x:y:z [...]
 set -euo pipefail
-[ $# -ge 4 ] || { sed -n '2,5s/^# \?//p' "$0"; exit 1; }
+[ $# -ge 4 ] || { sed -n '2,6s/^# \?//p' "$0"; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 DB=$1 PLAYER=$2 COOKIE=$3; shift 3
 MARIADB=${MARIADB_CONTAINER:-aoo-engine-mariadb-aoo4-1}
@@ -28,5 +29,9 @@ for spec in "$@"; do
     [ -n "$id" ] || { echo "$name: no cell $plan $x,$y,$z"; continue; }
     put "$id"
     echo -n "$name "
-    node "$HERE/board-compare.cjs" "$COOKIE" "$OUT/$name" "$BASE"
+    if [ -n "${PERF:-}" ]; then
+        node "$HERE/board-perf.cjs" "$COOKIE" "$BASE"
+    else
+        node "$HERE/board-compare.cjs" "$COOKIE" "$OUT/$name" "$BASE"
+    fi
 done
