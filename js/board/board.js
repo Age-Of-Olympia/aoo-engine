@@ -23,6 +23,9 @@
 const TILE = 50;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const GRID_IMAGE = 'img/ui/view/grid.webp';
+const ARROW_IMAGE = 'img/ui/view/arrow.webp';
+/* The step arrow floats above its cell, as on the current board (js/view.js) */
+const ARROW_LIFT = 20;
 const SLIDE_MS = 200;
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 /* Per level down: kept contrast and blur, as LowerLevelView; deeper levels take the last */
@@ -96,8 +99,10 @@ function drawEntities(entities) {
         if (!entity.avatar) {
             continue;
         }
+        // A figure or a wide type spans its box, stretched like the current board's sprites
         const image = node('image', {
-            href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y), width: TILE, height: TILE,
+            href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y),
+            width: entity.width * TILE, height: entity.height * TILE, preserveAspectRatio: 'none',
         });
         image.dataset.id = entity.id;
         image.dataset.type = entity.type;
@@ -195,10 +200,14 @@ async function drawBoard(svg, board) {
     if (board.below.length) {
         content.push(drawLevelsBelow(board, defs));
     }
+    // Foreground pieces stand over the entities, the rest lies under them
+    const isForeground = (cell) => cell.layer === 'foreground';
     content.push(
-        drawPlaced(board.placed, defs, 'board'),
+        drawPlaced(board.placed.filter((cell) => !isForeground(cell)), defs, 'board'),
         node('rect', { x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none' }),
         drawEntities(board.entities),
+        drawPlaced(board.placed.filter(isForeground), defs, 'board-front'),
+        node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );
     svg.replaceChildren(...content);
 }
@@ -277,6 +286,7 @@ export async function loadBoard(svg, status) {
             return;
         }
         moving = true;
+        aim(null);
         tell('');
         try {
             const request = { x: board.sight.x + dx, y: board.sight.y + dy };
@@ -312,13 +322,32 @@ export async function loadBoard(svg, status) {
             step(...delta);
         }
     });
-    // A click on one of the eight cells around the character steps there
+    /* A click on one of the eight cells around the character shows the
+     * step arrow there, unless the server would refuse the step; a second
+     * click on that cell takes the step, as on the current board. */
+    let aimed = null;
+    function aim(cell) {
+        aimed = cell;
+        const arrow = svg.querySelector('#board-step-arrow');
+        if (!cell) {
+            arrow.setAttribute('visibility', 'hidden');
+            return;
+        }
+        arrow.setAttribute('x', cellLeft(cell[0]));
+        arrow.setAttribute('y', cellTop(cell[1]) - ARROW_LIFT);
+        arrow.setAttribute('visibility', 'visible');
+    }
     svg.addEventListener('click', (event) => {
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
-        const dx = Math.floor(point.x / TILE) - board.sight.x;
-        const dy = -Math.floor(point.y / TILE) - board.sight.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) === 1) {
+        const cell = [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
+        const dx = cell[0] - board.sight.x;
+        const dy = cell[1] - board.sight.y;
+        if (aimed && aimed[0] === cell[0] && aimed[1] === cell[1]) {
+            aim(null);
             step(dx, dy);
+            return;
         }
+        const blocked = board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
+        aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
     });
 }

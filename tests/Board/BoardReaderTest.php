@@ -4,6 +4,7 @@ namespace Tests\Board;
 
 use App\Board\BoardReader;
 use App\Board\Entity;
+use App\Board\Layer;
 use App\Board\Placed;
 use App\Board\Sight;
 use Classes\View;
@@ -105,6 +106,49 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         sort($seen);
 
         $this->assertSame([$viewer->id, $other->id], $seen, 'an invisible viewer still sees themselves');
+    }
+
+    public function testACellTheServerWouldRefuseComesBlocked(): void
+    {
+        $viewer = $this->createRealPlayer('GmBoardStepper');
+        $other = $this->createRealPlayer('GmBoardInTheWay');
+        foreach ([[$viewer, 0, 0], [$other, 1, 0]] as [$who, $x, $y]) {
+            $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y), $who->id]);
+            (new \App\Service\Map\EntityCellService($this->link))->syncCells((int) $who->id);
+        }
+        $this->coordsIdOn(self::PLAN, -1, 0);
+
+        $blocked = $this->reader()->read($this->sight(), $viewer->id)->blocked;
+
+        $this->assertContains([1, 0], $blocked, 'another character stands there');
+        $this->assertNotContains([-1, 0], $blocked);
+    }
+
+    public function testForegroundPiecesAndFollowersComeOverTheEntities(): void
+    {
+        $this->link->insert('map_foregrounds', ['name' => 'test_piece-00', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0)]);
+        $owner = $this->createRealPlayer('GmBoardMerchant');
+        $this->link->insert('players_followers', ['player_id' => $owner->id, 'name' => 'test_etal', 'params' => '', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 1)]);
+
+        $front = array_values(array_filter($this->reader()->read($this->sight(), null)->placed, static fn (Placed $p): bool => $p->layer === Layer::Foreground));
+
+        $this->assertSame(['test_piece-00@1,0', 'test_etal@0,1'], array_map(static fn (Placed $p): string => $p->name . '@' . $p->x . ',' . $p->y, $front));
+        $this->link->executeStatement('DELETE FROM players_followers WHERE player_id = ?', [$owner->id]);
+    }
+
+    public function testOnAPlanThatHidesCharactersOnlyTheViewerShows(): void
+    {
+        $this->link->update('plans', ['player_visibility' => 0], ['slug' => self::PLAN]);
+        \App\Service\PlanService::forget(self::PLAN);
+        $viewer = $this->createRealPlayer('GmBoardAlone');
+        $other = $this->createRealPlayer('GmBoardUnseen');
+        foreach ([[$viewer, 0, 0], [$other, 1, 0]] as [$who, $x, $y]) {
+            $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y), $who->id]);
+        }
+
+        $seen = array_map(static fn (Entity $e): int => $e->id, $this->reader()->read($this->sight(), $viewer->id)->entities);
+
+        $this->assertSame([$viewer->id], $seen);
     }
 
     public function testTheSightBoxIsTheOldBoardBoxFootprintIncluded(): void

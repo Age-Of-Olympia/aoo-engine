@@ -2,7 +2,11 @@
 
 namespace App\Board;
 
-/** A character, building, plant, item… on its anchor cell. */
+/**
+ * A character, building, plant, scenery figure… drawn across width x
+ * height cells from (x, y), its top-left cell: y grows to the north, so the
+ * box runs east and south from there.
+ */
 final readonly class Entity
 {
     public function __construct(
@@ -13,6 +17,8 @@ final readonly class Entity
         public string $name,
         public string $race,
         public string $avatar,
+        public int $width = 1,
+        public int $height = 1,
     ) {
     }
 }
