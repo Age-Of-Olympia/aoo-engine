@@ -17,6 +17,7 @@ import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellLeft, cellTop } from './svg.js';
+import { addTutorialHooks, tutorialActed, tutorialMoved } from './tutorial-hooks.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -46,12 +47,22 @@ class BoardPlay {
         const tilted = this.hooks.projection?.beforeRedraw() ?? false;
         this.board = next;
         this.options = new Set(next.options);
-        await drawBoard(this.svg, next, this.options);
+        await this.draw();
         const view = viewBoxOf(next.sight, this.options);
         // Tilted, the projection slides its planes itself
         tilted ? this.svg.setAttribute('viewBox', view.join(' ')) : slideView(this.svg, view);
-        const viewer = next.entities.find((entity) => entity.x === next.sight.x && entity.y === next.sight.y && CHARACTERS.includes(entity.type));
-        this.hooks.projection?.afterRedraw(next, step, viewer?.id ?? 0);
+        this.hooks.projection?.afterRedraw(next, step, this.viewerId());
+    }
+
+    // The character's own entity: the one of a character type on the cell in the middle
+    viewerId() {
+        const { sight, entities } = this.board;
+        return entities.find((entity) => entity.x === sight.x && entity.y === sight.y && CHARACTERS.includes(entity.type))?.id ?? 0;
+    }
+
+    async draw() {
+        await drawBoard(this.svg, this.board, this.options);
+        addTutorialHooks(this.svg, this.board, this.viewerId());
     }
 
     // Notices are the game's own HTML (biome names in colour…), as the current board shows them
@@ -94,9 +105,14 @@ class BoardPlay {
         this.tell([result.deathReport, element('span', '', result.message).innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
         if (result.status === 'moved' || result.paid) {
             await this.redraw(result.status === 'moved' ? delta : null);
+            if (result.status === 'moved') {
+                tutorialMoved(this.board.sight);
+            }
             this.hooks.onMoved();
             this.hooks.onChanged();
-            this.selection.lookAtOwnCell(this.board.sight);
+            if (!this.board.tutorial) {
+                this.selection.lookAtOwnCell(this.board.sight);
+            }
         }
     }
 
@@ -120,6 +136,7 @@ class BoardPlay {
         });
         showResult(html, ran ? () => this.act(card, action, body) : null);
         if (ran) {
+            tutorialActed(body.action);
             this.hooks.onChanged();
             await this.redraw();
             await this.selection.lookAgain(card.id);
@@ -164,7 +181,7 @@ class BoardPlay {
     // A display option switched (map-controls.js): drawn again at once
     async switchOption({ option, on }) {
         on ? this.options.add(option) : this.options.delete(option);
-        await drawBoard(this.svg, this.board, this.options);
+        await this.draw();
         this.svg.setAttribute('viewBox', viewBoxOf(this.board.sight, this.options).join(' '));
     }
 }
@@ -188,7 +205,10 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     document.addEventListener('board:option', ({ detail }) => play.switchOption(detail));
 
     await play.redraw();
-    play.selection.reopen(play.board.sight);
+    // A tutorial drives the selection itself: looking at a cell behind its back would validate steps not taken
+    if (!play.board.tutorial) {
+        play.selection.reopen(play.board.sight);
+    }
 
     return {
         // The cell in the strip again (one's message of the day shows on one's card)

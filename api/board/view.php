@@ -49,4 +49,7 @@ BoardChanges::drawn((int) $player->id, $sight->area());
 // The display options the player switched on, as the layers popover shows them
 $options = array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => $player->have_option($option)));
 
-EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection]));
+// During a tutorial the board marks its enemies, the step's highlights hang on them (js/board/tutorial-hooks.js)
+$tutorial = empty($_SESSION['in_tutorial']) ? null : ['enemies' => array_keys(TutorialHelper::getSessionEnemyIds())];
+
+EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['options' => $options, 'lowerView' => $lowerView, 'projection' => $projection, 'tutorial' => $tutorial]));

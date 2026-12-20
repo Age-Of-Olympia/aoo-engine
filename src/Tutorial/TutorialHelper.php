@@ -100,6 +100,19 @@ class TutorialHelper
     }
 
     /**
+     * Whether a step on this plan costs a movement for the tutorial: a
+     * tutorial step can make moves cost where they are free (go.php,
+     * api/board/move.php).
+     */
+    public static function movesCost(string $plan): bool
+    {
+        $onTutorialPlan = $plan === 'tutorial' || str_starts_with($plan, 'tut_');
+
+        return $onTutorialPlan && !empty($_SESSION['in_tutorial']) && !empty($_SESSION['tutorial_session_id'])
+            && !empty($_SESSION['tutorial_consume_movements']);
+    }
+
+    /**
      * Get tutorial session ID if in tutorial
      *
      * @return string|null Session ID or null if not in tutorial

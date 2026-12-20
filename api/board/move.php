@@ -43,4 +43,5 @@ echo json_encode((new StepService())->step($player, new StepRequest(
     digConfirmed: !empty($body['digConfirmed']),
     jumpConfirmed: !empty($body['jumpConfirmed']),
     elevateChoice: isset($body['elevateChoice']) ? (int) $body['elevateChoice'] : null,
+    tutorialCostsMoves: TutorialHelper::movesCost((string) $player->getCoords()->plan),
 )), JSON_UNESCAPED_UNICODE);

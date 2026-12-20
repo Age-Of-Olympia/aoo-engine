@@ -67,10 +67,6 @@ if(!is_numeric($coords[0]) || !is_numeric($coords[1])){
 $player = PlayerFactory::active();
 $player->getCoords();
 
-// A tutorial step can make moves cost a movement where they are free
-$onTutorialPlan = $player->coords->plan === 'tutorial' || str_starts_with((string) $player->coords->plan, 'tut_');
-$tutorialCostsMoves = $onTutorialPlan && !empty($_SESSION['in_tutorial']) && !empty($_SESSION['tutorial_session_id'])
-    && !empty($_SESSION['tutorial_consume_movements']);
 
 $step = (new StepService())->step($player, new StepRequest(
     (int) $coords[0],
@@ -78,7 +74,7 @@ $step = (new StepService())->step($player, new StepRequest(
     digConfirmed: !empty($_POST['digConfirmed']),
     jumpConfirmed: !empty($_POST['jumpConfirmed']),
     elevateChoice: isset($_POST['elevateChoice']) ? (int) $_POST['elevateChoice'] : null,
-    tutorialCostsMoves: $tutorialCostsMoves,
+    tutorialCostsMoves: \App\Tutorial\TutorialHelper::movesCost((string) $player->coords->plan),
 ));
 
 // Digging can cost a life: the executor settles it, the page shows it
