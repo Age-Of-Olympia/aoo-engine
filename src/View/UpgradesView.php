@@ -33,14 +33,65 @@ final class UpgradesView
      *                       (upgrades.php) keeps the six columns.
      * @param string $mode   self::MODE_UPGRADE or self::MODE_REASSIGN
      */
-    public static function render(Player $player, bool $hudPanel = false, string $mode = self::MODE_UPGRADE): void
+    /**
+     * The table's rows as data, one per carac one may raise: its value
+     * bare and with the equipment, the effects that move it, and what its
+     * button does: the next rank's price in Pi (upgrade) or in gold
+     * (reassign), and whether it is affordable.
+     *
+     * @return list<array{key: string, label: string, tip: string, nude: int|float, value: int|float, tone: string,
+     *     effects: list<array{icon: string, name: string, kind: string}>, cost: int, usable: bool, turn: string, ranks: int}>
+     */
+    public static function rows(Player $player, string $mode = self::MODE_UPGRADE): array
     {
         $caracsService = new PlayerCaracsService();
         $reassign = ($mode === self::MODE_REASSIGN);
+        // Reassignment is paid in gold: the purse decides which rows are playable, as the Pi do for upgrades
+        $purse = $reassign ? (int) $player->get_gold() : (int) $player->row->pi;
+        $rows = [];
+        foreach (CARACS as $k => $label) {
+            if (in_array($k, ['ae', 'ac', 'spd', 'sac'], true)) {
+                continue;
+            }
+            $value = $player->caracs->$k;
+            $nude = $player->nude->$k;
+            $effects = [];
+            foreach (['debuff' => $player->debuffs->$k ?? null, 'buff' => $player->buffs->$k ?? null] as $kind => $effect) {
+                if (!empty($effect)) {
+                    $effects[] = ['icon' => (string) $player->effectService->getIcon($effect), 'name' => (string) $effect, 'kind' => $kind];
+                }
+            }
+            $ranks = (int) ($player->upgrades->$k ?? 0);
+            $cost = $reassign ? $caracsService->reassignCost($k, $ranks) : $caracsService->returnCost($k, $player->upgrades->$k);
+            $rows[] = [
+                'key' => $k,
+                'label' => $label,
+                'tip' => CARACS_TXT_LONG[$k],
+                'nude' => $nude,
+                'value' => $value,
+                'tone' => $value > $nude ? 'bonus' : ($value < $nude ? 'fail' : ''),
+                'effects' => $effects,
+                'cost' => $cost,
+                'usable' => $cost <= $purse && (!$reassign || $ranks >= 1),
+                'turn' => isset($player->turn->$k) ? (string) $player->turn->$k : '',
+                'ranks' => $ranks,
+            ];
+        }
 
-        /* Reassignment is paid in gold: the purse decides which rows are
-         * playable, as the Pi do for the rows one upgrades. */
-        $gold = $reassign ? (int) $player->get_gold() : 0;
+        return $rows;
+    }
+
+    /**
+     * @param bool $hudPanel HUD panel rendering: the « Reste » column
+     *                       goes (the top band pills already show it) and
+     *                       « Coût » merges with the +1 into an
+     *                       « Améliorer (X Pi) » button. The legacy page
+     *                       (upgrades.php) keeps the six columns.
+     * @param string $mode   self::MODE_UPGRADE or self::MODE_REASSIGN
+     */
+    public static function render(Player $player, bool $hudPanel = false, string $mode = self::MODE_UPGRADE): void
+    {
+        $reassign = ($mode === self::MODE_REASSIGN);
 
         ob_start();
 
@@ -62,44 +113,27 @@ final class UpgradesView
             echo '<tr><th>Carac.</th><th>Valeur</th><th>Équipé</th><th>Reste</th><th>Coût</th><th><span class="ra ra-archery-target"></span></th></tr>';
         }
 
-        foreach (CARACS as $k => $e) {
+        foreach (self::rows($player, $mode) as $row) {
 
-            if ($k == 'ae' || $k == 'ac' || $k == 'spd' || $k == 'sac') {
-
-                continue;
-            }
-
-            $carac = '';
-
-            if ($player->caracs->$k > $player->nude->$k) {
-
-                $carac = '<span class="tx-bonus">' . $player->caracs->$k . '</span>';
-            } elseif ($player->caracs->$k < $player->nude->$k) {
-
-                $carac = '<span class="tx-fail">' . $player->caracs->$k . '</span>';
-            }
+            $k = $row['key'];
+            $e = $row['label'];
+            $carac = $row['tone'] === '' ? '' : '<span class="tx-' . $row['tone'] . '">' . $row['value'] . '</span>';
 
             // The icon of the effect that moves this carac, red for a malus, blue for a bonus.
             $debuff = '';
-
-            if (!empty($player->debuffs->$k)) {
-
-                $debuff = ' <span class="ra ' . $player->effectService->getIcon($player->debuffs->$k) . ' tx-debuff" title="' . htmlspecialchars((string) $player->debuffs->$k, ENT_QUOTES) . '"></span>';
+            foreach ($row['effects'] as $effect) {
+                $debuff .= ' <span class="ra ' . $effect['icon'] . ' tx-' . $effect['kind'] . '" title="' . htmlspecialchars($effect['name'], ENT_QUOTES) . '"></span>';
             }
 
-            if (!empty($player->buffs->$k)) {
-
-                $debuff .= ' <span class="ra ' . $player->effectService->getIcon($player->buffs->$k) . ' tx-buff" title="' . htmlspecialchars((string) $player->buffs->$k, ENT_QUOTES) . '"></span>';
-            }
+            $cost = $row['cost'];
+            $color = $row['usable'] ? 'green' : 'red';
+            $disabled = $row['usable'] ? '' : 'disabled';
 
             if ($reassign) {
 
-                $ranks = (int) ($player->upgrades->$k ?? 0);
-
                 // The Pi come back, the rank's price is paid in gold.
-                $cost = $caracsService->reassignCost($k, $ranks);
-                $color = ($cost > $gold) ? 'red' : 'green';
-                $disabled = ($ranks < 1 || $cost > $gold) ? 'disabled' : '';
+                $ranks = $row['ranks'];
+                $color = $cost > (int) $player->get_gold() ? 'red' : 'green';
                 $label = $ranks > 0
                     ? 'Réassigner (<font color="' . $color . '">' . $cost . ' Po</font>)'
                     : 'Réassigner';
@@ -110,7 +144,7 @@ final class UpgradesView
                         ' . $e . '
                     </th>
                     <td>
-                        ' . $player->nude->$k . '
+                        ' . $row['nude'] . '
                     </td>
                     <td>
                         ' . $carac . $debuff . '
@@ -134,23 +168,7 @@ final class UpgradesView
                 continue;
             }
 
-            $cost = $caracsService->returnCost($k, $player->upgrades->$k);
-
-            $color = 'green';
-            $disabled = '';
-
-            if ($cost > $player->row->pi) {
-
-                $color = 'red';
-                $disabled = 'disabled';
-            }
-
-            $turn = '';
-
-            if (isset($player->turn->$k)) {
-
-                $turn = $player->turn->$k;
-            }
+            $turn = $row['turn'];
 
             if (is_numeric($turn) && $turn < 1) {
 
@@ -168,7 +186,7 @@ final class UpgradesView
                         ' . $e . '
                     </th>
                     <td>
-                        ' . $player->nude->$k . '
+                        ' . $row['nude'] . '
                     </td>
                     <td>
                         ' . $carac . $debuff . '
@@ -195,7 +213,7 @@ final class UpgradesView
                     ' . $e . '
                 </th>
                 <td>
-                    ' . $player->nude->$k . '
+                    ' . $row['nude'] . '
                 </td>
                 <td>
                     ' . $carac . $debuff . '

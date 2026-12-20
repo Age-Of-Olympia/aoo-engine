@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Exception\RefusalException;
 use Classes\Db;
 
 /**
@@ -167,5 +168,31 @@ class PlayerCaracsService
         }
 
         return $this->returnCost($carac, $ranks - 1);
+    }
+
+    /**
+     * Buys the next rank of `carac` with Pi; the sentence that tells it.
+     * Refused (unknown carac, nothing to buy, not enough Pi) with the
+     * reason. The balance is checked by the debit itself: two requests
+     * arriving together cannot both take the last Pi.
+     *
+     * @throws RefusalException
+     */
+    public function buyRank(\Classes\Player $player, string $carac): string
+    {
+        if (!isset(CARACS[$carac])) {
+            throw new RefusalException('error carac');
+        }
+        // Only caracs with a cost grid are bought (Ae, Ac, Sac, Spd are not)
+        if ($carac === 'spd' || $this->getUpgradeProgress($carac) === null) {
+            throw new RefusalException('error carac: ' . $carac);
+        }
+        $cost = $this->returnCost($carac, (int) ($player->upgrades->$carac ?? 0));
+        if (!(new ProgressionService())->spendPi((int) $player->id, $cost)) {
+            throw new RefusalException('Pas assez de Pi.');
+        }
+        $player->put_upgrade($carac, $cost);
+
+        return 'Vous avez augmenté ' . CARACS[$carac] . ' pour ' . $cost . 'Pi.';
     }
 }

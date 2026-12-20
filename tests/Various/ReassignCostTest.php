@@ -50,4 +50,19 @@ class ReassignCostTest extends TestCase
         $paid = $this->service([PlayerCaracsService::SETTING_FREE_REASSIGN => '0']);
         $this->assertSame(175, $paid->reassignCost('f', 2));
     }
+
+    /** Only caracs with a cost grid are bought: refused before any Pi is touched. */
+    public function testWhatHasNoRankToBuyIsRefused(): void
+    {
+        require_once __DIR__ . '/../../config/constants.php';
+        $player = $this->createStub(\Classes\Player::class);
+        foreach (['zzz' => 'error carac', 'spd' => 'error carac: spd', 'ae' => 'error carac: ae'] as $carac => $refusal) {
+            try {
+                $this->service()->buyRank($player, $carac);
+                $this->fail("{$carac} bought");
+            } catch (\App\Exception\RefusalException $e) {
+                $this->assertSame($refusal, $e->getMessage());
+            }
+        }
+    }
 }

@@ -16,6 +16,7 @@ import { mountPhone } from './phone.js';
 import { mountProjection } from './projection.js';
 import { showResult } from './sheet.js';
 import { mountSidePanel } from './side-panel.js';
+import { showUpgrades } from './upgrades.js';
 
 export async function mountPage() {
     const hud = document.getElementById('hud');
@@ -36,7 +37,8 @@ export async function mountPage() {
         build: (pending) => board?.pickBuildCell(pending),
         act: (body, replay) => board?.actOnSelf(body, replay),
     });
-    panels = mountPanels(hud, { 'load_inventory.php': inventory });
+    const upgrades = (content) => showUpgrades(content, { reload: () => panels.reload(), refresh: () => board?.refresh() });
+    panels = mountPanels(hud, { 'load_inventory.php': inventory, 'load_upgrades.php': upgrades });
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
     board = await loadBoard(svg, document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),
