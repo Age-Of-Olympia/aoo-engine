@@ -1,0 +1,36 @@
+<?php
+
+namespace Tests\Board;
+
+use App\Board\ActRequest;
+use PHPUnit\Framework\TestCase;
+
+/** The new board's action request: what it accepts, and how the action reads it. */
+class ActRequestTest extends TestCase
+{
+    public function testAWellFormedBodyGivesTheTargetsCellAndTheActionsInput(): void
+    {
+        $request = ActRequest::fromJson('{"action":"melee","targetId":7,"seenAt":{"x":1,"y":-2,"z":0},"text":"Hop"}');
+
+        $this->assertNotNull($request);
+        $this->assertSame(['melee', 7], [$request->action, $request->targetId]);
+        $this->assertEquals((object) ['x' => 1, 'y' => -2, 'z' => 0, 'plan' => 'gaia'], $request->seenAt('gaia'));
+        $input = $request->input('gaia');
+        $this->assertSame('Hop', $input['text'], 'what the action reads comes along');
+        $this->assertSame([1, -2, 0, 'gaia'], [$input['coordsX'], $input['coordsY'], $input['coordsZ'], $input['coordsPlan']], 'as action.php posted the cell');
+    }
+
+    public function testAnythingElseIsRefused(): void
+    {
+        foreach ([
+            'not json',
+            '{"targetId":7,"seenAt":{"x":1,"y":2,"z":0}}',
+            '{"action":"melee","seenAt":{"x":1,"y":2,"z":0}}',
+            '{"action":"melee","targetId":"7","seenAt":{"x":1,"y":2,"z":0}}',
+            '{"action":"melee","targetId":7}',
+            '{"action":"melee","targetId":7,"seenAt":{"x":1,"y":"2","z":0}}',
+        ] as $json) {
+            $this->assertNull(ActRequest::fromJson($json), $json);
+        }
+    }
+}

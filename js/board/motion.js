@@ -165,58 +165,66 @@ function frameStyle(turn, width, height) {
 export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0] }) {
     const xs = cells.map(([x]) => cellLeft(x));
     const ys = cells.map(([, y]) => cellTop(y));
-    const [left, top] = [Math.min(...xs), Math.min(...ys)];
-    const [width, height] = [Math.max(...xs) + TILE - left, Math.max(...ys) + TILE - top];
+    const box = { left: Math.min(...xs), top: Math.min(...ys) };
+    [box.width, box.height] = [Math.max(...xs) + TILE - box.left, Math.max(...ys) + TILE - box.top];
+    defs.append(cellsMask(id, cells, box, motion.shape, turn));
 
-    /* The masked box keeps an empty tile around the layer: Chromium drops
-     * the device-pixel row the box's edge cuts at a fractional zoom, which
-     * showed the texture across the whole layer */
-    const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: left - TILE, y: top - TILE, width: width + 2 * TILE, height: height + 2 * TILE });
-    for (const [x, y, cellMask = null] of cells) {
-        const cell = { x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE };
-        const shape = motion.shape
-            ? node('image', { ...cell, href: motion.shape, ...(turn ? { transform: `rotate(${turn} ${cell.x + TILE / 2} ${cell.y + TILE / 2})` } : {}) })
-            : node('rect', { ...cell, fill: '#fff' });
-        // A bend's second half: faded across the mitre, the mask around the turned shape
-        const half = cellMask ? node('g', { mask: cellMask }) : null;
-        half?.append(shape);
-        mask.append(half ?? shape);
-    }
-    defs.append(mask);
-
-    // A sliding texture overhangs by a tile so no step uncovers an edge; one that animates itself stays in place
-    const overhang = motion.moves ? TILE : 0;
-    const texture = html('div', {
-        left: `-${overhang}px`, top: `-${overhang}px`, right: `-${overhang}px`, bottom: `-${overhang}px`,
-        background: `url("${motion.texture ?? motion.animated}") ${shift[0] + overhang}px ${shift[1] + overhang}px / ${TILE}px ${TILE}px`,
-    });
-    let inner = texture;
-    if (motion.animated) {
-        // Until its film is ready, the image plays itself on its own compositing layer
-        texture.style.willChange = 'transform';
-        texture.dataset.animated = motion.animated;
-        texture.dataset.still = still;
-        // Paused, its still version, as on the game's page; the film comes once it plays
-        if (quality() === 'off') {
-            texture.style.backgroundImage = `url("${still}")`;
-        } else {
-            playAsFilm(texture);
-        }
-    }
+    let inner = texture(motion, still, shift);
     // A sway is two moves, one per axis, nested so they add up
     for (const move of [...(motion.moves ?? [])].reverse()) {
         const outer = slider(move.frames, move.seconds);
         outer.append(inner);
         inner = outer;
     }
-    const frame = html('div', frameStyle(turn, width, height));
+    const frame = html('div', frameStyle(turn, box.width, box.height));
     frame.append(inner);
-    const box = html('div', { position: 'relative', left: '0', top: '0', width: `${width}px`, height: `${height}px`, overflow: 'hidden', opacity });
-    box.append(frame);
-
-    const object = node('foreignObject', { x: left, y: top, width, height, mask: `url(#${id})`, 'pointer-events': 'none' });
-    object.append(box);
+    const clip = html('div', { position: 'relative', left: '0', top: '0', width: `${box.width}px`, height: `${box.height}px`, overflow: 'hidden', opacity });
+    clip.append(frame);
+    const object = node('foreignObject', { x: box.left, y: box.top, width: box.width, height: box.height, mask: `url(#${id})`, 'pointer-events': 'none' });
+    object.append(clip);
     return object;
+}
+
+/* The layer's shape: its cells, each the texture's own shape when it has
+ * one (a puddle), turned with it; a bend's faded half wrapped in its mask.
+ * The masked box keeps an empty tile around the layer: Chromium drops the
+ * device-pixel row the box's edge cuts at a fractional zoom, which showed
+ * the texture across the whole layer */
+function cellsMask(id, cells, { left, top, width, height }, shapeImage, turn) {
+    const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: left - TILE, y: top - TILE, width: width + 2 * TILE, height: height + 2 * TILE });
+    for (const [x, y, cellMask = null] of cells) {
+        const cell = { x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE };
+        const shape = shapeImage
+            ? node('image', { ...cell, href: shapeImage, ...(turn ? { transform: `rotate(${turn} ${cell.x + TILE / 2} ${cell.y + TILE / 2})` } : {}) })
+            : node('rect', { ...cell, fill: '#fff' });
+        const half = cellMask ? node('g', { mask: cellMask }) : null;
+        half?.append(shape);
+        mask.append(half ?? shape);
+    }
+    return mask;
+}
+
+/* The repeated texture. A sliding one overhangs by a tile so no step
+ * uncovers an edge; one that animates itself stays in place, plays on its
+ * own compositing layer until its film is ready, and shows its still
+ * version while paused, as on the game's page */
+function texture(motion, still, shift) {
+    const overhang = motion.moves ? TILE : 0;
+    const div = html('div', {
+        left: `-${overhang}px`, top: `-${overhang}px`, right: `-${overhang}px`, bottom: `-${overhang}px`,
+        background: `url("${motion.texture ?? motion.animated}") ${shift[0] + overhang}px ${shift[1] + overhang}px / ${TILE}px ${TILE}px`,
+    });
+    if (motion.animated) {
+        div.style.willChange = 'transform';
+        div.dataset.animated = motion.animated;
+        div.dataset.still = still;
+        if (quality() === 'off') {
+            div.style.backgroundImage = `url("${still}")`;
+        } else {
+            playAsFilm(div);
+        }
+    }
+    return div;
 }
 
 /**

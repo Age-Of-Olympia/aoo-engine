@@ -1,12 +1,12 @@
 <?php
 /**
  * An action for the new board (module BoardV2): the same checks and run as
- * action.php (ActionRunService), the outcome as JSON. The body is JSON:
- * {action, targetId, seenAt: {x, y, z}} (seenAt: where the panel showed the
- * target, on the character's plan), plus what the action reads (text…).
+ * action.php (ActionRunService), the outcome as JSON. The body is JSON
+ * (ActRequest).
  * The report (rolls, damage) is still the game's HTML (ActionResultsView).
  */
 
+use App\Board\ActRequest;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Action\ActionRunResult;
@@ -35,18 +35,12 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, $plan)) {
     ExitError('Module désactivé');
 }
 
-$body = json_decode((string) file_get_contents('php://input'), true);
-$seen = $body['seenAt'] ?? null;
-if (!is_array($body) || !is_string($body['action'] ?? null)
-    || !(is_int($body['targetId'] ?? null) && is_int($seen['x'] ?? null) && is_int($seen['y'] ?? null) && is_int($seen['z'] ?? null))
-) {
+$request = ActRequest::fromJson((string) file_get_contents('php://input'));
+if ($request === null) {
     http_response_code(400);
     ExitError('Invalid request');
 }
-
-// The actions read their input as action.php posted it: the target's cell among it
-$input = $body + ['coordsX' => $seen['x'], 'coordsY' => $seen['y'], 'coordsZ' => $seen['z'], 'coordsPlan' => $plan];
-$run = (new ActionRunService())->run($player, $body['action'], $body['targetId'], (object) ($seen + ['plan' => $plan]), $input);
+$run = (new ActionRunService())->run($player, $request->action, $request->targetId, $request->seenAt($plan), $request->input($plan));
 
 $report = '';
 if ($run->status === ActionRunResult::RAN) {

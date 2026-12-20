@@ -165,26 +165,25 @@ function movingLayers(cells, defs, idPrefix) {
  */
 export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = new Set() } = {}) {
     const layer = node('g', { class: 'board-placed' });
+    const fluid = new Set(shores ? placed.filter((cell) => cell.fluid) : []);
+    const moving = placed.filter((cell) => cell.motion && !fluid.has(cell));
+    const movingSet = new Set(moving);
+    layer.append(...stillCells(placed.filter((cell) => !fluid.has(cell) && !movingSet.has(cell)), defs, idPrefix, sunkAt));
+    layer.append(...movingLayers(moving, defs, idPrefix));
+    layer.append(...fluidShores([...fluid], defs, idPrefix));
+    return layer;
+}
+
+/* What does not move: a cell sharing its image with others is a piece of
+ * one path filled with the image as a pattern; a turned, sinking or
+ * half cell is an image of its own */
+function stillCells(cells, defs, idPrefix, sunkAt) {
+    const drawn = [];
     const paths = new Map();
-    const fluid = shores ? placed.filter((cell) => cell.fluid) : [];
-    const moving = placed.filter((cell) => cell.motion && !fluid.includes(cell));
-    for (const cell of placed) {
-        if (fluid.includes(cell) || moving.includes(cell)) {
-            continue;
-        }
+    for (const cell of cells) {
         const sinks = cell.layer !== 'mark' && sunkAt.has(`${cell.x},${cell.y}`);
         if (cell.rotation || sinks || cell.clip) {
-            const cx = cellLeft(cell.x) + TILE / 2;
-            const cy = cellTop(cell.y) + TILE / 2;
-            const image = node('image', {
-                href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, opacity: cell.opacity,
-                ...(cell.rotation ? { transform: `rotate(${cell.rotation} ${cx} ${cy})` } : {}),
-                ...(sinks ? { mask: SUNK } : {}),
-            });
-            // The half's mask goes around the turned image: on it, it would turn with it
-            const half = cell.clip ? node('g', { mask: halfMask(defs, cell.clip) }) : null;
-            half?.append(image);
-            layer.append(half ?? image);
+            drawn.push(cellImage(cell, defs, sinks));
             continue;
         }
         const shift = cell.shift ?? [0, 0];
@@ -192,24 +191,44 @@ export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = ne
         if (!paths.has(key)) {
             const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image, TILE, TILE, shift), opacity: cell.opacity });
             paths.set(key, { shape, d: [] });
-            layer.append(shape);
+            drawn.push(shape);
         }
         paths.get(key).d.push(cellPath(cell.x, cell.y));
     }
     for (const { shape, d } of paths.values()) {
         shape.setAttribute('d', d.join(''));
     }
-    layer.append(...movingLayers(moving, defs, idPrefix));
+    return drawn;
+}
+
+/* One cell's image, turned, sinking into its element, or a bend's faded
+ * half: the half's mask goes around the turned image, on it it would turn too */
+function cellImage(cell, defs, sinks) {
+    const [cx, cy] = [cellLeft(cell.x) + TILE / 2, cellTop(cell.y) + TILE / 2];
+    const image = node('image', {
+        href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, opacity: cell.opacity,
+        ...(cell.rotation ? { transform: `rotate(${cell.rotation} ${cx} ${cy})` } : {}),
+        ...(sinks ? { mask: SUNK } : {}),
+    });
+    if (!cell.clip) {
+        return image;
+    }
+    const half = node('g', { mask: halfMask(defs, cell.clip) });
+    half.append(image);
+    return half;
+}
+
+// Each family of fluids, drawn inside the mask of its soft shore
+function fluidShores(fluid, defs, idPrefix) {
     const families = new Map();
     for (const cell of fluid) {
         families.set(familyOf(cell.name), [...(families.get(familyOf(cell.name)) ?? []), cell]);
     }
-    for (const [family, cells] of families) {
+    return [...families].map(([family, cells]) => {
         const shore = node('g', { mask: shoreMask(defs, `${idPrefix}-shore-${family}`, cells) });
         shore.append(drawPlaced(cells, defs, `${idPrefix}-fluid-${family}`));
-        layer.append(shore);
-    }
-    return layer;
+        return shore;
+    });
 }
 
 /**

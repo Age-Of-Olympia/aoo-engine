@@ -192,49 +192,77 @@ final readonly class BoardReader
             [$sql, $params] = $this->layerQuery($layer, $sight);
             $rowsByLayer[$layer->value] = $this->db->fetchAllAssociative($sql, $params);
         }
+        // A full material (rock) hides the ground, elements and items of its cell, on the viewer's level
         $full = [];
         foreach ($viewersLevel ? $rowsByLayer[Layer::Material->value] ?? [] : [] as $row) {
             $full[$row['x'] . ',' . $row['y']] = true;
         }
 
-        $placed = [];
         $elements = new MapElementService();
         $elbows = $viewersLevel ? $this->elbows($sight, $elements) : [];
+        $placed = [];
         foreach ($layers as $layer) {
-            $underMaterial = in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true);
             foreach ($rowsByLayer[$layer->value] as $row) {
-                // A figure drawn whole replaces its pieces only, the ground under it stays
-                $piece = $layer === Layer::Foreground && isset($covered[(int) $row['coords_id']]);
-                if ($piece || ($underMaterial && isset($full[$row['x'] . ',' . $row['y']]))) {
-                    continue;
-                }
-                $image = View::layerImage($layer->imageDir(), (string) $row['name']);
-                $fluid = $layer === Layer::Element && $elements->isFluid((string) $row['name']);
-                [$x, $y] = [(int) $row['x'], (int) $row['y']];
-                // A bend of a fluid is two halves, each turned to the run it joins; one cell otherwise
-                $halves = $fluid ? $elbows["$x,$y"] ?? null : null;
-                foreach ($halves ?? [['rotation' => (int) $row['rotation'], 'clip' => '']] as $half) {
-                    $placed[] = new Placed(
-                        $layer,
-                        $x,
-                        $y,
-                        (string) $row['name'],
-                        AnimatedLayersView::still($image),
-                        $half['rotation'],
-                        self::opacity($layer, $image, (string) $row['name'], $elements),
-                        $layer === Layer::Element && $elements->glows((string) $row['name']),
-                        $fluid,
-                        // The levels below draw their textures unshifted (LowerLevelView)
-                        $fluid && $viewersLevel ? self::shift($image, $half['rotation'], $x, $y) : [0.0, 0.0],
-                        // As Classes\View: the ground, elements and marks of the viewer's level move, the levels below stay still
-                        $viewersLevel && in_array($layer, self::MOVING, true) && is_file($image) ? AnimatedLayersView::motion($image) : null,
-                        $half['clip'],
-                    );
+                if (!self::hidden($layer, $row, $covered, $full)) {
+                    array_push($placed, ...self::placedOf($layer, $row, $elements, $elbows, $viewersLevel));
                 }
             }
         }
 
         return $placed;
+    }
+
+    /**
+     * Whether a row is not drawn: a foreground piece of a figure drawn
+     * whole (the ground under it stays), or what a full material covers.
+     *
+     * @param array<string, mixed> $row
+     * @param array<int, true>     $covered coords ids of figures drawn whole
+     * @param array<string, true>  $full    "x,y" of full materials
+     */
+    private static function hidden(Layer $layer, array $row, array $covered, array $full): bool
+    {
+        if ($layer === Layer::Foreground) {
+            return isset($covered[(int) $row['coords_id']]);
+        }
+
+        return in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true) && isset($full[$row['x'] . ',' . $row['y']]);
+    }
+
+    /**
+     * What a row draws: one placed thing, or the two halves of a fluid's
+     * bend, each turned to the run it joins. On the viewer's level a fluid
+     * shifts its texture on half the cells and what animates moves; the
+     * levels below draw both still and unshifted (LowerLevelView).
+     *
+     * @param array<string, mixed>                                                  $row
+     * @param array<string, list<array{side: string, rotation: int, clip: string}>> $elbows
+     * @return list<Placed>
+     */
+    private static function placedOf(Layer $layer, array $row, MapElementService $elements, array $elbows, bool $viewersLevel): array
+    {
+        $name = (string) $row['name'];
+        $image = View::layerImage($layer->imageDir(), $name);
+        $fluid = $layer === Layer::Element && $elements->isFluid($name);
+        [$x, $y] = [(int) $row['x'], (int) $row['y']];
+        // As Classes\View: the ground, elements and marks of the viewer's level move
+        $motion = $viewersLevel && in_array($layer, self::MOVING, true) && is_file($image) ? AnimatedLayersView::motion($image) : null;
+        $halves = ($fluid ? $elbows["$x,$y"] ?? null : null) ?? [['rotation' => (int) $row['rotation'], 'clip' => '']];
+
+        return array_map(static fn (array $half): Placed => new Placed(
+            $layer,
+            $x,
+            $y,
+            $name,
+            AnimatedLayersView::still($image),
+            $half['rotation'],
+            self::opacity($layer, $image, $name, $elements),
+            $layer === Layer::Element && $elements->glows($name),
+            $fluid,
+            $fluid && $viewersLevel ? self::shift($image, $half['rotation'], $x, $y) : [0.0, 0.0],
+            $motion,
+            $half['clip'],
+        ), $halves);
     }
 
     /**

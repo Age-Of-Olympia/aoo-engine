@@ -2,6 +2,7 @@
 
 namespace App\Service\Action;
 
+use App\Action\ActionResults;
 use App\Entity\Action;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
@@ -36,58 +37,22 @@ final class ActionRunService
         $target->get_data();
         $target->get_caracs();
         $pvBefore = $target->getRemaining('pv');
-
         $action = (new ActionService())->getActionByName($actionName);
-        if ($action instanceof Action && (new ActionTypeRegistry())->isA($action, 'heal') && $pvBefore == $target->caracs->pv) {
-            return new ActionRunResult(ActionRunResult::REFUSED, 'Ce personnage n\'a pas besoin de soins.');
-        }
 
-        // A real target must have been seen somewhere: leaving the cell out does not get around the check
-        if ($targetId !== null && $seenAt === null) {
-            return new ActionRunResult(ActionRunResult::INVALID, 'error coords');
+        $refusal = $this->refusal($player, $action, $target, $targetId !== null, $seenAt, $pvBefore);
+        if ($refusal !== null) {
+            return $refusal;
         }
-        // A target on no cell is put away or carried: it cannot be the one aimed at
-        $at = $target->getCoords();
-        if ($at === null || ($seenAt !== null
-            && ($seenAt->x != $at->x || $seenAt->y != $at->y || $seenAt->z != $at->z || $seenAt->plan != $at->plan))) {
-            return new ActionRunResult(ActionRunResult::REFUSED, 'Votre cible s\'est déplacée.');
-        }
-
-        // An unknown name is refused, never guessed: a typo must not become an attack
-        if (!$action instanceof Action) {
-            return new ActionRunResult(ActionRunResult::REFUSED, 'Action inconnue.');
-        }
-        $owned = (new PlayerActionsService())->getActionsWithType($player->getId());
-        if (($owned[$action->getName()] ?? '') === 'sort'
-            && !SkillPrerequisiteService::forPlayer($player->getId())->areOwnedActionPrerequisitesMet($action)) {
-            return new ActionRunResult(ActionRunResult::REFUSED, 'Les pré-requis de cette compétence ne sont plus remplis.');
-        }
-
+        // refusal() refuses an unknown action
+        \assert($action instanceof Action);
         try {
             $executor = new ActionExecutorService($action, $player, $target, input: $input);
             $results = $executor->executeAction();
         } catch (\Exception $e) {
             return new ActionRunResult(ActionRunResult::FAILED, $e->getMessage(), $target, targetPvBefore: $pvBefore, targetPvAfter: $target->getRemaining('pv'));
         }
-
         $resultsText = (new ActionResultsView($results))->getActionResults();
-        // An action always leaves its event, wherever it was started from
-        ActionEventLogger::write($action, $results, $player, $target, $resultsText);
-        // Arena capture: a blocked action changes no pixel, no frame for it
-        if (!$results->isBlocked()) {
-            try {
-                (new ScreenshotService())->generateAutomaticScreenshot($player, $action->getName());
-            } catch (\Throwable $e) {
-                error_log('Capture arene impossible : ' . $e->getMessage());
-            }
-        }
-        // The cached board is out of date: the next page draws it again
-        if ($action->refreshScreen()) {
-            $board = 'datas/private/players/' . $player->id . '.svg';
-            if (file_exists($board)) {
-                unlink($board);
-            }
-        }
+        $this->afterRun($player, $action, $target, $results, $resultsText);
 
         return new ActionRunResult(
             ActionRunResult::RAN,
@@ -99,5 +64,61 @@ final class ActionRunService
             targetPvAfter: $executor->getFinalTargetPv(),
             redraw: $action->refreshScreen(),
         );
+    }
+
+    /**
+     * Why the action may not run, or null: a heal on someone unhurt, a
+     * target not seen or gone from where it was seen, an unknown action,
+     * a skill whose prerequisites no longer hold.
+     */
+    private function refusal(Player $player, ?Action $action, Player $target, bool $aimed, ?object $seenAt, int|float $pvBefore): ?ActionRunResult
+    {
+        if ($action !== null && (new ActionTypeRegistry())->isA($action, 'heal') && $pvBefore == $target->caracs->pv) {
+            return new ActionRunResult(ActionRunResult::REFUSED, 'Ce personnage n\'a pas besoin de soins.');
+        }
+        // A real target must have been seen somewhere: leaving the cell out does not get around the check
+        if ($aimed && $seenAt === null) {
+            return new ActionRunResult(ActionRunResult::INVALID, 'error coords');
+        }
+        // A target on no cell is put away or carried: it cannot be the one aimed at
+        $at = $target->getCoords();
+        if ($at === null || ($seenAt !== null
+            && ($seenAt->x != $at->x || $seenAt->y != $at->y || $seenAt->z != $at->z || $seenAt->plan != $at->plan))) {
+            return new ActionRunResult(ActionRunResult::REFUSED, 'Votre cible s\'est déplacée.');
+        }
+        // An unknown name is refused, never guessed: a typo must not become an attack
+        if ($action === null) {
+            return new ActionRunResult(ActionRunResult::REFUSED, 'Action inconnue.');
+        }
+        $owned = (new PlayerActionsService())->getActionsWithType($player->getId());
+        if (($owned[$action->getName()] ?? '') === 'sort'
+            && !SkillPrerequisiteService::forPlayer($player->getId())->areOwnedActionPrerequisitesMet($action)) {
+            return new ActionRunResult(ActionRunResult::REFUSED, 'Les pré-requis de cette compétence ne sont plus remplis.');
+        }
+
+        return null;
+    }
+
+    /**
+     * What follows an action that ran: its event, wherever it was started
+     * from; its arena frame unless it was blocked (it changed no pixel);
+     * the cached board dropped when the action changes it.
+     */
+    private function afterRun(Player $player, Action $action, Player $target, ActionResults $results, string $resultsText): void
+    {
+        ActionEventLogger::write($action, $results, $player, $target, $resultsText);
+        if (!$results->isBlocked()) {
+            try {
+                (new ScreenshotService())->generateAutomaticScreenshot($player, $action->getName());
+            } catch (\Throwable $e) {
+                error_log('Capture arene impossible : ' . $e->getMessage());
+            }
+        }
+        if ($action->refreshScreen()) {
+            $board = 'datas/private/players/' . $player->id . '.svg';
+            if (file_exists($board)) {
+                unlink($board);
+            }
+        }
     }
 }
