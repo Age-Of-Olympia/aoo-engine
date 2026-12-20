@@ -42,17 +42,20 @@ $ui = new Ui('Nouveau plateau');
 HudLayoutView::render($player, static function (): void {
     // The current board's frame and ids, for hud.css
     echo '<div id="game-map"><div id="view"><div id="svg-container" style="display:block;">'
-        . '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="overflow: hidden"></svg>'
+        . '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"'
+        . ' style="overflow: hidden; background: ' . \Classes\View::BOARD_BACKGROUND . '"></svg>'
         . '</div></div></div><div id="ajax-data"></div>';
 }, newBoard: true);
 ?>
 <p id="board-status" role="status"></p>
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module">
-    import { fitInto, loadBoard } from './js/board/board.js';
-    fitInto(document.getElementById('svg-view'), document.getElementById('game-map'));
-    loadBoard(document.getElementById('svg-view'), document.getElementById('board-status'), {
+    import { loadBoard } from './js/board/board.js';
+    import { mountMapControls } from './js/board/map-controls.js';
+    const svg = document.getElementById('svg-view');
+    const frame = mountMapControls(svg, document.getElementById('game-map'), document.getElementById('hud'));
+    loadBoard(svg, document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),
         actions: document.getElementById('hud-actions'),
-    });
+    }, { onMoved: frame.recenter }).then(frame.refit);
 </script>

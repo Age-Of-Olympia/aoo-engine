@@ -20,7 +20,7 @@
  * with the same step again.
  */
 
-import { renderActions, renderSelection } from './selection.js';
+import { renderActions, renderIdleSelection, renderSelection } from './selection.js';
 import { showNodes, showResult, withDice } from './sheet.js';
 
 const TILE = 50;
@@ -218,8 +218,50 @@ function drawEntities(entities, sunkAt = new Set()) {
 }
 
 /** The part of the world in sight: left, top, width, height. */
-function viewBoxOf(sight) {
+function sightBox(sight) {
     return [cellLeft(sight.minX), cellTop(sight.maxY), (sight.maxX - sight.minX + 1) * TILE, (sight.maxY - sight.minY + 1) * TILE];
+}
+
+/* The rulers' band around the board, in units (js/hud.js RULER_BAND); none
+ * when the player hides the board's coordinates (the layers popover) */
+const RULER_BAND = 16;
+const rulerBand = () => (document.querySelector('.hud-layer[data-option="hideBoardCoords"].hud-layer--on') ? 0 : RULER_BAND);
+
+/** What the view shows: the sight and the rulers' band around it. */
+function viewBoxOf(sight) {
+    const [left, top, width, height] = sightBox(sight);
+    const band = rulerBand();
+    return [left - band, top - band, width + 2 * band, height + 2 * band];
+}
+
+/**
+ * The graduated border on the four sides, as js/hud.js drawRulers: dark
+ * bands, the column's x above and below, the row's y left and right.
+ */
+function drawRulers(sight) {
+    const band = rulerBand();
+    const rulers = node('g', { id: 'hud-svg-coords', 'pointer-events': 'none' });
+    if (!band) {
+        return rulers;
+    }
+    const [left, top, width, height] = sightBox(sight);
+    for (const [x, y, w, h] of [[left - band, top - band, width + 2 * band, band], [left - band, top + height, width + 2 * band, band], [left - band, top, band, height], [left + width, top, band, height]]) {
+        rulers.append(node('rect', { x, y, width: w, height: h, class: 'hud-svg-coord-band' }));
+    }
+    const label = (x, y, text) => {
+        const coordinate = node('text', { x, y, 'text-anchor': 'middle', class: 'hud-svg-coord' });
+        coordinate.textContent = text;
+        rulers.append(coordinate);
+    };
+    for (let x = sight.minX; x <= sight.maxX; x++) {
+        label(cellLeft(x) + TILE / 2, top - band / 2 + 4.5, x);
+        label(cellLeft(x) + TILE / 2, top + height + band / 2 + 4.5, x);
+    }
+    for (let y = sight.minY; y <= sight.maxY; y++) {
+        label(left - band / 2, cellTop(y) + TILE / 2 + 4.5, y);
+        label(left + width + band / 2, cellTop(y) + TILE / 2 + 4.5, y);
+    }
+    return rulers;
 }
 
 /** Moves the view to `to`, sliding from where it is. */
@@ -296,7 +338,7 @@ function drawLevelsBelow(board, defs) {
         const depth = sight.z - level.sight.z;
         const transform = `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`;
         const shrunk = node('g', { transform, filter: fogFilter(defs, depth) });
-        const [left, top, width, height] = viewBoxOf(level.sight);
+        const [left, top, width, height] = sightBox(level.sight);
         if (level.background) {
             shrunk.append(node('rect', { x: left, y: top, width, height, fill: pattern(defs, `board-below-${depth}-ground`, level.background) }));
         }
@@ -344,7 +386,7 @@ async function drawWeather(weather, defs, [left, top, width, height]) {
 }
 
 async function drawBoard(svg, board) {
-    const [left, top, width, height] = viewBoxOf(board.sight);
+    const [left, top, width, height] = sightBox(board.sight);
 
     const defs = node('defs');
     const content = [defs];
@@ -373,6 +415,7 @@ async function drawBoard(svg, board) {
         drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), inElement),
         drawPlaced(placedIn(['foreground']), defs, 'board-front'),
         ...(board.weather ? [await drawWeather(board.weather, defs, [left, top, width, height])] : []),
+        drawRulers(board.sight),
         node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );
     svg.replaceChildren(...content);
@@ -478,6 +521,9 @@ async function observe(x, y, panels, act, entity = 0, cellActions = {}) {
         return;
     }
     const cell = await response.json();
+    // Kept per tab, reopened at the next load (js/hud.js initSelectionMemory, same keys)
+    window.aooStore?.set('hudSelCoords', `${x},${y}`);
+    cell.card ? window.aooStore?.set('hudSelEntity', String(cell.card.id)) : window.aooStore?.remove('hudSelEntity');
     renderSelection(cell, panels.strip, {
         showNodes,
         look: (id) => observe(x, y, panels, act, id, cellActions),
@@ -525,35 +571,11 @@ async function showCounters() {
 }
 
 /**
- * Sizes the board as js/hud.js fitDamier does: on a narrow touch screen
- * it takes its natural layout (its frame's width, capped at the frame's
- * height when that is shorter); elsewhere a square as large as the frame
- * allows (2 px spare for rounding).
- */
-export function fitInto(svg, frame) {
-    const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
-    const fit = () => {
-        if (phone()) {
-            svg.style.width = '';
-            svg.style.height = '';
-            svg.style.maxWidth = frame.clientHeight < frame.clientWidth ? `${Math.max(120, frame.clientHeight - 2)}px` : '';
-            return;
-        }
-        const side = Math.max(120, Math.min(frame.clientWidth, frame.clientHeight) - 2);
-        svg.style.width = `${side}px`;
-        svg.style.height = `${side}px`;
-        svg.style.maxWidth = 'none';
-    };
-    new ResizeObserver(fit).observe(frame);
-    fit();
-}
-
-/**
  * Draws the board in `svg` and plays it: steps (keys, two clicks), and a
  * click on a cell shows it in `panels.strip`, its actions in
  * `panels.actions`; `status` tells what the server answered.
  */
-export async function loadBoard(svg, status, panels) {
+export async function loadBoard(svg, status, panels, { onMoved = () => {} } = {}) {
     let board;
     await redraw();
 
@@ -600,6 +622,9 @@ export async function loadBoard(svg, status, panels) {
             tell([result.deathReport, message.innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
             if (result.status === 'moved' || result.paid) {
                 await redraw();
+                // The old cell's selection is stale: one's own cell, at the centre again
+                window.aooStore?.remove('hudSelCoords');
+                onMoved();
                 lookAtOwnCell();
             }
         } finally {
@@ -693,5 +718,31 @@ export async function loadBoard(svg, status, panels) {
         observed = cell;
         observe(cell[0], cell[1], panels, act, 0, cellActions);
     });
+    /* A click outside the strips closes the selection: the strip names the
+     * place again (js/hud.js initTheaterMode) */
+    const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-side, #hud-topbar, #svg-view,'
+        + ' .aoo-dialog-bg, #hud-action-modal, .hud-panel, #hud-rail, #hud-dots, #hud-carousel, #hud-backdrop, .board-dialog';
+    const rest = () => {
+        const place = (document.getElementById('hud-location')?.textContent ?? '').split('—')[0].trim();
+        renderIdleSelection(panels.strip, place, board.weather?.label ?? '');
+        panels.actions.replaceChildren();
+    };
+    document.addEventListener('click', (event) => {
+        if (!panels.strip.querySelector('.hud-sel') || !event.target.isConnected || event.target.closest(KEEPS_SELECTION)) {
+            return;
+        }
+        window.aooStore?.remove('hudSelCoords');
+        rest();
+    });
+
+    // The selection left open before a reload comes back, except on phones (the drawer would open by itself)
+    const phone = matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
+    const saved = phone ? null : window.aooStore?.get('hudSelCoords');
+    if (saved) {
+        const [x, y] = saved.split(',').map(Number);
+        observed = [x, y];
+        observe(x, y, panels, act, Number(window.aooStore.get('hudSelEntity')) || 0, cellActions);
+        return;
+    }
     lookAtOwnCell();
 }

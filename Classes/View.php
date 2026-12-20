@@ -15,7 +15,7 @@ class View{
      * Shows through see-through ground (the sky) and tiles. The same in every
      * theme: the grey of the old-school page, which the maps were drawn on.
      */
-    private const BOARD_BACKGROUND = '#b5b5b5';
+    public const BOARD_BACKGROUND = '#b5b5b5';
 
     /**
      * Width of the fade on an element's open side, as a fraction of the
