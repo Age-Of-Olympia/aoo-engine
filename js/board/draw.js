@@ -9,7 +9,8 @@
 import { drawLevelsBelow } from './below.js';
 import { drawEntities, drawPlaced, sunkMask } from './layers.js';
 import { drawArrow, drawBlocked, drawGrid, drawRulers, drawWeather } from './overlays.js';
-import { imageSize, node, pattern, sightBox } from './svg.js';
+import { motionOff } from './motion.js';
+import { TILE, imageSize, node, pattern, sightBox } from './svg.js';
 
 const GROUND_LAYERS = ['ground', 'material', 'element'];
 const LYING_LAYERS = ['item', 'mark'];
@@ -51,21 +52,54 @@ export async function drawBoard(svg, board, options) {
     svg.replaceChildren(...content);
 }
 
-/** Moves the view to `to`, sliding from where it is. */
-export function slideView(svg, to) {
-    const from = svg.viewBox.baseVal;
-    if (!from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        svg.setAttribute('viewBox', to.join(' '));
+// What stays put while the board slides: the border, the step arrow, a build's choice of cell
+const FIXED = ['hud-svg-coords', 'board-step-arrow', 'board-build-picker'];
+const sliding = (svg) => [...svg.childNodes].filter((child) => child.nodeName !== 'defs' && !FIXED.includes(child.id));
+
+/**
+ * The content drawn now, kept before a step to slide out the strip the
+ * step leaves; with its defs: placed after the new ones, they only lend
+ * what the new board no longer draws (a pattern out of the new sight).
+ */
+export const keptContent = (svg) => [...svg.childNodes].filter((child) => !FIXED.includes(child.id));
+
+/**
+ * A step of `step` cells, as the current board shows it (js/hud.js
+ * slideIn): the view is where it goes at once, and its content slides in
+ * from where it was, under the border, which stays; the strip left behind
+ * (`before`, cut to outside the new sight) slides out with it; the
+ * character's own sprites (`viewerId`) stay in the middle.
+ */
+export function slideStep(svg, step, before, sight, viewerId) {
+    if (motionOff() || !before.length || Math.max(Math.abs(step[0]), Math.abs(step[1])) !== 1) {
         return;
     }
-    const start = [from.x, from.y, from.width, from.height];
-    const began = performance.now();
-    const frame = (now) => {
-        const progress = Math.min(1, (now - began) / SLIDE_MS);
-        svg.setAttribute('viewBox', start.map((value, i) => value + (to[i] - value) * progress).join(' '));
-        if (progress < 1) {
-            requestAnimationFrame(frame);
-        }
-    };
-    requestAnimationFrame(frame);
+    const [dx, dy] = [step[0] * TILE, -step[1] * TILE];
+    const [left, top, width, height] = sightBox(sight);
+    const clip = node('clipPath', { id: 'board-slide-out' });
+    clip.append(node('path', {
+        d: `M${left - 2 * width} ${top - 2 * height}h${5 * width}v${5 * height}h${-5 * width}zM${left} ${top}h${width}v${height}h${-width}z`,
+        'clip-rule': 'evenodd',
+    }));
+    const leaving = node('g', { 'clip-path': 'url(#board-slide-out)' });
+    leaving.append(clip, ...before);
+    const moving = node('g');
+    const content = sliding(svg);
+    content[0].before(moving);
+    moving.append(leaving, ...content);
+    const avatar = svg.querySelector(`image[data-id="${viewerId}"]`);
+    const stay = [avatar, avatar?.previousElementSibling].filter((sprite) => sprite?.tagName === 'image');
+    // Where they start, set at once: the first frame painted must not show the board already in place
+    const moves = [[moving, `translate(${dx}px,${dy}px)`], ...stay.map((sprite) => [sprite, `translate(${-dx}px,${-dy}px)`])];
+    const slides = moves.map(([element, from]) => {
+        element.style.transform = from;
+        // Held at the end until the cleanup below, so the start set above never shows again
+        return element.animate([{ transform: from }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'ease-out', fill: 'forwards' });
+    });
+    Promise.all(slides.map((slide) => slide.finished)).then(() => {
+        stay.forEach((sprite) => sprite.style.removeProperty('transform'));
+        slides.forEach((slide) => slide.cancel());
+        leaving.remove();
+        moving.replaceWith(...moving.childNodes);
+    }, () => {});
 }

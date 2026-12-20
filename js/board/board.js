@@ -14,7 +14,7 @@ import { showCounters } from './counters.js';
 import { BuildPicker } from './build-picker.js';
 import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
-import { CHARACTERS, drawBoard, slideView } from './draw.js';
+import { CHARACTERS, drawBoard, keptContent, slideStep } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { mountLineOfFire } from './line-of-fire.js';
 import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
@@ -51,12 +51,15 @@ class BoardPlay {
         const next = await fetchBoard();
         this.lineOfFire.clear();
         const tilted = this.hooks.projection?.beforeRedraw() ?? false;
+        // Tilted, the projection slides its planes itself
+        const before = step && !tilted ? keptContent(this.svg) : [];
         this.board = next;
         this.options = new Set(next.options);
         await this.draw();
-        const view = viewBoxOf(next.sight, this.options);
-        // Tilted, the projection slides its planes itself
-        tilted ? this.svg.setAttribute('viewBox', view.join(' ')) : slideView(this.svg, view);
+        this.svg.setAttribute('viewBox', viewBoxOf(next.sight, this.options).join(' '));
+        if (step) {
+            slideStep(this.svg, step, before, next.sight, this.viewerId());
+        }
         this.hooks.projection?.afterRedraw(next, step, this.viewerId());
     }
 

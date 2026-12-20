@@ -32,6 +32,9 @@ function quality() {
 const defaultQuality = () => document.querySelector('.anim-quality')?.dataset.default ?? '12';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Nothing moves: the animations paused in the options, or reduced motion asked by the system. */
+export const motionOff = () => quality() === 'off' || reducedMotion();
+
 /*
  * Everything moves as compositor animations (Web Animations), as the
  * current board's CSS animations do: a moved layer is never repainted. A
