@@ -298,7 +298,11 @@ class Projection {
         const placeholder = document.createComment('level projection');
         this.svg.before(placeholder);
         const weather = weatherPlane(this.svg, box);
-        stage.append(...below, wrap(this.svg, 0), ...(weather ? [weather.plane] : []), ...above);
+        // The board's grey, whatever the theme (Classes\View::BOARD_BACKGROUND), under the whole stack: on its bottom plane
+        const grey = getComputedStyle(this.svg).backgroundColor;
+        const top = wrap(this.svg, 0);
+        (below[0] ?? top).style.background = grey;
+        stage.append(...below, top, ...(weather ? [weather.plane] : []), ...above);
         placeholder.before(view);
         this.frame.scrollLeft = 0;
         this.frame.scrollTop = 0;
