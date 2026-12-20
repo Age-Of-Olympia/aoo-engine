@@ -6,11 +6,9 @@ use App\Entity\Action;
 use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
 use App\Interface\ActorInterface;
-use App\Service\Action\ActionTargeting;
-use App\Service\Action\ActionTypeRegistry;
+use App\Service\Observe\EntityButtons;
 use App\Service\ActionService;
 use App\Service\PlayerExchangeService;
-use App\Service\RaceService;
 use App\View\Entity\EntityParts;
 use App\View\Entity\EntityProfile;
 use App\View\MatriculeView;
@@ -138,7 +136,9 @@ final class EntityCardView
 
     /**
      * Tous les boutons de la carte : Missive, les actions du joueur
-     * (filtrées), puis la navigation (Marchander, Apprendre, Parler).
+     * (filtrées), puis la navigation (Marchander, Apprendre, Ouvrir,
+     * Parler). Ce qui s'affiche vient d'EntityButtons, que lit aussi le
+     * nouveau plateau.
      */
     private static function buttonsHtml(
         Player $player,
@@ -149,188 +149,43 @@ final class EntityCardView
         $y,
         object $coords
     ): string {
-        $html = '';
-
-        if ($player->check_missive_permission($target)) {
-            $html .= '<a href="forum.php?newTopic=Missives&targetId=' . $target->id . '"><button
-                    class="action">
-                    <span class="ra ra-quill-ink"></span>
-                    <span class="action-name">Missive</span>
-                    </button></a><br/>';
-        }
+        $missive = EntityButtons::missive($player, $target);
+        $html = $missive !== null ? self::linkHtml($missive) . '<br/>' : '';
 
         $html .= self::actionButtonsHtml($player, $target);
 
-        /* class="action" comme Missive : sans elle, la grille d'actions
-         * du HUD ignore ces boutons (nom toujours affiché, taille libre).
-         * Un bouton par comptoir servi, avec son icône et son libellé
-         * (DialogService::counterButtons) : « Banque », « Réparer »,
-         * « Recycler », sinon « Marchander » ou « Apprendre ». Bâtiment
-         * fermé : aucun comptoir, même règle que Parler. */
-        $counterDialog = ($buildingClosure === null && $buildingDetails !== null)
-            ? $buildingDetails->getDialog()
-            : '';
-
-        $counters = $counterDialog !== ''
-            ? (new \App\Service\DialogService())->counterButtons($counterDialog)
-            : [];
-
-        foreach ($counters as $counter) {
-            $url = $counter['script'] . '?targetId=' . $target->id
-                . ($counter['tab'] !== '' ? '&' . $counter['tab'] : '');
-            // Icon and label come from the admin's dialog JSON
-            $html .= '<a href="' . htmlspecialchars($url) . '"><button class="action"><span class="ra '
-                . htmlspecialchars($counter['icon']) . '"></span> <span class="action-name">'
-                . htmlspecialchars($counter['label']) . '</span></button></a>';
+        /* class="action" : sans elle, la grille d'actions du HUD ignore ces
+         * boutons. Un lien en navigation, comme Marchander : les gestionnaires
+         * d'action s'écartent et le routeur de panneaux du HUD prend le relais. */
+        foreach (EntityButtons::links($player, $target, $buildingDetails, $buildingClosure) as $link) {
+            $html .= self::linkHtml($link);
         }
-
-        $html .= self::containerBlockHtml($player, $target);
-
-        /* A counter screen already carries the tenant's dialogue: no
-         * second door to the same conversation. Lire (inscription) and
-         * Parler on a dialogue-only building are untouched. */
-        $html .= self::parlerButtonHtml($player, $target, $buildingDetails, $buildingClosure, $counters !== []);
 
         return $html;
     }
 
-    /**
-     * The way into a container, on anything the type says can be shut —
-     * a chest, an édifice: "Ouvrir" (the two-pane screen) shows when
-     * the container serves from here. The LOCK is not this button's
-     * business: `fermer` / `ouvrir` are engine actions whose display
-     * conditions put them in the grid.
-     */
-    private static function containerBlockHtml(Player $player, Player $target): string
+    /** @param array{label: string, icon: string, url: ?string, title: ?string} $link */
+    private static function linkHtml(array $link): string
     {
-        if (!(new \App\Service\LockService())->isLockable((int) $target->id)) {
-            return '';
-        }
+        $inner = '<span class="ra ' . htmlspecialchars($link['icon']) . '"></span> <span class="action-name">' . htmlspecialchars($link['label']) . '</span>';
 
-        $service = new \App\Service\ContainerService();
-        $html = '';
-
-        try {
-            $service->assertUsable((int) $target->id, (int) $player->id);
-
-            /* A navigation button, like Marchander: a link around it and
-             * no data-action, so both action handlers step aside and the
-             * HUD panel router (panelUrl in js/hud.js) slides the
-             * fragment in. The full page stays the no-JS fallback. */
-            $html .= '<a href="container.php?targetId=' . (int) $target->id . '"><button class="action">'
-                . '<span class="ra ra-ammo-bag"></span> <span class="action-name">Ouvrir</span></button></a>';
-        } catch (\RuntimeException) {
-            // Too far, shut, or not one of its people: no way in from here.
-        }
-
-        /* The LOCK is a real engine action — `fermer` / `ouvrir`, whose
-         * display conditions (reach, control, state) put the button in
-         * the grid like any other gesture. Nothing to add here. */
-        return $html;
+        // Too far: the button says so, disabled, rather than disappearing
+        return $link['url'] === null
+            ? '<button class="action" disabled title="' . htmlspecialchars((string) $link['title']) . '">' . $inner . '</button>'
+            : '<a href="' . htmlspecialchars($link['url']) . '"><button class="action">' . $inner . '</button></a>';
     }
 
-    /** Les boutons d'action du joueur, passés au triple filtre d'affichage. */
+    /** Les boutons d'action du joueur, dans l'ordre et passés au filtre d'affichage d'EntityButtons. */
     private static function actionButtonsHtml(Player $player, Player $target): string
     {
         $actionService = new ActionService();
-        $actionTargeting = new ActionTargeting();
-        $actionService->preload($player->get_actions());
-        $actions = self::sortActionsByCategory($player, $player->get_actions(), $actionService);
-        $actionTypes = (new \App\Service\PlayerActionsService())->getActionsWithType($player->getId());
-        $prerequisites = \App\Service\WarSchool\SkillPrerequisiteService::forPlayer($player->getId());
 
         $html = '';
-        foreach ($actions as $actionName) {
-            $actionData = $actionService->getActionByName($actionName);
-            if (!($actionData instanceof Action)) {
-                continue;
-            }
-
-            $isLearnedSkill = ($actionTypes[$actionName] ?? '') === 'sort';
-            $prerequisitesMet = !$isLearnedSkill || $prerequisites->areOwnedActionPrerequisitesMet($actionData);
-            $targetable = self::isDisplayable($player, $target, $actionData, $actionTargeting);
-
-            if ($targetable) {
-                $html .= self::buildActionToDisplay(
-                    $target,
-                    $actionData,
-                    $actionService,
-                    actor: $player,
-                    usable: $prerequisitesMet
-                );
-            }
+        foreach (EntityButtons::displayableActions($player, $target) as $shown) {
+            $html .= self::buildActionToDisplay($target, $shown['action'], $actionService, actor: $player, usable: $shown['usable']);
         }
 
         return $html;
-    }
-
-    /**
-     * Le triple filtre d'affichage d'un bouton : portée (self sur soi,
-     * target sur autrui), catégorie de cible (TargetType — pas de
-     * Barbier sur une palissade), et contexte d'affichage (conditions
-     * display_context, ex. RequiresDistance = visible à portée).
-     */
-    private static function isDisplayable(Player $player, Player $target, Action $actionData, ActionTargeting $actionTargeting): bool
-    {
-        $allowed = ($player->id == $target->id)
-            ? $actionTargeting->canTargetSelf($actionData)
-            : $actionTargeting->canTargetOther($actionData);
-
-        return $allowed
-            && $actionTargeting->canTargetEntity($actionData, $target->data->player_type ?? 'real')
-            && $actionTargeting->matchesDisplayContext($actionData, $player, $target);
-    }
-
-    /**
-     * « Parler » / « Lire » (navigation vers la fiche, comme Marchander) :
-     * bâtiment ouvert porteur d'un dialogue. La portée suit celle du
-     * dialogue — même règle que la garde serveur de la fiche, pas
-     * d'affordance qui mène à un « il faut être à côté ».
-     */
-    private static function parlerButtonHtml(
-        Player $player,
-        Player $target,
-        ?BuildingDetails $buildingDetails,
-        ?string $buildingClosure,
-        bool $hasCounter
-    ): string {
-        if ($buildingClosure !== null) {
-            return '';
-        }
-
-        /* Ce que l'objet a à dire décide du verbe : une inscription se
-         * LIT (players.text, le MDJ d'un bâtiment), une échoppe
-         * s'ADRESSE (dialogue du catalogue) — sauf quand un comptoir
-         * (Marchander, Apprendre) porte déjà cette conversation. */
-        $inscription = \App\Service\BuildingService::inscriptionOf($target);
-        $hasDialog = !$hasCounter && $buildingDetails !== null && $buildingDetails->getDialog() !== '';
-
-        if ($inscription === '' && !$hasDialog) {
-            return '';
-        }
-
-        /* To the whole entity: one talks to a building from any of its
-         * cells, not only the one clicked. */
-        $distance = View::get_distance_to_entity($player->getCoords(), (int) $target->id, $target->getCoords());
-
-        $icon = $inscription !== '' ? 'ra-scroll-unfurled' : 'ra-speech-bubble';
-        $label = $inscription !== '' ? 'Lire' : 'Parler';
-
-        /* Trop loin : on le DIT plutôt que de masquer le bouton. Une
-         * affordance absente ne se distingue pas d'un objet muet — le
-         * joueur ne saurait jamais qu'il avait quelque chose à lire. */
-        $canAccess = $inscription !== ''
-            ? (new \App\Service\EntityVisibility($player))->readsInscriptionOf($target, $buildingDetails)
-            : $distance <= 1;
-
-        if (!$canAccess) {
-            return '<button class="action" disabled title="Approchez-vous pour ' . strtolower($label) . '">'
-                . '<span class="ra ' . $icon . '"></span> '
-                . '<span class="action-name">' . ($inscription !== '' ? 'Trop loin pour lire' : 'Trop loin pour parler')
-                . '</span></button>';
-        }
-
-        return '<a href="infos.php?targetId=' . $target->id . '"><button class="action"><span class="ra ' . $icon . '"></span> <span class="action-name">' . $label . '</span></button></a>';
     }
 
     /** The badge under the card that says what this family of entity is good for. */
@@ -399,52 +254,6 @@ final class EntityCardView
         return '<div class="building-status' . ($spent ? ' building-status--closed' : '') . '">'
             . '<span class="building-status-state">' . $label . '</span>'
             . '</div>';
-    }
-
-    /**
-     * Trie les actions : bases, puis offensives, soins et utilitaires
-     * (chaque groupe en ordre alphabétique).
-     */
-    private static function sortActionsByCategory(Player $player, array $actions, ActionService $actionService): array
-    {
-        /* L'ordre des actions de base vient de la LISTE DE DÉPART de la
-         * race (race_starter_actions.position), éditable dans la page
-         * Races. Elle était recopiée ici dans un tableau littéral, où
-         * l'attaque devait sa première place à son seul rang d'écriture
-         * — la scission d'« attaquer » l'avait donc fait disparaître au
-         * milieu des actions offensives. Réordonner est désormais un
-         * geste d'admin, pas une modification de code. */
-        $raceData = (new RaceService())->getRaceData((string) ($player->data->race ?? ''));
-        $basics = is_array($raceData->actions ?? null) ? $raceData->actions : [];
-
-        $types = new ActionTypeRegistry();
-        $byCategory = ['offensive' => [], 'heal' => [], 'utility' => []];
-
-        foreach ($actions as $actionName) {
-            if (in_array($actionName, $basics)) {
-                continue;
-            }
-            $actionData = $actionService->getActionByName($actionName);
-            if ($actionData === null) {
-                $byCategory['utility'][] = $actionName;
-                continue;
-            }
-            if ($types->isA($actionData, 'heal')) {
-                $byCategory['heal'][] = $actionName;
-            } elseif ($types->isA($actionData, 'attack')) {
-                $byCategory['offensive'][] = $actionName;
-            } else {
-                $byCategory['utility'][] = $actionName;
-            }
-        }
-
-        // Ordre de la liste de départ, restreint à ce que l'entité a vraiment.
-        $result = array_values(array_intersect($basics, $actions));
-        sort($byCategory['offensive']);
-        sort($byCategory['heal']);
-        sort($byCategory['utility']);
-
-        return array_merge($result, $byCategory['offensive'], $byCategory['heal'], $byCategory['utility']);
     }
 
     /** Un bouton d'action du panneau (coût en info-bulle, coords de la cible). */

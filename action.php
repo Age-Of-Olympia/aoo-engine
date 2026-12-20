@@ -3,16 +3,11 @@
 require_once('config.php');
 
 use App\Factory\PlayerFactory;
-use App\Service\Action\ActionTypeRegistry;
-use App\Service\ActionExecutorService;
-use App\Service\ActionService;
-use App\Service\PlayerService;
-use App\Service\ScreenshotService;
+use App\Service\Action\ActionRunResult;
+use App\Service\Action\ActionRunService;
 use App\View\ActionResultsView;
 use App\View\DeathReportView;
 use App\View\OnHideReloadView;
-use Classes\Log;
-use Classes\View;
 
 ob_start();
 
@@ -27,157 +22,48 @@ if(!isset($_POST['action'])){
 
 // player
 $player = PlayerFactory::active();
-$player->get_data();
-$player->get_caracs();
 
-// target — absent : action sur soi-même (constructibles depuis
-// l'inventaire, et toute action self déclenchée hors panneau de case)
+/* The checks and the run live in ActionRunService; this page shows the
+ * result to the current board. A target left out is oneself (a build from
+ * the inventory, any self action started outside the cell panel). */
 $selfDefaulted = !isset($_POST['targetId']);
-if($selfDefaulted){
-
-    $_POST['targetId'] = $player->id;
+$run = (new ActionRunService())->run(
+    $player,
+    (string) $_POST['action'],
+    $selfDefaulted ? null : (int) $_POST['targetId'],
+    isset($_POST['coordsX'])
+        ? (object) ['x' => $_POST['coordsX'], 'y' => $_POST['coordsY'] ?? null, 'z' => $_POST['coordsZ'] ?? null, 'plan' => $_POST['coordsPlan'] ?? null]
+        : null,
+    $_POST
+);
+if (in_array($run->status, [ActionRunResult::INVALID, ActionRunResult::REFUSED], true)) {
+    exit($run->message);
 }
-
-$target = PlayerFactory::legacy($_POST['targetId']);
-$target->get_data();
-$target->get_caracs();
-
-// store target health
-$targetPvBefore = $target->getRemaining('pv');
-
-// healing a full life target
-if ($_POST['action'] != 'attaquer') {
-    $actionService = new ActionService();
-    $action = $actionService->getActionByName($_POST['action']);
-    if($action != null && (new ActionTypeRegistry())->isA($action, 'heal')) {
-        if($targetPvBefore == $target->caracs->pv){
-            exit('Ce personnage n\'a pas besoin de soins.');
-        }
-    }
-}
-
-// Garde anti-cible-déplacée : une action sur SOI depuis l'inventaire
-// (constructibles) n'a pas de coordonnées observées — soi-même ne
-// s'enfuit pas. Pour toute VRAIE cible, les coordonnées restent
-// obligatoires : les omettre ne contourne pas la garde.
-if (!$selfDefaulted && !isset($_POST['coordsX'])) {
-
-    exit('error coords');
-}
-// Une cible sans case n'est sur aucune tuile : rangée hors du monde, ou
-// portée par quelque chose. Elle ne peut donc pas être celle qu'on visait.
-$targetCoords = $target->getCoords();
-
-if ($targetCoords === null) {
-
-    exit('Votre cible s\'est déplacée.');
-}
-
-if (isset($_POST['coordsX'])
-    && (($_POST['coordsX'] != $targetCoords->x)
-    ||($_POST['coordsY'] != $targetCoords->y)
-    ||($_POST['coordsZ'] != $targetCoords->z)
-    ||($_POST['coordsPlan'] != $targetCoords->plan))) {
-    exit('Votre cible s\'est déplacée.');
-}
-
-// distance
-$distance = View::get_distance($player->getCoords(), $targetCoords);
-
-$playerService = new PlayerService($player->id);
-//$numberOfSpellAvailable = $playerService->getNumberOfSpellAvailable();
-
-// ToDo : should a condition
-//if ($numberOfSpellAvailable < 0) {
-//    exit('<font color="red">Vous ne pouvez pas utiliser vos sorts <a href="upgrades.php?spells">(max.'. $maxSpells .')</a>.</font></th>');
-//}
+$target = $run->target;
+$targetPvBefore = $run->targetPvBefore;
+$targetPvAfter = $run->targetPvAfter;
 
 /*
  * action details
  */
-
 echo '<style>.action-details{display: none;}</style>';
 if($player->have_option('showActionDetails')){
     echo '<style>.action-details{display: block;}</style>';
 }
 
-/*
- * PERFORM ACTION
- */
-
-$actionResultsView = null;
-
-$action = (new ActionService())->getActionByName($_POST["action"]);
-
-/* Un nom d'action inconnu est REFUSÉ.
- *
- * Un repli choisissait ici l'action à la place du client : cible
- * adjacente → mêlée, cible plus loin → tir. Il existait pour le nom
- * fantôme « attaquer », qui n'avait pas de ligne au catalogue et se
- * résolvait par la distance — c'est la scission en melee + distance
- * (Version20260725110000) qui l'a rendu inutile.
- *
- * Il ne testait pourtant PAS « attaquer » : il se déclenchait pour
- * n'importe quel nom inconnu. Une faute de frappe ou un bouton mal
- * câblé produisait donc une attaque de mêlée au lieu d'une erreur —
- * un fourre-tout silencieux, et le contraire de ce qu'on veut d'un
- * point d'entrée qui exécute des actions de jeu. */
-if (!$action instanceof \App\Entity\Action) {
-
-    exit('Action inconnue.');
-}
-
-$ownedActionTypes = (new \App\Service\PlayerActionsService())->getActionsWithType($player->getId());
-if (($ownedActionTypes[$action->getName()] ?? '') === 'sort'
-    && !\App\Service\WarSchool\SkillPrerequisiteService::forPlayer($player->getId())->areOwnedActionPrerequisitesMet($action)) {
-    exit('Les pré-requis de cette compétence ne sont plus remplis.');
-}
-
-try {
-    $actionExecutor = new ActionExecutorService($action, $player, $target, input: $_POST);
-    $actionResults = $actionExecutor->executeAction();
+if ($run->status === ActionRunResult::FAILED) {
+    echo $run->message;
+} else {
     // Rendered now, placed below: the reload reads the board as the deaths left it.
-    $deathHtml = DeathReportView::render($actionExecutor->getDeathReports(), $player);
-    $actionResultsView = new ActionResultsView($actionResults);
-    // this make a "echo" needed while the huge action.php file exists
-    $actionResultsView->displayActionResults();
-
-    /* Événement de l'action : écriture mutualisée (ActionEventLogger) —
-     * la même que pour les actions démarrées par le déplacement. */
-    \App\Service\Action\ActionEventLogger::write(
-        $action,
-        $actionResults,
-        $player,
-        $target,
-        $actionResultsView->getActionResults()
-    );
-
-    // Arena capture: a blocked action alters no pixel, no frame for it.
-    if (!$actionResults->isBlocked()) {
-        try {
-            (new ScreenshotService())->generateAutomaticScreenshot($player, $action->getName());
-        } catch (Throwable $e) {
-            error_log('Capture arene impossible : ' . $e->getMessage());
-        }
-    }
-
-    if ($action->refreshScreen()) {
-        $file = 'datas/private/players/'. $_SESSION['playerId'] .'.svg';
-        if (file_exists($file)) {
-            unlink($file); // Delete the file
-        }
+    $deathHtml = DeathReportView::render($run->deathReports, $player);
+    (new ActionResultsView($run->results))->displayActionResults();
+    if ($run->redraw) {
         OnHideReloadView::render($player);
     }
-    
-    
-} catch (Exception $e) {
-    echo $e->getMessage();
 }
 
 /* La mort appartient à l'exécuteur (ActionExecutorService::resolveDeaths) :
  * la page ne fait que placer le compte rendu. */
-$targetPvAfter = isset($actionExecutor) ? $actionExecutor->getFinalTargetPv() : $target->getRemaining('pv');
-
 echo $deathHtml ?? '';
 
 if($targetPvBefore != $targetPvAfter){

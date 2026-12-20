@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Board;
+
+use App\Service\Action\ActionRunResult;
+use App\Service\Action\ActionRunService;
+use App\Service\Map\EntityCellService;
+use Classes\Player;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
+use Tests\Support\PlanFixtureTrait;
+
+/** The checks action.php made before running an action, now in ActionRunService. */
+#[Group('database')]
+class ActionRunServiceTest extends LegacyPlayerFixtureTestCase
+{
+    use PlanFixtureTrait;
+
+    private const PLAN = 'test_action_run';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->purgePlan($this->link, self::PLAN);
+        $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
+    }
+
+    protected function tearDown(): void
+    {
+        // The characters first: purgePlan removes entities, not real players
+        parent::tearDown();
+        $this->purgePlan($this->link, self::PLAN);
+    }
+
+    private function placed(string $name, int $x, int $y): Player
+    {
+        $id = (int) $this->createRealPlayer($name)->id;
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y), $id]);
+        (new EntityCellService($this->link))->syncCells($id);
+
+        return $this->loadedCharacter($id);
+    }
+
+    private function seenAt(int $x, int $y): object
+    {
+        return (object) ['x' => $x, 'y' => $y, 'z' => 0, 'plan' => self::PLAN];
+    }
+
+    private function runAs(Player $actor, string $action, ?Player $target, ?object $seenAt): ActionRunResult
+    {
+        return (new ActionRunService())->run($this->loadedCharacter((int) $actor->id), $action, $target === null ? null : (int) $target->id, $seenAt);
+    }
+
+    public function testAnUnknownActionIsRefusedNeverGuessed(): void
+    {
+        $actor = $this->placed('GmRunActor', 0, 0);
+        $target = $this->placed('GmRunTarget', 1, 0);
+
+        $result = $this->runAs($actor, 'attaquerr', $target, $this->seenAt(1, 0));
+
+        $this->assertSame(ActionRunResult::REFUSED, $result->status);
+        $this->assertSame('Action inconnue.', $result->message);
+    }
+
+    public function testATargetSeenElsewhereOrNotSeenIsRefused(): void
+    {
+        $actor = $this->placed('GmRunActor', 0, 0);
+        $target = $this->placed('GmRunTarget', 1, 0);
+
+        $this->assertSame('Votre cible s\'est déplacée.', $this->runAs($actor, 'fouiller', $target, $this->seenAt(2, 0))->message);
+        $this->assertSame(ActionRunResult::INVALID, $this->runAs($actor, 'fouiller', $target, null)->status, 'a real target needs the cell it was seen on');
+    }
+
+    public function testHealingSomeoneUnhurtIsRefused(): void
+    {
+        $this->actionOrSkip('soins/barbier');
+        $actor = $this->placed('GmRunHealer', 0, 0);
+        $target = $this->placed('GmRunUnhurt', 1, 0);
+
+        $result = $this->runAs($actor, 'soins/barbier', $target, $this->seenAt(1, 0));
+
+        $this->assertSame(ActionRunResult::REFUSED, $result->status);
+        $this->assertSame('Ce personnage n\'a pas besoin de soins.', $result->message);
+    }
+
+    public function testAnActionOnOneselfRunsAndReportsWhatItDid(): void
+    {
+        $this->actionOrSkip('repos');
+        $actor = $this->placed('GmRunResting', 0, 0);
+
+        $result = $this->runAs($actor, 'repos', null, null);
+
+        $this->assertSame(ActionRunResult::RAN, $result->status);
+        $this->assertNotNull($result->results);
+        $this->assertSame((int) $actor->id, (int) $result->target->id, 'no target: oneself');
+    }
+}

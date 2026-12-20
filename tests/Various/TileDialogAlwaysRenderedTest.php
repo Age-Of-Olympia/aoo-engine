@@ -67,7 +67,8 @@ class TileDialogAlwaysRenderedTest extends TestCase
      */
     public function testTheEntityDialogStaysOnTheEntityCard(): void
     {
-        $card = file_get_contents(__DIR__ . '/../../src/View/Observe/EntityCardView.php');
+        // The card's buttons come from EntityButtons, read by both boards' cards
+        $card = file_get_contents(__DIR__ . '/../../src/Service/Observe/EntityButtons.php');
         $this->assertIsString($card);
 
         $this->assertStringContainsString(

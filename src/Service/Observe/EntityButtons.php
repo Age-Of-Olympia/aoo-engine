@@ -1,0 +1,253 @@
+<?php
+
+namespace App\Service\Observe;
+
+use App\Entity\Action;
+use App\Entity\BuildingDetails;
+use App\Service\Action\ActionTargeting;
+use App\Service\Action\ActionTypeRegistry;
+use App\Service\ActionService;
+use App\Service\BuildingService;
+use App\Service\ContainerService;
+use App\Service\DialogService;
+use App\Service\EntityVisibility;
+use App\Service\LockService;
+use App\Service\PlayerActionsService;
+use App\Service\PlayerExchangeService;
+use App\Service\RaceService;
+use App\Service\WarSchool\SkillPrerequisiteService;
+use Classes\Player;
+use Classes\View;
+
+/**
+ * What a character can do with an entity they look at, as data: their
+ * actions on it, and the screens it leads to (Missive, counters, Ouvrir,
+ * Lire / Parler). The current board's card (EntityCardView) and the new
+ * board's panel both read it, so the two never disagree.
+ */
+final class EntityButtons
+{
+    /**
+     * The viewer's actions shown on this target, as buttons. `donner` leads
+     * to the exchange screen instead of running.
+     *
+     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string}>
+     */
+    public static function actions(Player $viewer, Player $target): array
+    {
+        $actionService = new ActionService();
+
+        return array_map(
+            static fn (array $shown): array => self::button($viewer, $target, $shown['action'], $actionService, $shown['usable']),
+            self::displayableActions($viewer, $target)
+        );
+    }
+
+    /**
+     * The viewer's actions shown on this target, in the card's order, past
+     * the display filter (reach self/other, target type, display context);
+     * a learned skill whose prerequisites are no longer met shows unusable.
+     *
+     * @return list<array{action: Action, usable: bool}>
+     */
+    public static function displayableActions(Player $viewer, Player $target): array
+    {
+        $actionService = new ActionService();
+        $targeting = new ActionTargeting();
+        $actionService->preload($viewer->get_actions());
+        $types = (new PlayerActionsService())->getActionsWithType($viewer->getId());
+        $prerequisites = SkillPrerequisiteService::forPlayer($viewer->getId());
+
+        $shown = [];
+        foreach (self::sortByCategory($viewer, $viewer->get_actions(), $actionService) as $name) {
+            $action = $actionService->getActionByName($name);
+            if (!$action instanceof Action || !self::isDisplayable($viewer, $target, $action, $targeting)) {
+                continue;
+            }
+            $learned = ($types[$name] ?? '') === 'sort';
+            $shown[] = ['action' => $action, 'usable' => !$learned || $prerequisites->areOwnedActionPrerequisitesMet($action)];
+        }
+
+        return $shown;
+    }
+
+    /**
+     * A letter to the target, when the viewer may write to them: shown
+     * before the actions.
+     *
+     * @return array{label: string, icon: string, url: ?string, title: ?string}|null
+     */
+    public static function missive(Player $viewer, Player $target): ?array
+    {
+        return $viewer->check_missive_permission($target)
+            ? self::link('Missive', 'ra-quill-ink', 'forum.php?newTopic=Missives&targetId=' . $target->id)
+            : null;
+    }
+
+    /**
+     * The screens the target leads to, shown after the actions, each with
+     * its link; a link of null is shown disabled, with why in `title`.
+     *
+     * @return list<array{label: string, icon: string, url: ?string, title: ?string}>
+     */
+    public static function links(Player $viewer, Player $target, ?BuildingDetails $details, ?string $closure): array
+    {
+        $links = [];
+
+        /* One button per counter served, its icon and label from the
+         * admin's dialog JSON (DialogService::counterButtons). A closed
+         * building serves none, the same rule as Parler. */
+        $dialog = ($closure === null && $details !== null) ? $details->getDialog() : '';
+        $counters = $dialog !== '' ? (new DialogService())->counterButtons($dialog) : [];
+        foreach ($counters as $counter) {
+            $links[] = self::link($counter['label'], $counter['icon'], $counter['script'] . '?targetId=' . $target->id . ($counter['tab'] !== '' ? '&' . $counter['tab'] : ''));
+        }
+
+        /* The way into a container, when it serves from here; its lock is
+         * the `fermer` / `ouvrir` engine actions, among the actions. */
+        if ((new LockService())->isLockable((int) $target->id)) {
+            try {
+                (new ContainerService())->assertUsable((int) $target->id, (int) $viewer->id);
+                $links[] = self::link('Ouvrir', 'ra-ammo-bag', 'container.php?targetId=' . (int) $target->id);
+            } catch (\RuntimeException) {
+                // Too far, shut, or not one of its people: no way in from here
+            }
+        }
+
+        $talk = self::talk($viewer, $target, $details, $closure, $counters !== []);
+        if ($talk !== null) {
+            $links[] = $talk;
+        }
+
+        return $links;
+    }
+
+    /**
+     * Lire (an inscription) or Parler (a dialogue) on an open building,
+     * unless a counter already carries the conversation. Too far, it says so
+     * rather than hiding: a missing button looks like a mute object.
+     *
+     * @return array{label: string, icon: string, url: ?string, title: ?string}|null
+     */
+    private static function talk(Player $viewer, Player $target, ?BuildingDetails $details, ?string $closure, bool $hasCounter): ?array
+    {
+        if ($closure !== null) {
+            return null;
+        }
+        $inscription = BuildingService::inscriptionOf($target);
+        $hasDialog = !$hasCounter && $details !== null && $details->getDialog() !== '';
+        if ($inscription === '' && !$hasDialog) {
+            return null;
+        }
+
+        $reads = $inscription !== '';
+        $icon = $reads ? 'ra-scroll-unfurled' : 'ra-speech-bubble';
+        $label = $reads ? 'Lire' : 'Parler';
+        // One talks to a building from any of its cells
+        $canAccess = $reads
+            ? (new EntityVisibility($viewer))->readsInscriptionOf($target, $details)
+            : View::get_distance_to_entity($viewer->getCoords(), (int) $target->id, $target->getCoords()) <= 1;
+
+        return $canAccess
+            ? self::link($label, $icon, 'infos.php?targetId=' . $target->id)
+            : ['label' => $reads ? 'Trop loin pour lire' : 'Trop loin pour parler', 'icon' => $icon, 'url' => null, 'title' => 'Approchez-vous pour ' . strtolower($label)];
+    }
+
+    /** @return array{label: string, icon: string, url: ?string, title: ?string} */
+    private static function link(string $label, string $icon, string $url): array
+    {
+        return ['label' => $label, 'icon' => $icon, 'url' => $url, 'title' => null];
+    }
+
+    /**
+     * The display filter: reach (self on oneself, target on another), the
+     * target's category (TargetType: no barber on a palisade), and the
+     * display context (display_context conditions, e.g. RequiresDistance).
+     */
+    private static function isDisplayable(Player $viewer, Player $target, Action $action, ActionTargeting $targeting): bool
+    {
+        $allowed = ($viewer->id == $target->id) ? $targeting->canTargetSelf($action) : $targeting->canTargetOther($action);
+
+        return $allowed
+            && $targeting->canTargetEntity($action, $target->data->player_type ?? 'real')
+            && $targeting->matchesDisplayContext($action, $viewer, $target);
+    }
+
+    /**
+     * The race's starting actions first, in the order of its list (editable
+     * on the Races page), then offensive, healing and utility actions, each
+     * group in alphabetical order.
+     *
+     * @param list<string> $actions
+     * @return list<string>
+     */
+    private static function sortByCategory(Player $viewer, array $actions, ActionService $actionService): array
+    {
+        $raceData = (new RaceService())->getRaceData((string) ($viewer->data->race ?? ''));
+        $basics = is_array($raceData->actions ?? null) ? $raceData->actions : [];
+
+        $types = new ActionTypeRegistry();
+        $byCategory = ['offensive' => [], 'heal' => [], 'utility' => []];
+        foreach ($actions as $name) {
+            if (in_array($name, $basics)) {
+                continue;
+            }
+            $action = $actionService->getActionByName($name);
+            $category = match (true) {
+                $action === null => 'utility',
+                $types->isA($action, 'heal') => 'heal',
+                $types->isA($action, 'attack') => 'offensive',
+                default => 'utility',
+            };
+            $byCategory[$category][] = $name;
+        }
+        sort($byCategory['offensive']);
+        sort($byCategory['heal']);
+        sort($byCategory['utility']);
+
+        return array_merge(array_values(array_intersect($basics, $actions)), $byCategory['offensive'], $byCategory['heal'], $byCategory['utility']);
+    }
+
+    /** @return array{name: string, label: string, icon: string, iconColor: ?string, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string} */
+    private static function button(Player $viewer, Player $target, Action $action, ActionService $actionService, bool $usable): array
+    {
+        // Giving opens the exchange screen; a proposal waiting for the viewer turns it into Recevoir
+        if ($action->getName() === 'donner') {
+            $incoming = (new PlayerExchangeService())->hasIncomingValidatedProposal($viewer, $target);
+
+            return [
+                'name' => 'donner',
+                'label' => $incoming ? 'Recevoir' : $action->getDisplayName(),
+                'icon' => $incoming ? 'ra-hand-emblem' : $action->getIcon(),
+                'iconColor' => $incoming ? null : $action->getIconColor(),
+                'costs' => [],
+                'usable' => true,
+                'passWall' => false,
+                'askText' => null,
+                'url' => 'give.php?targetId=' . (int) $target->id,
+            ];
+        }
+
+        $passWall = false;
+        $askText = null;
+        foreach ($action->getConditions() as $condition) {
+            $passWall = $passWall || $condition->canPassWalls();
+            // A gesture carrying a text asks for it, pre-filled with what is written now
+            if ($condition->getConditionType() === 'InscriptionText') {
+                $askText = ['label' => 'Inscription :', 'default' => BuildingService::inscriptionOf($target)];
+            }
+        }
+
+        return [
+            'name' => $action->getName(),
+            'label' => $action->getDisplayName(),
+            'icon' => $action->getIcon(),
+            'iconColor' => $action->getIconColor(),
+            'costs' => array_values($actionService->getCostsArray(null, $action, $viewer)),
+            'usable' => $usable,
+            'passWall' => $passWall,
+            'askText' => $askText,
+            'url' => null,
+        ];
+    }
+}
