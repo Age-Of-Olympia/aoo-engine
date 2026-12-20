@@ -1270,6 +1270,13 @@
             e.stopPropagation();
             var pop = document.getElementById('hud-layers-pop');
             pop.hidden = !pop.hidden;
+            /* The popover grows upwards from its medallion: on a short
+             * screen it keeps to the room under the top bar and scrolls */
+            if (!pop.hidden) {
+                var topbar = document.getElementById('hud-topbar');
+                var ceiling = topbar ? topbar.getBoundingClientRect().bottom : 0;
+                pop.style.maxHeight = Math.max(120, this.getBoundingClientRect().bottom - ceiling - 8) + 'px';
+            }
         });
 
         $(document).on('click', function (e) {

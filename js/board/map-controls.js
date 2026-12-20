@@ -167,6 +167,16 @@ function button(id, title, text) {
  * other reloads the page, as js/hud.js hudApplyBoardOption does */
 const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask', 'raceHint', 'raceHintMax', 'showBlockedTiles', 'hideStructureBorders'];
 
+/* The popover grows upwards from its medallion: on a short screen it
+ * keeps to the room under the top bar and scrolls (css/hud.css) */
+const POP_MARGIN = 8;
+const POP_MIN = 120;
+function fitUnderTopBar(pop, button) {
+    const ceiling = document.getElementById('hud-topbar')?.getBoundingClientRect().bottom ?? 0;
+    const room = button.getBoundingClientRect().bottom - ceiling - POP_MARGIN;
+    pop.style.maxHeight = `${Math.max(POP_MIN, room)}px`;
+}
+
 /**
  * The layers popover (#hud-layers): opened by its medallion, closed by a
  * click elsewhere; each entry switches its option (account.php).
@@ -180,6 +190,9 @@ function mountLayers() {
     button.addEventListener('click', (event) => {
         event.stopPropagation();
         pop.hidden = !pop.hidden;
+        if (!pop.hidden) {
+            fitUnderTopBar(pop, button);
+        }
     });
     document.addEventListener('click', (event) => {
         if (!event.target.closest('#hud-layers')) {

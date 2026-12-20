@@ -600,7 +600,8 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     position: absolute;
     right: 38px;
     bottom: 0;
-    width: 265px;
+    /* 265px of content, with its padding and border (box-sizing below) */
+    width: 283px;
     /* main.css clampe tous les div à 100% du parent (30px ici) */
     max-width: none;
     padding: 8px;
@@ -609,6 +610,9 @@ body:has(#hud) #svg-container .blocked-tile-marker {
     border-radius: 6px;
     box-shadow: 2px 3px 12px rgba(0, 0, 0, 0.35);
     text-align: left;
+    /* Its height, padding included, is capped by the room under the top bar when it opens (js/board/map-controls.js, js/hud.js) */
+    box-sizing: border-box;
+    overflow-y: auto;
 }
 
 #hud-layers-pop[hidden] {
