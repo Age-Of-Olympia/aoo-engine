@@ -2,6 +2,7 @@
 
 namespace App\View\Hud;
 
+use App\Service\Player\CharacterCounters;
 use App\Service\PlayerEffectService;
 use App\Service\RaceService;
 use App\View\MatriculeView;
@@ -21,15 +22,10 @@ use Classes\Str;
  */
 final class TopBarView
 {
-    /** Caracs consommables affichées en restant/total (cf. CARACS_RECOVER). */
-    private const CONSUMABLE_PILLS = ['a', 'mvt', 'pv', 'pm'];
-
     public static function render(Player $player): void
     {
         $player->get_data(false);
 
-        $caracsJson = $player->get_caracsJson();
-        $turnJson = $player->get_turnJson();
         $coords = $player->getCoords();
 
         $raceJson = (new RaceService())->getRaceData($player->data->race);
@@ -57,52 +53,17 @@ final class TopBarView
             . '</div>';
 
         echo '<div class="hud-pills">';
-        foreach (self::CONSUMABLE_PILLS as $k) {
-            $total = (int) $caracsJson->$k;
-
-            /* A pool the TYPE does not grant stays off the bar: a
-             * building with only A and PV shows only A and PV. A
-             * character's four maxima are never zero — no change. */
-            if ($total === 0) {
-                continue;
-            }
-
-            $remaining = isset($turnJson->$k) ? (int) $turnJson->$k : $total;
-            $value = isset($turnJson->$k)
-                ? $turnJson->$k . '/' . $caracsJson->$k
-                : (string) $caracsJson->$k;
-            /* Jauge intégrée : la part MANQUANTE teinte la pilule
-             * depuis la droite (sang pour les PV, encre pour la
-             * dépense) — pleine, la pilule reste papier vierge. Les
-             * dégâts se voient d'un coup d'œil dès la connexion
-             * (retours joueurs juillet 2026). */
-            $missing = (int) round(100 - $remaining / $total * 100);
-            echo self::pill($k, CARACS[$k], $value, CARACS_TXT[$k], '', $missing);
-        }
-
-        /* Faith and energy belong to PERSONS (the entity design's own
-         * grouping — put_malus already early-returns on structures): a
-         * driven building carries neither. */
-        if (!\App\Enum\EntityCategory::fromPlayerType($player->data->player_type ?? null)->isStructure()) {
-            echo self::pill('pf', 'PF', (string) $player->data->pf, 'Points de Foi');
-            echo self::pill('en', 'EN', (string) $player->data->energie, 'Énergie');
-        }
-        if ($player->data->malus > 0) {
+        /* Jauge intégrée : la part MANQUANTE teinte la pilule depuis la
+         * droite (sang pour les PV, encre pour la dépense) — pleine, la
+         * pilule reste papier vierge. */
+        foreach (CharacterCounters::of($player) as $counter) {
             echo self::pill(
-                'malus',
-                'Malus',
-                (string) $player->data->malus,
-                'Malus : -' . $player->data->malus . ' aux jets de défense',
-                ' hud-pill--warn'
-            );
-        }
-        if (!empty($caracsJson->esquive)) {
-            echo self::pill(
-                'esquive',
-                'Esq',
-                (string) $caracsJson->esquive,
-                'Esquive',
-                $caracsJson->esquive < 0 ? ' hud-pill--warn' : ' hud-pill--bonus'
+                $counter['key'],
+                $counter['label'],
+                $counter['value'],
+                $counter['title'],
+                $counter['tone'] === null ? '' : ' hud-pill--' . $counter['tone'],
+                $counter['missingPct']
             );
         }
         echo self::effectChips($player);
