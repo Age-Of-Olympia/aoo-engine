@@ -28,6 +28,11 @@ foreach (glob('js/board/*.js') as $module) {
 }
 $ui = new Ui('Nouveau plateau');
 ?>
+<?php /* Fetched at once, not one import at a time: the modules, and the board's data they will ask for */ ?>
+<?php foreach ($imports as $url) : ?>
+<link rel="modulepreload" href="<?= $url ?>">
+<?php endforeach ?>
+<link rel="preload" href="api/board/view.php" as="fetch" crossorigin>
 <style>
     .board-dialog { max-width: 28em; border: 0; border-radius: 6px; font: 15px sans-serif; white-space: pre-line; }
     .board-dialog::backdrop { background: rgba(0, 0, 0, .4); }

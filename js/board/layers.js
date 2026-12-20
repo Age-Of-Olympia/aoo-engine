@@ -100,18 +100,57 @@ export function sunkMask(defs) {
     defs.append(fade, mask);
 }
 
+/* A group's cells in connected patches (touching by a side or a corner):
+ * a layer covers the box of its cells and the page composites that box
+ * at every step, so scattered cells make small layers, not one spanning
+ * the board */
+function patches(cells) {
+    const left = new Map(cells.map((cell) => [`${cell.x},${cell.y}`, cell]));
+    const found = [];
+    for (const start of cells) {
+        if (!left.delete(`${start.x},${start.y}`)) {
+            continue;
+        }
+        const patch = [start];
+        for (let i = 0; i < patch.length; i++) {
+            for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+                const key = `${patch[i].x + dx},${patch[i].y + dy}`;
+                if (left.has(key)) {
+                    patch.push(left.get(key));
+                    left.delete(key);
+                }
+            }
+        }
+        found.push(patch);
+    }
+    return found;
+}
+
 /* What moves, over what stays still as the current board stacks it: one
- * layer per image, turn and shift, in the order the images first come */
+ * layer per image, turn and shift, in the order the images first come.
+ * A bend's faded half joins the layer of its turn, its fade in that
+ * layer's mask; the layers of an image holding such halves come after its
+ * other layers, over the whole halves they fade onto (a faded half is
+ * always the horizontal one, never in a layer of the vertical turns) */
 function movingLayers(cells, defs, idPrefix) {
     const groups = new Map();
+    const taken = new Set();
     for (const cell of cells) {
-        const key = `${cell.image}|${cell.rotation}|${cell.shift}|${cell.clip ?? ''}`;
+        let key = `${cell.image}|${cell.rotation}|${cell.shift}`;
+        // A layer draws a cell once: a bend's second half with the same turn goes over it, in a layer of its own
+        if (taken.has(`${key}|${cell.x},${cell.y}`)) {
+            key += '|again';
+        }
+        taken.add(`${key}|${cell.x},${cell.y}`);
         groups.set(key, [...(groups.get(key) ?? []), cell]);
     }
-    return [...groups.values()].map(([first, ...rest], n) => movingLayer(defs, `${idPrefix}-move-${n}`, {
-        cells: [first, ...rest].map((cell) => [cell.x, cell.y]),
-        motion: first.motion, still: first.image, opacity: first.opacity, turn: first.rotation, shift: first.shift,
-        cellMask: first.clip ? halfMask(defs, first.clip) : null,
+    // Images keep their stacking order; within an image, the layers with faded halves last
+    const images = [...new Set(cells.map((cell) => cell.image))];
+    const rank = (group) => images.indexOf(group[0].image) * 2 + (group.some((cell) => cell.clip) ? 1 : 0);
+    const ordered = [...groups.values()].sort((a, b) => rank(a) - rank(b)).flatMap(patches);
+    return ordered.map((group, n) => movingLayer(defs, `${idPrefix}-move-${n}`, {
+        cells: group.map((cell) => [cell.x, cell.y, cell.clip ? halfMask(defs, cell.clip) : null]),
+        motion: group[0].motion, still: group[0].image, opacity: group[0].opacity, turn: group[0].rotation, shift: group[0].shift,
     }));
 }
 

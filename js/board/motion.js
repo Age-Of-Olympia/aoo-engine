@@ -158,10 +158,11 @@ function frameStyle(turn, width, height) {
 
 /**
  * One group of cells sharing an image that moves, a turn and a shift: a
- * masked layer whose texture slides or animates itself. `still` stands in
- * for a self-animated image while the animations are paused.
+ * masked layer whose texture slides or animates itself. Each cell is
+ * [x, y] or [x, y, mask] for a bend's half faded by its mask. `still`
+ * stands in for a self-animated image while the animations are paused.
  */
-export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0], cellMask = null }) {
+export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0] }) {
     const xs = cells.map(([x]) => cellLeft(x));
     const ys = cells.map(([, y]) => cellTop(y));
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
@@ -171,7 +172,7 @@ export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn 
      * the device-pixel row the box's edge cuts at a fractional zoom, which
      * showed the texture across the whole layer */
     const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: left - TILE, y: top - TILE, width: width + 2 * TILE, height: height + 2 * TILE });
-    for (const [x, y] of cells) {
+    for (const [x, y, cellMask = null] of cells) {
         const cell = { x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE };
         const shape = motion.shape
             ? node('image', { ...cell, href: motion.shape, ...(turn ? { transform: `rotate(${turn} ${cell.x + TILE / 2} ${cell.y + TILE / 2})` } : {}) })
