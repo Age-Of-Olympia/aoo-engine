@@ -97,3 +97,6 @@ export function actionReport(report) {
 
 /** Whether a result rolled dice: one of its lines is a roll (RollDetailView). */
 export const rollsDice = (report) => [...report.shown, ...report.details].some((message) => /^Jet /.test(message.parts[0] ?? ''));
+
+/** The line of fire an action's result carries (a shot), or null. */
+export const traceOf = (report) => [...report.shown, ...report.details].find((message) => message.lineOfFire)?.lineOfFire ?? null;

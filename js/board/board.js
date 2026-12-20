@@ -14,7 +14,8 @@ import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
 import { CHARACTERS, drawBoard, slideView } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
-import { actionReport, deathReports, rollsDice, ruleMessage } from './message.js';
+import { mountLineOfFire } from './line-of-fire.js';
+import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellLeft, cellTop } from './svg.js';
@@ -32,6 +33,7 @@ class BoardPlay {
         this.options = new Set();
         this.moving = false;
         this.aimed = null;
+        this.lineOfFire = mountLineOfFire(svg);
         this.selection = createSelection(panels, {
             act: (card, action) => this.act(card, action),
             // What lies on one's own cell, picked up (pickup.php answers a sentence)
@@ -45,6 +47,7 @@ class BoardPlay {
     async redraw(step = null) {
         showCounters();
         const next = await fetchBoard();
+        this.lineOfFire.clear();
         const tilted = this.hooks.projection?.beforeRedraw() ?? false;
         this.board = next;
         this.options = new Set(next.options);
@@ -131,9 +134,11 @@ class BoardPlay {
             body.text = text;
         }
         let ran = false;
+        let trace = null;
         const nodes = await withDice(async () => {
             const result = await postAction(body);
             ran = result.status === 'ran';
+            trace = ran ? traceOf(result.report) : null;
             return ran
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
                 : { nodes: [element('div', 'action-blocked', result.message)], rolls: false };
@@ -143,6 +148,10 @@ class BoardPlay {
             tutorialActed(body.action);
             this.hooks.onChanged();
             await this.redraw();
+            // A shot's line of fire, once the board is drawn again
+            if (trace) {
+                this.lineOfFire.show(trace);
+            }
             await this.selection.lookAgain(card.id);
         }
     }
@@ -168,9 +177,22 @@ class BoardPlay {
     /* A click looks at the cell; on one of the eight around the character
      * it shows the step arrow there unless the step would be refused, and
      * a second click on it takes the step */
-    click(event) {
+    // The cell under a pointer event
+    cellAt(event) {
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
-        const cell = [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
+        return [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
+    }
+
+    // A right click selects the cell and traces the line of fire to it: what one traces is what one hits
+    async traceTo(event) {
+        event.preventDefault();
+        const cell = this.cellAt(event);
+        await this.selection.look(...cell);
+        await this.lineOfFire.ask(...cell);
+    }
+
+    click(event) {
+        const cell = this.cellAt(event);
         const [dx, dy] = [cell[0] - this.board.sight.x, cell[1] - this.board.sight.y];
         if (this.aimed && this.aimed[0] === cell[0] && this.aimed[1] === cell[1]) {
             this.aim(null);
@@ -198,7 +220,28 @@ class BoardPlay {
  */
 export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {}, projection = null } = {}) {
     const play = new BoardPlay(svg, status, panels, { onMoved, onChanged, projection });
-    svg.addEventListener('click', (event) => play.click(event));
+    svg.addEventListener('click', (event) => {
+        // The click a long press ends with is not one
+        if (Date.now() > pressedUntil) {
+            play.click(event);
+        }
+    });
+    svg.addEventListener('contextmenu', (event) => play.traceTo(event));
+    // On a touch screen, a long press (half a second without moving) traces it
+    let pressTimer = null;
+    let pressedUntil = 0;
+    svg.addEventListener('touchstart', (event) => {
+        const [touch] = event.touches;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+            pressedUntil = Date.now() + 800;
+            const cell = play.cellAt(touch);
+            play.lineOfFire.ask(...cell);
+        }, 500);
+    }, { passive: true });
+    for (const end of ['touchend', 'touchmove', 'touchcancel']) {
+        svg.addEventListener(end, () => clearTimeout(pressTimer), { passive: true });
+    }
     document.addEventListener('keydown', (event) => {
         const delta = STEP_KEYS[event.key];
         if (delta) {
