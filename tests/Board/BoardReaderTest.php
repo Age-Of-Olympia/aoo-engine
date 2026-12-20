@@ -7,6 +7,8 @@ use App\Board\Entity;
 use App\Board\Layer;
 use App\Board\Placed;
 use App\Board\Sight;
+use App\Service\Map\WeatherService;
+use App\Service\MapElementService;
 use Classes\View;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
@@ -181,6 +183,64 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $layers = array_map(static fn (Placed $p): string => $p->layer->value, $this->reader()->read($this->sight(), null)->placed);
 
         $this->assertSame(['material'], $layers);
+    }
+
+    public function testAnElementCarriesHowTheOldBoardShadesItAndTwoOnACellKeepTheirOrder(): void
+    {
+        $here = $this->coordsIdOn(self::PLAN, 1, 0);
+        $this->link->insert('map_elements', ['name' => 'lave', 'coords_id' => $here, 'rotation' => 0, 'endTime' => 0]);
+        $this->link->insert('map_elements', ['name' => 'feu', 'coords_id' => $here, 'rotation' => 0, 'endTime' => 0]);
+
+        $placed = $this->reader()->read($this->sight(), null)->placed;
+        $elements = new MapElementService();
+
+        $this->assertSame(['lave', 'feu'], array_map(static fn (Placed $p): string => $p->name, $placed), 'same depth: the first laid stays under');
+        foreach ($placed as $p) {
+            $this->assertSame($elements->glows($p->name), $p->glows);
+            $this->assertSame($elements->isFluid($p->name), $p->fluid);
+            $phase = View::cellPhase(View::textureFlowAxis($p->image), 0, 1, 0) * View::TILE_PX;
+            $this->assertSame($p->fluid ? [0.0, (float) $phase] : [0.0, 0.0], $p->shift, 'half the cells shifted along the flow, as the old board');
+        }
+    }
+
+    public function testWhenLevelsBelowShowTheFloorJustOutsideTheViewComesToo(): void
+    {
+        foreach ([[3, 0], [4, 0], [0, -3]] as [$x, $y]) {
+            $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y, 1)]);
+        }
+        $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $this->coordsIdOn(self::PLAN, -3, 2, 1)]);
+        $sight = Sight::around(self::PLAN, 0, 0, 1, 2);
+
+        $around = $this->reader()->read($sight, null, levelsBelow: true)->floorAround;
+        sort($around);
+
+        $this->assertSame([[-3, 2], [0, -3], [3, 0]], $around, 'one ring of cells, tiles and materials; (4,0) is further out');
+        $this->assertSame([], $this->reader()->read($sight, null)->floorAround, 'only for the holes');
+    }
+
+    public function testTheWeatherMarkUnderTheViewerWinsAndNoneUnderground(): void
+    {
+        $this->link->executeStatement("INSERT IGNORE INTO weathers (code, label, image, direction, seconds) VALUES ('test_brume', 'Brume', 'img/tiles/test_brume.webp', 'down', 4)");
+        WeatherService::clearCache();
+        $this->link->insert('map_marks', ['name' => 'meteo_test_brume', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0), 'endTime' => time() + 60]);
+        $this->link->insert('map_marks', ['name' => 'meteo_test_brume', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, -1), 'endTime' => time() + 60]);
+
+        try {
+            $this->assertSame(
+                ['label' => 'Brume', 'image' => 'img/tiles/test_brume.webp', 'direction' => 'down', 'seconds' => 4.0],
+                $this->reader()->read($this->sight(), null)->weather
+            );
+            $this->assertNull($this->reader()->read(Sight::around(self::PLAN, 0, 0, -1, 2), null)->weather);
+            $this->assertNull($this->reader()->read(Sight::around(self::PLAN, 1, 0, 0, 2), null)->weather, 'a mark beside the viewer counts for nothing');
+        } finally {
+            $this->link->executeStatement("DELETE FROM weathers WHERE code = 'test_brume'");
+            WeatherService::clearCache();
+        }
+    }
+
+    public function testAPlantKeepsItsLayerPictureEvenMissing(): void
+    {
+        $this->assertSame('img/plants/test_nowhere.png', BoardReader::entityImage('plant', 'test_nowhere', 'Nulle part', ''), 'as the old board: a broken picture, not a structure frame');
     }
 
     public function testTheSightBoxIsTheOldBoardBoxFootprintIncluded(): void

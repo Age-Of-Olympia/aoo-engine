@@ -39,6 +39,22 @@ const WALKED_ON = ['plant', 'route'];
 const CHARACTERS = ['real', 'tutorial', 'npc', ''];
 const FOG = [[0.65, 0.6], [0.35, 1.6], [0.18, 2.6]];
 const MIST = [0.66, 0.70, 0.76];
+/* As LowerLevelView: the halo of what glows below, the grid's opacity
+ * there, the torn edge of the holes (noise frequency, bite) and the
+ * shadow it casts (blur, offset toward the bottom right, opacity) */
+const GLOW_BLUR = 4;
+const BELOW_GRID_OPACITY = 0.8;
+const TEAR = [0.14, 2];
+const SHADOW = [3, 7, 0.6];
+/* As Classes\View: a fluid element fades over this fraction of a cell on
+ * its sides open to another family; every entity but plants, roads and
+ * scenery casts a narrower grey copy of itself (main.css .avatar-shadow) */
+const EDGE_FADE = 0.3;
+const SHADOW_WIDTH = 35;
+const NO_SHADOW = ['plant', 'route', 'scenery'];
+/* What stands in an element sinks into it: opaque at the top, gone at the
+ * bottom (main.css .transparent-gradient) */
+const SUNK = 'url(#board-sunk)';
 
 function node(name, attributes = {}) {
     const element = document.createElementNS(SVG_NS, name);
@@ -52,9 +68,9 @@ const cellLeft = (x) => x * TILE;
 const cellTop = (y) => -y * TILE;
 const cellPath = (x, y) => `M${cellLeft(x)} ${cellTop(y)}h${TILE}v${TILE}h-${TILE}z`;
 
-/** A pattern repeating `image` every width x height units, aligned on the grid. */
-function pattern(defs, id, image, width = TILE, height = TILE) {
-    const tile = node('pattern', { id, patternUnits: 'userSpaceOnUse', width, height });
+/** A pattern repeating `image` every width x height units, aligned on the grid, or shifted by [x, y]. */
+function pattern(defs, id, image, width = TILE, height = TILE, [x, y] = [0, 0]) {
+    const tile = node('pattern', { id, patternUnits: 'userSpaceOnUse', width, height, x, y });
     tile.append(node('image', { href: image, width, height }));
     defs.append(tile);
     return `url(#${id})`;
@@ -72,11 +88,67 @@ async function imageSize(src) {
     }
 }
 
-/** Placed things, one shape per layer and image, turned cells apart, bottom to top. */
-function drawPlaced(placed, defs, idPrefix) {
+/** An element's family: its name up to the first underscore (eau, eau_cascade join). */
+const familyOf = (name) => name.split('_')[0];
+
+/**
+ * The soft shore of one family of fluid elements, as the current board:
+ * on each side whose neighbour is not of the same family a gradient fades the element
+ * out over EDGE_FADE of the cell, and on the inside of a bend a round one,
+ * so the margins of the two branches meet.
+ */
+function edgeMask(defs, id, cells) {
+    const cellsOf = new Set(cells.map((cell) => `${cell.x},${cell.y}`));
+    if (!defs.querySelector('#board-fade-n')) {
+        const linear = (name, x1, y1, x2, y2) => {
+            const gradient = node('linearGradient', { id: `board-fade-${name}`, x1, y1, x2, y2 });
+            gradient.append(node('stop', { offset: 0, 'stop-color': '#000' }), node('stop', { offset: EDGE_FADE, 'stop-color': '#000', 'stop-opacity': 0 }));
+            defs.append(gradient);
+        };
+        const radial = (name, cx, cy) => {
+            const gradient = node('radialGradient', { id: `board-fade-${name}`, cx, cy, r: EDGE_FADE, fx: cx, fy: cy });
+            gradient.append(node('stop', { offset: 0, 'stop-color': '#000' }), node('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }));
+            defs.append(gradient);
+        };
+        linear('n', 0, 0, 0, 1); linear('e', 1, 0, 0, 0); linear('s', 0, 1, 0, 0); linear('w', 0, 0, 1, 0);
+        radial('ne', 1, 0); radial('se', 1, 1); radial('sw', 0, 1); radial('nw', 0, 0);
+    }
+    const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 });
+    mask.append(node('rect', { x: -1e5, y: -1e5, width: 2e5, height: 2e5, fill: '#fff' }));
+    for (const cell of cells) {
+        const has = (dx, dy) => cellsOf.has(`${cell.x + dx},${cell.y + dy}`);
+        const fades = [[0, 1, 'n'], [1, 0, 'e'], [0, -1, 's'], [-1, 0, 'w']].filter(([dx, dy]) => !has(dx, dy)).map(([, , side]) => side);
+        for (const [dx, dy, corner] of [[1, 1, 'ne'], [1, -1, 'se'], [-1, -1, 'sw'], [-1, 1, 'nw']]) {
+            if (!has(dx, dy) && has(dx, 0) && has(0, dy)) {
+                fades.push(corner);
+            }
+        }
+        for (const side of fades) {
+            mask.append(node('rect', { x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, fill: `url(#board-fade-${side})` }));
+        }
+    }
+    defs.append(mask);
+    return `url(#${id})`;
+}
+
+/** The mask that sinks what stands in an element (SUNK). */
+function sunkMask(defs) {
+    const fade = node('linearGradient', { id: 'board-sunk-fade', x1: 0, y1: 0, x2: 0, y2: 1 });
+    fade.append(node('stop', { offset: 0, 'stop-color': '#fff' }), node('stop', { offset: 1, 'stop-color': '#000' }));
+    const mask = node('mask', { id: 'board-sunk', maskContentUnits: 'objectBoundingBox' });
+    mask.append(node('rect', { width: 1, height: 1, fill: 'url(#board-sunk-fade)' }));
+    defs.append(fade, mask);
+}
+
+/** Placed things, one shape per layer and image, turned cells apart, bottom to top; on the viewer's level fluid elements fade at their shores. */
+function drawPlaced(placed, defs, idPrefix, { edges = false } = {}) {
     const layer = node('g', { class: 'board-placed' });
     const paths = new Map();
+    const fluid = edges ? placed.filter((cell) => cell.fluid) : [];
     for (const cell of placed) {
+        if (fluid.includes(cell)) {
+            continue;
+        }
         if (cell.rotation) {
             const cx = cellLeft(cell.x) + TILE / 2;
             const cy = cellTop(cell.y) + TILE / 2;
@@ -86,9 +158,11 @@ function drawPlaced(placed, defs, idPrefix) {
             }));
             continue;
         }
-        const key = `${cell.layer}|${cell.image}|${cell.opacity}`;
+        // The levels below draw their textures unshifted (LowerLevelView)
+        const shift = cell.fluid && !idPrefix.startsWith('board-below') ? cell.shift : [0, 0];
+        const key = `${cell.layer}|${cell.image}|${cell.opacity}|${shift}`;
         if (!paths.has(key)) {
-            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image), opacity: cell.opacity });
+            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image, TILE, TILE, shift), opacity: cell.opacity });
             paths.set(key, { shape, d: [] });
             layer.append(shape);
         }
@@ -97,19 +171,38 @@ function drawPlaced(placed, defs, idPrefix) {
     for (const { shape, d } of paths.values()) {
         shape.setAttribute('d', d.join(''));
     }
+    // One mask per family: fire on lava fades on its own, the lava under it does not
+    const families = new Map();
+    for (const cell of fluid) {
+        families.set(familyOf(cell.name), [...(families.get(familyOf(cell.name)) ?? []), cell]);
+    }
+    for (const [family, cells] of families) {
+        const shore = node('g', { mask: edgeMask(defs, `${idPrefix}-edges-${family}`, cells) });
+        shore.append(drawPlaced(cells, defs, `${idPrefix}-fluid-${family}`));
+        layer.append(shore);
+    }
     return layer;
 }
 
-function drawEntities(entities) {
+function drawEntities(entities, sunkAt = new Set()) {
     const layer = node('g', { class: 'board-entities' });
     for (const entity of entities) {
         if (!entity.avatar) {
             continue;
         }
+        const sinks = sunkAt.has(`${entity.x},${entity.y}`) ? { mask: SUNK } : {};
+        const spanned = entity.width !== 1 || entity.height !== 1;
+        if (!NO_SHADOW.includes(entity.type ?? '')) {
+            layer.append(node('image', {
+                href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y), width: SHADOW_WIDTH, height: entity.height * TILE,
+                opacity: 0.5, style: 'filter: contrast(0) brightness(.5)', 'pointer-events': 'none',
+                ...(spanned ? { preserveAspectRatio: 'none' } : {}), ...sinks,
+            }));
+        }
         // A figure or a wide type spans its box, stretched like the current board's sprites
         const image = node('image', {
             href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y),
-            width: entity.width * TILE, height: entity.height * TILE, preserveAspectRatio: 'none',
+            width: entity.width * TILE, height: entity.height * TILE, preserveAspectRatio: 'none', ...sinks,
         });
         image.dataset.id = entity.id;
         image.dataset.type = entity.type;
@@ -158,9 +251,23 @@ function fogFilter(defs, depth) {
     return `url(#board-fog-${depth})`;
 }
 
+/** A filter by id, its region a little wider than what it draws (blurs and shadows spill). */
+function filterNode(defs, id, ...steps) {
+    const filter = node('filter', { id, x: '-10%', y: '-10%', width: '120%', height: '120%' });
+    filter.append(...steps);
+    defs.append(filter);
+    return `url(#${id})`;
+}
+
+/** The ragged edge of the holes: noise displaces their outline by a few units. */
+const tearSteps = () => [
+    node('feTurbulence', { type: 'fractalNoise', baseFrequency: TEAR[0], numOctaves: 2, seed: 7, result: 'noise' }),
+    node('feDisplacementMap', { in: 'SourceGraphic', in2: 'noise', scale: TEAR[1], xChannelSelector: 'R', yChannelSelector: 'G', result: 'torn' }),
+];
+
 /** The levels below, deepest first, seen only through the cells of this level that have no ground. */
 function drawLevelsBelow(board, defs) {
-    const covered = new Set(board.placed.filter((cell) => cell.layer !== 'element').map((cell) => `${cell.x},${cell.y}`));
+    const covered = new Set(board.placed.filter((cell) => ['ground', 'material'].includes(cell.layer)).map((cell) => `${cell.x},${cell.y}`));
     const { sight } = board;
     const empty = [];
     for (let x = sight.minX; x <= sight.maxX; x++) {
@@ -170,27 +277,67 @@ function drawLevelsBelow(board, defs) {
             }
         }
     }
+    const tear = filterNode(defs, 'board-tear', ...tearSteps());
     const mask = node('mask', { id: 'board-void', maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 });
-    mask.append(node('path', { d: empty.join(''), fill: '#fff' }));
+    mask.append(node('path', { d: empty.join(''), fill: '#fff', filter: tear }));
     defs.append(mask);
+    const merge = node('feMerge');
+    merge.append(node('feMergeNode', { in: 'halo' }), node('feMergeNode', { in: 'SourceGraphic' }));
+    const glowFilter = filterNode(defs, 'board-glow', node('feGaussianBlur', { stdDeviation: GLOW_BLUR, result: 'halo' }), merge);
+    const gridFog = filterNode(defs, 'board-grid-fog', node('feGaussianBlur', { stdDeviation: FOG[0][1] }));
 
     const cx = cellLeft(sight.x) + TILE / 2;
     const cy = cellTop(sight.y) + TILE / 2;
     const levels = node('g', { class: 'board-below', mask: 'url(#board-void)', 'pointer-events': 'none' });
     for (const level of board.below) {
         const depth = sight.z - level.sight.z;
-        const shrunk = node('g', {
-            transform: `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`,
-            filter: fogFilter(defs, depth),
-        });
+        const transform = `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`;
+        const shrunk = node('g', { transform, filter: fogFilter(defs, depth) });
         const [left, top, width, height] = viewBoxOf(level.sight);
         if (level.background) {
             shrunk.append(node('rect', { x: left, y: top, width, height, fill: pattern(defs, `board-below-${depth}-ground`, level.background) }));
         }
-        shrunk.append(drawPlaced(level.placed, defs, `board-below-${depth}`), drawEntities(level.entities));
+        const prefix = `board-below-${depth}`;
+        shrunk.append(drawPlaced(level.placed.filter((cell) => !cell.glows), defs, prefix), drawEntities(level.entities));
         levels.append(shrunk);
+        // What glows (lava, fire) passes the mist by, with a halo
+        const glowing = level.placed.filter((cell) => cell.glows);
+        if (glowing.length) {
+            const glow = node('g', { transform, filter: glowFilter });
+            glow.append(drawPlaced(glowing, defs, `${prefix}-glow`));
+            levels.append(glow);
+        }
+        // Every level shows its cells: its own grid, under a lighter mist
+        const grid = node('g', { transform, filter: gridFog, opacity: BELOW_GRID_OPACITY });
+        grid.append(node('rect', { x: left, y: top, width, height, fill: pattern(defs, `${prefix}-grid`, GRID_IMAGE) }));
+        levels.append(grid);
     }
+    // The floor around the holes casts its shadow into them
+    const shadow = filterNode(defs, 'board-shadow', ...tearSteps(),
+        node('feGaussianBlur', { in: 'torn', stdDeviation: SHADOW[0] }),
+        node('feOffset', { dx: SHADOW[1], dy: SHADOW[1] }));
+    const floor = [...[...covered].map((key) => key.split(',').map(Number)), ...board.floorAround].map(([x, y]) => cellPath(x, y));
+    const shade = node('g', { filter: shadow, opacity: SHADOW[2] });
+    shade.append(node('path', { d: floor.join(''), fill: '#000' }));
+    // This level's grid stays on its floor: the holes show the grids below
+    const floorMask = node('mask', { id: 'board-floor', maskUnits: 'userSpaceOnUse', x: -1e5, y: -1e5, width: 2e5, height: 2e5 });
+    floorMask.append(node('path', { d: floor.join(''), fill: '#fff' }));
+    defs.append(floorMask);
+    levels.append(shade);
     return levels;
+}
+
+/**
+ * The weather over the whole view, as the current board's mask: its image
+ * repeated from the view's top-left corner, at its own size. Drawn still;
+ * it drifts with the animations, a later step.
+ */
+async function drawWeather(weather, defs, [left, top, width, height]) {
+    const [w, h] = await imageSize(weather.image);
+    const tile = node('pattern', { id: 'board-weather', patternUnits: 'userSpaceOnUse', x: left, y: top, width: w, height: h });
+    tile.append(node('image', { href: weather.image, width: w, height: h }));
+    defs.append(tile);
+    return node('rect', { x: left, y: top, width, height, fill: 'url(#board-weather)', 'pointer-events': 'none' });
 }
 
 async function drawBoard(svg, board) {
@@ -209,14 +356,20 @@ async function drawBoard(svg, board) {
     }
     const placedIn = (layers) => board.placed.filter((cell) => layers.includes(cell.layer));
     const entitiesOf = (test) => board.entities.filter((entity) => test(entity.type ?? ''));
+    sunkMask(defs);
+    const inElement = new Set(placedIn(['element']).map((cell) => `${cell.x},${cell.y}`));
     content.push(
-        drawPlaced(placedIn(GROUND_LAYERS), defs, 'board'),
-        node('rect', { x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none' }),
-        drawEntities(entitiesOf((type) => WALKED_ON.includes(type))),
+        drawPlaced(placedIn(GROUND_LAYERS), defs, 'board', { edges: true }),
+        node('rect', {
+            x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none',
+            ...(board.below.length ? { mask: 'url(#board-floor)' } : {}),
+        }),
+        drawEntities(entitiesOf((type) => WALKED_ON.includes(type)), inElement),
         drawPlaced(placedIn(LYING_LAYERS), defs, 'board-lying'),
-        drawEntities(entitiesOf((type) => CHARACTERS.includes(type))),
-        drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type))),
+        drawEntities(entitiesOf((type) => CHARACTERS.includes(type)), inElement),
+        drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), inElement),
         drawPlaced(placedIn(['foreground']), defs, 'board-front'),
+        ...(board.weather ? [await drawWeather(board.weather, defs, [left, top, width, height])] : []),
         node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );
     svg.replaceChildren(...content);

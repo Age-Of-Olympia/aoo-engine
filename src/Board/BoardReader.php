@@ -58,7 +58,59 @@ final readonly class BoardReader
             [...$this->entities($sight, $viewerId), ...self::figures($scenery['figures'])],
             $below,
             $this->blocked($sight, $cells, (int) $viewerId),
+            $below === [] ? [] : $this->floorAround($sight),
+            $this->weather($sight, (int) $viewerId),
         );
+    }
+
+    /**
+     * As Classes\View: the weather mark under the viewer wins over the
+     * biome's weather, which wins over the plan's; none underground.
+     *
+     * @return ?array{label: string, image: string, direction: string, seconds: float}
+     */
+    private function weather(Sight $sight, int $viewerId): ?array
+    {
+        if ($sight->z < 0) {
+            return null;
+        }
+        $weathers = new WeatherService();
+        $mark = $this->db->fetchOne(
+            "SELECT t.name FROM map_marks t JOIN coords c ON c.id = t.coords_id
+             WHERE c.plan = ? AND c.z = ? AND c.x = ? AND c.y = ? AND t.name LIKE '" . WeatherService::MARK_PREFIX . "%' LIMIT 1",
+            [$sight->plan, $sight->z, $sight->x, $sight->y]
+        );
+        $plan = plans()->read($sight->plan);
+        $weather = is_string($mark)
+            ? $weathers->byMark($mark)
+            : $weathers->over((object) ['plan' => $sight->plan, 'x' => $sight->x, 'y' => $sight->y, 'z' => $sight->z], $plan->weather ?? null, $viewerId);
+
+        return $weather === null ? null : [
+            'label' => $weather['label'], 'image' => $weather['image'], 'direction' => $weather['direction'], 'seconds' => $weather['seconds'],
+        ];
+    }
+
+    /**
+     * The ring of cells around the view that have ground (a tile or a
+     * material): the current board reads one cell further on each side so
+     * a hole at the edge gets its shadow from the floor beyond (LowerLevelView).
+     *
+     * @return list<array{int, int}>
+     */
+    private function floorAround(Sight $sight): array
+    {
+        $ring = new Sight($sight->plan, $sight->x, $sight->y, $sight->z, $sight->minX - 1, $sight->maxX + 1, $sight->minY - 1, $sight->maxY + 1);
+        $floor = [];
+        foreach ($this->db->fetchAllNumeric(
+            'SELECT DISTINCT c.x, c.y FROM coords c
+             WHERE ' . self::IN_SIGHT . ' AND NOT (c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?)
+             AND (EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id) OR EXISTS (SELECT 1 FROM map_materials m WHERE m.coords_id = c.id))',
+            [...self::params($ring), $sight->minX, $sight->maxX, $sight->minY, $sight->maxY]
+        ) as [$x, $y]) {
+            $floor[] = [(int) $x, (int) $y];
+        }
+
+        return $floor;
     }
 
     /** Level z seen from above: drawn smaller about the viewer, so a wider box fills the view (LowerLevelView). */
@@ -98,7 +150,7 @@ final readonly class BoardReader
      * stays hidden until dug.
      *
      * @param list<Layer> $layers
-     * @param array<int, true> $covered coords ids drawn by a figure
+     * @param array<int, true> $covered coords ids drawn by a figure: their pieces are not
      * @return list<Placed>
      */
     private function placed(Sight $sight, array $layers, array $covered = [], bool $hideUnderMaterials = false): array
@@ -118,10 +170,13 @@ final readonly class BoardReader
         foreach ($layers as $layer) {
             $underMaterial = in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true);
             foreach ($rowsByLayer[$layer->value] as $row) {
-                if (isset($covered[(int) $row['coords_id']]) || ($underMaterial && isset($full[$row['x'] . ',' . $row['y']]))) {
+                // A figure drawn whole replaces its pieces only, the ground under it stays
+                $piece = $layer === Layer::Foreground && isset($covered[(int) $row['coords_id']]);
+                if ($piece || ($underMaterial && isset($full[$row['x'] . ',' . $row['y']]))) {
                     continue;
                 }
                 $image = View::layerImage($layer->imageDir(), (string) $row['name']);
+                $fluid = $layer === Layer::Element && $elements->isFluid((string) $row['name']);
                 $placed[] = new Placed(
                     $layer,
                     (int) $row['x'],
@@ -130,11 +185,28 @@ final readonly class BoardReader
                     AnimatedLayersView::still($image),
                     (int) $row['rotation'],
                     self::opacity($layer, $image, (string) $row['name'], $elements),
+                    $layer === Layer::Element && $elements->glows((string) $row['name']),
+                    $fluid,
+                    $fluid ? self::shift($image, (int) $row['rotation'], (int) $row['x'], (int) $row['y']) : [0.0, 0.0],
                 );
             }
         }
 
         return $placed;
+    }
+
+    /**
+     * As Classes\View::cellPhase: half the cells of a fluid are shifted half
+     * a tile along the texture's flow (that of the animated image).
+     *
+     * @return array{0: float, 1: float}
+     */
+    private static function shift(string $image, int $rotation, int $x, int $y): array
+    {
+        $axis = View::textureFlowAxis($image);
+        $phase = View::cellPhase($axis, $rotation, $x, $y) * View::TILE_PX;
+
+        return $axis === 'x' ? [$phase, 0.0] : [0.0, $phase];
     }
 
     /**
@@ -169,7 +241,7 @@ final readonly class BoardReader
                 . " AND (EXISTS (SELECT 1 FROM map_items i WHERE i.coords_id = c.id)"
                 . " OR EXISTS (SELECT 1 FROM players d WHERE d.coords_id = c.id AND d.slot = 'dropped'))", $params],
             // Elements stack by their type's level: sheets, then traces, then volumes
-            Layer::Element => [$select . ' ORDER BY ' . (new MapElementService())->depthSql('t.name'), $params],
+            Layer::Element => [$select . ' ORDER BY ' . (new MapElementService())->depthSql('t.name') . ', t.id', $params],
             // A weather mark is never drawn: it sets the weather of the cell
             Layer::Mark => [$select . " AND t.name NOT LIKE '" . WeatherService::MARK_PREFIX . "%'", $params],
             // The followers by a character (a merchant's stall, an illusion's double) are drawn as pieces
@@ -254,7 +326,9 @@ final readonly class BoardReader
             'route' => View::layerImage('routes', $race),
             default => $avatar,
         };
-        if (EntityCategory::fromPlayerType($type)->isStructure() && ($image === '' || !file_exists($image))) {
+        // As Classes\View: plants and roads keep their layer's picture, missing or not
+        $layered = in_array($type, ['plant', 'route'], true);
+        if (!$layered && EntityCategory::fromPlayerType($type)->isStructure() && ($image === '' || !file_exists($image))) {
             $image = $type === 'item' ? View::boardExemplarSprite($race, $name) : View::structureSprite($race, $name);
         }
 

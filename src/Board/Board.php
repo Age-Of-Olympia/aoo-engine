@@ -11,6 +11,8 @@ final readonly class Board
      * @param list<Entity> $entities
      * @param list<Board> $below the levels under this one, deepest first, each wide enough to fill the view once shrunk
      * @param list<array{int, int}> $blocked the cells in sight a step to would be refused, x and y
+     * @param ?array{label: string, image: string, direction: string, seconds: float} $weather laid over the whole view, null for none
+     * @param list<array{int, int}> $floorAround the cells with ground just outside the view, when levels below show: they shade the holes at its edge
      */
     public function __construct(
         public Sight $sight,
@@ -19,6 +21,8 @@ final readonly class Board
         public array $entities,
         public array $below = [],
         public array $blocked = [],
+        public array $floorAround = [],
+        public ?array $weather = null,
     ) {
     }
 }
