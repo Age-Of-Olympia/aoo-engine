@@ -47,8 +47,55 @@ final class ActionIconView
         return $this->render($action->getIcon(), $action->getIconColor(), $tag, $classes);
     }
 
+    /**
+     * An action's icon as data: its glyph and colour, and for a spell or a
+     * technique the plate the action bar draws around it (tree, effect
+     * type, source letter, level), with the label read aloud.
+     *
+     * @return array{glyph: string, color: ?string, plate: ?array{tree: string, tone: ?string, source: string, level: int, label: string}}
+     */
+    public function of(Action $action): array
+    {
+        return [
+            'glyph' => (string) $action->getIcon(),
+            'color' => ActionIconPalette::hex($action->getIconColor()),
+            'plate' => $this->plate($action),
+        ];
+    }
+
     /** Renders the compact source, tree, level and effect-type marks used in the action bar. */
     public function forActionBar(Action $action): string
+    {
+        $plate = $this->plate($action);
+        if ($plate === null) {
+            return $this->forAction($action, 'span');
+        }
+
+        $classes = ['action-bar-icon', 'action-bar-icon--tree-' . $plate['tree']];
+        if ($plate['tone'] !== null) {
+            $classes[] = 'action-bar-icon--type-' . $plate['tone'];
+        }
+        $classAttr = htmlspecialchars(implode(' ', $classes), ENT_QUOTES, 'UTF-8');
+        $labelAttr = htmlspecialchars($plate['label'], ENT_QUOTES, 'UTF-8');
+        $glyph = $this->render($action->getIcon(), $action->getIconColor(), 'span', ['action-bar-icon__glyph']);
+        $levelBadge = $plate['level'] > 0
+            ? '<span class="action-bar-icon__level" aria-hidden="true">' . $plate['level'] . '</span>'
+            : '';
+
+        return '<span class="' . $classAttr . '" role="img" aria-label="' . $labelAttr . '">'
+            . '<span class="action-bar-icon__plate">' . $glyph . '</span>'
+            . '<span class="action-bar-icon__source" aria-hidden="true">' . $plate['source'] . '</span>'
+            . $levelBadge
+            . '</span>';
+    }
+
+    /**
+     * The plate of a spell or a technique: its tree, effect type, source
+     * letter and level; null for any other action, drawn as its bare glyph.
+     *
+     * @return ?array{tree: string, tone: ?string, source: string, level: int, label: string}
+     */
+    private function plate(Action $action): ?array
     {
         $categoryParts = explode('-', (string) $action->getCategory(), 2);
         $tree = $categoryParts[0];
@@ -60,7 +107,7 @@ final class ActionIconView
         );
 
         if (!$isSpell && !$isTechnique) {
-            return $this->forAction($action, 'span');
+            return null;
         }
 
         if (!in_array($tree, self::TREE_CATEGORIES, true)) {
@@ -79,13 +126,6 @@ final class ActionIconView
             },
         };
 
-        $classes = ['action-bar-icon', 'action-bar-icon--tree-' . $tree];
-        if ($tone !== null) {
-            $classes[] = 'action-bar-icon--type-' . $tone;
-        }
-
-        $source = $isSpell ? 'S' : 'T';
-        $sourceLabel = $isSpell ? 'Sort' : 'Technique';
         $treeLabel = match ($tree) {
             'melee' => 'Mêlée',
             'distance' => 'Distance',
@@ -102,25 +142,19 @@ final class ActionIconView
             'curse' => 'malédiction',
             default => null,
         };
-        $ariaLabel = implode(' · ', array_filter([
-            $action->getDisplayName(),
-            $sourceLabel,
-            'Niveau ' . $action->getLevel(),
-            $treeLabel,
-            $toneLabel,
-        ]));
 
-        $classAttr = htmlspecialchars(implode(' ', $classes), ENT_QUOTES, 'UTF-8');
-        $labelAttr = htmlspecialchars($ariaLabel, ENT_QUOTES, 'UTF-8');
-        $glyph = $this->render($action->getIcon(), $action->getIconColor(), 'span', ['action-bar-icon__glyph']);
-        $levelBadge = $action->getLevel() > 0
-            ? '<span class="action-bar-icon__level" aria-hidden="true">' . $action->getLevel() . '</span>'
-            : '';
-
-        return '<span class="' . $classAttr . '" role="img" aria-label="' . $labelAttr . '">'
-            . '<span class="action-bar-icon__plate">' . $glyph . '</span>'
-            . '<span class="action-bar-icon__source" aria-hidden="true">' . $source . '</span>'
-            . $levelBadge
-            . '</span>';
+        return [
+            'tree' => $tree,
+            'tone' => $tone,
+            'source' => $isSpell ? 'S' : 'T',
+            'level' => (int) $action->getLevel(),
+            'label' => implode(' · ', array_filter([
+                $action->getDisplayName(),
+                $isSpell ? 'Sort' : 'Technique',
+                'Niveau ' . $action->getLevel(),
+                $treeLabel,
+                $toneLabel,
+            ])),
+        ];
     }
 }

@@ -203,61 +203,58 @@ final class EntityCardView
     /** The badge under the card that says what this family of entity is good for. */
     public static function familyStatusHtml(Player $viewer, Player $target, string $plan, int $x, int $y): string
     {
-        return match ((string) ($target->data->player_type ?? '')) {
-            'resource' => self::resourceStatusHtml($target, $plan),
-            'plant' => self::plantStatusHtml($viewer, $x, $y),
-            'route' => self::statusBadgeHtml('Courir y est possible', false),
+        $badge = self::familyStatus($viewer, $target, $plan, $x, $y);
+        if ($badge === null) {
+            return '';
+        }
+        $label = htmlspecialchars($badge['label']);
+        if ($badge['harvestTypeUrl'] !== null) {
+            $label .= ' <small>(type « ' . htmlspecialchars((string) $target->data->race) . ' » sans rendement — '
+                . '<a href="' . $badge['harvestTypeUrl'] . '">régler</a>)</small>';
+        }
+        $pick = match ($badge['pick']) {
+            'here' => '<button class="action action--direct ground-take" data-plants="1">'
+                . '<span class="ra ra-hand"></span> <span class="action-name">Cueillir</span></button>',
+            'elsewhere' => '<sup>Allez sur la case pour cueillir.</sup>',
             default => '',
         };
+
+        return self::statusBadgeHtml($label, $badge['spent']) . $pick;
     }
 
     /**
-     * A plant has no exhausted state: picked in one go, it is gone. It is
-     * harvestable as long as it is there — from its own cell.
-     */
-    private static function plantStatusHtml(Player $viewer, int $x, int $y): string
-    {
-        $onOwnTile = $x === (int) $viewer->coords->x && $y === (int) $viewer->coords->y;
-
-        return self::statusBadgeHtml('Récoltable', false)
-            . ($onOwnTile
-                ? '<button class="action action--direct ground-take" data-plants="1">'
-                    . '<span class="ra ra-hand"></span> <span class="action-name">Cueillir</span></button>'
-                : '<sup>Allez sur la case pour cueillir.</sup>');
-    }
-
-    /**
-     * Pastille de RÉCOLTE : ce qu'on peut encore tirer de la case.
+     * What this family of entity is good for, as data: a route can be run
+     * on; a plant is harvestable as long as it is there, picked from its own
+     * cell (no exhausted state: picked in one go, it is gone); a resource is
+     * harvestable until exhausted, per the yields of the plan (the search
+     * condition's catalogue), and a type without a yield says so, with a
+     * link to set it for an admin.
      *
-     * L'état d'une ressource — debout ou épuisée — était lisible tant que le
-     * mur portait ses dégâts sur la carte. Depuis qu'il vit dans le satellite
-     * `resources`, la carte ne le disait plus : on fouillait un rocher déjà
-     * vidé sans le savoir, et il n'y avait plus aucun moyen de le voir avant
-     * d'y passer son tour.
-     *
-     * L'habillage est celui de la pastille des bâtiments, à dessein : c'est la
-     * même phrase — « voici l'état de ce qui occupe la case » — et deux styles
-     * pour une seule idée finiraient par diverger.
+     * @return ?array{label: string, spent: bool, pick: ?string, harvestTypeUrl: ?string}
      */
-    private static function resourceStatusHtml(Player $target, string $plan): string
+    public static function familyStatus(Player $viewer, Player $target, string $plan, int $x, int $y): ?array
     {
-        // Same catalogue as the search condition: a type without a yield is
-        // not harvestable, whatever the map says.
-        $race = (string) ($target->data->race ?? '');
-        $yields = (new \App\Service\Map\HarvestCatalogService())->yieldsFor($plan);
+        $badge = static fn (string $label, bool $spent, ?string $pick = null, ?string $harvestTypeUrl = null): array
+            => ['label' => $label, 'spent' => $spent, 'pick' => $pick, 'harvestTypeUrl' => $harvestTypeUrl];
 
-        if (!isset($yields[$race])) {
-            $hint = \App\Service\AdminAuthorizationService::isAdmin()
-                ? ' <small>(type « ' . htmlspecialchars($race) . ' » sans rendement — '
-                    . '<a href="/admin/harvest-types.php?action=edit&name=' . urlencode($race) . '">régler</a>)</small>'
-                : '';
-
-            return self::statusBadgeHtml('Rien à récolter' . $hint, true);
+        switch ((string) ($target->data->player_type ?? '')) {
+            case 'route':
+                return $badge('Courir y est possible', false);
+            case 'plant':
+                $onOwnTile = $x === (int) $viewer->coords->x && $y === (int) $viewer->coords->y;
+                return $badge('Récoltable', false, $onOwnTile ? 'here' : 'elsewhere');
+            case 'resource':
+                $race = (string) ($target->data->race ?? '');
+                if (!isset((new \App\Service\Map\HarvestCatalogService())->yieldsFor($plan)[$race])) {
+                    return $badge('Rien à récolter', true, null, \App\Service\AdminAuthorizationService::isAdmin()
+                        ? '/admin/harvest-types.php?action=edit&name=' . urlencode($race)
+                        : null);
+                }
+                $exhausted = (new \App\Service\Map\ResourceStateService())->isExhausted((int) $target->id);
+                return $badge($exhausted ? 'Épuisé' : 'Récoltable', $exhausted);
+            default:
+                return null;
         }
-
-        $exhausted = (new \App\Service\Map\ResourceStateService())->isExhausted((int) $target->id);
-
-        return self::statusBadgeHtml($exhausted ? 'Épuisé' : 'Récoltable', $exhausted);
     }
 
     /** Pastille sous la carte — `--closed` grise ce dont on ne tire plus rien. */

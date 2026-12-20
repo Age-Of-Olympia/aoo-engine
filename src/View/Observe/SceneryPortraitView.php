@@ -32,33 +32,46 @@ final class SceneryPortraitView
      */
     public function compose(int $entityId): ?string
     {
-        $figure = (new \App\Service\Map\SceneryFiguresInSight($this->conn))->forEntity($entityId);
-
-        if ($figure !== null) {
-            /* Inline, so it wins over the stylesheet's `height: 100%` — a
-             * figure keeps its proportions instead of being stretched. */
-            return '<span class="card-portrait card-portrait--figure"'
-                . ' style="position:relative;display:block;width:100%;height:auto;'
-                . 'aspect-ratio:' . $figure['w'] . ' / ' . $figure['h'] . ';">'
-                . '<img src="' . htmlspecialchars('/' . $figure['image'], ENT_QUOTES) . '"'
-                . ' style="width:100%;height:100%;" alt="" loading="lazy" />'
-                . '</span>';
+        $figure = $this->figure($entityId);
+        if ($figure === null) {
+            return null;
         }
+        /* Percentages rather than pixels for the pieces: the figure then fits
+         * whatever box the card gives it, and a sixteen-piece fort needs no
+         * more room than a two-piece tower */
+        $inner = $figure['image'] !== null
+            ? '<img src="' . htmlspecialchars('/' . $figure['image'], ENT_QUOTES) . '" style="width:100%;height:100%;" alt="" loading="lazy" />'
+            : implode('', array_map(static fn (array $piece): string => '<img src="' . htmlspecialchars($piece['url'], ENT_QUOTES) . '"'
+                . ' style="position:absolute;'
+                . 'left:' . round($piece['col'] * 100 / $figure['w'], 4) . '%;'
+                . 'top:' . round($piece['row'] * 100 / $figure['h'], 4) . '%;'
+                . 'width:' . round(100 / $figure['w'], 4) . '%;'
+                . 'height:' . round(100 / $figure['h'], 4) . '%;"'
+                . ' alt="" loading="lazy" />', $figure['pieces']));
 
-        return $this->fromPieces($entityId);
+        /* Inline, so it wins over the stylesheet's `height: 100%` — a figure
+         * keeps its proportions instead of being stretched to the box. */
+        return '<span class="card-portrait card-portrait--figure"'
+            . ' style="position:relative;display:block;width:100%;height:auto;'
+            . 'aspect-ratio:' . $figure['w'] . ' / ' . $figure['h'] . ';">'
+            . $inner . '</span>';
     }
 
     /**
-     * The old way, kept for a figure with no composed picture yet: read the
-     * pieces off the map and lay them out.
+     * The figure as data: its size in cells and its composed picture, or,
+     * for a figure with no composed picture yet, its pieces read off the map
+     * and laid out (the last thing here that reads `map_foregrounds`; fewer
+     * than two pieces and there is no figure). Null for a single cell.
      *
-     * It is a fallback and no longer the rule, which matters — it is the last
-     * thing here that reads `map_foregrounds`, and it fails QUIETLY when the
-     * pieces are gone: fewer than two rows and the card silently falls back
-     * to the anchor's single image.
+     * @return ?array{w: int, h: int, image: ?string, pieces: list<array{url: string, col: int, row: int}>}
      */
-    private function fromPieces(int $entityId): ?string
+    public function figure(int $entityId): ?array
     {
+        $composed = (new \App\Service\Map\SceneryFiguresInSight($this->conn))->forEntity($entityId);
+        if ($composed !== null) {
+            return ['w' => (int) $composed['w'], 'h' => (int) $composed['h'], 'image' => (string) $composed['image'], 'pieces' => []];
+        }
+
         $cells = $this->conn->fetchAllAssociative(
             'SELECT f.name, ec.x, ec.y
                FROM entity_cells ec
@@ -67,40 +80,19 @@ final class SceneryPortraitView
               ORDER BY ec.piece',
             [$entityId]
         );
-
         if (count($cells) < 2) {
             return null;
         }
-
-        $figure = SceneryFigure::grid(array_map(
-            static fn(array $cell): array => [
-                'url' => '/img/foregrounds/' . $cell['name'] . '.png',
-                'x'   => (int) $cell['x'],
-                'y'   => (int) $cell['y'],
-            ],
+        $grid = SceneryFigure::grid(array_map(
+            static fn(array $cell): array => ['url' => '/img/foregrounds/' . $cell['name'] . '.png', 'x' => (int) $cell['x'], 'y' => (int) $cell['y']],
             $cells
         ));
 
-        $pieces = '';
-
-        /* Percentages rather than pixels: the figure then fits whatever box
-         * the card gives it, and a sixteen-piece fort needs no more room than
-         * a two-piece tower. */
-        foreach ($figure['cells'] as $cell) {
-            $pieces .= '<img src="' . htmlspecialchars($cell['url'], ENT_QUOTES) . '"'
-                . ' style="position:absolute;'
-                . 'left:' . round($cell['col'] * 100 / $figure['w'], 4) . '%;'
-                . 'top:' . round($cell['row'] * 100 / $figure['h'], 4) . '%;'
-                . 'width:' . round(100 / $figure['w'], 4) . '%;'
-                . 'height:' . round(100 / $figure['h'], 4) . '%;"'
-                . ' alt="" loading="lazy" />';
-        }
-
-        /* Inline, so it wins over the stylesheet's `height: 100%` — a figure
-         * keeps its proportions instead of being stretched to the box. */
-        return '<span class="card-portrait card-portrait--figure"'
-            . ' style="position:relative;display:block;width:100%;height:auto;'
-            . 'aspect-ratio:' . $figure['w'] . ' / ' . $figure['h'] . ';">'
-            . $pieces . '</span>';
+        return [
+            'w' => (int) $grid['w'],
+            'h' => (int) $grid['h'],
+            'image' => null,
+            'pieces' => array_map(static fn (array $cell): array => ['url' => (string) $cell['url'], 'col' => (int) $cell['col'], 'row' => (int) $cell['row']], $grid['cells']),
+        ];
     }
 }

@@ -84,23 +84,27 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($this->look($viewer, -1, 0)->card, 'nobody there');
     }
 
-    public function testTheCardCarriesTheCurrentPanelsOwnPieces(): void
+    public function testTheCardIsDataTheClientDraws(): void
     {
         $viewer = $this->placed('GmLookViewer', 0, 0);
         $other = $this->placed('GmLookOther', 1, 0);
+        $this->link->executeStatement("UPDATE players SET text = 'Bonjour <b>toi</b>' WHERE id = ?", [$other->id]);
 
         $cell = $this->look($viewer, 1, 0);
         $card = $cell->card;
         $profile = \App\View\Entity\EntityProfile::of($this->loadedCharacter((int) $viewer->id), (int) $other->id);
 
-        $this->assertSame(\App\View\Observe\EntityCardView::nameHtml($profile), $card['nameHtml'], 'the name line of the current card');
+        $this->assertSame(\App\View\Entity\EntityParts::effectIcons($profile), $card['effects']);
+        $this->assertSame(['rich' => ['Bonjour ', ['tag' => 'b', 'children' => ['toi']]]], $card['text'], 'what it says as a tree, no HTML');
+        $this->assertNull($card['status'], 'a character has no door nor build state');
         $this->assertSame((new \App\Service\RaceService())->getRaceWoundColor('nain'), $card['woundColor']);
         $this->assertNotNull($card['missive'], 'a letter to another character, before the actions');
         $this->assertNotContains('Missive', array_column($card['links'], 'label'));
         foreach ($card['actions'] as $action) {
-            $this->assertStringContainsString('<span', $action['iconHtml'], $action['name'] . ': the action bar icon');
+            $this->assertArrayHasKey('glyph', $action['icon'], $action['name'] . ': the icon as data');
         }
         $this->assertSame((string) $other->getDisplayId(), $cell->entities[0]['matricule']);
+        $this->assertStringNotContainsString('<', (string) json_encode(array_diff_key($card, ['links' => 0, 'missive' => 0])), 'no markup in the card');
     }
 
     public function testOnOnesOwnCellWhatLiesThereAndThePassageCanBeTaken(): void

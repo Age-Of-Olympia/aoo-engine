@@ -143,6 +143,35 @@ final class EntityProfile
      * The words on the plaque: a character's message within Perception,
      * a thing's inscription where it can be read; the reason otherwise.
      */
+    /**
+     * What the entity says, as data: its rich text (Str::richTextTree), or
+     * a notice when the viewer is too far to read it; null when it says
+     * nothing.
+     *
+     * @return ?array{rich?: list<mixed>, notice?: string}
+     */
+    public function text(): ?array
+    {
+        if (!$this->isStructure) {
+            $said = (string) $this->target->data->text;
+            if (!$this->detailed) {
+                return ['notice' => 'Ce personnage est trop éloigné pour l\'entendre parler.'];
+            }
+
+            // Nothing said, no box: an empty frame reads as a display fault
+            return trim($said) === '' ? null : ['rich' => Str::richTextTree($said)];
+        }
+
+        $inscription = BuildingService::inscriptionOf($this->target);
+        if (trim($inscription) === '') {
+            return null;
+        }
+
+        return $this->visibility->readsInscriptionOf($this->target, $this->details)
+            ? ['rich' => Str::richTextTree($inscription)]
+            : ['notice' => BuildingService::OUT_OF_REACH_NOTICE];
+    }
+
     public function textHtml(): string
     {
         if (!$this->isStructure) {

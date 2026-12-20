@@ -15,15 +15,28 @@ use Classes\Ui;
  */
 final class EntityParts
 {
+    /**
+     * The effects shown beside the name (card): their icon and what they do.
+     *
+     * @return list<array{icon: string, title: string}>
+     */
+    public static function effectIcons(EntityProfile $profile): array
+    {
+        $effectService = $profile->target->effectService;
+
+        return array_map(static fn (object $effect): array => [
+            'icon' => (string) $effectService->getIcon($effect->getName()),
+            'title' => (string) $effectService->summary($effect->getName(), $effect->getValue()),
+        ], $profile->effects());
+    }
+
     /** Effect icons beside the name (card). */
     public static function effectIconsHtml(EntityProfile $profile): string
     {
-        $effectService = $profile->target->effectService;
         $html = '';
-        foreach ($profile->effects() as $effect) {
+        foreach (self::effectIcons($profile) as $effect) {
             $html .= ' <a href="infos.php?targetId=' . $profile->id() . '" title="'
-                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '"><span class="ra '
-                . $effectService->getIcon($effect->getName()) . '"></span></a>';
+                . htmlspecialchars($effect['title'], ENT_QUOTES) . '"><span class="ra ' . $effect['icon'] . '"></span></a>';
         }
 
         return '<div class="effects">' . $html . '</div>';
@@ -49,15 +62,29 @@ final class EntityParts
         return $html;
     }
 
+    /**
+     * Faction crests, public then secret (card): the factions that have one.
+     *
+     * @return list<array{code: string, icon: string}>
+     */
+    public static function factionCrests(EntityProfile $profile): array
+    {
+        $crests = [];
+        foreach ($profile->factions() as $faction) {
+            if (isset($faction['json']->raFont)) {
+                $crests[] = ['code' => (string) $faction['code'], 'icon' => (string) $faction['json']->raFont];
+            }
+        }
+
+        return $crests;
+    }
+
     /** Faction crests, public then secret (card). */
     public static function factionIconsHtml(EntityProfile $profile): string
     {
         $html = '';
-        foreach ($profile->factions() as $faction) {
-            if (isset($faction['json']->raFont)) {
-                $html .= '<a href="faction.php?faction=' . $faction['code'] . '"><span class="ra '
-                    . $faction['json']->raFont . '"></span></a>';
-            }
+        foreach (self::factionCrests($profile) as $crest) {
+            $html .= '<a href="faction.php?faction=' . $crest['code'] . '"><span class="ra ' . $crest['icon'] . '"></span></a>';
         }
 
         return $html;
@@ -85,8 +112,32 @@ final class EntityParts
      */
     public static function statusHtml(EntityProfile $profile): string
     {
-        if ($profile->details === null && !$profile->isLockable) {
+        $status = self::status($profile);
+        if ($status === null) {
             return '';
+        }
+        $door = match ($status['door']) {
+            null => '',
+            'open' => '<span class="building-status-door building-status-door--open">Ouvert</span>',
+            default => '<span class="building-status-door building-status-door--closed">Fermé'
+                . ($status['closure'] !== null ? ' (' . $status['closure'] . ')' : '') . '</span>',
+        };
+
+        return '<div class="building-status' . ($status['door'] === 'closed' ? ' building-status--closed' : '') . '">'
+            . $door
+            . '<span class="building-status-state">' . $status['state'] . '</span></div>';
+    }
+
+    /**
+     * The state of a building or a lockable thing, as data: its door (open,
+     * closed, with what closes it unless by hand), its build state and PV.
+     *
+     * @return ?array{door: ?string, closure: ?string, state: string}
+     */
+    public static function status(EntityProfile $profile): ?array
+    {
+        if ($profile->details === null && !$profile->isLockable) {
+            return null;
         }
 
         $state = '';
@@ -105,17 +156,11 @@ final class EntityParts
             $state .= ' · ';
         }
 
-        $door = '';
-        if ($profile->isLockable) {
-            $door = $profile->closure === null
-                ? '<span class="building-status-door building-status-door--open">Ouvert</span>'
-                : '<span class="building-status-door building-status-door--closed">Fermé'
-                    . ($profile->closure !== BuildingService::CLOSED_BY_HAND ? ' (' . $profile->closure . ')' : '') . '</span>';
-        }
-
-        return '<div class="building-status' . ($profile->isLockable && $profile->closure !== null ? ' building-status--closed' : '') . '">'
-            . $door
-            . '<span class="building-status-state">' . $state . 'PV ' . (int) $profile->pvPct . '%</span></div>';
+        return [
+            'door' => $profile->isLockable ? ($profile->closure === null ? 'open' : 'closed') : null,
+            'closure' => $profile->isLockable && $profile->closure !== null && $profile->closure !== BuildingService::CLOSED_BY_HAND ? (string) $profile->closure : null,
+            'state' => $state . 'PV ' . (int) $profile->pvPct . '%',
+        ];
     }
 
     /** Owner and faction of a structure (sheet). */

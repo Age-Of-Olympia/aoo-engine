@@ -18,10 +18,12 @@ use App\View\Action\ActionIconView;
 use App\View\Entity\EntityParts;
 use App\View\Entity\EntityProfile;
 use App\View\MatriculeView;
+use App\View\EquipmentSlotsView;
 use App\View\Observe\EntityCardView;
 use App\View\Observe\SceneryPortraitView;
 use App\View\AnimatedLayersView;
 use Classes\Player;
+use Classes\Ui;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -80,10 +82,10 @@ final readonly class CellObserver
      * (EntityCardView): portrait, type, health when the viewer may see it,
      * the viewer's actions on it and the screens it leads to.
      *
-     * Its small widgets come as the current panel's own HTML, so they look
-     * the same: the name line (effects, an altar's god), the faction
-     * icons, the text, the status badges, the equipment worn, each
-     * action's icon.
+     * Everything as data, the client drawing the HUD's card from it: the
+     * effects, an altar's god, the figure of a multi-cell decor, the
+     * faction crests, the text (rich, or a notice), the state badges, the
+     * equipment worn, each action's icon.
      *
      * @return array<string, mixed>
      */
@@ -98,15 +100,13 @@ final readonly class CellObserver
         $at = $target->getCoords();
         $icons = new ActionIconView();
         $actionService = new ActionService();
+        // Each action's icon as data; giving turns into receiving when a proposal waits for the viewer
         $actions = array_map(static function (array $button) use ($icons, $actionService): array {
             $action = $actionService->getActionByName($button['name']);
-            $button['iconHtml'] = match (true) {
-                !$action instanceof Action => '',
-                $button['name'] === 'donner' => $button['label'] === 'Recevoir'
-                    ? $icons->render('ra-hand-emblem', null, 'span', ['player-exchange-incoming-icon'])
-                    : $icons->forAction($action, 'span'),
-                default => $icons->forActionBar($action),
-            };
+            $button['incoming'] = $button['name'] === 'donner' && $button['label'] === 'Recevoir';
+            $button['icon'] = $action instanceof Action && !$button['incoming']
+                ? $icons->of($action)
+                : ['glyph' => $button['icon'], 'color' => null, 'plate' => null];
 
             return $button;
         }, EntityButtons::actions($viewer, $target));
@@ -116,15 +116,19 @@ final readonly class CellObserver
             // Where it stands (its anchor cell): what an action names as the target's cell
             'at' => ['x' => (int) $at->x, 'y' => (int) $at->y, 'z' => (int) $at->z],
             'name' => $profile->name(),
-            'nameHtml' => EntityCardView::nameHtml($profile),
+            'effects' => EntityParts::effectIcons($profile),
+            // An altar shows whose it is
+            'god' => $profile->god === null ? null : ['id' => (int) $profile->god->id, 'name' => (string) $profile->god->data->name],
             'portrait' => $profile->portraitUrl(),
             // A multi-cell decor shows whole, not by the corner its portrait names
-            'portraitHtml' => (new SceneryPortraitView())->compose($entityId),
+            'figure' => (new SceneryPortraitView())->figure($entityId),
             'typeLabel' => $profile->typeLabel(),
-            'factionHtml' => EntityParts::factionIconsHtml($profile),
-            'textHtml' => $profile->textHtml(),
-            'statusHtml' => EntityParts::statusHtml($profile) . EntityCardView::familyStatusHtml($viewer, $target, $plan, $x, $y),
-            'equipHtml' => EntityCardView::equipStripHtml($profile),
+            'factions' => EntityParts::factionCrests($profile),
+            'text' => $profile->text(),
+            'status' => EntityParts::status($profile),
+            'familyStatus' => EntityCardView::familyStatus($viewer, $target, $plan, $x, $y),
+            // What it wears, in the HUD's selection (not in old-school)
+            'equipment' => Ui::theme() !== 'oldschool' && $profile->detailed ? EquipmentSlotsView::slots($entityId) : [],
             'race' => (string) $target->data->race,
             'raceColors' => $race !== null && !empty($race->bgColor) ? ['bg' => (string) $race->bgColor, 'fg' => (string) ($race->color ?: '#eee')] : null,
             'woundColor' => $races->getRaceWoundColor((string) $target->data->race),

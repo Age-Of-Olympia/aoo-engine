@@ -142,4 +142,18 @@ class RichTextTest extends TestCase
         $this->assertStringNotContainsString('<img', $out);
         $this->assertStringContainsString('&#60;img', $out);
     }
+
+    public function testTheTreeHoldsTheSameTagsAsTextAndTagNodes(): void
+    {
+        $tree = Str::richTextTree("Salut <b>toi <i>là</i></b> &egrave;\n<script>x</script><b>ouvert");
+
+        $this->assertSame([
+            'Salut ',
+            ['tag' => 'b', 'children' => ['toi ', ['tag' => 'i', 'children' => ['là']]]],
+            ' è',
+            ['tag' => 'br'],
+            "\n<script>x</script>",
+            ['tag' => 'b', 'children' => ['ouvert']],
+        ], $tree, 'entities decoded, a forbidden tag left as text, an unclosed tag closed');
+    }
 }

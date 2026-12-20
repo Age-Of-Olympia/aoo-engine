@@ -3424,10 +3424,6 @@ body:has(#hud) #debug-flags {
         min-width: 100%;
     }
 
-    #hud-carousel #hud-actions .card-actions:has(.action:nth-child(6)) {
-        grid-template-rows: repeat(2, 48px);
-    }
-
     #hud-carousel #hud-actions .action {
         width: 48px;
         height: 48px;

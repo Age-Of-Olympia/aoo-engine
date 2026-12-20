@@ -264,6 +264,37 @@ class Str{
     }
 
     /**
+     * The same rich text as a tree, for a client that builds its nodes
+     * without parsing HTML: a list of strings (text, entities decoded) and
+     * of tags ['tag' => 'b', 'children' => [...]], a line break being
+     * ['tag' => 'br']. Built from richText(), so it allows exactly what
+     * richText() allows.
+     *
+     * @return list<string|array{tag: string, children?: list<mixed>}>
+     */
+    public static function richTextTree(?string $raw): array
+    {
+        $root = ['children' => []];
+        $stack = [&$root];
+        foreach (preg_split('#(<[^>]+>)#', self::richText($raw), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            $parent = &$stack[count($stack) - 1];
+            if (preg_match('#^<br\s*/?>$#', $token)) {
+                $parent['children'][] = ['tag' => 'br'];
+            } elseif (preg_match('#^<([a-z]+)>$#', $token, $open)) {
+                $parent['children'][] = ['tag' => $open[1], 'children' => []];
+                $stack[] = &$parent['children'][array_key_last($parent['children'])];
+            } elseif (str_starts_with($token, '</')) {
+                array_pop($stack);
+            } else {
+                $parent['children'][] = html_entity_decode($token, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+            unset($parent);
+        }
+
+        return $root['children'];
+    }
+
+    /**
      * Referme ce que l'auteur a laissé ouvert, dans l'ordre, et jette
      * les fermetures qui ne correspondent à rien. Le texte d'un joueur
      * ne doit pas pouvoir déborder sur l'interface.
