@@ -16,10 +16,14 @@ function fit() {
     if (!map || !ratio) {
         return;
     }
+    // Fractional sizes, as jQuery reads them on the game's page: whole pixels left the picture a pixel short
+    const style = getComputedStyle(box);
+    const rect = box.getBoundingClientRect();
+    const inner = (size, from, to) => size - parseFloat(style[from]) - parseFloat(style[to]);
     const status = box.querySelector('.hud-minimap-divine-status');
-    const margins = status ? parseFloat(getComputedStyle(status).marginTop) + parseFloat(getComputedStyle(status).marginBottom) : 0;
-    const statusHeight = status ? status.offsetHeight + margins : 0;
-    const width = Math.min(box.clientWidth - 8, (box.clientHeight - statusHeight - 8) * ratio);
+    const statusStyle = status ? getComputedStyle(status) : null;
+    const statusHeight = status ? status.getBoundingClientRect().height + parseFloat(statusStyle.marginTop) + parseFloat(statusStyle.marginBottom) : 0;
+    const width = Math.min(inner(rect.width, 'borderLeftWidth', 'borderRightWidth') - 8, (inner(rect.height, 'borderTopWidth', 'borderBottomWidth') - statusHeight - 8) * ratio);
     map.style.width = `${width}px`;
     map.style.height = `${width / ratio}px`;
 }
