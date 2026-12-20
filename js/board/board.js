@@ -334,7 +334,8 @@ function drawLevelsBelow(board, defs) {
 
     const cx = cellLeft(sight.x) + TILE / 2;
     const cy = cellTop(sight.y) + TILE / 2;
-    const levels = node('g', { class: 'board-below', mask: 'url(#board-void)', 'pointer-events': 'none' });
+    // lower-level: the projection hides it (css/hud.css), its planes show those levels instead
+    const levels = node('g', { class: 'board-below lower-level', mask: 'url(#board-void)', 'pointer-events': 'none' });
     for (const level of board.below) {
         const depth = sight.z - level.sight.z;
         const transform = `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`;
@@ -394,7 +395,7 @@ async function drawBoard(svg, board) {
     if (board.background) {
         const [w, h] = await imageSize(board.background);
         content.push(node('rect', {
-            x: left, y: top, width, height, fill: pattern(defs, 'board-ground', board.background, w, h),
+            x: left, y: top, width, height, fill: pattern(defs, 'ground-pattern', board.background, w, h),
         }));
     }
     if (board.below.length) {
@@ -577,16 +578,22 @@ async function showCounters() {
  * click on a cell shows it in `panels.strip`, its actions in
  * `panels.actions`; `status` tells what the server answered.
  */
-export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {} } = {}) {
+export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {}, projection = null } = {}) {
     let board;
     await redraw();
 
-    async function redraw() {
+    // step: the cell moved by, for the projection's slide
+    async function redraw(step = null) {
         // The counters change with every step and action
         showCounters();
-        board = await fetchBoard();
+        const next = await fetchBoard();
+        const tilted = projection?.beforeRedraw() ?? false;
+        board = next;
         await drawBoard(svg, board);
-        slideView(svg, viewBoxOf(board.sight));
+        // Tilted, the projection slides its planes itself
+        tilted ? svg.setAttribute('viewBox', viewBoxOf(board.sight).join(' ')) : slideView(svg, viewBoxOf(board.sight));
+        const viewer = board.entities.find((entity) => entity.x === board.sight.x && entity.y === board.sight.y && CHARACTERS.includes(entity.type ?? ''));
+        projection?.afterRedraw(board.planes, sightBox(board.sight), step, viewer?.id ?? 0);
     }
 
     /* Notices are the game's own HTML (biome names in colour…), as the
@@ -623,7 +630,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
             message.textContent = result.message;
             tell([result.deathReport, message.innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
             if (result.status === 'moved' || result.paid) {
-                await redraw();
+                await redraw(result.status === 'moved' ? [dx, dy] : null);
                 // The old cell's selection is stale: one's own cell, at the centre again
                 window.aooStore?.remove('hudSelCoords');
                 onMoved();

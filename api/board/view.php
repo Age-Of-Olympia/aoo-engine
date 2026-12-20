@@ -11,6 +11,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Tutorial\TutorialHelper;
+use App\View\LowerLevelView;
 use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
@@ -37,10 +38,21 @@ $sight = Sight::around(
     $footprint?->height() ?? 1,
 );
 
-EchoCompressedJson((string) json_encode(
-    (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read(
-        $sight,
-        (int) $player->id,
-        Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan),
-    )
-));
+$board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read(
+    $sight,
+    (int) $player->id,
+    Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan),
+);
+
+/* The projection view's planes (module « Niveaux : vue en projection »), as
+ * the current board's server draws them: one SVG per level in sight, cut to
+ * the sight; '' with the module off */
+$planes = (new LowerLevelView())->planes(
+    (object) ['x' => $sight->x, 'y' => $sight->y, 'z' => $sight->z, 'plan' => $sight->plan],
+    $sight->x - $sight->minX,
+    $sight->maxX - $sight->minX + 1,
+    $sight->maxY - $sight->minY + 1,
+    (int) $player->id,
+);
+
+EchoCompressedJson((string) json_encode(get_object_vars($board) + ['planes' => $planes]));
