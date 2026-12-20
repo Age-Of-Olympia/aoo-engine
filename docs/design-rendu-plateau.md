@@ -107,6 +107,65 @@ Quand le nouveau plateau couvre tout l'ancien (actions, tutoriel, éditeur
 Tiled, téléphone), il devient le plateau par défaut, puis l'ancien code
 disparaît.
 
+## Où on en est (fin décembre 2026)
+
+Le nouveau plateau existe à côté de l'ancien, sur `plateau.php`, derrière
+le module `board_v2`. Les joueurs qui ont le module passent de l'un à
+l'autre par le bouton « Nouveau plateau » du bandeau du haut ; le jeu reste
+sur l'ancien plateau par défaut. Les MR forment une pile, de !1702 à !1741.
+
+Ce que sont devenues les étapes :
+
+- **Étape 1** : pas encore de budget dans la CI. Les scripts de
+  `scripts/testing/board-compare/` comparent les deux plateaux (pixels,
+  vitesse, qualité du code) et `cypress/e2e/new-board.cy.js` ouvre la page
+  du nouveau plateau chaque nuit.
+- **Étapes 2 et 3** : faites. Le serveur envoie les données du plateau
+  groupées par image (6 Ko compressés après un pas, contre 281 Ko de page
+  pour l'ancien plateau) ; le client dessine en SVG et anime l'eau, la lave
+  et le feu par des calques que règle la cadence choisie par le joueur.
+  Avec imagick, le serveur découpe les GIF et WebP animés en bandes
+  d'images fixes.
+- **Étape 4** : abandonnée pour l'instant. Une fois les données groupées,
+  un plateau entier pèse 6 Ko compressés : envoyer seulement les
+  changements ne gagnerait presque rien.
+- **Étape 5** : le nouveau plateau reprend le HUD entier, les panneaux,
+  la projection, la ligne de tir, le tutoriel et les outils d'admin.
+  Ses pages ne diffèrent de celles du jeu que sur 0,3 % des pixels sur
+  ordinateur et 0,6 % sur téléphone.
+
+Mesures, Chrome sans GPU, animations actives, personnage immobile :
+
+| Carte | Ancien plateau | Nouveau plateau |
+|---|---|---|
+| Surface des Enfers (lave, feu) | 180 % de CPU | 89 % |
+| Arcadia (eau, tempête de sable) | 111 % | 77 % |
+| Tartare (rien d'animé) | 6 % | 6 % |
+
+Qualité du code : aucune fonction du nouveau plateau ne dépasse une
+complexité de 16 côté PHP et de 13 côté JavaScript (157 et 31 pour
+l'ancien). jQuery et les variables globales ne restent que dans
+`js/board/legacy-bridge.js`.
+
+Ce qui reste :
+
+- Les écrans du jeu ouverts dans le panneau (inventaire, caractéristiques,
+  forum, marchands…) arrivent encore en HTML, avec leurs scripts jQuery,
+  par `legacy-bridge.js`. Décision : ils peuvent rester derrière ce pont
+  au moment de la bascule, puis seront reconstruits un par un, les plus
+  utilisés d'abord.
+- Le tutoriel vise encore le balisage de l'ancien plateau ; le nouveau
+  ajoute ces repères pendant un tutoriel (`tutorial-hooks.js`). Après la
+  bascule, une migration donnera aux étapes les sélecteurs du nouveau
+  plateau.
+- L'éditeur Tiled dessine toujours l'ancien plateau.
+
+Une piste mesurée et écartée : sortir les calques animés du SVG du plateau
+dans une feuille séparée. Le gain mesuré (un tiers de CPU en moins) venait
+de calques posés au-dessus de tout le plateau ; dès que les personnages et
+la grille repassent au-dessus de l'eau, comme il le faut, le navigateur
+recompose cette couche à chaque image de l'animation et le gain disparaît.
+
 ## Plus tard : changer de moteur de rendu
 
 Avec le modèle client en place, le moteur de rendu devient remplaçable.
@@ -121,7 +180,8 @@ Le HUD et les panneaux restent en HTML.
 ## Questions ouvertes
 
 - Quels seuils pour le budget de l'étape 1 ?
-- Le module s'active-t-il par joueur dès l'étape 3, pour que des testeurs
-  choisissent leur plateau ?
 - L'éditeur Tiled de l'admin dessine aussi le plateau : le migrer avant la
   bascule ou après ?
+
+Tranché : le module s'active par joueur (`board_v2`), et les testeurs
+choisissent leur plateau avec le bouton du bandeau du haut.
