@@ -17,7 +17,7 @@ const DECISIONS = new Set(['IfStatement', 'ForStatement', 'ForInStatement', 'For
 for (const file of files) {
     const code = fs.readFileSync(file, 'utf8');
     // esprima stops at ES2017: same complexity, older syntax
-    const source = code.replace(/\?\.(?=[\w[(])/g, '.').replace(/\?\?/g, '||').replace(/catch\s*\{/g, 'catch (_e) {');
+    const source = code.replace(/\?\.\(/g, '(').replace(/\?\.(?=[\w[])/g, '.').replace(/\?\?/g, '||').replace(/catch\s*\{/g, 'catch (_e) {');
     // Object spread (ES2018) becomes a plain property where esprima trips on it
     let ast;
     let text = source;
@@ -55,7 +55,9 @@ for (const file of files) {
     console.log(JSON.stringify({
         file,
         loc: code.split('\n').filter((l) => l.trim() !== '').length,
-        jquery: (code.match(/\$\(/g) || []).length,
-        windowGlobals: (code.match(/window\.\w+\s*=/g) || []).length,
+        jquery: (code.match(/(?<![\w.])\$\(|\bjQuery\(/g) || []).length,
+        // window.x = …, and each key of Object.assign(window, { … })
+        windowGlobals: (code.match(/window\.\w+\s*=/g) || []).length
+            + [...code.matchAll(/Object\.assign\(window,\s*\{([\s\S]*?)\}\)/g)].reduce((n, [, keys]) => n + (keys.match(/^\s*\w+\s*:/gm) || []).length, 0),
     }));
 }
