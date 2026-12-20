@@ -91,7 +91,7 @@ class FallTest extends LegacyPlayerFixtureTestCase
         $damage = max(0, 40 - $softened);
         $belowLeft = $below->getRemaining('pv');
 
-        $told = $this->falls->fall($faller);
+        $told = array_map('strval', $this->falls->fall($faller));
 
         $hurt = (int) ceil($damage / 2);
         $this->assertSame('Vous tombez de 1 niveau : 40 dégâts, moins ' . $softened . ' (jet d\'Agilité ' . (int) $faller->caracs->agi

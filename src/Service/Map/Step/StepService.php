@@ -19,7 +19,6 @@ use App\Service\PlayerService;
 use App\Service\TriggerPaletteService;
 use App\Service\WearService;
 use App\View\ActionResultsView;
-use App\View\DeathReportView;
 use Classes\Db;
 use Classes\Element;
 use Classes\Player;
@@ -89,7 +88,7 @@ final class StepService
      * Triggers, digging, jumping, cost and footprint. A result stops the
      * step; otherwise what the move needs to know comes back.
      *
-     * @return StepResult|array{jumping: bool, deathReport: string, dugBareHanded: bool}
+     * @return StepResult|array{jumping: bool, deathReports: list<\App\Action\DeathReport>, dugBareHanded: bool}
      */
     private function beforeMove(Player $player, StepRequest $request, StepTarget $target, object $aimed, mixed $planJson, Db $db): StepResult|array
     {
@@ -99,14 +98,14 @@ final class StepService
         }
 
         $jumping = false;
-        $deathReport = '';
+        $deathReports = [];
         $dugBareHanded = false;
         if ((new SolidGroundService())->isFull($target->coords)) {
             $dig = $this->dig($player, $request, $target);
             if ($dig instanceof StepResult) {
                 return $dig;
             }
-            [$deathReport, $dugBareHanded] = $dig;
+            [$deathReports, $dugBareHanded] = $dig;
         } elseif ($target->coords->z > 0
             && !Element::hasFloor($db, $target->coordsId)
             && !$player->effectService->grantsFlight($player->getEffects())
@@ -121,7 +120,7 @@ final class StepService
         $freeMoves = $this->pay($player, $request, $planJson);
         $this->leaveFootprint($player, $aimed, $planJson, $freeMoves);
 
-        return ['jumping' => $jumping, 'deathReport' => $deathReport, 'dugBareHanded' => $dugBareHanded];
+        return ['jumping' => $jumping, 'deathReports' => $deathReports, 'dugBareHanded' => $dugBareHanded];
     }
 
     /** The cell's triggers, newest first; one that sends the character away ends the others. */
@@ -154,7 +153,7 @@ final class StepService
      * the `creuser` action (cost, stone, malus and gallery live in its
      * conditions and instructions). Bare-handed digging tires: asked first.
      *
-     * @return StepResult|array{string, bool} the death report and whether it was dug bare-handed
+     * @return StepResult|array{list<\App\Action\DeathReport>, bool} who died of the dig, and whether it was dug bare-handed
      */
     private function dig(Player $player, StepRequest $request, StepTarget $target): StepResult|array
     {
@@ -180,7 +179,7 @@ final class StepService
         }
         $executor = new ActionExecutorService($action, $player, $player, input: ['digX' => $target->coords->x, 'digY' => $target->coords->y]);
         $results = $executor->executeAction();
-        $deathReport = DeathReportView::render($executor->getDeathReports(), $player);
+        $deathReports = $executor->getDeathReports();
         // An action always leaves an event, wherever it started from
         ActionEventLogger::write($action, $results, $player, $player, (new ActionResultsView($results))->getActionResults());
 
@@ -193,10 +192,10 @@ final class StepService
                 }
             }
 
-            return StepResult::refused($reason, paid: true, deathReport: $deathReport);
+            return StepResult::refused($reason, paid: true, deathReports: $deathReports);
         }
 
-        return [$deathReport, $bareHanded];
+        return [$deathReports, $bareHanded];
     }
 
     /** No floor above the surface: a jump to the first ground below, asked first. Null when the jump is on. */
@@ -267,7 +266,7 @@ final class StepService
         }
     }
 
-    /** @param array{jumping: bool, deathReport: string, dugBareHanded: bool} $before */
+    /** @param array{jumping: bool, deathReports: list<\App\Action\DeathReport>, dugBareHanded: bool} $before */
     private function move(Player $player, StepTarget $target, array $before): StepResult
     {
         $notices = $player->go($target->coords);
@@ -283,7 +282,7 @@ final class StepService
         if ($player->getRemaining('pv') < 1) {
             PlayerService::processSelfDeath($player, $before['jumping'] ? FallService::DEATH_CAUSE : 'aux éléments');
 
-            return StepResult::died($before['deathReport']);
+            return StepResult::died($before['deathReports']);
         }
 
         // Walking a road keeps it: the step pushes its horizon and mends its wear
@@ -291,6 +290,6 @@ final class StepService
             (new StructureDecayService())->touchAndHeal($roadId);
         }
 
-        return StepResult::moved($notices, $player->biomeNotices, $before['deathReport'], $before['dugBareHanded']);
+        return StepResult::moved($notices, $player->biomeNotices, $before['deathReports'], $before['dugBareHanded']);
     }
 }

@@ -5,6 +5,8 @@
  * came from when it closes or shows something else.
  */
 
+import { element } from './dom.js';
+
 let sheet = null;
 let parked = null; // { nodes, home }
 let again = null;
@@ -28,15 +30,17 @@ function hide() {
 
 function open() {
     if (!sheet) {
-        sheet = document.createElement('div');
+        sheet = element('div');
         sheet.id = 'hud-action-modal';
         sheet.setAttribute('role', 'dialog');
-        sheet.innerHTML = '<div class="hud-action-modal-sheet">'
-            + '<button class="hud-action-modal-close" title="Fermer" aria-label="Fermer">×</button>'
-            + '<div class="hud-action-modal-body"></div>'
-            + '<div class="hud-action-modal-foot">'
-            + '<button type="button" class="hud-action-modal-again" hidden>Refaire la même action</button>'
-            + '</div></div>';
+        const close = Object.assign(element('button', 'hud-action-modal-close', '×'), { title: 'Fermer' });
+        close.setAttribute('aria-label', 'Fermer');
+        const replayButton = Object.assign(element('button', 'hud-action-modal-again', 'Refaire la même action'), { type: 'button', hidden: true });
+        const foot = element('div', 'hud-action-modal-foot');
+        foot.append(replayButton);
+        const paper = element('div', 'hud-action-modal-sheet');
+        paper.append(close, element('div', 'hud-action-modal-body'), foot);
+        sheet.append(paper);
         (document.getElementById('hud') ?? document.body).append(sheet);
         sheet.addEventListener('click', (event) => {
             if (event.target === sheet) {
@@ -62,12 +66,12 @@ function open() {
 }
 
 /**
- * Shows an action's result, the game's own HTML. A final result offers to
- * do the same again (`replay`), unless the action was refused.
+ * Shows an action's result (message.js). A final result offers to do the
+ * same again (`replay`), unless the action was refused.
  */
-export function showResult(html, replay = null) {
+export function showResult(nodes, replay = null) {
     const body = open();
-    body.innerHTML = html;
+    body.replaceChildren(...nodes);
     again = replay;
     const blocked = body.querySelector('.action-blocked, .hud-reload-on-close') !== null;
     sheet.querySelector('.hud-action-modal-again').hidden = !replay || blocked;
@@ -93,15 +97,26 @@ export function showNodes(nodes, home) {
 const ROLL_MS = 600;
 const ROLL_FLOOR_MS = 250;
 
-/** Runs `request` (resolving to the result's HTML) with the HUD's dice in the sheet meanwhile. */
+function diceRoll(rolling) {
+    const box = element('div', 'hud-dice-roll');
+    if (rolling) {
+        box.append(Object.assign(element('img'), { src: 'img/ui/paper/icon-caracs.png', alt: '' }));
+    }
+    box.append(element('i', '', rolling ? 'Lancé de dés…' : '…'));
+    return box;
+}
+
+/**
+ * Runs `request`, resolving to the result's nodes and whether it rolled
+ * dice, with the HUD's dice in the sheet meanwhile; resolves to the nodes.
+ */
 export async function withDice(request) {
     const started = Date.now();
-    showResult('<div class="hud-dice-roll"><i>…</i></div>');
-    const html = await request();
-    if (!/Jet [^=]*=/.test(html)) {
-        return html;
+    showResult([diceRoll(false)]);
+    const { nodes, rolls } = await request();
+    if (rolls) {
+        showResult([diceRoll(true)]);
+        await new Promise((resolve) => setTimeout(resolve, Math.max(ROLL_FLOOR_MS, ROLL_MS - (Date.now() - started))));
     }
-    showResult('<div class="hud-dice-roll"><img src="img/ui/paper/icon-caracs.png" alt="" /><i>Lancé de dés…</i></div>');
-    await new Promise((resolve) => setTimeout(resolve, Math.max(ROLL_FLOOR_MS, ROLL_MS - (Date.now() - started))));
-    return html;
+    return nodes;
 }

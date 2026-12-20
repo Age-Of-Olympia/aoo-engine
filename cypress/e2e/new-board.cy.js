@@ -51,8 +51,8 @@ describe('Nouveau plateau', () => {
 
   it('shows an action\'s result in the sheet', () => {
     cy.intercept('POST', '**/api/board/act.php', {
-      status: 'ran', message: '', report: '<div class="action-details">Résultat de test</div>',
-      deathReport: '', targetPvPct: null, redraw: false
+      status: 'ran', message: '', deathReports: [], targetPvPct: null, redraw: false,
+      report: { outcome: 'success', headline: 'Réussite !', shown: [{ parts: ['Résultat de test'], alert: false, reloadsOnClose: false, lineOfFire: null }], details: [], xp: { actor: 0, target: 0 } }
     }).as('act');
     cy.visit('/plateau.php');
     cy.get('#svg-view').click('center');
@@ -64,7 +64,7 @@ describe('Nouveau plateau', () => {
       }
     });
     cy.wait('@act');
-    cy.get('#hud-action-modal').should('be.visible').and('contain', 'Résultat de test');
+    cy.get('#hud-action-modal').should('be.visible').and('contain', 'Réussite !').and('contain', 'Résultat de test');
   });
 
   it('opens a game screen in the side panel', () => {

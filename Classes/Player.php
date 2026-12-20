@@ -29,7 +29,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     public $caracs;
     public $upgrades;
     public $coords;
-    /** @var list<string> what the biomes crossed by the last go() changed, for the banner (go() returns the ground's) */
+    /** @var list<\App\Action\RuleMessage> what the biomes crossed by the last go() changed, for the banner (go() returns the ground's) */
     public array $biomeNotices = [];
     public $nude;
     public $raceData;
@@ -834,7 +834,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
 
-    /** @return list<string> HTML lines, escaped: what the biomes crossed said, then what the cell's elements took or gave on arrival (EffectService::landingNotice) */
+    /** @return list<\App\Action\RuleMessage> what the cell's elements took or gave on arrival (EffectService::landingNotice); the biomes crossed go to $biomeNotices */
     /** @param string $logText what the move log says instead of a step or the stairs (a fall) */
     public function go($goCoords, \App\Service\Map\BiomeEvents $biomeEvents = \App\Service\Map\BiomeEvents::Cross, string $logText = ''){
 
@@ -864,7 +864,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
          * rafraîchissement SVG de l'ancien plan en dépend), puis go()
          * pose lui-même les nouvelles ($this->coords = $goCoords). */
         $crossed = (new \App\Service\Map\CharacterMoveService())->move((int) $this->id, $coordsId, $biomeEvents)['messages'];
-        $this->biomeNotices = array_map((new RuleMessageView())->render(...), $crossed);
+        $this->biomeNotices = $crossed;
         $notices = [];
 
         $db = new Db();
@@ -983,7 +983,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
        // delete empty coords will be cron managed for easier debugging
 
-        return array_map((new RuleMessageView())->render(...), $notices);
+        return $notices;
     }
 
     public static function CapPI($playerXp,$xpGained,$xpCap): int{

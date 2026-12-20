@@ -2,6 +2,8 @@
 
 namespace App\Service\Map;
 
+use App\Action\RuleMessage;
+
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Module\Module;
@@ -75,7 +77,7 @@ final class FallService
      * landed on keep what happened; it may die of it.
      *
      * @param bool $settleDeath false when the caller settles the faller's death itself (go.php)
-     * @return list<string> what the faller reads
+     * @return list<RuleMessage> what the faller reads
      */
     public function fall(Player $faller, bool $settleDeath = true): array
     {
@@ -105,10 +107,10 @@ final class FallService
             $arrival = View::get_coords_from_id(View::get_free_coords_id_arround($arrival));
         }
 
-        $told = [self::levelsText($levels) . ' : ' . $rules->damage($levels) . ' dégâts, moins ' . ($agility + $endurance)
+        $told = [new RuleMessage(self::levelsText($levels) . ' : ' . $rules->damage($levels) . ' dégâts, moins ' . ($agility + $endurance)
             . ' (jet d\'Agilité ' . $agility . ', Endurance ' . $endurance . ')'
             . ($hurt > 0 ? ', dont ' . $hurt . ' pour celui qui amortit votre chute' : '')
-            . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ' : vous vous relevez sans une égratignure.')];
+            . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ' : vous vous relevez sans une égratignure.'))];
         Log::put($faller, $faller, $faller->data->name . ' tombe ' . self::levelsText($levels, false) . ' et perd ' . $damage . ' PV.', 'fall');
         if ($damage > 0) {
             $faller->putBonus(['pv' => -$damage]);
@@ -127,7 +129,7 @@ final class FallService
         if ($landedOn !== null) {
             $victim = PlayerFactory::legacy($landedOn);
             $victim->get_data();
-            $told[] = 'Vous tombez sur ' . $victim->data->name . ($hurt > 0 ? ', qui perd ' . $hurt . ' PV.' : '.');
+            $told[] = new RuleMessage('Vous tombez sur ' . $victim->data->name . ($hurt > 0 ? ', qui perd ' . $hurt . ' PV.' : '.'));
             Log::put($faller, $victim, $faller->data->name . ' tombe sur ' . $victim->data->name . ', qui perd ' . $hurt . ' PV.', 'fall');
             if ($hurt > 0) {
                 $victim->putBonus(['pv' => -$hurt]);

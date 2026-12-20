@@ -78,7 +78,7 @@ $step = (new StepService())->step($player, new StepRequest(
 ));
 
 // Digging can cost a life: the executor settles it, the page shows it
-echo $step->deathReport;
+echo \App\View\DeathReportView::render($step->deathReports, $player);
 
 match ($step->status) {
     StepStatus::Invalid => exit($step->message),
@@ -93,6 +93,9 @@ if ($step->dugBareHanded) {
     echo '<script>aooAlert("Creuser sans Pioche, qu\'est-ce que ça fatigue !").then(function(){document.location.reload();});</script>';
 }
 
+// The step's messages as this page shows them
+$html = static fn (array $messages): array => array_map((new \App\View\RuleMessageView())->render(...), $messages);
+
 /* HUD: the board, the feed and the new cell's observation come back with
  * the step, instead of three more requests (App\View\Hud\MoveResponseView).
  * Only when the step printed nothing: an alert (dig without a pickaxe…)
@@ -103,11 +106,11 @@ if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '')
     header('Content-Type: application/json; charset=utf-8');
     // The ground's notice opens a window; what the biomes changed goes in the banner with the biome's name
     $json = (string) json_encode(\App\View\Hud\MoveResponseView::render($player, (int) ($_POST['feedLogId'] ?? 0))
-        + ['notice' => implode("\n", $step->notices), 'biome' => $step->biomeNotices]);
+        + ['notice' => implode("\n", $html($step->notices)), 'biome' => $html($step->biomeNotices)]);
     // ~500 KB raw, ~35 KB gzipped
     EchoCompressedJson($json);
 }
 elseif ([...$step->biomeNotices, ...$step->notices] !== []) {
     // The step printed something (an alert): view.js then skips its refresh, so reload here.
-    echo '<script>aooAlert(' . json_encode(implode("\n", [...$step->biomeNotices, ...$step->notices])) . ', {html: true}).then(function(){document.location.reload();});</script>';
+    echo '<script>aooAlert(' . json_encode(implode("\n", $html([...$step->biomeNotices, ...$step->notices]))) . ', {html: true}).then(function(){document.location.reload();});</script>';
 }

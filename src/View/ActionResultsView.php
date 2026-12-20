@@ -42,45 +42,61 @@ class ActionResultsView
         return $this->actionResultsString;
     }
 
-    private function prepareActionResults(): string
+    /**
+     * The result as data, for a client that draws it: its outcome and
+     * headline, what always shows (what the action did; why it was
+     * blocked), what folds away (the rolls, the costs), the XP gained.
+     *
+     * @return array{outcome: string, headline: string, shown: list<RuleMessage>, details: list<RuleMessage>, xp: array{actor: int, target: int}}
+     */
+    public function data(): array
     {
-        $actionsDetails = $this->renderHeader();
+        [$outcome, $headline] = $this->header();
+        $effects = $this->messages(array_merge(...array_map(
+            // An outcome tells what it did, whatever the roll: one run on a miss still did it; a refusal tells why
+            static fn ($result): array => $result->isSuccess() ? $result->getOutcomeSuccessMessages() : $result->getOutcomeFailureMessages(),
+            $this->actionResults->getOutcomesResultsArray(),
+        )));
+        $conditions = $this->messages(array_merge(...array_map(
+            fn (ConditionResult $result): array => $this->actionResults->isSuccess() ? $result->getConditionSuccessMessages() : $result->getConditionFailureMessages(),
+            $this->actionResults->getConditionsResultsArray(),
+        )));
+        $costs = $this->messages($this->actionResults->getCostsResultsArray());
+        $xp = $this->actionResults->getXpResultsArray();
+        // Blocked: why stays in sight, not folded away
+        $blocked = $this->actionResults->isBlocked();
 
-        // Dégâts et effets : toujours visibles, hors .action-details.
-        $actionsDetails .= $this->renderEffectMessages();
-
-        $conditionMessages = $this->renderConditionMessages();
-
-        // Action impossible : la raison du blocage reste visible, pas masquée.
-        if ($this->actionResults->isBlocked()) {
-            $actionsDetails .= $conditionMessages;
-            $conditionMessages = '';
-        }
-
-        $actionsDetails .= '<div class="action-details">';
-        $actionsDetails .= $conditionMessages;
-        $actionsDetails .= $this->renderCostMessages();
-        $actionsDetails .= '</div>';
-
-        $actionsDetails .= $this->renderXpMessages();
-
-        return $actionsDetails;
+        return [
+            'outcome' => $outcome,
+            'headline' => $headline,
+            'shown' => $blocked ? [...$effects, ...$conditions] : $effects,
+            'details' => $blocked ? $costs : [...$conditions, ...$costs],
+            'xp' => ['actor' => max(0, (int) ($xp['actor'] ?? 0)), 'target' => max(0, (int) ($xp['target'] ?? 0))],
+        ];
     }
 
-    private function renderHeader(): string
+    private function prepareActionResults(): string
+    {
+        $data = $this->data();
+        $line = static fn (RuleMessage $message): string => (new RuleMessageView())->render($message) . '<br>';
+
+        return '<div class="' . self::HEADER_CLASSES[$data['outcome']] . '">' . $data['headline'] . '</div>'
+            . implode('', array_map($line, $data['shown']))
+            . '<div class="action-details">' . implode('', array_map($line, $data['details'])) . '</div>'
+            . ($data['xp']['actor'] > 0 ? '<div>Vous gagnez ' . $data['xp']['actor'] . ' XP</div>' : '')
+            . ($data['xp']['target'] > 0 ? '<div>Votre cible gagne ' . $data['xp']['target'] . ' XP</div>' : '');
+    }
+
+    private const HEADER_CLASSES = ['success' => 'tx-success', 'fail' => 'tx-fail', 'blocked' => 'action-blocked tx-blocked'];
+
+    /** @return array{string, string} the outcome and its headline */
+    private function header(): array
     {
         if ($this->actionResults->isSuccess()) {
-            if ($this->everyOutcomeRefused()) {
-                return '<div class="tx-fail">Echec !</div>';
-            }
-
-            return '<div class="tx-success">Réussite !</div>';
-        }
-        if ($this->actionResults->isBlocked()) {
-            return '<div class="action-blocked tx-blocked">Action Impossible.</div>';
+            return $this->everyOutcomeRefused() ? ['fail', 'Echec !'] : ['success', 'Réussite !'];
         }
 
-        return '<div class="tx-fail">Echec !</div>';
+        return $this->actionResults->isBlocked() ? ['blocked', 'Action Impossible.'] : ['fail', 'Echec !'];
     }
 
     /**
@@ -105,72 +121,16 @@ class ActionResultsView
         return $refusedOne;
     }
 
-    private function renderEffectMessages(): string
+    /**
+     * @param array<string|RollDetail|RuleMessage> $messages
+     * @return list<RuleMessage>
+     */
+    private function messages(array $messages): array
     {
-        $html = '';
-        foreach ($this->actionResults->getOutcomesResultsArray() as $effectResult) {
-            // An outcome tells what it did, whatever the roll: one run on a
-            // miss (malus, a breakage on failure) still did it. A refusal
-            // tells why.
-            $messages = $effectResult->isSuccess()
-                ? $effectResult->getOutcomeSuccessMessages()
-                : $effectResult->getOutcomeFailureMessages();
-            foreach ($messages as $message) {
-                $html .= $this->renderMessage($message) . "<br>";
-            }
-        }
-
-        return $html;
+        return array_values(array_map(static fn (string|RollDetail|RuleMessage $message): RuleMessage => match (true) {
+            $message instanceof RollDetail => (new RollDetailView())->message($message),
+            $message instanceof RuleMessage => $message,
+            default => new RuleMessage($message),
+        }, $messages));
     }
-
-    private function renderConditionMessages(): string
-    {
-        $html = '';
-        foreach ($this->actionResults->getConditionsResultsArray() as $conditionResult) {
-            $messages = $this->actionResults->isSuccess()
-                ? $conditionResult->getConditionSuccessMessages()
-                : $conditionResult->getConditionFailureMessages();
-            foreach ($messages as $message) {
-                $html .= $this->renderMessage($message) . "<br>";
-            }
-        }
-
-        return $html;
-    }
-
-    private function renderMessage(string|RollDetail|RuleMessage $message): string
-    {
-        return match (true) {
-            $message instanceof RollDetail => (new RollDetailView())->render($message),
-            $message instanceof RuleMessage => (new RuleMessageView())->render($message),
-            default => (new RuleMessageView())->render(new RuleMessage($message)),
-        };
-    }
-
-    private function renderCostMessages(): string
-    {
-        $html = '';
-        foreach ($this->actionResults->getCostsResultsArray() as $costResult) {
-            $html .= $this->renderMessage($costResult) . "<br>";
-        }
-
-        return $html;
-    }
-
-    private function renderXpMessages(): string
-    {
-        $html = '';
-        $xp = $this->actionResults->getXpResultsArray();
-
-        if (isset($xp["actor"]) && $xp["actor"] > 0) {
-            $html .= '<div>Vous gagnez ' . $xp["actor"] . ' XP</div>';
-        }
-        if (isset($xp["target"]) && $xp["target"] > 0) {
-            $html .= '<div>Votre cible gagne ' . $xp["target"] . ' XP</div>';
-        }
-
-        return $html;
-    }
-
-
 }

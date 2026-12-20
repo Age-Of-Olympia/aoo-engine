@@ -3,52 +3,67 @@
 namespace App\View;
 
 use App\Action\Combat\AdvantageRoll;
+use App\Action\MessagePart;
+use App\Action\RuleMessage;
+use App\Enum\TextStyle;
 use App\Action\Combat\RollDetail;
 
 /**
- * Renders a RollDetail to the tooltip markup shown in the action result.
+ * A RollDetail as the action result shows it: a message whose underlined
+ * values carry the detail in their tooltip.
  */
 final class RollDetailView
 {
     public function render(RollDetail $detail): string
     {
-        return ($detail->isActor ? $this->renderActor($detail) : $this->renderTarget($detail))
-            . ($detail->isPure ? ' (Jet pur)' : '');
+        return (new RuleMessageView())->render($this->message($detail));
     }
 
-    private function renderActor(RollDetail $detail): string
+    /**
+     * The roll as a message, for any client: its total (an actor's) or
+     * its dice and what else counted (a target's), the detail in the
+     * tooltip of an underlined value.
+     */
+    public function message(RollDetail $detail): RuleMessage
+    {
+        $message = $detail->isActor ? $this->actor($detail) : $this->target($detail);
+
+        return $detail->isPure ? new RuleMessage($message->sentence . ' (Jet pur)', $message->values) : $message;
+    }
+
+    private function actor(RollDetail $detail): RuleMessage
     {
         $other = $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect) . $this->bonusTooltip($detail->bonus);
         $distance = $detail->distanceMalus ? ' - ' . $detail->distanceMalus . ' (Distance)' : '';
         $obstacle = $detail->obstacleMalus ? ' - ' . $detail->obstacleMalus . ' (Obstacle)' : '';
         $tooltip = $distance . $obstacle . (($distance || $obstacle) ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
 
-        return 'Jet ' . $detail->name . ' = '
-            . '<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltip . '">' . $detail->total . '</span>';
+        return new RuleMessage('Jet {jet} = {total}', ['jet' => $detail->name, 'total' => self::underlined((string) $detail->total, $tooltip)]);
     }
 
-    private function renderTarget(RollDetail $detail): string
+    private function target(RollDetail $detail): RuleMessage
     {
+        $values = ['jet' => $detail->name];
         $totalOther = $detail->bonus + $detail->positiveEffect - $detail->negativeEffect + $detail->esquive;
-        $tooltip = $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect)
-            . $this->esquiveTooltip($detail->esquive)
-            . $this->bonusTooltip($detail->bonus);
-
         $hasOther = $detail->esquive != 0 || $detail->bonus != 0 || $detail->negativeEffect != 0 || $detail->positiveEffect != 0;
-        $other = $hasOther
-            ? ($totalOther < 0 ? ' - ' . abs($totalOther) : ' + ' . $totalOther)
-                . ' (<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltip . '">Autre</span>)'
-            : '';
-
+        $other = '';
+        if ($hasOther) {
+            $other = ($totalOther < 0 ? ' - ' . abs($totalOther) : ' + ' . $totalOther) . ' ({autre})';
+            $values['autre'] = self::underlined('Autre', $this->effectsTooltip($detail->positiveEffect, $detail->negativeEffect)
+                . $this->esquiveTooltip($detail->esquive)
+                . $this->bonusTooltip($detail->bonus));
+        }
         $malus = ($detail->malus != 0) ? ' - ' . $detail->malus . ' (Malus)' : '';
         $totalTxt = $detail->malus || ($detail->isPure && $hasOther) ? ' = ' . $detail->total : '';
-
         $advantage = $this->advantageTooltip($detail->advantage);
-        $rollSum = $advantage === ''
-            ? (string) $detail->rollSum
-            : '<span style="text-decoration: underline;" flow="up" tooltip="' . $advantage . '">' . $detail->rollSum . '</span>';
+        $values['des'] = $advantage === '' ? (string) $detail->rollSum : self::underlined((string) $detail->rollSum, $advantage);
 
-        return 'Jet ' . $detail->name . ' = ' . $rollSum . $other . $malus . $totalTxt;
+        return new RuleMessage('Jet {jet} = {des}' . $other . $malus . $totalTxt, $values);
+    }
+
+    private static function underlined(string $text, string $tooltip): MessagePart
+    {
+        return new MessagePart($text, tooltip: $tooltip, style: TextStyle::Underlined);
     }
 
     /** Contenu de tooltip avantage/désavantage à concaténer, vide si rien n'a joué. */

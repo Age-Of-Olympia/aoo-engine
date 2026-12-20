@@ -32,8 +32,9 @@ class RollDetailViewTest extends TestCase
     {
         $detail = new RollDetail(name: 'Actor', rollSum: 10, total: 10, isActor: true);
 
+        // Nothing to detail: no tooltip, rather than an empty bubble on hover
         $this->assertSame(
-            'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="">10</span>',
+            'Jet Actor = <span style="text-decoration: underline;">10</span>',
             $this->view->render($detail)
         );
     }

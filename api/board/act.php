@@ -2,7 +2,8 @@
 /**
  * An action for the new board (module BoardV2): the same checks and run as
  * action.php (ActionRunService), the outcome as JSON. The body is JSON
- * (ActRequest).
+ * (ActRequest). The answer is data: the report and the deaths as messages
+ * (ActionResultsView::data, DeathReport), each client draws them.
  * The report (rolls, damage) is still the game's HTML (ActionResultsView).
  */
 
@@ -13,7 +14,6 @@ use App\Service\Action\ActionRunResult;
 use App\Service\Action\ActionRunService;
 use App\Tutorial\TutorialHelper;
 use App\View\ActionResultsView;
-use App\View\DeathReportView;
 use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
@@ -42,19 +42,13 @@ if ($request === null) {
 }
 $run = (new ActionRunService())->run($player, $request->action, $request->targetId, $request->seenAt($plan), $request->input($plan));
 
-$report = '';
-if ($run->status === ActionRunResult::RAN) {
-    ob_start();
-    (new ActionResultsView($run->results))->displayActionResults();
-    $report = (string) ob_get_clean();
-}
 $maxPv = (int) ($run->target?->caracs->pv ?? 0);
 
 echo json_encode([
     'status' => $run->status,
     'message' => $run->message,
-    'report' => $report,
-    'deathReport' => $run->status === ActionRunResult::RAN ? DeathReportView::render($run->deathReports, $player) : '',
+    'report' => $run->status === ActionRunResult::RAN ? (new ActionResultsView($run->results))->data() : null,
+    'deathReports' => $run->status === ActionRunResult::RAN ? $run->deathReports : [],
     'targetPvPct' => $maxPv > 0 ? (int) floor($run->targetPvAfter / $maxPv * 100) : null,
     'redraw' => $run->redraw,
 ], JSON_UNESCAPED_UNICODE);

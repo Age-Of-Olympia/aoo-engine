@@ -366,9 +366,15 @@ class BiomeCrossingTest extends LegacyPlayerFixtureTestCase
      * @param list<string> $lines
      * @return list<string> their text, without the markup
      */
+    /**
+     * @param list<string|\App\Action\RuleMessage> $lines log lines, or messages as the banner shows them
+     * @return list<string> the lines without their markup
+     */
     private function told(array $lines): array
     {
-        return array_map(static fn (string $line): string => trim(strip_tags($line)), $lines);
+        $html = static fn (string|\App\Action\RuleMessage $line): string => is_string($line) ? $line : (new \App\View\RuleMessageView())->render($line);
+
+        return array_map(static fn (string|\App\Action\RuleMessage $line): string => trim(strip_tags($html($line))), $lines);
     }
 
     /**

@@ -87,12 +87,12 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         Element::put('glu_test', (int) \Classes\View::get_coords_id($cell), 4);
 
         Modules::force(Module::GroundNotices, false);
-        $this->assertSame(['Lave : vous avez perdu 30 PV et 2 Mvt.'], $player->go($cell), 'the detail is off');
+        $this->assertSame(['Lave : vous avez perdu 30 PV et 2 Mvt.'], array_map('strval', $player->go($cell)), 'the detail is off');
 
         Modules::force(Module::GroundNotices, true);
         $this->assertSame(
             ['<b>Lave</b> : Effet Glu <span class="ra ra-fairy-wand"></span>, pour 3 tours. Vous avez perdu 30 PV et 2 Mvt.'],
-            $player->go($cell)
+            array_map((new \App\View\RuleMessageView())->render(...), $player->go($cell))
         );
         $this->assertSame('', (new EffectService())->describe('glu_test', 2, false), 'nothing lasting to show');
     }
@@ -135,14 +135,14 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         Element::put('glu_test', (int) \Classes\View::get_coords_id($cell), 4);
 
         Modules::force(Module::GroundNotices, false);
-        $this->assertSame(['Eau : l\'effet Colle prend fin.'], $player->go($cell), 'the detail is off');
+        $this->assertSame(['Eau : l\'effet Colle prend fin.'], array_map('strval', $player->go($cell)), 'the detail is off');
 
         $player->end_effect('glu_test');
         $player->add_effect('colle_test', 3);
         Modules::force(Module::GroundNotices, true);
         $this->assertSame(
             ['<b>Eau</b> : Effet Glu <span class="ra ra-fairy-wand"></span>, pour 1 tour. L\'effet Colle <span class="ra ra-fairy-wand"></span> prend fin.'],
-            $player->go($cell)
+            array_map((new \App\View\RuleMessageView())->render(...), $player->go($cell))
         );
         $this->assertEmpty($player->have_effect('colle_test'));
     }

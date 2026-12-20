@@ -14,6 +14,7 @@ import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
 import { CHARACTERS, drawBoard, slideView } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
+import { actionReport, deathReports, rollsDice, ruleMessage } from './message.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellLeft, cellTop } from './svg.js';
@@ -65,9 +66,10 @@ class BoardPlay {
         addTutorialHooks(this.svg, this.board, this.viewerId());
     }
 
-    // Notices are the game's own HTML (biome names in colour…), as the current board shows them
-    tell(html) {
-        this.status.innerHTML = html;
+    // What the server said of a step: deaths, its message, then what the biomes and the ground did
+    tell({ deathReports: deaths = [], message = '', biomeNotices = [], notices = [] } = {}) {
+        const said = [...deathReports(deaths), ...(message ? [message] : []), ...[...biomeNotices, ...notices].map(ruleMessage)];
+        this.status.replaceChildren(...said.flatMap((line, i) => (i ? [element('br'), line] : [line])));
     }
 
     /* A step, its questions answered (dig bare-handed, jump, a choice) and
@@ -78,7 +80,7 @@ class BoardPlay {
         }
         this.moving = true;
         this.aim(null);
-        this.tell('');
+        this.tell();
         try {
             const request = { x: this.board.sight.x + dx, y: this.board.sight.y + dy };
             let result = await postStep(request);
@@ -102,7 +104,7 @@ class BoardPlay {
             location.href = 'index.php';
             return;
         }
-        this.tell([result.deathReport, element('span', '', result.message).innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
+        this.tell(result);
         if (result.status === 'moved' || result.paid) {
             await this.redraw(result.status === 'moved' ? delta : null);
             if (result.status === 'moved') {
@@ -129,12 +131,14 @@ class BoardPlay {
             body.text = text;
         }
         let ran = false;
-        const html = await withDice(async () => {
+        const nodes = await withDice(async () => {
             const result = await postAction(body);
             ran = result.status === 'ran';
-            return ran ? result.deathReport + result.report : element('div', 'action-blocked', result.message).outerHTML;
+            return ran
+                ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
+                : { nodes: [element('div', 'action-blocked', result.message)], rolls: false };
         });
-        showResult(html, ran ? () => this.act(card, action, body) : null);
+        showResult(nodes, ran ? () => this.act(card, action, body) : null);
         if (ran) {
             tutorialActed(body.action);
             this.hooks.onChanged();
@@ -145,7 +149,7 @@ class BoardPlay {
 
     async pick(fields) {
         const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
-        this.tell(element('span', '', await response.text()).outerHTML);
+        this.tell({ message: await response.text() });
         await this.redraw();
         await this.selection.lookAgain(0);
     }

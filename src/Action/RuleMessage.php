@@ -9,7 +9,7 @@ namespace App\Action;
  *
  * @phpstan-type LineOfFire array{from: array{int, int}, to: array{int, int}, blocker: ?array{int, int}, blockers: list<array{int, int}>, characters?: list<array{int, int}>, obstacles?: list<array{int, int}>, passWall?: bool}
  */
-final class RuleMessage implements \Stringable
+final class RuleMessage implements \Stringable, \JsonSerializable
 {
     /**
      * @param array<string, string|int|float|MessagePart> $values         keyed by placeholder, without the braces
@@ -70,5 +70,36 @@ final class RuleMessage implements \Stringable
         }
 
         return strtr($write($this->sentence), $replacements);
+    }
+
+    /**
+     * The sentence in pieces, for a client that draws it without HTML:
+     * plain text, and each styled value with its style, detail and icon.
+     *
+     * @return list<string|array{text: string, style: string, tooltip: string, icon: string}>
+     */
+    public function parts(): array
+    {
+        $parts = [];
+        foreach (preg_split('/(\{[^{}]+\})/', $this->sentence, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $piece) {
+            $value = $this->values[substr($piece, 1, -1)] ?? null;
+            if ($value === null || $piece[0] !== '{') {
+                $parts[] = $piece;
+            } elseif ($value instanceof MessagePart) {
+                $parts[] = ['text' => $value->text, 'style' => $value->style->name, 'tooltip' => $value->tooltip, 'icon' => $value->icon];
+            } else {
+                $parts[] = (string) $value;
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @return array{parts: list<string|array{text: string, style: string, tooltip: string, icon: string}>, alert: bool, reloadsOnClose: bool, lineOfFire: LineOfFire|null}
+     */
+    public function jsonSerialize(): array
+    {
+        return ['parts' => $this->parts(), 'alert' => $this->isAlert, 'reloadsOnClose' => $this->reloadsOnClose, 'lineOfFire' => $this->lineOfFire];
     }
 }

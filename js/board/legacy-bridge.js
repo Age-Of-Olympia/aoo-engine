@@ -20,6 +20,14 @@ export function injectLegacyFragment(element, html, url = '') {
 /** Two-finger zoom on `frame` (js/zoom-gestures.js, shared with the game's page). */
 export const legacyZoomGestures = (frame, zoom) => window.zoomGestures?.(frame, zoom.get, zoom.set, zoom.step);
 
+/* The HTML a legacy screen's action answers (action.php), as nodes for the
+ * result sheet; a template keeps its scripts inert, as innerHTML did */
+function legacyNodes(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return [...template.content.childNodes];
+}
+
 /** The missives' unread counts (js/main.js), after a thread was read. */
 export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
 
@@ -38,7 +46,7 @@ export function installLegacyBridge({ panels, refresh, refreshCounters, showResu
             refresh();
         }
         const request = final ? again : null;
-        showResult(html, request ? async () => {
+        showResult(legacyNodes(html), request ? async () => {
             window.hudLastAction = request;
             const response = await fetch(request.url, { method: 'POST', body: new URLSearchParams(request.data) });
             showActionResult(await response.text(), true);

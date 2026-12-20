@@ -7,19 +7,13 @@ use Classes\Player;
 
 final class DeathReportView
 {
-    private const HEADLINES = [
-        DeathReport::KILLED => 'Vous tuez votre adversaire.',
-        DeathReport::DESTROYED => 'Vous détruisez la structure.',
-        DeathReport::SUCCUMBED => 'Vous succombez à vos propres effets.',
-    ];
-
     /** @param list<DeathReport> $reports */
     public static function render(array $reports, Player $viewer): string
     {
         ob_start();
 
         foreach ($reports as $report) {
-            echo '<b><font color="red">' . self::HEADLINES[$report->outcome] . '</font></b>';
+            echo '<b><font color="red">' . $report->headline() . '</font></b>';
 
             if ($report->outcome === DeathReport::KILLED) {
                 echo '<div class="action-details">'
