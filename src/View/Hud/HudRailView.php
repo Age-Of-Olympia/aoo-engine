@@ -48,7 +48,7 @@ final class HudRailView
          * drawer after a separator; the desktop rail hides them (css/hud.css
          * .hud-quick-clone) */
         $html .= '<span class="hud-rail-sep hud-quick-clone"></span>'
-            . implode('', array_map(static fn (array $shortcut): string => TopBarView::shortcutHtml($shortcut, named: true), TopBarView::shortcuts($player)));
+            . implode('', array_map(static fn (array $shortcut): string => TopBarView::shortcutHtml($shortcut, named: true), TopBarView::shortcuts($player, newBoard: true)));
 
         return '<nav id="hud-rail"><div id="menu">' . $html . '</div>'
             . '<div class="hud-rail-anim"><div class="hud-layers-title">Animations</div>' . AnimationQualityView::render() . '</div></nav>';

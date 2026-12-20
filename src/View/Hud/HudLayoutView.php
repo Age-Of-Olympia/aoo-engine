@@ -52,7 +52,7 @@ final class HudLayoutView
 
         echo '<div id="hud">';
 
-        TopBarView::render($player);
+        TopBarView::render($player, $newBoard);
 
         if ($newBoard) {
             echo HudRailView::render($player);

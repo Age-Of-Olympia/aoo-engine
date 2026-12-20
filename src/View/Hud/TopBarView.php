@@ -22,7 +22,8 @@ use Classes\Str;
  */
 final class TopBarView
 {
-    public static function render(Player $player): void
+    /** @param bool $newBoard on the new board's page (plateau.php): its toggle leads back to the current board */
+    public static function render(Player $player, bool $newBoard = false): void
     {
         $player->get_data(false);
 
@@ -78,7 +79,7 @@ final class TopBarView
             . '</div>';
 
         echo '<div class="hud-quick">';
-        $shortcuts = self::shortcuts($player);
+        $shortcuts = self::shortcuts($player, $newBoard);
         foreach ($shortcuts as $shortcut) {
             echo self::shortcutHtml($shortcut);
         }
@@ -102,9 +103,15 @@ final class TopBarView
      *
      * @return list<array{kind: string, icon: string, label: string, title: string, href?: string, badge?: int}>
      */
-    public static function shortcuts(Player $player): array
+    public static function shortcuts(Player $player, bool $newBoard = false): array
     {
         $shortcuts = [];
+        // While both boards live side by side, those who try the new one switch from one to the other
+        if (\App\Module\Modules::on(\App\Module\Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
+            $shortcuts[] = $newBoard
+                ? ['kind' => 'link', 'href' => 'index.php', 'icon' => 'ra-chessboard', 'label' => 'Ancien plateau', 'title' => 'Revenir à l\'ancien plateau']
+                : ['kind' => 'link', 'href' => 'plateau.php', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Essayer le nouveau plateau'];
+        }
         // Impersonation stop: a full identity switch moves mainPlayerId too and shows nothing
         $mainId = (int) ($_SESSION['mainPlayerId'] ?? 0);
         if ($mainId > 0 && (int) $player->id !== $mainId) {
