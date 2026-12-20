@@ -342,7 +342,7 @@ class TutorialHelper
 
     /**
      * Grant the one-time starter pack a brand-new character used to receive
-     * from the old gaia2 rez trigger (scripts/map/triggers/rez.php) before
+     * from the old gaia2 rez trigger (now App\Service\Map\Step\StepTriggers) before
      * the tutorial replaced that flow: a flat 20 gold, a walking stick, and
      * the race's first avatar and portrait.
      *

@@ -249,7 +249,7 @@ class TiledMapService
         $catalog['resources'] = ResourcePaletteService::filterNames($catalog['resources'] ?? [], $plan);
 
         // Same rule for triggers: the palette only offers those the game can
-        // run (a handler in scripts/map/triggers). Rows already placed are
+        // run (App\Service\Map\Step\StepTriggers). Rows already placed are
         // still pulled: one must be able to remove them.
         $catalog['triggers'] = TriggerPaletteService::filterNames($catalog['triggers'] ?? []);
         $composites['resources'] = array_values(array_filter(

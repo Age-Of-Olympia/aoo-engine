@@ -7,12 +7,12 @@ namespace App\Service;
  *
  * Deux familles, et c'est le piège de cette classe :
  *
- *  - ceux du PAS. `go.php` inclut `scripts/map/triggers/<nom>.php` quand un
- *    joueur entre sur la case ; sans ce fichier, le déclencheur ne fait rien.
+ *  - ceux du PAS. {@see \App\Service\Map\Step\StepTriggers} les applique
+ *    quand un joueur entre sur la case ; un nom qu'il ne connaît pas ne fait rien.
  *  - ceux que lit AUTRE CHOSE. `grow` n'a pas de gestionnaire et n'en a
  *    jamais eu : c'est un point de pousse, relu chaque nuit par le cron des
  *    plantes ({@see PlantsService::getTriggerGrow}), avec le nom de la plante
- *    en params. `go.php` l'écarte justement parce qu'il ne se déclenche pas au
+ *    en params. Le pas l'écarte justement parce qu'il ne se déclenche pas au
  *    pas.
  *
  * Les deux palettes se construisaient en listant `img/triggers/*.png`, et
@@ -24,9 +24,6 @@ namespace App\Service;
  */
 final class TriggerPaletteService
 {
-    /** Les gestionnaires qu'inclut go.php. */
-    private const HANDLER_DIR = __DIR__ . '/../../scripts/map/triggers';
-
     /**
      * Déclencheurs sans gestionnaire, mais lus ailleurs — donc posables.
      *
@@ -45,7 +42,7 @@ final class TriggerPaletteService
         return in_array($name, self::playableNames(), true);
     }
 
-    /** Se déclenche-t-il au pas, c'est-à-dire go.php a-t-il un fichier pour lui ? */
+    /** Se déclenche-t-il au pas ? */
     public static function isStepTrigger(string $name): bool
     {
         return in_array($name, self::stepTriggerNames(), true);
@@ -73,21 +70,13 @@ final class TriggerPaletteService
     }
 
     /**
-     * Les déclencheurs que go.php sait exécuter.
+     * Les déclencheurs que le pas exécute.
      *
      * @return list<string>
      */
     public static function stepTriggerNames(): array
     {
-        $names = [];
-
-        foreach (glob(self::HANDLER_DIR . '/*.php') ?: [] as $handler) {
-            $names[] = pathinfo($handler, PATHINFO_FILENAME);
-        }
-
-        sort($names);
-
-        return $names;
+        return \App\Service\Map\Step\StepTriggers::NAMES;
     }
 
     /**

@@ -64,24 +64,4 @@ class TriggerPaletteServiceTest extends TestCase
             TriggerPaletteService::filterNames(['altar', 'forbidden', 'enter', 'tp', 'exit', 'grow'])
         );
     }
-
-    /**
-     * La garde de go.php a la même source : un nom sans fichier est ignoré,
-     * il n'interrompt plus le déplacement.
-     */
-    public function testGoSkipsATriggerWithoutHandlerInsteadOfStopping(): void
-    {
-        $go = (string) file_get_contents(__DIR__ . '/../../go.php');
-
-        $this->assertStringNotContainsString(
-            "exit('error trigger path')",
-            $go,
-            'la sortie brutale doit avoir disparu'
-        );
-        $this->assertMatchesRegularExpression(
-            '/if\(!file_exists\(\$path\)\)\{.*?continue;/s',
-            $go,
-            'un déclencheur sans gestionnaire se saute'
-        );
-    }
 }
