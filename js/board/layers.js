@@ -93,9 +93,11 @@ function movingLayers(cells, defs, idPrefix) {
  * to top, what moves over them. On the viewer's level (`shores`) fluid
  * elements fade at their shores, one mask per family (fire on lava fades
  * on its own), and half the cells shift their texture (BoardReader); the
- * levels below do neither.
+ * levels below do neither. What lies on a cell of `sunkAt` sinks into
+ * the element there, an image of its own; marks (footprints, blood) stay
+ * on its surface.
  */
-export function drawPlaced(placed, defs, idPrefix, { shores = false } = {}) {
+export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = new Set() } = {}) {
     const layer = node('g', { class: 'board-placed' });
     const paths = new Map();
     const fluid = shores ? placed.filter((cell) => cell.fluid) : [];
@@ -104,12 +106,14 @@ export function drawPlaced(placed, defs, idPrefix, { shores = false } = {}) {
         if (fluid.includes(cell) || moving.includes(cell)) {
             continue;
         }
-        if (cell.rotation) {
+        const sinks = cell.layer !== 'mark' && sunkAt.has(`${cell.x},${cell.y}`);
+        if (cell.rotation || sinks) {
             const cx = cellLeft(cell.x) + TILE / 2;
             const cy = cellTop(cell.y) + TILE / 2;
             layer.append(node('image', {
-                href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE,
-                transform: `rotate(${cell.rotation} ${cx} ${cy})`, opacity: cell.opacity,
+                href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, opacity: cell.opacity,
+                ...(cell.rotation ? { transform: `rotate(${cell.rotation} ${cx} ${cy})` } : {}),
+                ...(sinks ? { mask: SUNK } : {}),
             }));
             continue;
         }

@@ -113,9 +113,14 @@ async function decodeFilm(url) {
  * frame a step; nothing decodes or repaints while it plays */
 async function playAsFilm(texture) {
     const film = await filmOf(texture.dataset.animated);
-    if (!film || !texture.isConnected) {
+    if (film && !texture.isConnected) {
+        // A redraw puts the board on the page once drawn whole
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    if (!film || !texture.isConnected || texture.dataset.filmed) {
         return;
     }
+    texture.dataset.filmed = '1';
     const strip = html('div', { inset: '0' });
     film.frames.forEach((frame, k) => {
         strip.append(html('div', {
@@ -186,10 +191,12 @@ export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn 
         texture.style.willChange = 'transform';
         texture.dataset.animated = motion.animated;
         texture.dataset.still = still;
+        // Paused, its still version, as on the game's page; the film comes once it plays
         if (quality() === 'off') {
             texture.style.backgroundImage = `url("${still}")`;
+        } else {
+            playAsFilm(texture);
         }
-        playAsFilm(texture);
     }
     // A sway is two moves, one per axis, nested so they add up
     for (const move of [...(motion.moves ?? [])].reverse()) {
@@ -251,6 +258,9 @@ function applyQuality(rate) {
     }
     for (const texture of document.querySelectorAll('[data-animated]')) {
         texture.style.backgroundImage = `url("${rate === 'off' ? texture.dataset.still : texture.dataset.animated}")`;
+        if (rate !== 'off') {
+            playAsFilm(texture);
+        }
     }
 }
 

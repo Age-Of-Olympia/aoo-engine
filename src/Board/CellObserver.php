@@ -28,7 +28,10 @@ use Doctrine\DBAL\Connection;
 
 /**
  * What a character learns by looking at a cell, with the rules of the
- * current observation panel (observe.php). The cell's dialogue comes later.
+ * current observation panel (observe.php). Not the cell's own dialogue
+ * (map_dialogs): those moved onto what stands there
+ * (TileDialogMigrationService), and a building's dialogue opens with its
+ * sheet.
  */
 final readonly class CellObserver
 {
