@@ -201,7 +201,7 @@ final class LowerLevelView
         }
 
         // At z 0, the plan's background under everything
-        $background = $below === 0 ? $this->background($plan) : null;
+        $background = $below === 0 ? self::background($plan) : null;
         if ($background !== null) {
             $defs .= self::pattern($prefix . '-bg', $background);
             $base = str_replace('#fff', 'url(#' . $prefix . '-bg)', $shape);
@@ -443,7 +443,7 @@ final class LowerLevelView
     }
 
     /** The plan's ground image, as the board draws it at z 0, still */
-    private function background(string $plan): ?string
+    public static function background(string $plan): ?string
     {
         $config = plans()->read($plan);
         foreach ([is_object($config) && !empty($config->bg) ? (string) $config->bg : '', 'img/tiles/' . $plan . '.webp', 'img/tiles/' . $plan . '.png'] as $image) {

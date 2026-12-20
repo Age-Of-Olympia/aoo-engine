@@ -58,6 +58,14 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         );
 
         $this->assertSame(['ground:test_herbe@0,0/90', 'material:test_roche@1,1/0', 'element:test_eau@-1,-2/0'], $placed, 'out of the box (3,0) or on another level: not read');
+        $this->assertSame('img/tiles/test_herbe.png', $this->reader()->read($this->sight(), null)->placed[0]->image, 'the image file the client draws');
+    }
+
+    public function testTheBackgroundIsTheOldBoardOne(): void
+    {
+        $this->assertNull($this->reader()->read($this->sight(), null)->background, 'a plan without ground image');
+        $this->assertSame('img/tiles/sky.webp', $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 2), null)->background);
+        $this->assertSame('img/tiles/underground.webp', $this->reader()->read(Sight::around(self::PLAN, 0, 0, -1, 2), null)->background);
     }
 
     public function testEntitiesLeaveOutDroppedItemsAndOthersWhoAreInvisible(): void

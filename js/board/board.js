@@ -1,0 +1,265 @@
+/*
+ * The new board: draws what api/board/view.php sends, in world
+ * coordinates. One cell is TILE units; x grows to the right, y to the
+ * north, so a cell's top edge on screen is at -y * TILE. The view follows
+ * the character through the viewBox, nothing else moves.
+ *
+ * Scenery repeats one image per cell: each image becomes a pattern and
+ * every cell showing it one shape filled with it, so the browser lays out
+ * a few dozen shapes instead of one node per cell. A turned cell cannot
+ * share a pattern and stays an image of its own. Entities are one image
+ * each, the nodes later steps will move and click.
+ *
+ * A step goes through api/board/move.php (the game's step rules). Moved,
+ * the board reloads its data and the view slides one cell; a question
+ * (dig bare-handed, jump, a choice) opens a dialog and the answer goes
+ * with the same step again.
+ */
+
+const TILE = 50;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const GRID_IMAGE = 'img/ui/view/grid.webp';
+const SLIDE_MS = 200;
+const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+function node(name, attributes = {}) {
+    const element = document.createElementNS(SVG_NS, name);
+    for (const [key, value] of Object.entries(attributes)) {
+        element.setAttribute(key, value);
+    }
+    return element;
+}
+
+const cellLeft = (x) => x * TILE;
+const cellTop = (y) => -y * TILE;
+const cellPath = (x, y) => `M${cellLeft(x)} ${cellTop(y)}h${TILE}v${TILE}h-${TILE}z`;
+
+/** A pattern repeating `image` every width x height units, aligned on the grid. */
+function pattern(defs, id, image, width = TILE, height = TILE) {
+    const tile = node('pattern', { id, patternUnits: 'userSpaceOnUse', width, height });
+    tile.append(node('image', { href: image, width, height }));
+    defs.append(tile);
+    return `url(#${id})`;
+}
+
+/** The ground image keeps its own size: some are ten cells wide. */
+async function imageSize(src) {
+    const image = new Image();
+    image.src = src;
+    try {
+        await image.decode();
+        return [image.naturalWidth || TILE, image.naturalHeight || TILE];
+    } catch {
+        return [TILE, TILE];
+    }
+}
+
+/** Placed things, one shape per layer and image, turned cells apart, bottom to top. */
+function drawPlaced(placed, defs) {
+    const layer = node('g', { class: 'board-placed' });
+    const paths = new Map();
+    for (const cell of placed) {
+        if (cell.rotation) {
+            const cx = cellLeft(cell.x) + TILE / 2;
+            const cy = cellTop(cell.y) + TILE / 2;
+            layer.append(node('image', {
+                href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE,
+                transform: `rotate(${cell.rotation} ${cx} ${cy})`,
+            }));
+            continue;
+        }
+        const key = `${cell.layer}|${cell.image}`;
+        if (!paths.has(key)) {
+            const shape = node('path', { fill: pattern(defs, `board-img-${paths.size}`, cell.image) });
+            paths.set(key, { shape, d: [] });
+            layer.append(shape);
+        }
+        paths.get(key).d.push(cellPath(cell.x, cell.y));
+    }
+    for (const { shape, d } of paths.values()) {
+        shape.setAttribute('d', d.join(''));
+    }
+    return layer;
+}
+
+function drawEntities(entities) {
+    const layer = node('g', { class: 'board-entities' });
+    for (const entity of entities) {
+        if (!entity.avatar) {
+            continue;
+        }
+        const image = node('image', {
+            href: entity.avatar, x: cellLeft(entity.x), y: cellTop(entity.y), width: TILE, height: TILE,
+        });
+        image.dataset.id = entity.id;
+        image.dataset.type = entity.type;
+        const title = node('title');
+        title.textContent = entity.name;
+        image.append(title);
+        layer.append(image);
+    }
+    return layer;
+}
+
+/** The part of the world in sight: left, top, width, height. */
+function viewBoxOf(sight) {
+    return [cellLeft(sight.minX), cellTop(sight.maxY), (sight.maxX - sight.minX + 1) * TILE, (sight.maxY - sight.minY + 1) * TILE];
+}
+
+/** Moves the view to `to`, sliding from where it is. */
+function slideView(svg, to) {
+    const from = svg.viewBox.baseVal;
+    if (!from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        svg.setAttribute('viewBox', to.join(' '));
+        return;
+    }
+    const start = [from.x, from.y, from.width, from.height];
+    const began = performance.now();
+    const frame = (now) => {
+        const progress = Math.min(1, (now - began) / SLIDE_MS);
+        svg.setAttribute('viewBox', start.map((value, i) => value + (to[i] - value) * progress).join(' '));
+        if (progress < 1) {
+            requestAnimationFrame(frame);
+        }
+    };
+    requestAnimationFrame(frame);
+}
+
+async function drawBoard(svg, board) {
+    const [left, top, width, height] = viewBoxOf(board.sight);
+
+    const defs = node('defs');
+    const content = [defs];
+    if (board.background) {
+        const [w, h] = await imageSize(board.background);
+        content.push(node('rect', {
+            x: left, y: top, width, height, fill: pattern(defs, 'board-ground', board.background, w, h),
+        }));
+    }
+    content.push(
+        drawPlaced(board.placed, defs),
+        node('rect', { x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none' }),
+        drawEntities(board.entities),
+    );
+    svg.replaceChildren(...content);
+}
+
+async function fetchBoard() {
+    const response = await fetch('api/board/view.php');
+    if (!response.ok) {
+        throw new Error(`api/board/view.php: ${response.status}`);
+    }
+    return response.json();
+}
+
+async function postStep(body) {
+    const response = await fetch('api/board/move.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        throw new Error(`api/board/move.php: ${response.status}`);
+    }
+    return response.json();
+}
+
+/**
+ * Asks the step's question in a dialog: the question's own choices, or
+ * Oui / Non. Resolves to the chosen value, or null when dismissed.
+ */
+function ask(question) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'board-dialog';
+    const text = document.createElement('p');
+    text.textContent = question.text;
+    const choices = question.choices.length ? question.choices : [{ value: 1, label: 'Oui' }, { value: 0, label: 'Non' }];
+    const buttons = document.createElement('form');
+    buttons.method = 'dialog';
+    for (const choice of choices) {
+        const button = document.createElement('button');
+        button.value = String(choice.value);
+        button.textContent = choice.label;
+        buttons.append(button);
+    }
+    dialog.append(text, buttons);
+    document.body.append(dialog);
+    dialog.showModal();
+
+    return new Promise((resolve) => {
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            const answer = dialog.returnValue === '' ? null : Number(dialog.returnValue);
+            // A yes/no question is only answered by yes
+            resolve(question.choices.length || answer === 1 ? answer : null);
+        });
+    });
+}
+
+export async function loadBoard(svg, status) {
+    let board;
+    await redraw();
+
+    async function redraw() {
+        board = await fetchBoard();
+        await drawBoard(svg, board);
+        slideView(svg, viewBoxOf(board.sight));
+    }
+
+    /* Notices are the game's own HTML (biome names in colour…), as the
+     * current board shows them */
+    function tell(html) {
+        status.innerHTML = html;
+    }
+
+    let moving = false;
+    async function step(dx, dy) {
+        if (moving) {
+            return;
+        }
+        moving = true;
+        tell('');
+        try {
+            const request = { x: board.sight.x + dx, y: board.sight.y + dy };
+            let result = await postStep(request);
+            while (result.status === 'asks') {
+                const answer = await ask(result.question);
+                if (answer === null) {
+                    return;
+                }
+                request[result.question.field] = answer;
+                result = await postStep(request);
+            }
+            if (result.status === 'died') {
+                // The death screen is armed: the game's page shows it
+                location.href = 'index.php';
+                return;
+            }
+            const message = document.createElement('span');
+            message.textContent = result.message;
+            tell([result.deathReport, message.innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
+            if (result.status === 'moved' || result.paid) {
+                await redraw();
+            }
+        } finally {
+            moving = false;
+        }
+    }
+
+    document.addEventListener('keydown', (event) => {
+        const delta = STEP_KEYS[event.key];
+        if (delta) {
+            event.preventDefault();
+            step(...delta);
+        }
+    });
+    // A click on one of the eight cells around the character steps there
+    svg.addEventListener('click', (event) => {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const dx = Math.floor(point.x / TILE) - board.sight.x;
+        const dy = -Math.floor(point.y / TILE) - board.sight.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === 1) {
+            step(dx, dy);
+        }
+    });
+}

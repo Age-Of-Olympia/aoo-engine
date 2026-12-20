@@ -2,11 +2,15 @@
 
 namespace App\Board;
 
+use App\View\AnimatedLayersView;
+use App\View\LowerLevelView;
+use Classes\View;
 use Doctrine\DBAL\Connection;
 
 /**
  * Reads what a viewer sees: one query per layer and one for the
  * entities, each bounded by the sight box (index plan, z, x, y on coords).
+ * Images come still: animations are not drawn by the new board yet.
  */
 final readonly class BoardReader
 {
@@ -18,7 +22,17 @@ final readonly class BoardReader
 
     public function read(Sight $sight, ?int $viewerId): Board
     {
-        return new Board($sight, $this->placed($sight), $this->entities($sight, $viewerId));
+        return new Board($sight, self::background($sight), $this->placed($sight), $this->entities($sight, $viewerId));
+    }
+
+    /** As Classes\View: the plan's ground at the surface, rock below it, sky above. */
+    private static function background(Sight $sight): ?string
+    {
+        return match (true) {
+            $sight->z < 0 => 'img/tiles/underground.webp',
+            $sight->z > 0 => 'img/tiles/sky.webp',
+            default => LowerLevelView::background($sight->plan),
+        };
     }
 
     /** @return list<Placed> */
@@ -33,7 +47,14 @@ final readonly class BoardReader
                 self::params($sight)
             );
             foreach ($rows as $row) {
-                $placed[] = new Placed($layer, (int) $row['x'], (int) $row['y'], (string) $row['name'], (int) $row['rotation']);
+                $placed[] = new Placed(
+                    $layer,
+                    (int) $row['x'],
+                    (int) $row['y'],
+                    (string) $row['name'],
+                    AnimatedLayersView::still(View::layerImage($layer->imageDir(), (string) $row['name'])),
+                    (int) $row['rotation'],
+                );
             }
         }
 
@@ -64,7 +85,7 @@ final readonly class BoardReader
             (int) $row['y'],
             (string) $row['name'],
             (string) $row['race'],
-            (string) $row['avatar'],
+            AnimatedLayersView::still((string) $row['avatar']),
         ), $rows);
     }
 
