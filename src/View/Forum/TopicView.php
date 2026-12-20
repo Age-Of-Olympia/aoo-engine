@@ -100,10 +100,12 @@ class TopicView
             echo '<h1>' . htmlentities($topJson->title) . $renameLink . '</h1>';
         }
 
-        /* Fragment : titre compact — le panneau affiche « Missives »,
-         * le fil doit rester identifiable. */
+        /* Fragment : titre compact, le fil doit rester identifiable. Le
+         * panneau prend son titre ici : une missive ou un sujet du forum,
+         * ce que l'adresse ?topic= ne dit pas. */
         if (self::$fragment) {
 
+            echo '<div hidden data-panel-title="' . ($topJson->forum_id == 'Missives' ? 'Missives' : 'Forum') . '"></div>';
             echo '<h2 class="hud-panel-topic-title">' . htmlentities($topJson->title) . $renameLink . '</h2>';
         }
 
