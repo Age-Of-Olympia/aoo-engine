@@ -7,8 +7,9 @@ use Classes\Player;
 /**
  * The HUD's left rail, in the order js/hud.js gives MenuView's links on the
  * game's page: the character (characteristics, spells, inventory, crafting,
- * bank), the world (map, missives), the faction. Each icon-only button
- * carries its name, shown in the phone drawer, hidden on the desktop rail.
+ * bank), the world (map, missives), the faction, then for the phone drawer
+ * the top bar's shortcuts. Each icon-only button carries its name, shown in
+ * the phone drawer, hidden on the desktop rail.
  */
 final class HudRailView
 {
@@ -42,6 +43,12 @@ final class HudRailView
             $html .= '<a href="' . $href . '"' . ($id === '' ? '' : ' id="' . $id . '"') . ' title="' . $label . '">'
                 . $button . '<span class="ra ' . $icon . '"></span> ' . $label . '</button></a>';
         }
+
+        /* The top bar's shortcuts, which the phone hides, at the end of the
+         * drawer after a separator; the desktop rail hides them (css/hud.css
+         * .hud-quick-clone) */
+        $html .= '<span class="hud-rail-sep hud-quick-clone"></span>'
+            . implode('', array_map(static fn (array $shortcut): string => TopBarView::shortcutHtml($shortcut, named: true), TopBarView::shortcuts($player)));
 
         return '<nav id="hud-rail"><div id="menu">' . $html . '</div>'
             . '<div class="hud-rail-anim"><div class="hud-layers-title">Animations</div>' . AnimationQualityView::render() . '</div></nav>';

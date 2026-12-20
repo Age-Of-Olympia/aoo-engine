@@ -3,8 +3,9 @@
  * carousel (discussions, then the selection with its actions) and its bar
  * of named segments, folding that band to give its height to the board,
  * the navigation drawer, full screen, and two fingers zooming the board.
- * The carousel's panes come laid out by HudLayoutView; on the desktop CSS
- * makes them transparent to the grid.
+ * The carousel's panes and the drawer's entries come from the server
+ * (HudLayoutView, HudRailView); on the desktop CSS makes the carousel
+ * transparent to the grid.
  */
 
 const FOLD_KEY = 'hudSheetFolded';
@@ -66,25 +67,7 @@ export function mountPhone(hud, zoom) {
         hud.classList.add('hud--sheet-folded');
     }
 
-    /* The top bar's shortcuts, hidden on narrow screens, at the end of the
-     * drawer after a separator (the desktop rail ignores them) */
     const menu = document.querySelector('#hud-rail #menu');
-    const quick = [...document.querySelectorAll('#hud-topbar .hud-quick > a, #hud-topbar .hud-quick > button')];
-    if (quick.length) {
-        const separator = document.createElement('span');
-        separator.className = 'hud-rail-sep hud-quick-clone';
-        menu.append(separator);
-        for (const original of quick) {
-            const entry = original.tagName === 'A' ? original.cloneNode(true) : Object.assign(document.createElement('a'), { title: original.title });
-            if (original.tagName !== 'A') {
-                entry.append(original.cloneNode(true));
-                // A bare button (sudo, back to one's character) keeps answering through its delegated handler
-                entry.addEventListener('click', () => original.click());
-            }
-            entry.classList.add('hud-quick-clone');
-            menu.append(entry);
-        }
-    }
 
     // Full screen hides the browser's bars (Android; iOS has no Fullscreen API for pages)
     if (narrow() && touch() && document.fullscreenEnabled) {
@@ -92,7 +75,9 @@ export function mountPhone(hud, zoom) {
         entry.id = 'hud-fullscreen';
         entry.title = 'Plein écran';
         entry.innerHTML = '<button><span class="ra ra-sunbeams"></span> Plein écran</button>';
-        menu.querySelector('.hud-rail-sep.hud-quick-clone')?.before(entry) ?? menu.append(entry);
+        // With the menu's entries, before the top bar's shortcuts
+        const shortcuts = menu.querySelector('.hud-rail-sep.hud-quick-clone');
+        shortcuts ? shortcuts.before(entry) : menu.append(entry);
         entry.addEventListener('click', (event) => {
             event.preventDefault();
             document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();

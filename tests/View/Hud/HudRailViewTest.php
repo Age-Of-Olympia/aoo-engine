@@ -20,8 +20,10 @@ class HudRailViewTest extends LegacyPlayerFixtureTestCase
         preg_match_all('/<a href="([^"]+)"|<span class="hud-rail-sep">/', $html, $links);
         $this->assertSame(
             ['#', 'upgrades.php?spells', 'inventory.php', 'inventory.php?craft', 'inventory.php?bank', '', 'map.php', 'forum.php?forum=Missives', '', 'faction.php?faction=test_faction'],
-            $links[1],
+            array_slice($links[1], 0, 10),
             'characteristics, spells, possessions | map, missives | faction; no board, events nor profile'
         );
+        $this->assertStringContainsString('<span class="hud-rail-sep hud-quick-clone"></span>', $html, 'then the top bar\'s shortcuts, for the phone drawer');
+        $this->assertStringContainsString('<a class="hud-quick-clone" href="account.php" title="Profil"><button><span class="ra ra-wrench"></span> Profil</button></a>', $html);
     }
 }

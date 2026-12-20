@@ -81,56 +81,106 @@ final class TopBarView
             . '</div>';
 
         echo '<div class="hud-quick">';
+        $shortcuts = self::shortcuts($player);
+        foreach ($shortcuts as $shortcut) {
+            echo self::shortcutHtml($shortcut);
+        }
+        if (array_intersect(array_column($shortcuts, 'kind'), ['release', 'sudo']) !== []) {
+            echo self::shortcutScripts();
+        }
+        echo '</div>';
 
-        /* Impersonation STOP — one return gesture for every mask: a PNJ
-         * or a driven building alike go back to the account's main
-         * character. Hidden when playing oneself; a full identity
-         * switch (session open) moves mainPlayerId too and shows
-         * nothing. Fragment script: delegated, namespaced. */
+        echo '</header>';
+
+        echo Str::minify(ob_get_clean());
+    }
+
+    /**
+     * The top bar's shortcuts, as data: back to one's own character when
+     * driving another (a PNJ, a building), the admin panel and the map
+     * editor for who holds the rights (or a button that enables them
+     * first), redrawing the board, the rankings, the forum and its unread
+     * count, the profile, the main menu, logging out. `label` names them
+     * in the phone drawer; `title` is their tooltip.
+     *
+     * @return list<array{kind: string, icon: string, label: string, title: string, href?: string, badge?: int}>
+     */
+    public static function shortcuts(Player $player): array
+    {
+        $shortcuts = [];
+        // Impersonation stop: a full identity switch moves mainPlayerId too and shows nothing
         $mainId = (int) ($_SESSION['mainPlayerId'] ?? 0);
         if ($mainId > 0 && (int) $player->id !== $mainId) {
-            echo '<button id="hud-stop-impersonation" title="Reprendre son personnage">'
-                . '<span class="ra ra-player"></span></button>'
-                . '<script>
-                    $(document).off("click.stopImpersonation", "#hud-stop-impersonation")
-                        .on("click.stopImpersonation", "#hud-stop-impersonation", function(){
-                            aooGestureFetch("api/faction/drive.php", { action: "release" }, function(){
-                                document.location = "index.php";
-                            });
+            $shortcuts[] = ['kind' => 'release', 'icon' => 'ra-player', 'label' => 'Reprendre son personnage', 'title' => 'Reprendre son personnage'];
+        }
+        $isAdmin = \App\Service\AdminAuthorizationService::isAdmin();
+        $canElevate = \App\Service\AdminAuthorizationService::canElevate();
+        if ($isAdmin) {
+            $shortcuts[] = ['kind' => 'link', 'href' => 'admin/', 'icon' => 'ra-cog', 'label' => 'Panneau d\'administration', 'title' => 'Panneau d\'administration'];
+        } elseif ($canElevate) {
+            $shortcuts[] = ['kind' => 'sudo', 'href' => 'admin/', 'icon' => 'ra-cog', 'label' => 'Administration', 'title' => 'Activer ses droits et ouvrir le panneau d\'administration'];
+        }
+        // The map editor, under the same access rule as the page itself
+        if ($isAdmin) {
+            $shortcuts[] = ['kind' => 'link', 'href' => 'tiled.php', 'icon' => 'ra-hammer', 'label' => 'Éditer le damier', 'title' => 'Éditer le damier'];
+        } elseif ((int) $player->id < 0 && $canElevate) {
+            // On a PNJ the rights only wait for sudo; on a PJ the button waits for sudo to have been typed
+            $shortcuts[] = ['kind' => 'sudo', 'href' => 'tiled.php', 'icon' => 'ra-hammer', 'label' => 'Tiled', 'title' => 'Activer ses droits et éditer le damier'];
+        }
+
+        return [
+            ...$shortcuts,
+            // The board is cached per player: this is the screen where a stale cache shows
+            ['kind' => 'link', 'href' => 'refresh_view.php?retour=1', 'icon' => 'ra-cycle', 'label' => 'Redessiner la vue', 'title' => 'Redessiner la vue'],
+            ['kind' => 'link', 'href' => 'classements.php', 'icon' => 'ra-trophy', 'label' => 'Classements', 'title' => 'Classements'],
+            // The forum's home (categories); its unread topics as an orange badge
+            ['kind' => 'link', 'href' => 'forum.php', 'icon' => 'ra-speech-bubbles', 'label' => 'Forum', 'title' => 'Forum — ' . self::lastPostTitle($player),
+                'badge' => (new \App\Service\ForumService())->GetUnreadCount($player)],
+            ['kind' => 'link', 'href' => 'account.php', 'icon' => 'ra-wrench', 'label' => 'Profil', 'title' => 'Profil'],
+            ['kind' => 'link', 'href' => 'index.php?menu', 'icon' => 'ra-castle-emblem', 'label' => 'Menu principal', 'title' => 'Menu principal'],
+            ['kind' => 'link', 'href' => 'index.php?logout', 'icon' => 'ra-footprint', 'label' => 'Se déconnecter', 'title' => 'Se déconnecter'],
+        ];
+    }
+
+    /**
+     * A shortcut as the top bar draws it, icon only, or as the phone
+     * drawer draws it, named (`$named`).
+     *
+     * @param array{kind: string, icon: string, label: string, title: string, href?: string, badge?: int} $shortcut
+     */
+    public static function shortcutHtml(array $shortcut, bool $named = false): string
+    {
+        $icon = '<span class="ra ' . $shortcut['icon'] . '"></span>' . ($named ? ' ' . $shortcut['label'] : '');
+        $badge = ($shortcut['badge'] ?? 0) > 0 ? '<span id="forum-unread-badge" class="cartouche bulle">' . $shortcut['badge'] . '</span>' : '';
+        $title = htmlspecialchars($shortcut['title'], ENT_QUOTES);
+        $clone = $named ? ' class="hud-quick-clone"' : '';
+
+        return match ($shortcut['kind']) {
+            'release' => $named
+                ? '<a' . $clone . ' title="' . $title . '"><button class="hud-stop-impersonation">' . $icon . '</button></a>'
+                : '<button id="hud-stop-impersonation" class="hud-stop-impersonation" title="' . $title . '">' . $icon . '</button>',
+            'sudo' => $named
+                ? '<a' . $clone . ' title="' . $title . '" data-label="' . $shortcut['label'] . '"><button class="hud-sudo-open" data-href="' . $shortcut['href'] . '">' . $icon . '</button></a>'
+                : '<button class="hud-sudo-open" data-href="' . $shortcut['href'] . '" data-label="' . $shortcut['label'] . '" title="' . $title . '">' . $icon . '</button>',
+            default => '<a' . $clone . ' href="' . $shortcut['href'] . '"' . ($shortcut['href'] === 'forum.php' ? ' data-label="Forum"' : '') . ' title="' . $title . '">'
+                . '<button>' . $icon . $badge . '</button></a>',
+        };
+    }
+
+    /**
+     * What the release and sudo buttons do, wherever they are (top bar or
+     * drawer): delegated, namespaced, so a page that loads them twice
+     * still answers once.
+     */
+    public static function shortcutScripts(): string
+    {
+        return '<script>
+                $(document).off("click.stopImpersonation", ".hud-stop-impersonation")
+                    .on("click.stopImpersonation", ".hud-stop-impersonation", function(){
+                        aooGestureFetch("api/faction/drive.php", { action: "release" }, function(){
+                            document.location = "index.php";
                         });
-                </script>';
-        }
-
-        /* Panneau d'administration (/admin) pour tout compte qui détient
-         * des droits : désactivés, le bouton les active d'abord
-         * (api/account/sudo.php). Le menu n'y montre que ce que son niveau
-         * ouvre. Fragment script: delegated, namespaced (below). */
-        if (\App\Service\AdminAuthorizationService::isAdmin()) {
-            echo '<a href="admin/" title="Panneau d\'administration">'
-                . '<button><span class="ra ra-cog"></span></button></a>';
-        } elseif (\App\Service\AdminAuthorizationService::canElevate()) {
-            echo '<button class="hud-sudo-open" data-href="admin/" data-label="Administration" title="Activer ses droits et ouvrir le panneau d\'administration">'
-                . '<span class="ra ra-cog"></span></button>';
-        }
-
-        /* L'éditeur de carte, pour qui y a droit. Il se trouvait par son
-         * adresse et rien d'autre : même condition d'accès que la page
-         * elle-même (AdminAuthorizationService), pour qu'un bouton affiché
-         * ne mène jamais à un refus. */
-        if (\App\Service\AdminAuthorizationService::isAdmin()) {
-            echo '<a href="tiled.php" title="Éditer le damier">'
-                . '<button><span class="ra ra-hammer"></span></button></a>';
-        } elseif ((int) $player->id < 0 && \App\Service\AdminAuthorizationService::canElevate()) {
-            /* On a PNJ the rights only wait for sudo; on a PJ the button
-             * waits for sudo to have been typed. */
-            echo '<button class="hud-sudo-open" data-href="tiled.php" data-label="Tiled" title="Activer ses droits et éditer le damier">'
-                . '<span class="ra ra-hammer"></span></button>';
-        }
-
-        /* A button standing for disabled rights: enable them
-         * (api/account/sudo.php), then go where it leads. */
-        if (\App\Service\AdminAuthorizationService::canElevate()) {
-            echo '<script>
+                    });
                 $(document).off("click.sudoOpen", ".hud-sudo-open")
                     .on("click.sudoOpen", ".hud-sudo-open", function(){
                         var href = $(this).data("href");
@@ -139,36 +189,6 @@ final class TopBarView
                         });
                     });
             </script>';
-        }
-
-        /* Redraw the board from the board: it is cached per player, and
-         * this is the screen where a stale cache shows. Desktop bar too. */
-        echo '<a href="refresh_view.php?retour=1" title="Redessiner la vue">'
-            . '<button><span class="ra ra-cycle"></span></button></a>';
-
-        /* Badge orange : sujets de forum non lus (les missives ont déjà
-         * leurs pastilles rouge — personnage courant — et bleue —
-         * autres personnages). Rafraîchi à chaud par js/hud.js via
-         * check_forum.php quand un sujet est lu en panneau. */
-        $forumUnread = (new \App\Service\ForumService())->GetUnreadCount($player);
-        $forumBadge = $forumUnread > 0
-            ? '<span id="forum-unread-badge" class="cartouche bulle">' . $forumUnread . '</span>'
-            : '';
-
-        /* Icônes seules, comme le rail : le libellé vit dans le title
-         * (infobulle ici, texte dans le tiroir mobile via js/hud.js). */
-        echo '<a href="classements.php" title="Classements"><button><span class="ra ra-trophy"></span></button></a>'
-            /* Le bouton mène à l'ACCUEIL du forum (catégories) ; les
-             * derniers messages y restent à un clic. */
-            . '<a href="forum.php" data-label="Forum" title="Forum — ' . self::lastPostTitle($player) . '"><button><span class="ra ra-speech-bubbles"></span>' . $forumBadge . '</button></a>'
-            . '<a href="account.php" title="Profil"><button><span class="ra ra-wrench"></span></button></a>'
-            . '<a href="index.php?menu" title="Menu principal"><button><span class="ra ra-castle-emblem"></span></button></a>'
-            . '<a href="index.php?logout" title="Se déconnecter"><button><span class="ra ra-footprint"></span></button></a>'
-            . '</div>';
-
-        echo '</header>';
-
-        echo Str::minify(ob_get_clean());
     }
 
     /**
@@ -304,8 +324,6 @@ final class TopBarView
         /* Le texte stocké contient déjà des entités HTML (htmlentities
          * dans Forum::refresh_last_posts) : on les décode avant de ré-échapper,
          * sinon l'info-bulle affiche « D&eacute;cision » littéralement. */
-        $text = html_entity_decode(strip_tags((string) $lastPost), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        return htmlspecialchars($text, ENT_QUOTES);
+        return html_entity_decode(strip_tags((string) $lastPost), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 }
