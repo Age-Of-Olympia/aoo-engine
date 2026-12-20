@@ -100,6 +100,13 @@ RUN docker-php-ext-install mysqli pdo pdo_mysql zip gd
 
 RUN pecl install xdebug-beta
 
+# imagick: cuts the animated GIF and WebP of the board into strips of still
+# frames (AnimatedStrip), as on the server where it is on
+RUN apt-get update && apt-get install -y libmagickwand-dev \
+    && pecl install imagick \
+    && docker-php-ext-enable imagick \
+    && php -r 'exit(count(array_intersect(["GIF", "WEBP"], Imagick::queryFormats())) === 2 ? 0 : 1);'
+
 RUN groupadd --gid ${GID} vscode
 RUN adduser --home /home/vscode --gid ${GID} --uid ${UID} vscode
 

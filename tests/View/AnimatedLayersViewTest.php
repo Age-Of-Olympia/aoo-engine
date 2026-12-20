@@ -79,7 +79,9 @@ class AnimatedLayersViewTest extends TestCase
         $this->assertStringStartsWith('data:image/svg+xml,', $motion['shape'] ?? '', 'its own shape masks each cell');
         $this->assertSame([['seconds' => 2.0, 'frames' => [[0.0, 0.0], [0.0, 50.0]], 'segments' => 1]], $motion['moves'] ?? null);
         $fire = $this->file('fire.gif', 'GIF89a' . $frame . 'x' . $frame . 'y');
-        $this->assertSame(['animated' => $fire], AnimatedLayersView::motion($fire), 'it animates itself');
+        // Its bytes are no image to imagick: where it is loaded, AnimatedStrip logs that it cannot cut it
+        $this->expectOutputRegex('/^(|.*Bande animée impossible.*)$/s');
+        $this->assertSame($fire, AnimatedLayersView::motion($fire)['animated'] ?? null, 'it animates itself');
         $this->assertNull(AnimatedLayersView::motion($this->file('grass.png', 'PNG')));
     }
 

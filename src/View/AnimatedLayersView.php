@@ -235,13 +235,14 @@ final class AnimatedLayersView
     /**
      * How an image animates on the board, for a client that draws it: a
      * sliding composed tile gives its frozen texture and its moves, an
-     * image that animates itself (GIF, animated WebP) its own file; null
-     * when it does not animate.
+     * image that animates itself (GIF, animated WebP) its own file, and
+     * its strip of still frames when the server can cut it; null when it
+     * does not animate.
      *
      * A sliding tile with a shape of its own (a puddle) gives it as a white
      * image, the mask of each of its cells.
      *
-     * @return array{texture: string, shape: ?string, moves: list<array{seconds: float, frames: list<array{float, float}>, segments: int}>}|array{animated: string}|null
+     * @return array{texture: string, shape: ?string, moves: list<array{seconds: float, frames: list<array{float, float}>, segments: int}>}|array{animated: string, strip?: string, frames?: int, seconds?: float}|null
      */
     public static function motion(string $img): ?array
     {
@@ -250,7 +251,12 @@ final class AnimatedLayersView
         }
         $moves = self::moves($img);
 
-        return $moves === [] ? ['animated' => $img] : ['texture' => self::textureUri($img), 'shape' => self::shapeUri($img), 'moves' => $moves];
+        if ($moves !== []) {
+            return ['texture' => self::textureUri($img), 'shape' => self::shapeUri($img), 'moves' => $moves];
+        }
+
+        // Cut into still frames where the server can (AnimatedStrip): the board plays them without decoding
+        return ['animated' => $img, ...(AnimatedStrip::of($img) ?? [])];
     }
 
     /** @param list<array{float, float}> $frames evenly spaced over the loop */

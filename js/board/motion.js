@@ -4,9 +4,10 @@
  * image, a turn and a phase is one HTML layer repeating the texture,
  * masked to the cells. A sliding texture is moved by the compositor (a
  * transform stepped at the player's rate); an image that animates itself
- * (GIF, animated WebP) is decoded once into a film of still frames the
- * compositor steps through, or plays as the layer's background where the
- * browser cannot decode it. The weather slides the same way.
+ * (GIF, animated WebP) becomes a film of still frames the compositor steps
+ * through, cut from the strip the server made of it (AnimatedStrip) or
+ * decoded here; failing both it plays as the layer's background. The
+ * weather slides the same way.
  *
  * The rate is the game's per-browser setting (AnimationQualityView): 60,
  * 30, 12 or 6 positions a second, or paused.
@@ -77,13 +78,31 @@ const films = new Map();
 
 /**
  * An animated image's frames, once each, as still images, with its loop's
- * duration; null where the browser cannot decode frames (ImageDecoder).
+ * duration: cut from the server's strip (AnimatedStrip) when there is one,
+ * else decoded here; null where neither can be done.
  */
-function filmOf(url) {
-    if (!films.has(url)) {
-        films.set(url, decodeFilm(url).catch(() => null));
+function filmOf({ animated, strip, frames, seconds }) {
+    const key = strip || animated;
+    if (!films.has(key)) {
+        films.set(key, (strip ? cutStrip(strip, Number(frames), Number(seconds)) : decodeFilm(animated)).catch(() => null));
     }
-    return films.get(url);
+    return films.get(key);
+}
+
+/* The server's strip, its frames one under the other, cut into one image
+ * per frame: one request and no decoding, in every browser */
+async function cutStrip(url, count, seconds) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const [width, height] = [image.naturalWidth, image.naturalHeight / count];
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+        const canvas = Object.assign(document.createElement('canvas'), { width, height });
+        canvas.getContext('2d').drawImage(image, 0, i * height, width, height, 0, 0, width, height);
+        frames.push(URL.createObjectURL(await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp'))));
+    }
+    return { frames, seconds };
 }
 
 async function decodeFilm(url) {
@@ -112,7 +131,7 @@ async function decodeFilm(url) {
  * of the texture, stacked in one strip the compositor steps through, one
  * frame a step; nothing decodes or repaints while it plays */
 async function playAsFilm(texture) {
-    const film = await filmOf(texture.dataset.animated);
+    const film = await filmOf(texture.dataset);
     if (film && !texture.isConnected) {
         // A redraw puts the board on the page once drawn whole
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -218,6 +237,9 @@ function texture(motion, still, shift) {
         div.style.willChange = 'transform';
         div.dataset.animated = motion.animated;
         div.dataset.still = still;
+        if (motion.strip) {
+            Object.assign(div.dataset, { strip: motion.strip, frames: motion.frames, seconds: motion.seconds });
+        }
         if (quality() === 'off') {
             div.style.backgroundImage = `url("${still}")`;
         } else {

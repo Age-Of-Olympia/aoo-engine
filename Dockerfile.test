@@ -69,6 +69,13 @@ RUN pecl install xdebug pcov \
 RUN docker-php-ext-configure gd --with-jpeg \
     && docker-php-ext-install mysqli pdo_mysql gd
 
+#   imagick:  the board's animated GIF and WebP cut into strips of still
+#             frames (AnimatedStrip) + its tests; it must read both formats.
+RUN apt-get update && apt-get install -y libmagickwand-dev && rm -rf /var/lib/apt/lists/* \
+    && pecl install imagick \
+    && docker-php-ext-enable imagick \
+    && php -r 'exit(count(array_intersect(["GIF", "WEBP"], Imagick::queryFormats())) === 2 ? 0 : 1);'
+
 # Layer 4 (volatile): Composer. The composer:latest tag is rolling so
 # this layer effectively rebuilds on every cache miss; keep it last so
 # its volatility doesn't cascade upward.
