@@ -638,32 +638,49 @@ async function postAction(body) {
  * The character's counters (api/board/character.php), as the current
  * board's top bar: a pool shows the part already spent as a gauge.
  */
-async function showCounters(bar) {
+async function showCounters() {
     const response = await fetch('api/board/character.php');
     if (!response.ok) {
         return;
     }
-    const character = await response.json();
-    const name = element('strong', 'board-name', character.name);
-    const pills = character.counters.map((counter) => {
-        const pill = element('span', `board-pill${counter.tone ? ` board-pill--${counter.tone}` : ''}`);
-        pill.title = counter.title;
-        if (counter.missingPct !== null) {
-            pill.style.setProperty('--missing', `${counter.missingPct}%`);
+    // The HUD's own pills, as TopBarView::pill draws them
+    for (const counter of (await response.json()).counters) {
+        const pill = document.getElementById(`hud-pill-${counter.key}`);
+        if (!pill) {
+            continue;
         }
-        pill.append(element('span', 'board-pill-label', counter.label), element('span', '', counter.value));
-        return pill;
-    });
-    bar.replaceChildren(name, ...pills);
+        pill.className = `hud-pill${counter.tone ? ` hud-pill--${counter.tone}` : ''}${counter.missingPct !== null ? ' hud-pill--gauge' : ''}`;
+        pill.title = counter.title;
+        pill.style.removeProperty('--hud-missing');
+        if (counter.missingPct !== null) {
+            pill.style.setProperty('--hud-missing', `${counter.missingPct}%`);
+        }
+        pill.querySelector('.hud-pill-value').textContent = counter.value;
+    }
 }
 
-export async function loadBoard(svg, status, panel, bar) {
+/**
+ * Keeps the board a square as large as its frame allows, as js/hud.js
+ * fitDamier does on the desktop (2 px spare for rounding).
+ */
+export function fitInto(svg, frame) {
+    const fit = () => {
+        const side = Math.max(120, Math.min(frame.clientWidth, frame.clientHeight) - 2);
+        svg.style.width = `${side}px`;
+        svg.style.height = `${side}px`;
+        svg.style.maxWidth = 'none';
+    };
+    new ResizeObserver(fit).observe(frame);
+    fit();
+}
+
+export async function loadBoard(svg, status, panel) {
     let board;
     await redraw();
 
     async function redraw() {
         // The counters change with every step and action
-        showCounters(bar);
+        showCounters();
         board = await fetchBoard();
         await drawBoard(svg, board);
         slideView(svg, viewBoxOf(board.sight));

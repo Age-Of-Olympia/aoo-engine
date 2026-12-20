@@ -23,7 +23,11 @@ final class HudLayoutView
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
     public const VERSION = '20261219o';
 
-    public static function render(Player $player): void
+    /**
+     * @param ?callable(): void $main what fills the board's cell, the current board by default
+     * @param bool $newBoard for the new board: the rail drawn in its final order, without the current board's scripts (js/hud.js…)
+     */
+    public static function render(Player $player, ?callable $main = null, bool $newBoard = false): void
     {
         echo '<link rel="stylesheet" href="css/hud.min.css?v=' . self::VERSION . '" />';
 
@@ -38,33 +42,16 @@ final class HudLayoutView
 
         TopBarView::render($player);
 
-        /* Le rail réutilise la sortie de MenuView telle quelle (ids
-         * #show-caracs, #show-inventory… préservés pour le tutoriel) ;
-         * seul le CSS la passe en colonne d'icônes. Artisanat et Banque
-         * sont des entrées propres au HUD (panneaux indépendants) —
-         * js/hud.js les repositionne juste après Inventaire ; le menu
-         * hérité n'est pas modifié. */
-        echo '<nav id="hud-rail"><div id="menu">';
-        MenuView::renderMenu();
-        echo '<a href="inventory.php?craft" id="show-craft" title="Artisanat"><button><span class="ra ra-forging"></span></button></a>'
-            . '<a href="inventory.php?bank" id="show-bank" title="Banque"><button><span class="ra ra-gold-bar"></span></button></a>'
-            . '<a href="upgrades.php?spells" id="show-spells" title="Sorts &amp; Techniques"><button><span class="ra ra-fairy-wand"></span></button></a>';
-        /* Fiche de la faction du personnage — page de lecture, ouverte
-         * dans le panneau latéral (js/hud.js route faction.php?faction=
-         * vers load_faction.php). Sans faction, pas d'entrée. */
-        $faction = (string) ($player->data->faction ?? '');
-        if ($faction !== '') {
-            echo '<a href="faction.php?faction=' . htmlspecialchars(rawurlencode($faction), ENT_QUOTES)
-                . '" id="show-faction" title="Faction"><button><span class="ra ra-castle-flag"></span></button></a>';
+        if ($newBoard) {
+            echo HudRailView::render($player);
+        } else {
+            self::legacyRail($player);
         }
-        /* Mobile drawer only: the board options popover is hidden there */
-        echo '</div><div class="hud-rail-anim"><div class="hud-layers-title">Animations</div>'
-            . AnimationQualityView::render() . '</div></nav>';
 
         MinimapView::render($player);
 
         echo '<div id="hud-main">';
-        MainView::render($player);
+        $main === null ? MainView::render($player) : $main();
         echo '</div>';
 
         SidePanelView::render();
@@ -122,10 +109,41 @@ final class HudLayoutView
 
         echo '</div>';
 
+        if ($newBoard) {
+            return;
+        }
         echo '<script src="js/zoom-gestures.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/hud.js?v=' . self::VERSION . '"></script>';
         if ($projection) {
             echo '<script src="js/level-projection.js?v=' . self::VERSION . '"></script>';
         }
+    }
+
+    /**
+     * Le rail réutilise la sortie de MenuView telle quelle (ids
+     * #show-caracs, #show-inventory… préservés pour le tutoriel) ;
+     * seul le CSS la passe en colonne d'icônes. Artisanat et Banque
+     * sont des entrées propres au HUD (panneaux indépendants) —
+     * js/hud.js les repositionne juste après Inventaire ; le menu
+     * hérité n'est pas modifié.
+     */
+    private static function legacyRail(Player $player): void
+    {
+        echo '<nav id="hud-rail"><div id="menu">';
+        MenuView::renderMenu();
+        echo '<a href="inventory.php?craft" id="show-craft" title="Artisanat"><button><span class="ra ra-forging"></span></button></a>'
+            . '<a href="inventory.php?bank" id="show-bank" title="Banque"><button><span class="ra ra-gold-bar"></span></button></a>'
+            . '<a href="upgrades.php?spells" id="show-spells" title="Sorts &amp; Techniques"><button><span class="ra ra-fairy-wand"></span></button></a>';
+        /* Fiche de la faction du personnage — page de lecture, ouverte
+         * dans le panneau latéral (js/hud.js route faction.php?faction=
+         * vers load_faction.php). Sans faction, pas d'entrée. */
+        $faction = (string) ($player->data->faction ?? '');
+        if ($faction !== '') {
+            echo '<a href="faction.php?faction=' . htmlspecialchars(rawurlencode($faction), ENT_QUOTES)
+                . '" id="show-faction" title="Faction"><button><span class="ra ra-castle-flag"></span></button></a>';
+        }
+        /* Mobile drawer only: the board options popover is hidden there */
+        echo '</div><div class="hud-rail-anim"><div class="hud-layers-title">Animations</div>'
+            . AnimationQualityView::render() . '</div></nav>';
     }
 }
