@@ -23,9 +23,11 @@ const items = () => [...$('hud-feed-events').querySelectorAll('.hud-feed-item')]
 function updateBadge() {
     const lastSeen = Number(store()?.getLocal(SEEN_KEY)) || 0;
     const unread = items().filter((item) => !item.hasAttribute('data-own') && Number(item.dataset.time) > lastSeen).length;
-    const badge = $('hud-events-badge');
-    badge.textContent = unread;
-    badge.style.display = unread > 0 && activeTab() !== 'events' ? '' : 'none';
+    // Echoed on the phone bar's « Discussions » segment, the tab being out of sight there
+    for (const badge of [$('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
+        badge.textContent = unread;
+        badge.style.display = unread > 0 && activeTab() !== 'events' ? '' : 'none';
+    }
 }
 
 function markSeen() {
@@ -33,7 +35,9 @@ function markSeen() {
     if (latest > 0) {
         store()?.setLocal(SEEN_KEY, String(latest));
     }
-    $('hud-events-badge').style.display = 'none';
+    for (const badge of [$('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
+        badge.style.display = 'none';
+    }
 }
 
 async function loadFeed(name) {

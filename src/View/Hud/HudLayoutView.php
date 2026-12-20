@@ -54,13 +54,22 @@ final class HudLayoutView
         $main === null ? MainView::render($player) : $main();
         echo '</div>';
 
-        SidePanelView::render();
+        if ($newBoard) {
+            /* The phone carousel's panes, laid out here as js/hud.js leaves
+             * them on the game's page: the discussions, then the selection
+             * with its actions. On the desktop both are display:contents. */
+            echo '<div id="hud-carousel">';
+            SidePanelView::render();
+            echo '<div id="hud-sel-pane"><div id="ajax-data"></div><div id="hud-actions"></div></div></div>';
+        } else {
+            SidePanelView::render();
 
-        /* Panneau d'actions (bandeau bas, sous le panneau latéral) :
-         * js/hud.js y déplace la .card-actions injectée par observe.php
-         * dans #ajax-data — la sélection reste dans #ajax-data, les
-         * boutons d'action vivent ici, comme sur le wireframe. */
-        echo '<div id="hud-actions"></div>';
+            /* Panneau d'actions (bandeau bas, sous le panneau latéral) :
+             * js/hud.js y déplace la .card-actions injectée par observe.php
+             * dans #ajax-data — la sélection reste dans #ajax-data, les
+             * boutons d'action vivent ici, comme sur le wireframe. */
+            echo '<div id="hud-actions"></div>';
+        }
 
         /* Calques d'affichage de la carte (façon applis de carto) :
          * médaillon boussole au-dessus du zoom, popover papier de

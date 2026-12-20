@@ -121,6 +121,7 @@ export function mountMapControls(svg, frame, hud) {
         refit() {
             setZoom(zoom);
         },
+        zoom: { get: () => zoom, set: setZoom, step: ZOOM_STEP },
     };
 }
 

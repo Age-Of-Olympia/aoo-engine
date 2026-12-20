@@ -288,9 +288,17 @@ export function renderActions(card, panel, act) {
         panel.replaceChildren();
         return;
     }
+    /* The current card's markup to the letter (Ui::get_card, EntityCardView):
+     * the « Fermer » button the HUD hides, and a line break after the
+     * missive and each action. css/hud.css counts the grid's children
+     * (:nth-child) to lay out the phone strip, so the same children give
+     * the same strip. */
     const grid = element('div', 'card-actions');
+    const close = html('button', 'action close-card', '<span class="ra ra-x-mark"></span> <span class="action-name">Fermer</span>');
+    close.dataset.action = 'close-card';
+    grid.append(close, element('br'));
     if (card.missive) {
-        grid.append(linkButton(card.missive));
+        grid.append(linkButton(card.missive), element('br'));
     }
     for (const action of card.actions) {
         const costs = action.costs.join(', ').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
@@ -308,11 +316,11 @@ export function renderActions(card, panel, act) {
             const anchor = element('a');
             anchor.href = action.url;
             anchor.append(button);
-            grid.append(anchor);
+            grid.append(anchor, element('br'));
             continue;
         }
         button.addEventListener('click', () => act(card, action));
-        grid.append(button);
+        grid.append(button, element('br'));
     }
     for (const link of card.links) {
         grid.append(linkButton(link));
