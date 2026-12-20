@@ -13,7 +13,8 @@ use Classes\Player;
  */
 class NewTurnView
 {
-    public static function renderNewTurn(Player $player): void
+    /** @param string $page the board's page « Jouer » leads back to (index.php, plateau.php) */
+    public static function renderNewTurn(Player $player, string $page = 'index.php'): void
     {
         $recap = (new TurnProcessingService())->processIfDue($player);
         if ($recap === null) {
@@ -21,7 +22,7 @@ class NewTurnView
         }
 
         if (!empty($recap->death)) {
-            DeathView::renderDeathScreen($player);
+            DeathView::renderDeathScreen($player, $page);
 
             return;
         }
@@ -32,7 +33,7 @@ class NewTurnView
 
         echo '<h1>Nouveau Tour</h1>';
         echo '<img class="aoo-notice-flourish" src="img/ui/paper/flourish-sep.png" alt="" />';
-        echo '<a href="index.php"><img class="aoo-notice-medallion" src="img/ui/illustrations/sunset.webp" alt="" /></a>';
+        echo '<a href="' . $page . '"><img class="aoo-notice-medallion" src="img/ui/illustrations/sunset.webp" alt="" /></a>';
 
         echo '<p class="aoo-notice-meta">Prochain Tour le ' . date('d/m/Y à H:i', $recap->nextTurnTime) . '.</p>';
 
@@ -55,7 +56,7 @@ class NewTurnView
             echo '</div>';
         }
 
-        echo '<a href="index.php"><button>Jouer</button></a>';
+        echo '<a href="' . $page . '"><button>Jouer</button></a>';
 
         if ($recap->showMailPrompt) {
             echo ' <a href="account.php?changeMail"><button>Renseigner mon mail (+20 XP)</button></a>';

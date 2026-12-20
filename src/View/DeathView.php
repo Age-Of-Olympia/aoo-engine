@@ -33,11 +33,12 @@ class DeathView
     private const MAX_EVENTS = 10;
 
     /**
-     * POST-then-redirect dismissal, called from index.php BEFORE any
-     * output: the Ui header would make the redirect impossible, and the
-     * redirect is what keeps a refresh from dismissing a later death.
+     * POST-then-redirect dismissal, called from the game's page BEFORE
+     * any output: the Ui header would make the redirect impossible, and
+     * the redirect is what keeps a refresh from dismissing a later death.
+     * `$page`: the board's page to come back to (index.php, plateau.php).
      */
-    public static function handleDismissRequest(): void
+    public static function handleDismissRequest(string $page = 'index.php'): void
     {
         if (!isset($_POST[self::DISMISS_PARAM]) || empty($_SESSION['playerId'])) {
             return;
@@ -49,11 +50,12 @@ class DeathView
             (new PlayerOptionsService())->endOption((int) $_SESSION['playerId'], self::PENDING_OPTION);
         }
 
-        header('Location: index.php');
+        header('Location: ' . $page);
         exit();
     }
 
-    public static function renderDeathScreen(Player $player): void
+    /** @param string $page the board's page the screen comes back to */
+    public static function renderDeathScreen(Player $player, string $page = 'index.php'): void
     {
         if (TutorialHelper::isInTutorial()) {
             return;
@@ -110,7 +112,7 @@ class DeathView
 
         // The button comes before the events: no scrolling to reach it.
         if ($buttonLabel !== null) {
-            echo '<form method="post" action="index.php">'
+            echo '<form method="post" action="' . $page . '">'
                 . '<button name="' . self::DISMISS_PARAM . '" value="1">' . $buttonLabel . '</button></form>';
         } else {
             echo '<p class="aoo-notice-meta">Session ouverte sans -reactive : rouvrez-la avec'

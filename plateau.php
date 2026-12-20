@@ -8,7 +8,9 @@
 use App\Module\Module;
 use App\Module\Modules;
 use App\Tutorial\TutorialHelper;
+use App\View\DeathView;
 use App\View\Hud\HudLayoutView;
+use App\View\NewTurnView;
 use Classes\Player;
 use Classes\Ui;
 
@@ -26,7 +28,16 @@ $imports = [];
 foreach (glob('js/board/*.js') as $module) {
     $imports['./' . $module] = './' . $module . '?v=' . filemtime($module);
 }
+// Death screen dismissal: POST + redirect, before any output (as index.php)
+DeathView::handleDismissRequest('plateau.php');
+
 $ui = new Ui('Nouveau plateau');
+
+// As on the game's page: the death screen, then the turn the player's coming starts
+DeathView::renderDeathScreen($player, 'plateau.php');
+echo '<div id="new-turn">';
+NewTurnView::renderNewTurn($player, 'plateau.php');
+echo '</div>';
 ?>
 <?php /* Fetched at once, not one import at a time: the modules, and the board's data they will ask for */ ?>
 <?php foreach ($imports as $url) : ?>
