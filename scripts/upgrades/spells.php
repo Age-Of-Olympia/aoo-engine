@@ -1,27 +1,16 @@
 <?php
 
-use App\Service\ActionService;
-use App\View\Action\ActionCostView;
-use App\Service\OutcomeInstructionService;
-use App\Service\WarSchool\SkillPrerequisiteService;
+use App\Service\WarSchool\SkillForgetting;
 use Classes\Str;
 
-if (isset($_GET['forget']) && !empty($_POST['spell'])) {
-    if ($player->have_spell($_POST['spell'])) {
-        $player->end_spell($_POST['spell']);
-        
-        ob_clean(); 
-        exit('success');
-    }
+if (isset($_GET['forget']) && !empty($_POST['spell']) && SkillForgetting::forget($player, SkillForgetting::SPELL, (string) $_POST['spell'])) {
+    ob_clean();
+    exit('success');
 }
 
-if (isset($_GET['forget_p']) && !empty($_POST['passive'])) {
-    if ($player->have_action_passive($_POST['passive'])) {
-        $player->end_action_passive($_POST['passive']);
-        
-        ob_clean(); 
-        exit('success');
-    }
+if (isset($_GET['forget_p']) && !empty($_POST['passive']) && SkillForgetting::forget($player, SkillForgetting::PASSIVE, (string) $_POST['passive'])) {
+    ob_clean();
+    exit('success');
 }
 
 /*
@@ -36,13 +25,7 @@ if (isset($_GET['forget_p']) && !empty($_POST['passive'])) {
  * paragraphe, pas une ligne de tableau.
  */
 
-$spellList = $player->get_spells();
-$basicSpell = SkillPrerequisiteService::INNATE_SPELLS;
-
-/* Sorts prêtés par un objet porté (items.spell) : ils se listent avec les
- * autres, mais ne sont pas des lignes apprises — ni dans le décompte du
- * plafond, ni oubliables. Un sort déjà appris n'est pas doublé. */
-$grantedSpells = array_diff_key($player->get_item_granted_spells(), array_flip($spellList));
+$data = \App\View\SpellsView::data($player);
 $trStyle = '';
 $buttonClass = '';
 
@@ -51,12 +34,10 @@ $buttonClass = '';
  * « Oublier » vit sur chaque ligne. */
 $maxColSpan = 9;
 
-$skillPrerequisites = SkillPrerequisiteService::forPlayer($player->getId());
-$nbComp = $skillPrerequisites->capCount();
-$numberOfSpellsAvailable = NUMBER_MAX_COMP - $nbComp;
-$maxSpells = NUMBER_MAX_COMP;
+$nbComp = $data['learned'];
+$maxSpells = $data['max'];
 
-if($numberOfSpellsAvailable < 0){
+if($maxSpells - $nbComp < 0){
     echo '<p style="color: red; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
     echo '<p style="color: red; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Vous dépassez la limite : oubliez-en pour repasser sous '. $maxSpells .'.</p>';
     $trStyle = 'style="opacity: 0.5;"';
@@ -67,210 +48,78 @@ if($numberOfSpellsAvailable < 0){
     echo '<p style="color: var(--ink); text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
 }
 
-echo '<style>.spell-row-muted>td:not(.item-actions){opacity:.45;filter:grayscale(1)}</style>';
+// The skills' stylesheet (greyed rows, the trees below), before the rows it styles
+echo \App\View\WarSchool\SkillTreeView::styles();
 echo '<table class="box-shadow marbre" border="1" cellspacing="0" align="center">';
 echo '<tr><th colspan="'.$maxColSpan.'">Sorts et Techniques Possédés</th></tr>';
 
-$ownedSpells = array_merge($spellList, array_keys($grantedSpells));
-
-if (!$ownedSpells) {
+if (!$data['spells']) {
     echo '<tr><td colspan="'.$maxColSpan.'" align="center">Aucun sort ni technique appris : les arbres ci-dessous montrent ce qui vous est ouvert.</td></tr>';
 } else {
     echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
 }
 
-$actionService = new ActionService();
-$costView = new ActionCostView($actionService);
-$effectService = new \App\Service\EffectService();
-$rulesText = new \App\View\Action\RulesTextView($effectService);
-foreach($ownedSpells as $e){
-    $grantedBy = $grantedSpells[$e] ?? null;
-    $spell = $actionService->getActionByName($e);
+foreach($data['spells'] as $row){
 
-    if ($spell == null) {
-        echo '<tr '. $trStyle .'><td colspan="'.$maxColSpan.'">Désolé, il y a un soucis : problème à remonter aux admins : le sort "'.$e.'" semble mal configuré.</td></tr>';
+    if ($row['broken']) {
+        echo '<tr '. $trStyle .'><td colspan="'.$maxColSpan.'">Désolé, il y a un soucis : problème à remonter aux admins : le sort "'.$row['name'].'" semble mal configuré.</td></tr>';
         continue;
     }
 
-    $spellUsable = $grantedBy !== null
-        || !in_array($e, $spellList, true)
-        || $skillPrerequisites->areOwnedActionPrerequisitesMet($spell);
-    $spellRowClass = (!$spellUsable || $trStyle !== '') ? ' class="spell-row-muted"' : '';
-    $spellRowTitle = !$spellUsable
+    $spellRowClass = (!$row['usable'] || $trStyle !== '') ? ' class="spell-row-muted"' : '';
+    $spellRowTitle = !$row['usable']
         ? ' title="Pré-requis ou emplacement de sort manquant"'
         : '';
-
-    $img = (file_exists('img/spells/'.$e.'.jpeg') ? 'img/spells/'. $e .'.jpeg' : 'img/spells/todo.jpeg');
-
-    $cost = $costView->forAction($spell);
-
-    $outcomes = $spell->getOnSuccessOutcomes();
-
-    $bonusDamages = "";
-    $bonusHeal = "";
-
-    $outcomeInstructionService = new OutcomeInstructionService();
-
-    // Some catalogue entries have no success outcome (for example, utility spells).
-    $firstOutcome = $outcomes[0] ?? null;
-    if ($firstOutcome !== null) {
-        // getOutcomeInstructionByTypeByOutcome returns a list; read the first instruction's parameters.
-        $instructionLifeLoss = $outcomeInstructionService->getOutcomeInstructionByTypeByOutcome(
-            'LifeLossOutcomeInstruction',
-            $firstOutcome->getId()
-        );
-        if (!empty($instructionLifeLoss)) {
-            $instructionParameters = $instructionLifeLoss[0]->getParameters();
-            if (isset($instructionParameters['bonusDamagesTrait'])) {
-                $bonusDamages = $instructionParameters['bonusDamagesTrait'];
-            }
-        }
-
-        $instructionHealing = $outcomeInstructionService->getOutcomeInstructionByTypeByOutcome(
-            'HealingOutcomeInstruction',
-            $firstOutcome->getId()
-        );
-        if (!empty($instructionHealing)) {
-            $instructionParameters = $instructionHealing[0]->getParameters();
-            if (isset($instructionParameters['bonusHealingTrait'])) {
-                $bonusHeal = $instructionParameters['bonusHealingTrait'];
-            }
-        }
-    }
-
-    // heal/buff/spell sont des sorts ; seul 'technique' est une technique (#287)
-    $type = in_array($spell->getType(), ['spell', 'heal', 'buff'], true) ? "Sort" : "Technique";
-
-    // Effets posés par le sort (instructions applystatus) : icône + nom + tooltip explicatif
-    $effectBadges = [];
-    $seenEffects = [];
-    foreach ($outcomes as $outcome) {
-        $statusInstructions = $outcomeInstructionService->getOutcomeInstructionByTypeByOutcome("ApplyStatusOutcomeInstruction", $outcome->getId());
-        foreach ($statusInstructions as $status) {
-            $statusParams = $status->getParameters();
-
-            // gère la forme récente {"effect":"x","apply":true} et la forme legacy {"x":true}
-            if (array_key_exists('effect', $statusParams)) {
-                $effectName = (string) $statusParams['effect'];
-                $apply = filter_var($statusParams['apply'] ?? true, FILTER_VALIDATE_BOOLEAN);
-            } else {
-                $effectName = (string) array_key_first($statusParams);
-                $apply = filter_var($statusParams[$effectName] ?? true, FILTER_VALIDATE_BOOLEAN);
-            }
-
-            /* Effets réellement appliqués, une fois chacun, et connus du
-             * catalogue — qui vit en base depuis la conversion des effets :
-             * l'icône et le libellé s'éditent donc depuis l'administration
-             * au lieu d'être figés dans un `define()`. */
-            if (!$apply || $effectName === '' || isset($seenEffects[$effectName]) || !$effectService->exists($effectName)) {
-                continue;
-            }
-            $seenEffects[$effectName] = true;
-
-            /* Le libellé titre la pastille ; la bulle ajoute la description
-             * quand le catalogue en porte une (« Protection : Augmente votre
-             * jet de défense »). Sans description, la bulle répète le
-             * libellé — mieux que rien à survoler. */
-            $label = $effectService->getLabel($effectName);
-            $effectDescription = $effectService->getEffectByName($effectName)?->getDescription() ?? '';
-            $tooltip = ($effectDescription !== '') ? $label .' : '. $effectDescription : $label;
-
-            // valeur de l'effet (ex. Protection x2) : essentielle pour les effets qui stackent.
-            // Préfixe cohérent avec l'exécution (ApplyStatusOutcomeInstruction) :
-            // '+' si l'effet est cumulable (stackable), 'x' sinon.
-            // scalaire => (x2)/(+2) ; tableau de nombres (aléatoire, ex. [1,2]) => (x1-2)
-            $value = $statusParams['value'] ?? 1;
-            $prefix = filter_var($statusParams['stackable'] ?? false, FILTER_VALIDATE_BOOLEAN) ? '+' : 'x';
-            if (is_numeric($value)) {
-                $valueSuffix = ' ('. $prefix . $value .')';
-            } elseif (is_array($value) && $value !== [] && count(array_filter($value, 'is_numeric')) === count($value)) {
-                $valueSuffix = ' ('. $prefix . implode('-', $value) .')';
-            } else {
-                $valueSuffix = '';
-            }
-
-            // - le tooltip et l'icône rpg-awesome utilisent tous deux ::before :
-            //   tooltip sur le span parent, icône dans un span enfant
-            // - le span parent reste en white-space normal pour que la bulle (::after,
-            //   qui hérite du white-space) puisse wrapper ; le nowrap va sur un span
-            //   interne pour garder icône + nom sur la même ligne
-            $effectBadges[] = '<span flow="up" tooltip="'. htmlspecialchars($tooltip, ENT_QUOTES) .'" style="text-decoration:none;cursor:help;">'
-                . '<span style="white-space:nowrap;"><span class="ra '. $effectService->getIcon($effectName) .'"></span> '. htmlspecialchars($label) . $valueSuffix .'</span>'
-                . '</span>';
-        }
-    }
-
-    // Cellule Effet : texte descriptif du sort + badges des effets posés.
-    // (le texte doit rester de la prose, sans réénumérer les effets)
-    $effetCell = $rulesText->render($spell->getText());
-    if (!empty($effectBadges)) {
-        $effetCell .= '<br />' . implode(' ; ', $effectBadges);
-    }
 
     echo '
     <tr'. $spellRowClass . $spellRowTitle .'>
         <td valign="top" width="50">
-            <img src="'. $img .'" width="50" />
+            <img src="'. $row['image'] .'" width="50" />
         </td>
         <td align="left">
-            '. $spell->getDisplayName() .'
+            '. $row['label'] .'
         </td>
         <td>
-            '. (new \App\View\Action\ActionIconView())->forAction($spell, 'span') .'
+            '. $row['icon'] .'
         </td>
         <td>
-            ' . $cost . '
+            ' . $row['cost'] . '
         </td>
         ';
 
-        // Le bonus peut être un entier (+4, -3), un trait nu ("pui" => +Pui)
-        // ou un tableau [trait, diviseur] (["pui", 3] => +Pui/3, bonus basé sur une carac)
-        $bonus = '';
-        $bonusValue = ($bonusHeal !== "") ? $bonusHeal : $bonusDamages;
-
-        if ($bonusValue !== "" && $bonusValue !== null) {
-            if (is_array($bonusValue)) {
-                $bonus = '+'. strtoupper((string) $bonusValue[0]) . (isset($bonusValue[1]) ? '/'. $bonusValue[1] : '');
-            } elseif (is_numeric($bonusValue)) {
-                $bonus = ($bonusValue < 0) ? (string) (int) $bonusValue : '+'. (int) $bonusValue;
-            } else {
-                $bonus = '+'. strtoupper((string) $bonusValue);
-            }
-        }
-
-        echo '<td>'. $bonus .'</td>';
+        echo '<td>'. $row['bonus'] .'</td>';
 
 
         echo '
         <td align="left">
-            '. $effetCell .'
+            '. $row['effect'] .'
         </td>
         ';
 
         echo '
         <td>
-            '. $type .'
+            '. $row['type'] .'
         </td>
         ';
 
         echo '
         <td align="center">
-            '. $spell->getLevel() .'
+            '. $row['level'] .'
         </td>
         ';
 
 
         /* Un sort prêté ne s'oublie pas : il part avec l'objet. La cellule
          * dit d'où il vient, à la place du bouton. */
-        if ($grantedBy !== null) {
+        if ($row['grantedBy'] !== null) {
             echo '
         <td class="item-actions">
             <span class="text-muted" title="Sort accordé par un objet porté — hors plafond de compétences">
-                <span class="ra ra-vest"></span> '. htmlspecialchars($grantedBy, ENT_QUOTES) .'
+                <span class="ra ra-vest"></span> '. htmlspecialchars($row['grantedBy'], ENT_QUOTES) .'
             </span>
         </td>
         ';
-        } elseif (in_array($e, $basicSpell)) {
+        } elseif ($row['innate']) {
             // Le sort de base ne s'oublie pas
             echo '
         <td class="item-actions">
@@ -284,9 +133,9 @@ foreach($ownedSpells as $e){
         <td class="item-actions">
             <button
                 class="row-action forget'. $buttonClass .'"
-                data-spell="'. $e .'"
-                data-name="'. $spell->getDisplayName() .'"
-                title="Oublier '. htmlspecialchars($spell->getDisplayName(), ENT_QUOTES) .'"
+                data-spell="'. $row['name'] .'"
+                data-name="'. $row['label'] .'"
+                title="Oublier '. htmlspecialchars($row['label'], ENT_QUOTES) .'"
                 ><span class="ra ra-burning-book"></span>Oublier</button>
         </td>
         ';
@@ -304,36 +153,32 @@ echo '
 echo '<div style="margin-top: 20px;"></div>';
 
 // Every learned passive, locked ones included: they count toward the cap, so they must be seen and forgettable.
-$passives = $player->playerPassiveService->getLearnedPassivesByPlayerId($player->id);
-
-if (!empty($passives)) {
+if (!empty($data['passives'])) {
     echo '<table class="box-shadow marbre" border="1" cellspacing="0" align="center">';
     echo '<tr><th colspan="6" style="background-color: rgba(0,0,139,0.1);"><font color="blue">Compétences Passives Possédées</font></th></tr>';
     echo '<tr><th colspan="2">Passif</th><th>Description</th><th>Catégorie</th><th>Niveau</th><th>Action</th></tr>';
 
-    foreach($passives as $passive) {
+    foreach($data['passives'] as $passive) {
 
-        $imgP = (file_exists('img/passives/'.$passive->getName().'.jpeg') ? 'img/passives/'.$passive->getName().'.jpeg' : 'img/spells/todo.jpeg');
-        
-        $passiveRow = $skillPrerequisites->areOwnedPassivePrerequisitesMet($passive)
+        $passiveRow = $passive['usable']
             ? '<tr>'
             : '<tr class="spell-row-muted" title="Pré-requis manquant : ce passif est sans effet">';
 
         echo '
         '. $passiveRow .'
-            <td width="50"><img src="'. $imgP .'" width="50" /></td>
-            <td align="left"><b>'. $passive->getDisplayName() .'</b></td>
-            <td align="center">'. $rulesText->render((string) $passive->getText()) .'</td>
-            <td align="center"><strong>'. $passive->getCategoryRender() .'</strong></td>
-            <td align="center" style="font-size: 0.9em; max-width: 300px;">'. $passive->getLevel() .'</td>';
+            <td width="50"><img src="'. $passive['image'] .'" width="50" /></td>
+            <td align="left"><b>'. $passive['label'] .'</b></td>
+            <td align="center">'. $passive['text'] .'</td>
+            <td align="center"><strong>'. $passive['category'] .'</strong></td>
+            <td align="center" style="font-size: 0.9em; max-width: 300px;">'. $passive['level'] .'</td>';
         
         echo '
             <td class="item-actions">
                 <button
                     class="row-action forget"
-                    data-passive="'. $passive->getName() .'"
-                    data-name="'. $passive->getDisplayName() .'"
-                    title="Oublier '. htmlspecialchars($passive->getDisplayName(), ENT_QUOTES) .'"
+                    data-passive="'. $passive['name'] .'"
+                    data-name="'. $passive['label'] .'"
+                    title="Oublier '. htmlspecialchars($passive['label'], ENT_QUOTES) .'"
                     ><span class="ra ra-burning-book"></span>Oublier</button>
             </td>
             ';
@@ -347,7 +192,6 @@ if (!empty($passives)) {
 /* Every tree, read-only: where the player stands, level by level, without
  * walking to a school. The buttons stay at the school. */
 echo '<div style="margin-top: 20px;"></div>';
-echo \App\View\WarSchool\SkillTreeView::styles();
 echo '<div class="ws-content">'
     . '<h2 style="text-align:center">Arbres de compétences</h2>'
     . (new \App\View\WarSchool\SkillTreeView())->overview($player)

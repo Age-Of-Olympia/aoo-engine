@@ -32,6 +32,9 @@ final class SkillTreeView
     private const CURSE_LINE = 'Les compétences <strong class="ws-curse">déstabilisantes</strong> sont en violet et ne font pas de dégâts';
     private const PERSONAL_LINE = 'Les compétences <strong class="ws-buff">personnelles</strong> sont en bleu et appliquent un bonus personnel';
 
+    /** The trees' rules, shared by the war school and the spells screen */
+    public const STYLESHEET = 'css/skill-tree.css';
+
     /** GET key => category, as scripts/warschool/body.php receives the tab. */
     public const GET_KEYS = ['melee' => 'melee', 'distance' => 'distance', 'magic' => 'magic', 'spells' => 'spell', 'stealth' => 'stealth', 'survival' => 'survival'];
 
@@ -90,51 +93,14 @@ final class SkillTreeView
     }
 
     /**
-     * The tabs' styles, inline: the HUD panel receives the body by AJAX,
-     * without the Ui wrapper that loads the sheets. Scoped to .ws-content.
+     * The tabs' stylesheet, linked from the body itself: the HUD panel
+     * receives the body by AJAX, without the Ui wrapper that loads the
+     * sheets. Scoped to .ws-content.
      */
     public static function styles(): string
     {
-        return '<style>'
-            . '.ws-content h1{font-size:1.6em}'
-            . '.ws-content h2{font-family:sans-serif;font-size:1.1em;font-weight:bold}'
-            . '.ws-content h3{font-family:sans-serif;font-size:1.05em;font-weight:normal}'
-            . '.ws-content .ws-info{font-family:sans-serif;font-size:1.05em;text-align:center;margin:6px 0}'
-            . '.ws-content .ws-legend{margin-bottom:20px;padding:10px;border-radius:5px}'
-            . '.ws-content .ws-legend summary{cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:bold;margin:15px 0;outline:none}'
-            . '.ws-content .ws-legend summary h3{margin:0;display:inline;font-size:1.17em}'
-            . '.ws-content .ws-legend h3{margin:5px 0}'
-            . '.ws-content .ws-wiki{text-decoration:underline}'
-            /* the tree: one column per level, scrolling sideways when narrow */
-            . '.ws-content .ws-tree{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:10px;overflow-x:auto;padding:4px;font-family:sans-serif;text-align:left}'
-            . '.ws-content .ws-level{display:flex;flex-direction:column;gap:8px}'
-            . '.ws-content .ws-level-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:6px 8px;border-radius:5px}'
-            . '.ws-content .ws-gate{font-size:.85em}'
-            . '.ws-content .ws-gate.ws-ko{font-weight:bold}'
-            . '.ws-content .ws-card{display:flex;gap:8px;padding:6px;border-radius:5px;border:2px solid transparent}'
-            . '.ws-content .ws-card img{width:48px;height:48px;flex:none;border-radius:4px}'
-            . '.ws-content .ws-card-body{display:flex;flex-direction:column;gap:3px;min-width:0}'
-            . '.ws-content .ws-card.ws-disabled{opacity:.48;filter:grayscale(1)}'
-            . '.ws-content .ws-card.ws-open{border-style:dashed}'
-            . '.ws-content .ws-card.ws-locked{opacity:.55}'
-            . '.ws-content .ws-state{font-size:.8em;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:9px}'
-            . '.ws-content .ws-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.85em}'
-            . '.ws-content .ws-kind{text-transform:uppercase;letter-spacing:.05em;font-size:.8em}'
-            . '.ws-content .ws-effect{font-size:.9em;position:relative}'
-            /* the bubble takes the text's width, not the word's: the tree scrolls and would cut it */
-            . '.ws-content .ws-effect [tooltip]{position:static;text-decoration-color:currentColor}'
-            . '.ws-content .ws-effect [tooltip]::after{max-width:100%;box-sizing:border-box}'
-            . '.ws-content .ws-effect [tooltip]::before{content:none}'
-            /* a faded card would fade its bubble */
-            . '.ws-content .ws-card:has([tooltip]:hover){opacity:1;filter:none}'
-            . '.ws-content .ws-needs{font-size:.85em}'
-            . '.ws-content .ws-cost{display:flex;flex-direction:column;gap:3px;margin-top:4px;font-size:.85em}'
-            . '.ws-content .ws-cost-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}'
-            . '.ws-content .ws-cost-tier{white-space:nowrap}'
-            . '.ws-content .ws-resource{max-width:100%;font-size:1em}'
-            . '.ws-content .ws-card .buy-skill-btn,.ws-content .ws-card button{margin-top:4px;align-self:flex-start}'
-            . '.ws-content .ws-overview summary h3{font-weight:bold}'
-            . '</style>';
+        // The trees' stylesheet, at its file's date so a new version is never served from cache
+        return '<link rel="stylesheet" href="css/skill-tree.css?v=' . (@filemtime(self::STYLESHEET) ?: 0) . '">';
     }
 
     public function render(Player $player, string $category): void
@@ -156,16 +122,22 @@ final class SkillTreeView
     /** Every tree, read-only: the player's standing without a school around. */
     public function overview(Player $player): string
     {
-        $prereqs = SkillPrerequisiteService::forPlayer($player->getId());
-
         $html = '';
-        foreach (self::tabs() as $tab) {
+        foreach (self::tabs() as $category => $tab) {
             $html .= '<details class="ws-legend ws-overview"><summary><h3>' . $this->esc($tab->title) . '</h3></summary>'
-                . $this->tree($tab, $player, $prereqs, null)
+                . $this->overviewTree($player, $category)
                 . '</details>';
         }
 
         return $html;
+    }
+
+    /** One tree of the overview alone, read-only; '' for an unknown category. */
+    public function overviewTree(Player $player, string $category): string
+    {
+        $tab = self::tabs()[$category] ?? null;
+
+        return $tab === null ? '' : $this->tree($tab, $player, SkillPrerequisiteService::forPlayer($player->getId()), null);
     }
 
     private function header(SkillTab $tab, SkillPrerequisiteService $prereqs, int $gold): string

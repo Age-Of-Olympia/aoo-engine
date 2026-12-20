@@ -22,6 +22,12 @@ $player->get_row();
 
 $player->get_caracs();
 
+// One tree of the overview, alone: the new board asks for it when the player unfolds it
+if (isset($_GET['tree'])) {
+    echo Str::minify(\App\View\WarSchool\SkillTreeView::styles() . (new \App\View\WarSchool\SkillTreeView())->overviewTree($player, (string) $_GET['tree']));
+    exit();
+}
+
 if (isset($_GET['spells'])) {
 
     include('scripts/upgrades/spells.php');
