@@ -38,3 +38,20 @@ que de là.
 Le script pose le personnage sur chaque case par SQL, compare, puis le
 remet à sa place, même en cas d'erreur. Il modifie la base : seulement sur
 une base locale.
+
+## La qualité du code
+
+```bash
+scripts/testing/board-compare/board-quality.sh origin/experimental
+```
+
+Le script compare le code de l'ancien plateau, tel qu'il est sur la
+référence donnée, avec celui du nouveau plateau dans la copie de travail :
+nombre de lignes, longueur des fonctions, complexité cyclomatique (nombre
+de décisions par fonction), et les traces du code hérité : `echo` de HTML,
+SQL construit par concaténation, lectures directes de `$_POST`, `$_GET` ou
+`$_SESSION`, appels jQuery, variables globales sur `window`. Le PHP passe
+dans le conteneur web (`WEB_CONTAINER`, `PHP-AOO4-Local` par défaut).
+
+Tant que le nouveau plateau n'a pas tout ce que fait l'ancien, comparez
+les mesures par fonction : les totaux ne se comparent pas encore.
