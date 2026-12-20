@@ -7,6 +7,7 @@
  * a pattern and stays an image of its own. Entities are one image each.
  */
 
+import { movingLayer } from './motion.js';
 import { TILE, cellLeft, cellPath, cellTop, node, pattern, worldMask } from './svg.js';
 
 /* A fluid element fades over this fraction of a cell on its sides open to
@@ -73,18 +74,34 @@ export function sunkMask(defs) {
     defs.append(fade, mask);
 }
 
+/* What moves, over what stays still as the current board stacks it: one
+ * layer per image, turn and shift, in the order the images first come */
+function movingLayers(cells, defs, idPrefix) {
+    const groups = new Map();
+    for (const cell of cells) {
+        const key = `${cell.image}|${cell.rotation}|${cell.shift}`;
+        groups.set(key, [...(groups.get(key) ?? []), cell]);
+    }
+    return [...groups.values()].map(([first, ...rest], n) => movingLayer(defs, `${idPrefix}-move-${n}`, {
+        cells: [first, ...rest].map((cell) => [cell.x, cell.y]),
+        motion: first.motion, still: first.image, opacity: first.opacity, turn: first.rotation, shift: first.shift,
+    }));
+}
+
 /**
  * Placed things, one shape per layer and image, turned cells apart, bottom
- * to top. On the viewer's level (`shores`) fluid elements fade at their
- * shores, one mask per family (fire on lava fades on its own), and half the
- * cells shift their texture (BoardReader); the levels below do neither.
+ * to top, what moves over them. On the viewer's level (`shores`) fluid
+ * elements fade at their shores, one mask per family (fire on lava fades
+ * on its own), and half the cells shift their texture (BoardReader); the
+ * levels below do neither.
  */
 export function drawPlaced(placed, defs, idPrefix, { shores = false } = {}) {
     const layer = node('g', { class: 'board-placed' });
     const paths = new Map();
     const fluid = shores ? placed.filter((cell) => cell.fluid) : [];
+    const moving = placed.filter((cell) => cell.motion && !fluid.includes(cell));
     for (const cell of placed) {
-        if (fluid.includes(cell)) {
+        if (fluid.includes(cell) || moving.includes(cell)) {
             continue;
         }
         if (cell.rotation) {
@@ -108,6 +125,7 @@ export function drawPlaced(placed, defs, idPrefix, { shores = false } = {}) {
     for (const { shape, d } of paths.values()) {
         shape.setAttribute('d', d.join(''));
     }
+    layer.append(...movingLayers(moving, defs, idPrefix));
     const families = new Map();
     for (const cell of fluid) {
         families.set(familyOf(cell.name), [...(families.get(familyOf(cell.name)) ?? []), cell]);

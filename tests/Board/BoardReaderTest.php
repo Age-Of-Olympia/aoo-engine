@@ -307,4 +307,18 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertCount(1, $json['placed'], 'one group per image');
         $this->assertSame([[0, 0, 90, 0.0, 0.0], [1, 0], [2, 0]], $json['placed'][0]['cells'], 'a turned cell says so, the others are bare coordinates');
     }
+
+    public function testAMovingGroupCarriesItsMotionAndStillOnesNone(): void
+    {
+        $motion = ['animated' => 'img/elements/feu.gif'];
+        $groups = Placed::grouped([
+            new Placed(Layer::Element, 0, 0, 'feu', 'img/elements/feu.png', motion: $motion),
+            new Placed(Layer::Element, 1, 0, 'feu', 'img/elements/feu.png', motion: $motion),
+            new Placed(Layer::Ground, 0, 0, 'herbe', 'img/tiles/herbe.png'),
+        ]);
+
+        $this->assertSame($motion, $groups[0]['motion'] ?? null);
+        $this->assertSame([[0, 0], [1, 0]], $groups[0]['cells']);
+        $this->assertArrayNotHasKey('motion', $groups[1], 'still: nothing to send');
+    }
 }

@@ -189,7 +189,7 @@ final class AnimatedLayersView
                 $frame = 'left:0;top:0;width:'. $w .'px;height:'. $h .'px;';
             }
             $texture = 'left:-'. $t .'px;top:-'. $t .'px;right:-'. $t .'px;bottom:-'. $t .'px;'
-                . 'background:url(\''. self::textureUri($group['img']) .'\') '. $group['shift'][0] .'px '. $group['shift'][1] .'px/'. $t .'px '. $t .'px;';
+                . 'background:url(\''. htmlspecialchars(self::textureUri($group['img']), ENT_QUOTES) .'\') '. $group['shift'][0] .'px '. $group['shift'][1] .'px/'. $t .'px '. $t .'px;';
 
             /* An image that animates itself (GIF, animated WebP) gets its own
              * compositing layer: otherwise each of its frames repaints what
@@ -207,7 +207,7 @@ final class AnimatedLayersView
             foreach (array_reverse($moves, true) as $n => $move) {
                 $inner = '<div class="anim-layer-move" data-segments="'. $move['segments'] .'" style="animation-name:'. $id .'-'. $n .';animation-duration:'. $move['seconds'] .'s;'
                     . 'animation-timing-function:'. self::steps($move['seconds'], $move['segments']) .'">'. $inner .'</div>';
-                $css .= '@keyframes '. $id .'-'. $n .'{'. $move['keyframes'] .'}';
+                $css .= '@keyframes '. $id .'-'. $n .'{'. self::keyframes($move['frames']) .'}';
             }
 
             /* The masked box keeps an empty tile around the layer. Chromium
@@ -233,6 +233,39 @@ final class AnimatedLayersView
     }
 
     /**
+     * How an image animates on the board, for a client that draws it: a
+     * sliding composed tile gives its frozen texture and its moves, an
+     * image that animates itself (GIF, animated WebP) its own file; null
+     * when it does not animate.
+     *
+     * A sliding tile with a shape of its own (a puddle) gives it as a white
+     * image, the mask of each of its cells.
+     *
+     * @return array{texture: string, shape: ?string, moves: list<array{seconds: float, frames: list<array{float, float}>, segments: int}>}|array{animated: string}|null
+     */
+    public static function motion(string $img): ?array
+    {
+        if (!self::animates($img)) {
+            return null;
+        }
+        $moves = self::moves($img);
+
+        return $moves === [] ? ['animated' => $img] : ['texture' => self::textureUri($img), 'shape' => self::shapeUri($img), 'moves' => $moves];
+    }
+
+    /** @param list<array{float, float}> $frames evenly spaced over the loop */
+    private static function keyframes(array $frames): string
+    {
+        $last = count($frames) - 1;
+        $css = '';
+        foreach ($frames as $i => [$x, $y]) {
+            $css .= round(100 * $i / $last, 3) .'%{transform:translate('. $x .'px,'. $y .'px)}';
+        }
+
+        return $css;
+    }
+
+    /**
      * How a composed tile slides, in its own axes (the frame carries the
      * turn): one move for a drift, two for a sway (one per axis, out of
      * phase, nested so they add up). A drift is one straight keyframe
@@ -240,7 +273,7 @@ final class AnimatedLayersView
      * timing function steps each interval. None for any other image: it
      * animates itself.
      *
-     * @return list<array{seconds: float, keyframes: string, segments: int}>
+     * @return list<array{seconds: float, frames: list<array{float, float}>, segments: int}>
      */
     private static function moves(string $img): array
     {
@@ -253,13 +286,13 @@ final class AnimatedLayersView
 
         $swing = fn(float $f): float => (1 - cos(2 * M_PI * $f)) / 2;
         $sample = function (float $seconds, callable $at, int $n): array {
-            $frames = '';
+            $frames = [];
             for ($i = 0; $i <= $n; $i++) {
                 [$x, $y] = $at($i / $n);
-                $frames .= round(100 * $i / $n, 3) .'%{transform:translate('. round($x, 2) .'px,'. round($y, 2) .'px)}';
+                $frames[] = [round($x, 2), round($y, 2)];
             }
 
-            return ['seconds' => $seconds, 'keyframes' => $frames, 'segments' => $n];
+            return ['seconds' => $seconds, 'frames' => $frames, 'segments' => $n];
         };
 
         if ($anim === 'sway') {
@@ -282,7 +315,7 @@ final class AnimatedLayersView
     {
         return self::moves($img) === []
             ? $img
-            : 'texture.php?img='. rawurlencode($img) .'&amp;v='. filemtime($img);
+            : 'texture.php?img='. rawurlencode($img) .'&v='. filemtime($img);
     }
 
     /**

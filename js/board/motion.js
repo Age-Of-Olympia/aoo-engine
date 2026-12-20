@@ -1,0 +1,290 @@
+/*
+ * What moves on the board, as the current board moves it
+ * (App\View\AnimatedLayersView): each group of cells sharing an animated
+ * image, a turn and a phase is one HTML layer repeating the texture,
+ * masked to the cells. A sliding texture is moved by the compositor (a
+ * transform stepped at the player's rate); an image that animates itself
+ * (GIF, animated WebP) is decoded once into a film of still frames the
+ * compositor steps through, or plays as the layer's background where the
+ * browser cannot decode it. The weather slides the same way.
+ *
+ * The rate is the game's per-browser setting (AnimationQualityView): 60,
+ * 30, 12 or 6 positions a second, or paused.
+ */
+
+import { TILE, cellLeft, cellTop, node } from './svg.js';
+
+const QUALITY_KEY = 'aoo-animation-quality';
+const XHTML = 'http://www.w3.org/1999/xhtml';
+
+/** The weather's slide: [x, y] in images per loop (WeatherView::MOTIONS). */
+const WEATHER_MOTIONS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
+
+function quality() {
+    try {
+        return localStorage.getItem(QUALITY_KEY) || defaultQuality();
+    } catch {
+        return defaultQuality();
+    }
+}
+
+const defaultQuality = () => document.querySelector('.anim-quality')?.dataset.default ?? '12';
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/*
+ * Everything moves as compositor animations (Web Animations), as the
+ * current board's CSS animations do: a moved layer is never repainted. A
+ * transform set from script inside the board's SVG would repaint it on
+ * every step.
+ */
+
+/**
+ * A move's timing at a rate: every frame (also while paused), or `rate`
+ * positions a second spread over its segments, never more than one per
+ * device pixel travelled: a slower step would recomposite for nothing seen.
+ */
+function easing(rate, seconds, segments, pixels) {
+    if (rate === 'smooth' || rate === 'off') {
+        return 'linear';
+    }
+    const steps = Math.min(seconds * Number(rate), Math.ceil(pixels * devicePixelRatio));
+    return `steps(${Math.max(1, Math.round(steps / segments))})`;
+}
+
+/** The distance a move travels over its loop, in board units. */
+const travel = (frames) => frames.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - frames[i][0], y - frames[i][1]), 0);
+
+/** Runs a looping animation on `element`, paused when the player stopped them. */
+function loop(element, keyframes, seconds, timing) {
+    element.style.willChange = 'transform';
+    const animation = element.animate(keyframes, { duration: seconds * 1000, iterations: Infinity, easing: timing });
+    if (quality() === 'off' || reducedMotion()) {
+        animation.pause();
+    }
+}
+
+function html(tag, style = {}) {
+    const element = document.createElementNS(XHTML, tag);
+    Object.assign(element.style, { position: 'absolute', maxWidth: 'none', maxHeight: 'none' }, style);
+    return element;
+}
+
+/* Frames shorter than this play at it, as browsers play GIFs (10 ms and
+ * less mean "as fast as the old browsers could", which they read as 100) */
+const SHORTEST_FRAME_US = 20000;
+const SLOW_FRAME_US = 100000;
+const films = new Map();
+
+/**
+ * An animated image's frames, once each, as still images, with its loop's
+ * duration; null where the browser cannot decode frames (ImageDecoder).
+ */
+function filmOf(url) {
+    if (!films.has(url)) {
+        films.set(url, decodeFilm(url).catch(() => null));
+    }
+    return films.get(url);
+}
+
+async function decodeFilm(url) {
+    if (!('ImageDecoder' in window)) {
+        return null;
+    }
+    const response = await fetch(url);
+    const decoder = new ImageDecoder({ data: await response.arrayBuffer(), type: response.headers.get('Content-Type') ?? '' });
+    await decoder.tracks.ready;
+    const count = decoder.tracks.selectedTrack.frameCount;
+    const frames = [];
+    let micros = 0;
+    for (let i = 0; i < count; i++) {
+        const { image } = await decoder.decode({ frameIndex: i });
+        const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        micros += image.duration > SHORTEST_FRAME_US ? image.duration : SLOW_FRAME_US;
+        image.close();
+        frames.push(URL.createObjectURL(await canvas.convertToBlob()));
+    }
+    decoder.close();
+    return count > 1 ? { frames, seconds: micros / 1e6 } : null;
+}
+
+/* The film in place of the animated image: every frame a layer the size
+ * of the texture, stacked in one strip the compositor steps through, one
+ * frame a step; nothing decodes or repaints while it plays */
+async function playAsFilm(texture) {
+    const film = await filmOf(texture.dataset.animated);
+    if (!film || !texture.isConnected) {
+        return;
+    }
+    const strip = html('div', { inset: '0' });
+    film.frames.forEach((frame, k) => {
+        strip.append(html('div', {
+            left: '0', right: '0', top: `${k * 100}%`, height: '100%',
+            background: texture.style.background.replace(/url\([^)]*\)/, `url("${frame}")`),
+        }));
+    });
+    const count = film.frames.length;
+    strip.dataset.film = count;
+    loop(strip, [{ transform: 'translateY(0)' }, { transform: `translateY(-${count * 100}%)` }], film.seconds, `steps(${count})`);
+    texture.replaceWith(strip);
+}
+
+/** A div sliding through `frames` ([x, y] evenly spaced) once per `seconds`, looping. */
+function slider(frames, seconds) {
+    const move = html('div', { inset: '0' });
+    const segments = frames.length - 1;
+    Object.assign(move.dataset, { seconds, segments, pixels: travel(frames) });
+    loop(move, frames.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), seconds, easing(quality(), seconds, segments, travel(frames)));
+    return move;
+}
+
+/* The texture block overhangs its frame by a tile on every side, so no
+ * step of a slide uncovers an edge. A turned block is a square turned
+ * about a cell centre, wide enough to cover the layer at any angle, its
+ * corner on the board's grid so the turned texture lands on it too */
+function frameStyle(turn, width, height) {
+    if (!turn) {
+        return { left: '0', top: '0', width: `${width}px`, height: `${height}px` };
+    }
+    const [cx, cy] = [TILE / 2 + TILE * Math.floor(width / (2 * TILE)), TILE / 2 + TILE * Math.floor(height / (2 * TILE))];
+    const r = TILE * Math.ceil((Math.hypot(width, height) + TILE) / TILE) + TILE / 2;
+    return { left: `${cx - r}px`, top: `${cy - r}px`, width: `${2 * r}px`, height: `${2 * r}px`, transform: `rotate(${turn}deg)` };
+}
+
+/**
+ * One group of cells sharing an image that moves, a turn and a shift: a
+ * masked layer whose texture slides or animates itself. `still` stands in
+ * for a self-animated image while the animations are paused.
+ */
+export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn = 0, shift = [0, 0] }) {
+    const xs = cells.map(([x]) => cellLeft(x));
+    const ys = cells.map(([, y]) => cellTop(y));
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    const [width, height] = [Math.max(...xs) + TILE - left, Math.max(...ys) + TILE - top];
+
+    /* The masked box keeps an empty tile around the layer: Chromium drops
+     * the device-pixel row the box's edge cuts at a fractional zoom, which
+     * showed the texture across the whole layer */
+    const mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: left - TILE, y: top - TILE, width: width + 2 * TILE, height: height + 2 * TILE });
+    for (const [x, y] of cells) {
+        const cell = { x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE };
+        mask.append(motion.shape
+            ? node('image', { ...cell, href: motion.shape, ...(turn ? { transform: `rotate(${turn} ${cell.x + TILE / 2} ${cell.y + TILE / 2})` } : {}) })
+            : node('rect', { ...cell, fill: '#fff' }));
+    }
+    defs.append(mask);
+
+    // A sliding texture overhangs by a tile so no step uncovers an edge; one that animates itself stays in place
+    const overhang = motion.moves ? TILE : 0;
+    const texture = html('div', {
+        left: `-${overhang}px`, top: `-${overhang}px`, right: `-${overhang}px`, bottom: `-${overhang}px`,
+        background: `url("${motion.texture ?? motion.animated}") ${shift[0] + overhang}px ${shift[1] + overhang}px / ${TILE}px ${TILE}px`,
+    });
+    let inner = texture;
+    if (motion.animated) {
+        // Until its film is ready, the image plays itself on its own compositing layer
+        texture.style.willChange = 'transform';
+        texture.dataset.animated = motion.animated;
+        texture.dataset.still = still;
+        if (quality() === 'off') {
+            texture.style.backgroundImage = `url("${still}")`;
+        }
+        playAsFilm(texture);
+    }
+    // A sway is two moves, one per axis, nested so they add up
+    for (const move of [...(motion.moves ?? [])].reverse()) {
+        const outer = slider(move.frames, move.seconds);
+        outer.append(inner);
+        inner = outer;
+    }
+    const frame = html('div', frameStyle(turn, width, height));
+    frame.append(inner);
+    const box = html('div', { position: 'relative', left: '0', top: '0', width: `${width}px`, height: `${height}px`, overflow: 'hidden', opacity });
+    box.append(frame);
+
+    const object = node('foreignObject', { x: left, y: top, width, height, mask: `url(#${id})`, 'pointer-events': 'none' });
+    object.append(box);
+    return object;
+}
+
+/**
+ * The weather over the whole view, its image repeated from the view's
+ * top-left corner at its own size, sliding one image along its direction
+ * per loop (WeatherView).
+ */
+export function weatherLayer(weather, [w, h], [left, top, width, height]) {
+    const [dx, dy] = WEATHER_MOTIONS[weather.direction] ?? [0, 0];
+    const moving = (dx || dy) && weather.seconds > 0;
+    // Sliding, it starts one image back so no step uncovers its edge
+    const texture = html('div', {
+        left: `${dx > 0 ? -w : 0}px`, top: `${dy > 0 ? -h : 0}px`, width: `${width + (dx ? w : 0)}px`, height: `${height + (dy ? h : 0)}px`,
+        background: `url("${weather.image}") 0 0 / ${w}px ${h}px`,
+    });
+    let inner = texture;
+    if (moving) {
+        inner = slider([[0, 0], [dx * w, dy * h]], weather.seconds);
+        inner.append(texture);
+    }
+    const box = html('div', { position: 'relative', width: `${width}px`, height: `${height}px`, overflow: 'hidden' });
+    box.append(inner);
+    const object = node('foreignObject', { x: left, y: top, width, height, 'pointer-events': 'none' });
+    object.append(box);
+    return object;
+}
+
+/* Everything moving on the page at the chosen rate, the ladder's water
+ * swatch too: stepped, smooth, or paused. A film keeps its own frames;
+ * an image that animates itself, where no film could be made, shows its
+ * still version while paused */
+function applyQuality(rate) {
+    const paused = rate === 'off' || reducedMotion();
+    for (const move of document.querySelectorAll('[data-segments], [data-film]')) {
+        const seconds = Number(move.dataset.seconds) || parseFloat(getComputedStyle(move).animationDuration) || 1;
+        const segments = Number(move.dataset.segments) || 1;
+        const pixels = Number(move.dataset.pixels) || Infinity;
+        for (const animation of move.getAnimations()) {
+            if (!move.dataset.film) {
+                animation.effect.updateTiming({ easing: easing(rate, seconds, segments, pixels) });
+            }
+            paused ? animation.pause() : animation.play();
+        }
+    }
+    for (const texture of document.querySelectorAll('[data-animated]')) {
+        texture.style.backgroundImage = `url("${rate === 'off' ? texture.dataset.still : texture.dataset.animated}")`;
+    }
+}
+
+/**
+ * The rate ladder in the display options (AnimationQualityView): one
+ * click chooses, kept per browser under the game page's key; the lit
+ * rate is the only one in the tab order, its line says what it means.
+ */
+export function mountAnimationQuality() {
+    const show = (rate) => {
+        for (const menu of document.querySelectorAll('.anim-quality')) {
+            for (const button of menu.querySelectorAll('[data-quality]')) {
+                const chosen = button.dataset.quality === rate;
+                button.setAttribute('aria-checked', String(chosen));
+                button.tabIndex = chosen ? 0 : -1;
+            }
+            const hint = menu.querySelector('.anim-quality-hint');
+            if (hint) {
+                hint.textContent = menu.querySelector(`[data-quality="${rate}"]`)?.dataset.hint ?? '';
+            }
+        }
+        applyQuality(rate);
+    };
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('.anim-quality [data-quality]');
+        if (!button) {
+            return;
+        }
+        try {
+            localStorage.setItem(QUALITY_KEY, button.dataset.quality);
+        } catch {
+            // Private mode: this page only
+        }
+        show(button.dataset.quality);
+    });
+    show(quality());
+}

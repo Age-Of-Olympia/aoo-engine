@@ -8,6 +8,7 @@ import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
 import { installLegacyBridge } from './legacy-bridge.js';
 import { mountMapControls } from './map-controls.js';
+import { mountAnimationQuality } from './motion.js';
 import { mountPanels } from './panels.js';
 import { mountPhone } from './phone.js';
 import { mountProjection } from './projection.js';
@@ -29,4 +30,5 @@ export async function mountPage() {
         actions: document.getElementById('hud-actions'),
     }, { onMoved: controls.recenter, onChanged: side.refresh, projection });
     controls.refit();
+    mountAnimationQuality();
 }

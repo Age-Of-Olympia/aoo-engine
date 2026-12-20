@@ -43,7 +43,7 @@ export async function drawBoard(svg, board, options) {
         drawEntities(entities((type) => CHARACTERS.includes(type)), look),
         drawEntities(entities((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), look),
         drawPlaced(placedIn(['foreground']), defs, 'board-front'),
-        ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, defs, area)] : []),
+        ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : []),
         ...(options.has('showBlockedTiles') ? [drawBlocked(board.blocked)] : []),
         drawRulers(board.sight, options),
         drawArrow(),

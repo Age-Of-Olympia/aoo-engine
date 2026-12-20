@@ -69,6 +69,20 @@ class AnimatedLayersViewTest extends TestCase
         $this->assertSame('', AnimatedLayersView::still(''), 'no picture at all');
     }
 
+    public function testMotionTellsAClientHowAnImageMoves(): void
+    {
+        $frame = "\x21\xF9\x04";
+        $lava = $this->composed('lava.svg', 'drift_v');
+        $motion = AnimatedLayersView::motion($lava);
+
+        $this->assertStringStartsWith('texture.php?img=' . rawurlencode($lava) . '&v=', $motion['texture'] ?? '', 'the frozen texture, raw URL for JSON');
+        $this->assertStringStartsWith('data:image/svg+xml,', $motion['shape'] ?? '', 'its own shape masks each cell');
+        $this->assertSame([['seconds' => 2.0, 'frames' => [[0.0, 0.0], [0.0, 50.0]], 'segments' => 1]], $motion['moves'] ?? null);
+        $fire = $this->file('fire.gif', 'GIF89a' . $frame . 'x' . $frame . 'y');
+        $this->assertSame(['animated' => $fire], AnimatedLayersView::motion($fire), 'it animates itself');
+        $this->assertNull(AnimatedLayersView::motion($this->file('grass.png', 'PNG')));
+    }
+
     public function testSlidingTileIsFrozenAndMovedByCss(): void
     {
         $layers = new AnimatedLayersView();

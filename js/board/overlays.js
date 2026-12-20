@@ -5,6 +5,7 @@
  * names of the options on).
  */
 
+import { weatherLayer } from './motion.js';
 import { TILE, cellLeft, cellTop, imageSize, node, pattern, sightBox } from './svg.js';
 
 export const GRID_IMAGE = 'img/ui/view/grid.webp';
@@ -32,17 +33,8 @@ export function drawGrid(board, defs) {
     });
 }
 
-/**
- * The weather over the whole view, as the current board's mask: its image
- * repeated from the view's top-left corner, at its own size.
- */
-export async function drawWeather(weather, defs, [left, top, width, height]) {
-    const [w, h] = await imageSize(weather.image);
-    const tile = node('pattern', { id: 'board-weather', patternUnits: 'userSpaceOnUse', x: left, y: top, width: w, height: h });
-    tile.append(node('image', { href: weather.image, width: w, height: h }));
-    defs.append(tile);
-    return node('rect', { x: left, y: top, width, height, fill: 'url(#board-weather)', 'pointer-events': 'none' });
-}
+/** The weather over the whole view, as the current board's mask (motion.js). */
+export const drawWeather = async (weather, area) => weatherLayer(weather, await imageSize(weather.image), area);
 
 /** The ⛔ in the middle of every cell a step to would be refused (js/blocked-tiles.js). */
 export function drawBlocked(blocked) {

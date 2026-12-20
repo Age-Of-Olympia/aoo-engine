@@ -21,13 +21,15 @@ use Doctrine\DBAL\Connection;
  * Reads what a viewer sees, with the rules of the current board
  * (Classes\View): one query per layer and one for the entities, each
  * bounded by the sight box (index plan, z, x, y on coords). Images come
- * still: animations are not drawn by the new board yet.
+ * still; on the viewer's level, what animates says how (Placed::$motion).
  */
 final readonly class BoardReader
 {
     private const IN_SIGHT = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
     /** Seen from above, a level shows its characters and structures, not its plants (LowerLevelView) */
     private const HIDDEN_BELOW = ['plant'];
+    /** Layers whose animated images move on the viewer's level */
+    private const MOVING = [Layer::Ground, Layer::Element, Layer::Mark];
     /** What the board draws under the entities, and what a level below shows */
     private const UNDER = [Layer::Ground, Layer::Material, Layer::Element];
     /** Levels over the viewer shown in the projection view, at most (LowerLevelView) */
@@ -219,6 +221,8 @@ final readonly class BoardReader
                     $fluid,
                     // The levels below draw their textures unshifted (LowerLevelView)
                     $fluid && $viewersLevel ? self::shift($image, (int) $row['rotation'], (int) $row['x'], (int) $row['y']) : [0.0, 0.0],
+                    // As Classes\View: the ground, elements and marks of the viewer's level move, the levels below stay still
+                    $viewersLevel && in_array($layer, self::MOVING, true) && is_file($image) ? AnimatedLayersView::motion($image) : null,
                 );
             }
         }
