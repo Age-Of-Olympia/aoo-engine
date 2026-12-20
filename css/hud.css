@@ -1796,8 +1796,13 @@ body:has(#hud) #view-landing-wrapper {
     background: #e0218a;
     border: 1px solid #fff;
     box-shadow: 0 0 4px rgba(224, 33, 138, 0.9);
-    animation: hud-minimap-pulse 2s ease-in-out infinite;
+    /* 12 positions a second, the board's own rate: a smooth pulse composites the page at every frame */
+    animation: hud-minimap-pulse 2s steps(12) infinite;
     pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hud-minimap-me { animation: none; }
 }
 
 @keyframes hud-minimap-pulse {
