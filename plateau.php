@@ -51,21 +51,6 @@ HudLayoutView::render($player, static function (): void {
 <script src="js/zoom-gestures.js?v=<?= HudLayoutView::VERSION ?>"></script>
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module">
-    import { loadBoard } from './js/board/board.js';
-    import { mountMapControls } from './js/board/map-controls.js';
-    import { mountSidePanel } from './js/board/side-panel.js';
-    import { mountPhone } from './js/board/phone.js';
-    import { mountProjection } from './js/board/projection.js';
-    const svg = document.getElementById('svg-view');
-    const hud = document.getElementById('hud');
-    const frame = mountMapControls(svg, document.getElementById('game-map'), hud);
-    mountPhone(hud, frame.zoom);
-    const projection = mountProjection(svg, document.getElementById('game-map'), frame.zoom.get);
-    let board = null;
-    const side = mountSidePanel({ onMessage: () => board?.refreshSelection() });
-    board = await loadBoard(svg, document.getElementById('board-status'), {
-        strip: document.getElementById('ajax-data'),
-        actions: document.getElementById('hud-actions'),
-    }, { onMoved: frame.recenter, onChanged: side.refresh, projection });
-    frame.refit();
+    import { mountPage } from './js/board/page.js';
+    mountPage();
 </script>

@@ -169,5 +169,11 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
         refreshSelection: () => selection.lookAgain(),
+        // After something done elsewhere (a screen in the panel): the board, the counters, the feeds, the card
+        async refresh() {
+            await redraw();
+            onChanged();
+            await selection.lookAgain();
+        },
     };
 }
