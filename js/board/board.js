@@ -30,6 +30,13 @@ const SLIDE_MS = 200;
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 /* Per level down: kept contrast and blur, as LowerLevelView; deeper levels take the last */
 const LEVEL_SCALE = 0.9;
+/* The current board's depths, bottom to top (Classes\View): the ground,
+ * plants and roads walked on, what lies there and the marks, then the
+ * characters, the structures they stand behind, and foreground pieces. */
+const GROUND_LAYERS = ['ground', 'material', 'element'];
+const LYING_LAYERS = ['item', 'mark'];
+const WALKED_ON = ['plant', 'route'];
+const CHARACTERS = ['real', 'tutorial', 'npc', ''];
 const FOG = [[0.65, 0.6], [0.35, 1.6], [0.18, 2.6]];
 const MIST = [0.66, 0.70, 0.76];
 
@@ -75,13 +82,13 @@ function drawPlaced(placed, defs, idPrefix) {
             const cy = cellTop(cell.y) + TILE / 2;
             layer.append(node('image', {
                 href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE,
-                transform: `rotate(${cell.rotation} ${cx} ${cy})`,
+                transform: `rotate(${cell.rotation} ${cx} ${cy})`, opacity: cell.opacity,
             }));
             continue;
         }
-        const key = `${cell.layer}|${cell.image}`;
+        const key = `${cell.layer}|${cell.image}|${cell.opacity}`;
         if (!paths.has(key)) {
-            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image) });
+            const shape = node('path', { fill: pattern(defs, `${idPrefix}-img-${paths.size}`, cell.image), opacity: cell.opacity });
             paths.set(key, { shape, d: [] });
             layer.append(shape);
         }
@@ -200,13 +207,16 @@ async function drawBoard(svg, board) {
     if (board.below.length) {
         content.push(drawLevelsBelow(board, defs));
     }
-    // Foreground pieces stand over the entities, the rest lies under them
-    const isForeground = (cell) => cell.layer === 'foreground';
+    const placedIn = (layers) => board.placed.filter((cell) => layers.includes(cell.layer));
+    const entitiesOf = (test) => board.entities.filter((entity) => test(entity.type ?? ''));
     content.push(
-        drawPlaced(board.placed.filter((cell) => !isForeground(cell)), defs, 'board'),
+        drawPlaced(placedIn(GROUND_LAYERS), defs, 'board'),
         node('rect', { x: left, y: top, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none' }),
-        drawEntities(board.entities),
-        drawPlaced(board.placed.filter(isForeground), defs, 'board-front'),
+        drawEntities(entitiesOf((type) => WALKED_ON.includes(type))),
+        drawPlaced(placedIn(LYING_LAYERS), defs, 'board-lying'),
+        drawEntities(entitiesOf((type) => CHARACTERS.includes(type))),
+        drawEntities(entitiesOf((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type))),
+        drawPlaced(placedIn(['foreground']), defs, 'board-front'),
         node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
     );
     svg.replaceChildren(...content);

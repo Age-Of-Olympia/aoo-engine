@@ -12,6 +12,7 @@ final readonly class Placed
         public string $name,
         public string $image,
         public int $rotation = 0,
+        public float $opacity = 1.0,
     ) {
     }
 }

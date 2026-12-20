@@ -9,6 +9,8 @@ use App\Service\Map\EntitySpriteService;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Service\Map\SceneryFiguresInSight;
 use App\Service\Map\TileOccupancyService;
+use App\Service\Map\WeatherService;
+use App\Service\MapElementService;
 use App\View\AnimatedLayersView;
 use App\View\LowerLevelView;
 use Classes\View;
@@ -52,7 +54,7 @@ final readonly class BoardReader
         return new Board(
             $sight,
             self::background($sight),
-            $this->placed($sight, Layer::cases(), $scenery['covered']),
+            $this->placed($sight, Layer::cases(), $scenery['covered'], hideUnderMaterials: true),
             [...$this->entities($sight, $viewerId), ...self::figures($scenery['figures'])],
             $below,
             $this->blocked($sight, $cells, (int) $viewerId),
@@ -90,37 +92,44 @@ final readonly class BoardReader
     }
 
     /**
-     * The layers asked for, in their order. Foreground pieces skip the cells
-     * a scenery figure covers whole, and the followers that stand by a
-     * character (a merchant's stall, an illusion's double) count among them.
+     * The layers asked for, in their order, as the current board draws them:
+     * foreground pieces skip the cells a scenery figure covers whole; on the
+     * viewer's level, what lies under a material (ground, element, item)
+     * stays hidden until dug.
      *
      * @param list<Layer> $layers
      * @param array<int, true> $covered coords ids drawn by a figure
      * @return list<Placed>
      */
-    private function placed(Sight $sight, array $layers, array $covered = []): array
+    private function placed(Sight $sight, array $layers, array $covered = [], bool $hideUnderMaterials = false): array
     {
-        $placed = [];
+        $rowsByLayer = [];
         foreach ($layers as $layer) {
-            // Materials and foregrounds fill their cell as they are: they have no angle
-            $rotation = in_array($layer, [Layer::Material, Layer::Foreground], true) ? '0' : 't.rotation';
-            $sql = "SELECT t.name, t.coords_id, c.x, c.y, $rotation AS rotation FROM {$layer->table()} t JOIN coords c ON c.id = t.coords_id WHERE " . self::IN_SIGHT;
-            $params = self::params($sight);
-            if ($layer === Layer::Foreground) {
-                $sql .= " UNION ALL SELECT t.name, t.coords_id, c.x, c.y, 0 FROM players_followers t JOIN coords c ON c.id = t.coords_id WHERE " . self::IN_SIGHT;
-                $params = [...$params, ...$params];
-            }
-            foreach ($this->db->fetchAllAssociative($sql, $params) as $row) {
-                if (isset($covered[(int) $row['coords_id']])) {
+            [$sql, $params] = $this->layerQuery($layer, $sight);
+            $rowsByLayer[$layer->value] = $this->db->fetchAllAssociative($sql, $params);
+        }
+        $full = [];
+        foreach ($hideUnderMaterials ? $rowsByLayer[Layer::Material->value] ?? [] : [] as $row) {
+            $full[$row['x'] . ',' . $row['y']] = true;
+        }
+
+        $placed = [];
+        $elements = new MapElementService();
+        foreach ($layers as $layer) {
+            $underMaterial = in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true);
+            foreach ($rowsByLayer[$layer->value] as $row) {
+                if (isset($covered[(int) $row['coords_id']]) || ($underMaterial && isset($full[$row['x'] . ',' . $row['y']]))) {
                     continue;
                 }
+                $image = View::layerImage($layer->imageDir(), (string) $row['name']);
                 $placed[] = new Placed(
                     $layer,
                     (int) $row['x'],
                     (int) $row['y'],
                     (string) $row['name'],
-                    AnimatedLayersView::still(View::layerImage($layer->imageDir(), (string) $row['name'])),
+                    AnimatedLayersView::still($image),
                     (int) $row['rotation'],
+                    self::opacity($layer, $image, (string) $row['name'], $elements),
                 );
             }
         }
@@ -129,11 +138,54 @@ final readonly class BoardReader
     }
 
     /**
+     * As the current board: an element or a mark in WebP (water, footprints)
+     * is an opaque frame meant to show the ground through, at half opacity,
+     * unless the element's type sets its own.
+     */
+    private static function opacity(Layer $layer, string $image, string $name, MapElementService $elements): float
+    {
+        if (!in_array($layer, [Layer::Element, Layer::Mark], true)) {
+            return 1.0;
+        }
+        $typeOpacity = $layer === Layer::Element ? $elements->opacityOf($name) : null;
+
+        return $typeOpacity !== null ? $typeOpacity / 100 : (str_ends_with($image, '.webp') ? 0.5 : 1.0);
+    }
+
+    /**
+     * One layer's rows in sight: name, coords_id, x, y, rotation.
+     *
+     * @return array{string, list<int|string>}
+     */
+    private function layerQuery(Layer $layer, Sight $sight): array
+    {
+        $params = self::params($sight);
+        $select = 'SELECT t.name, t.coords_id, c.x, c.y, ' . (in_array($layer, [Layer::Ground, Layer::Element], true) ? 't.rotation' : '0') . ' AS rotation'
+            . " FROM {$layer->table()} t JOIN coords c ON c.id = t.coords_id WHERE " . self::IN_SIGHT;
+
+        return match ($layer) {
+            // One bag per cell, for the items lying there and the dropped ones
+            Layer::Item => ["SELECT 'loot' AS name, c.id AS coords_id, c.x, c.y, 0 AS rotation FROM coords c WHERE " . self::IN_SIGHT
+                . " AND (EXISTS (SELECT 1 FROM map_items i WHERE i.coords_id = c.id)"
+                . " OR EXISTS (SELECT 1 FROM players d WHERE d.coords_id = c.id AND d.slot = 'dropped'))", $params],
+            // Elements stack by their type's level: sheets, then traces, then volumes
+            Layer::Element => [$select . ' ORDER BY ' . (new MapElementService())->depthSql('t.name'), $params],
+            // A weather mark is never drawn: it sets the weather of the cell
+            Layer::Mark => [$select . " AND t.name NOT LIKE '" . WeatherService::MARK_PREFIX . "%'", $params],
+            // The followers by a character (a merchant's stall, an illusion's double) are drawn as pieces
+            Layer::Foreground => [$select . ' UNION ALL SELECT t.name, t.coords_id, c.x, c.y, 0 FROM players_followers t JOIN coords c ON c.id = t.coords_id WHERE '
+                . self::IN_SIGHT, [...$params, ...$params]],
+            default => [$select, $params],
+        };
+    }
+
+    /**
      * Everything with a row in players, as the current board shows it:
      *  - scenery is drawn as figures or as its foreground pieces, never as an entity;
      *  - an item lying on the ground stays out (the cell's purse mark shows it);
      *  - an invisible character shows to themselves only, and on a plan that
      *    hides characters, real players other than the viewer stay out;
+     *  - a plant or a road shows its type's picture (img/plants, img/routes);
      *  - a structure without a picture gets its type's, else its initials;
      *  - an entity whose type covers several cells spans them, with the
      *    sprite stitched from its pieces, and a building being raised shows the site.
@@ -165,7 +217,11 @@ final readonly class BoardReader
                 continue;
             }
 
-            $image = (string) $row['avatar'];
+            $image = match ($type) {
+                'plant' => View::layerImage('plants', $race),
+                'route' => View::layerImage('routes', $race),
+                default => (string) $row['avatar'],
+            };
             if ($isStructure && ($image === '' || !file_exists($image))) {
                 $image = $type === 'item'
                     ? View::boardExemplarSprite($race, (string) $row['name'])

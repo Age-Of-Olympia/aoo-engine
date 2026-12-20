@@ -14,6 +14,8 @@ use App\Tutorial\TutorialHelper;
 use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
+// The game's paths are relative to the site root (img/…), and PHP runs a script from its own folder
+chdir($_SERVER['DOCUMENT_ROOT']);
 
 header('Content-Type: application/json; charset=utf-8');
 

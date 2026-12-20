@@ -151,6 +151,38 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([$viewer->id], $seen);
     }
 
+    public function testWhatLiesThereShowsAsOneBagAndMarksShowExceptTheWeather(): void
+    {
+        $here = $this->coordsIdOn(self::PLAN, 1, 0);
+        foreach ($this->link->fetchFirstColumn('SELECT id FROM items LIMIT 2') as $itemId) {
+            $this->link->insert('map_items', ['item_id' => (int) $itemId, 'coords_id' => $here, 'n' => 1, 'name' => 'test']);
+        }
+        $bag = $this->createRealPlayer('GmBoardBag');
+        $this->link->executeStatement("UPDATE players SET coords_id = ?, slot = 'dropped' WHERE id = ?", [$this->coordsIdOn(self::PLAN, -1, 0), $bag->id]);
+        $this->link->insert('map_marks', ['name' => 'trace_pas_n', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 1), 'endTime' => time() + 60]);
+        $this->link->insert('map_marks', ['name' => 'meteo_pluie', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, -1), 'endTime' => time() + 60]);
+
+        $lying = array_map(
+            static fn (Placed $p): string => $p->layer->value . ':' . ($p->layer === Layer::Item ? $p->image : $p->name) . '@' . $p->x . ',' . $p->y,
+            array_values(array_filter($this->reader()->read($this->sight(), null)->placed, static fn (Placed $p): bool => in_array($p->layer, [Layer::Item, Layer::Mark], true)))
+        );
+        sort($lying);
+
+        $this->assertSame(['item:img/tiles/loot.png@-1,0', 'item:img/tiles/loot.png@1,0', 'mark:trace_pas_n@0,1'], $lying, 'one bag per cell; the weather mark stays out');
+    }
+
+    public function testAMaterialHidesWhatLiesUnderItUntilDug(): void
+    {
+        $here = $this->coordsIdOn(self::PLAN, 1, 0);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $here]);
+        $this->link->insert('map_elements', ['name' => 'test_eau', 'coords_id' => $here, 'rotation' => 0, 'endTime' => 0]);
+        $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $here]);
+
+        $layers = array_map(static fn (Placed $p): string => $p->layer->value, $this->reader()->read($this->sight(), null)->placed);
+
+        $this->assertSame(['material'], $layers);
+    }
+
     public function testTheSightBoxIsTheOldBoardBoxFootprintIncluded(): void
     {
         for ($x = -5; $x <= 5; $x++) {
