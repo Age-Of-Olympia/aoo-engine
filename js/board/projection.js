@@ -422,7 +422,9 @@ class Projection {
             return;
         }
         this.apply(false);
-        if (!this.built) {
+        if (this.built) {
+            document.dispatchEvent(new CustomEvent('board:tilted'));
+        } else {
             (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible sur ce plateau : faites un pas, puis réessayez.');
             this.state.on = false;
             this.save();
@@ -476,6 +478,8 @@ export function mountProjection(svg, frame, zoom) {
     }
 
     return {
+        // Tilted or folding back: only a view, no step from it
+        tilted: () => Boolean(projection.built || projection.folding),
         // Before the board is drawn again: back to flat at once; whether it was tilted
         beforeRedraw() {
             const tilted = Boolean(projection.built);

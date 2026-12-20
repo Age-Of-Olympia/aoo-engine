@@ -10,14 +10,16 @@
 
 import { showAdminCoords } from './admin-coords.js';
 import { fetchBoard, postAction, postStep } from './api.js';
-import { showCounters } from './counters.js';
+import { LEVEL_SCALE } from './below.js';
 import { BuildPicker } from './build-picker.js';
+import { showCounters } from './counters.js';
 import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
 import { CHARACTERS, drawBoard, keptContent, slideStep } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { mountLineOfFire } from './line-of-fire.js';
 import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
+import { motionOff } from './motion.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellLeft, cellTop, node } from './svg.js';
@@ -107,7 +109,8 @@ class BoardPlay {
     /* A step, its questions answered (dig bare-handed, jump, a choice) and
      * sent again with the answer; moved, the board follows */
     async step(dx, dy) {
-        if (this.moving) {
+        // The projection is only a view: no step from it
+        if (this.moving || this.hooks.projection?.tilted()) {
             return;
         }
         this.moving = true;
@@ -115,18 +118,41 @@ class BoardPlay {
         this.tell();
         try {
             const request = { x: this.board.sight.x + dx, y: this.board.sight.y + dy };
-            let result = await postStep(request);
+            let result = await this.waiting(postStep(request));
             while (result.status === 'asks') {
                 const answer = await ask(result.question);
                 if (answer === null) {
                     return;
                 }
                 request[result.question.field] = answer;
-                result = await postStep(request);
+                result = await this.waiting(postStep(request));
             }
             await this.stepped(result, [dx, dy]);
         } finally {
             this.moving = false;
+        }
+    }
+
+    /* A step the server is slow to answer: past 600 ms, a small gear
+     * turns on the character's cell until the answer (js/hud.js) */
+    async waiting(answer) {
+        const { sight } = this.board;
+        const gear = node('image', {
+            id: 'board-step-pending', href: 'img/ui/view/gear.webp', width: 20, height: 20,
+            x: cellLeft(sight.x) + 30, y: cellTop(sight.y), 'pointer-events': 'none',
+            style: 'transform-box: fill-box; transform-origin: center',
+        });
+        const late = setTimeout(() => {
+            this.svg.append(gear);
+            if (!motionOff()) {
+                gear.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 1000, iterations: Infinity });
+            }
+        }, 600);
+        try {
+            return await answer;
+        } finally {
+            clearTimeout(late);
+            gear.remove();
         }
     }
 
@@ -205,12 +231,28 @@ class BoardPlay {
     // The step arrow over a cell around the character, or hidden
     aim(cell) {
         this.aimed = cell;
+        const square = this.svg.querySelector('#board-step-square');
         const arrow = this.svg.querySelector('#board-step-arrow');
-        arrow.setAttribute('visibility', cell ? 'visible' : 'hidden');
-        if (cell) {
-            arrow.setAttribute('x', cellLeft(cell[0]));
-            arrow.setAttribute('y', cellTop(cell[1]) - ARROW_LIFT);
+        for (const mark of [square, arrow]) {
+            mark.setAttribute('visibility', cell ? 'visible' : 'hidden');
         }
+        if (cell) {
+            const { x, y, size } = this.stepMark(cell);
+            for (const [name, value] of [['x', x], ['y', y], ['width', size], ['height', size]]) {
+                square.setAttribute(name, value);
+                arrow.setAttribute(name, name === 'y' ? y - ARROW_LIFT * size / TILE : value);
+            }
+        }
+    }
+
+    /* Where the step's mark goes: on the cell, or for a jump from an empty
+     * cell, on the cell it lands on, where the shrunk level below shows it (below.js) */
+    stepMark([x, y]) {
+        const { sight, landings = [] } = this.board;
+        const depth = landings.find(([lx, ly]) => lx === x && ly === y)?.[2] ?? 0;
+        const scale = LEVEL_SCALE ** depth;
+        const [cx, cy] = [cellLeft(sight.x) + TILE / 2, cellTop(sight.y) + TILE / 2];
+        return { x: cx + scale * (cellLeft(x) - cx), y: cy + scale * (cellTop(y) - cy), size: TILE * scale };
     }
 
     /* A click looks at the cell; on one of the eight around the character
@@ -251,7 +293,8 @@ class BoardPlay {
             return;
         }
         const blocked = this.board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
-        this.aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
+        const tilted = this.hooks.projection?.tilted() ?? false;
+        this.aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked && !tilted ? cell : null);
         this.selection.look(...cell);
     }
 
@@ -302,6 +345,8 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         }
     });
     document.addEventListener('board:option', ({ detail }) => play.switchOption(detail));
+    // Tilted, the step's mark goes: the projection is only a view
+    document.addEventListener('board:tilted', () => play.aim(null));
 
     await play.redraw();
     // A tutorial drives the selection itself: looking at a cell behind its back would validate steps not taken

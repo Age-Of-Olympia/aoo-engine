@@ -27,7 +27,7 @@ export function addTutorialHooks(svg, board, viewerId) {
             cells.append(node('rect', { class: 'case', 'data-coords': `${x},${y}`, x: cellLeft(x), y: cellTop(y), width: TILE, height: TILE, fill: 'transparent' }));
         }
     }
-    svg.querySelector('#board-step-arrow')?.before(cells);
+    svg.querySelector('#board-step-square')?.before(cells);
     const avatar = svg.querySelector(`.board-entities image[data-id="${viewerId}"]`);
     if (avatar) {
         avatar.id = 'current-player-avatar';

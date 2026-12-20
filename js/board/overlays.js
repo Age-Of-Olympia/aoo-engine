@@ -80,5 +80,8 @@ export function drawRulers(sight, options) {
     return rulers;
 }
 
-/** The step arrow, hidden until a cell is aimed at. */
-export const drawArrow = () => node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' });
+/** The step's mark, hidden until a cell is aimed at: a green square on the cell, the arrow above it (Classes\View #go-rect, #go-img). */
+export const drawArrow = () => [
+    node('rect', { id: 'board-step-square', width: TILE, height: TILE, fill: 'green', opacity: 0.3, visibility: 'hidden', 'pointer-events': 'none' }),
+    node('image', { id: 'board-step-arrow', href: ARROW_IMAGE, width: TILE, height: TILE, visibility: 'hidden', 'pointer-events': 'none' }),
+];

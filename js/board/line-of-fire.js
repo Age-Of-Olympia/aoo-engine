@@ -101,7 +101,7 @@ export function mountLineOfFire(svg) {
     };
     const show = (trace) => {
         clear();
-        svg.querySelector('#board-step-arrow')?.before(lineOfFire(trace));
+        svg.querySelector('#board-step-square')?.before(lineOfFire(trace));
     };
     return {
         show,

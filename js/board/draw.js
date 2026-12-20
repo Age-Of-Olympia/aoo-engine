@@ -47,13 +47,13 @@ export async function drawBoard(svg, board, options) {
         ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : []),
         ...(options.has('showBlockedTiles') ? [drawBlocked(board.blocked)] : []),
         drawRulers(board.sight, options),
-        drawArrow(),
+        ...drawArrow(),
     );
     svg.replaceChildren(...content);
 }
 
-// What stays put while the board slides: the border, the step arrow, a build's choice of cell
-const FIXED = ['hud-svg-coords', 'board-step-arrow', 'board-build-picker'];
+// What stays put while the board slides: the border, the step's mark, a build's choice of cell
+const FIXED = ['hud-svg-coords', 'board-step-square', 'board-step-arrow', 'board-build-picker'];
 const sliding = (svg) => [...svg.childNodes].filter((child) => child.nodeName !== 'defs' && !FIXED.includes(child.id));
 
 /**

@@ -7,6 +7,7 @@ use App\Enum\EntityCategory;
 use App\Service\BuildingService;
 use App\Service\Map\EntitySpriteService;
 use App\Service\Map\EntityTypeFootprintService;
+use App\Service\Map\FallService;
 use App\Service\Map\SceneryFiguresInSight;
 use App\Service\Map\TileOccupancyService;
 use App\Service\Map\WeatherService;
@@ -69,6 +70,7 @@ final readonly class BoardReader
             $below === [] ? [] : $this->floorAround($sight),
             $this->weather($sight, (int) $viewerId),
             $levelsAbove && $sight->z >= 0 ? $this->above($sight, $viewerId) : [],
+            $below === [] ? [] : $this->landings($sight),
         );
     }
 
@@ -151,6 +153,28 @@ final readonly class BoardReader
         $grow = (int) ceil(max($sight->maxX - $sight->minX + 1, $sight->maxY - $sight->minY + 1) / 2 * (1 / $scale - 1));
 
         return new Sight($sight->plan, $sight->x, $sight->y, $z, $sight->minX - $grow, $sight->maxX + $grow, $sight->minY - $grow, $sight->maxY + $grow);
+    }
+
+    /**
+     * The empty cells around the viewer, where a step is a jump, and how
+     * many levels down it lands (FallService, the rule the step applies):
+     * the board shows the step there, in the shrunk level below.
+     *
+     * @return list<array{int, int, int}> x, y, depth
+     */
+    private function landings(Sight $sight): array
+    {
+        $fall = new FallService($this->db);
+        $landings = [];
+        foreach ([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as [$dx, $dy]) {
+            $cell = (object) ['x' => $sight->x + $dx, 'y' => $sight->y + $dy, 'z' => $sight->z, 'plan' => $sight->plan];
+            $landing = $fall->isEmpty($cell) ? $fall->landing($cell) : null;
+            if ($landing !== null) {
+                $landings[] = [$cell->x, $cell->y, $sight->z - (int) $landing->z];
+            }
+        }
+
+        return $landings;
     }
 
     /** As Classes\View: the plan's ground at the surface, rock below it, sky above. */
