@@ -20,6 +20,16 @@ class ActRequestTest extends TestCase
         $this->assertSame([1, -2, 0, 'gaia'], [$input['coordsX'], $input['coordsY'], $input['coordsZ'], $input['coordsPlan']], 'as action.php posted the cell');
     }
 
+    public function testWithoutTargetNorCellTheActionIsOnOneself(): void
+    {
+        $request = ActRequest::fromJson('{"action":"equiper","itemId":8,"instanceId":322}');
+
+        $this->assertNotNull($request);
+        $this->assertNull($request->targetId);
+        $this->assertNull($request->seenAt('gaia'));
+        $this->assertSame(['action' => 'equiper', 'itemId' => 8, 'instanceId' => 322], $request->input('gaia'), 'no cell is made up');
+    }
+
     public function testAnythingElseIsRefused(): void
     {
         foreach ([

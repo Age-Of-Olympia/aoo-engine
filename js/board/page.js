@@ -6,6 +6,7 @@
 
 import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
+import { showInventory } from './inventory.js';
 import { installLegacyBridge } from './legacy-bridge.js';
 import { keepLive } from './live.js';
 import { mountMapControls } from './map-controls.js';
@@ -25,7 +26,17 @@ export async function mountPage() {
     const projection = mountProjection(svg, frame, controls.zoom.get);
     let board = null;
     const side = mountSidePanel({ onMessage: () => board?.refreshSelection() });
-    installLegacyBridge({ panels: mountPanels(hud), refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
+    let panels = null;
+    // The panels rebuilt on data, with what they may ask of the panel and the board
+    const inventory = (content) => showInventory(content, {
+        open: (url, title) => panels.open(url, title),
+        reload: () => panels.reload(),
+        forget: (part) => panels.forget(part),
+        refresh: () => board?.refresh(),
+        act: (body, replay) => board?.actOnSelf(body, replay),
+    });
+    panels = mountPanels(hud, { 'load_inventory.php': inventory });
+    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
     board = await loadBoard(svg, document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),
         actions: document.getElementById('hud-actions'),

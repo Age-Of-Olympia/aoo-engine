@@ -43,6 +43,30 @@ export async function ask(question) {
     return question.choices.length || value === 1 ? value : null;
 }
 
+/** Oui / Non: true when confirmed. */
+export async function confirm(text) {
+    return (await openDialog(text, [['ok', 'Oui'], ['', 'Non']]))?.button === 'ok';
+}
+
+/** A message to read, closed by OK. */
+export async function tell(text) {
+    await openDialog(text, [['ok', 'OK']]);
+}
+
+/** A whole number from 1 to `max`, `max` offered; null when cancelled, after saying so when not one. */
+export async function askCount(label, max) {
+    const text = await askText(label, String(max));
+    if (text === null) {
+        return null;
+    }
+    const n = Number.parseInt(text, 10);
+    if (Number.isNaN(n) || n < 1 || n > max) {
+        await tell('Nombre invalide!');
+        return null;
+    }
+    return n;
+}
+
 /** A text to give (an inscription…), pre-filled; null when cancelled. */
 export async function askText(label, initial) {
     const answer = await openDialog(label, [['ok', 'Valider'], ['', 'Annuler']], initial);

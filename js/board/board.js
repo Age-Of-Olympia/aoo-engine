@@ -134,6 +134,16 @@ class BoardPlay {
             }
             body.text = text;
         }
+        if (await this.perform(body, () => this.act(card, action, body))) {
+            await this.selection.lookAgain(card.id);
+        }
+    }
+
+    /**
+     * Runs the action `body`, its result in the sheet (`replay` behind
+     * « Refaire ») and the board drawn again. True when it ran.
+     */
+    async perform(body, replay) {
         let ran = false;
         let trace = null;
         const nodes = await withDice(async () => {
@@ -144,7 +154,7 @@ class BoardPlay {
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
                 : { nodes: [element('div', 'action-blocked', result.message)], rolls: false };
         });
-        showResult(nodes, ran ? () => this.act(card, action, body) : null);
+        showResult(nodes, ran ? replay : null);
         if (ran) {
             tutorialActed(body.action);
             this.hooks.onChanged();
@@ -153,8 +163,8 @@ class BoardPlay {
             if (trace) {
                 this.lineOfFire.show(trace);
             }
-            await this.selection.lookAgain(card.id);
         }
+        return ran;
     }
 
     async pick(fields) {
@@ -269,6 +279,12 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
         refreshSelection: () => play.selection.lookAgain(),
+        // An action on oneself from a screen in the panel (equipping…): its result in the sheet, the card looked at again
+        async actOnSelf(body, replay) {
+            if (await play.perform(body, replay)) {
+                await play.selection.lookAgain();
+            }
+        },
         // After something done elsewhere (a screen in the panel): the board, the counters, the feeds, the card
         async refresh() {
             await play.redraw();

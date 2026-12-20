@@ -288,35 +288,6 @@ class Ui{
         }
     }
 
-    /**
-     * The cut-out a constructible's built form will claim, as offsets JSON
-     * for the build picker's ghost — '' when single-cell (no ghost needed).
-     */
-    private static function constructibleFootprint(string $itemName): string
-    {
-        static $catalogue = null;
-        if ($catalogue === null) {
-            $catalogue = (new \App\Service\Map\EntityTypeFootprintService())->catalogue();
-        }
-
-        $footprint = $catalogue[$itemName] ?? null;
-        if ($footprint === null || $footprint->isSingleCell()) {
-            return '';
-        }
-
-        return htmlspecialchars((string) json_encode(array_values($footprint->offsets())), ENT_QUOTES, 'UTF-8');
-    }
-
-    /**
-     * Sprite the picker ghosts over the chosen cells — the board's own
-     * rule (View::structureSprite), never a copy of it: an imageless
-     * type shows the same initials frame it will stand with.
-     */
-    private static function constructibleGhostImage(string $itemName, string $label): string
-    {
-        return htmlspecialchars(View::structureSprite($itemName, $label), ENT_QUOTES, 'UTF-8');
-    }
-
     public static function get_card($data) : string{
 
         ob_start();
@@ -553,10 +524,7 @@ class Ui{
             $groups = [['Équipé', $worn], [$bagLabel, $bag]];
         }
 
-        // The viewer's own registered exemplars (a consigne such as Charon's): the line under their name
-        $keptMarks = !empty($_SESSION['playerId'])
-            ? (new \App\Service\ItemKeepingService())->keptMarks(\App\Factory\PlayerFactory::activeId())
-            : [];
+        $esc = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 
         foreach ($groups as [$sectionTitle, $sectionRows]) {
 
@@ -568,211 +536,78 @@ class Ui{
                     . $sectionTitle . '</td></tr>';
             }
 
-        $strikeByItem = (new \App\Service\ItemEffectService())->mapForItems(array_column($sectionRows, 'id'));
+        foreach (\App\View\Inventory\InventoryRows::rows($sectionRows, $aeLeft, $aLeft, $acLeft) as $row) {
 
-        foreach($sectionRows as $row){
-
-
-            $item = new Item($row->id, $row);
-            $keptLabel = isset($row->instance_id) ? ($keptMarks[(int) $row->instance_id] ?? '') : '';
-
-            $item->get_data();
-
-            $caracs = Item::get_item_carac($item->data, $strikeByItem[(int) $row->id] ?? []);
-
-
-            $itemName = Item::get_formatted_name(ucfirst($item->data->name), $row);
-
-            /* Instance nommée à la création : son nom prime, le type
-             * catalogue reste entre parenthèses. */
-            if(!empty($row->custom_name)){
-
-                $itemName = '« '. htmlspecialchars($row->custom_name, ENT_QUOTES, 'UTF-8') .' » ('. $itemName .')';
-            }
-
-            /* État d'une instance (usure, seuils décidés en revue) :
-             * ligne colorée sous les caracs + data-state pour l'aperçu.
-             * La ligne vient d'ItemInstanceService, seule source des
-             * seuils et des paliers de couleur — le marché et les
-             * échanges affichent EXACTEMENT le même état. */
-            $stateLine = \App\Service\ItemInstanceService::stateLine($row);
-            $stateAttr = '';
-            if($stateLine !== ''){
-
-                $stateAttr = \App\Service\ItemInstanceService::isBroken((int) $row->durability)
-                    ? 'Brisé : ses bonus ne s\'appliquent plus. À recycler.'
-                    : 'Durabilité '. (int) $row->durability .'/'. (int) $row->durability_max;
-            }
-
-
-            $emplacement = '';
-
-            if(!empty($row->equiped) && $row->equiped != ''){
-                $equippedSlots = ((string) $row->equiped === 'deuxmains'
-                    || \App\Service\EquipmentSlotService::isTwoHanded($item))
-                    ? ['main1', 'main2']
-                    : [(string) $row->equiped];
-                $slotIcons = '';
-                foreach ($equippedSlots as $equippedSlot) {
-                    $slotIcons .= '<img src="img/ui/inventory/'. $equippedSlot .'.jpeg" />';
+            $itemName = $row['customName'] !== null ? '« ' . $esc($row['customName']) . ' » (' . $row['name'] . ')' : $row['name'];
+            $caracs = array_map(static function (array $carac) use ($esc): string {
+                $text = $esc($carac['text']);
+                if ($carac['tone'] === 'magic') {
+                    return '<font color="green">' . $text . '</font>';
                 }
-                $emplacement = '<div class="emplacement" data-id="'. $row->id .'">'. $slotIcons .'</div>';
-            }
 
-
-            $type = (!empty($item->data->type)) ? $item->data->type : '';
-
-            $emp = (!empty($item->data->emplacement)) ? $item->data->emplacement : '';
-
-            /* Ligne d'INSTANCE (objet individualisé) vs ligne de pile :
-             * id DOM distinct (i{instanceId} — deux lignes du même objet
-             * catalogue ne doivent pas partager un id), et attribut dédié
-             * pour les flux qui devront viser l'individu. */
-            $isInstance = isset($row->instance_id);
-            $domId = $isInstance ? 'i'. (int) $row->instance_id : $row->id;
-
-            /* Ce que « Utiliser » ferait (source unique côté serveur) —
-             * vide : rien, le bouton doit rester grisé partout. */
-            $useKind = (string) \App\Service\InventoryService::useKind($item);
-
-            /* The item's face, wherever it shows: its art, else the
-             * exemplar chain (walls sprite, initials frame) — a chest
-             * has no img/items file and showed a broken-image glyph. */
-            $rowSprite = \Classes\View::exemplarSprite((string) $item->row->name, strip_tags((string) $itemName));
-            $miniCandidate = 'img/items/'. $row->name .'_mini.webp';
-            $rowMini = file_exists($miniCandidate) ? $miniCandidate : $rowSprite;
-
-            /* Plain text the item filter (js/item-filter.js) searches */
-            $filterText = html_entity_decode(strip_tags((string) $itemName), ENT_QUOTES, 'UTF-8');
+                return '<span class="tx-' . $carac['tone'] . '">' . ($carac['struck'] ? '<del>' . $text . '</del>' : $text) . '</span>';
+            }, $row['caracs']);
+            $stateLine = $row['state'] === null ? '' : '<br /><font color="' . $row['state']['tone'] . '">'
+                . ($row['state']['broken'] ? '<b>' . $row['state']['text'] . '</b>' : $row['state']['text']) . '</font>';
+            $emplacement = $row['slots'] === [] ? '' : '<div class="emplacement" data-id="' . $row['id'] . '">'
+                . implode('', array_map(static fn (string $slot): string => '<img src="img/ui/inventory/' . $slot . '.jpeg" />', $row['slots'])) . '</div>';
+            $build = $row['build'];
 
             echo '
             <tr
                 class="item-case"
-                id="'. $domId .'"
-                data-id="'. $row->id .'"
-                data-instance-id="'. ($isInstance ? (int) $row->instance_id : '') .'"
-                data-equiped="'. (!empty($row->equiped) ? '1' : '0') .'"
-                data-use-kind="'. $useKind .'"
+                id="'. ($row['instanceId'] !== null ? 'i' . $row['instanceId'] : $row['id']) .'"
+                data-id="'. $row['id'] .'"
+                data-instance-id="'. ($row['instanceId'] ?? '') .'"
+                data-equiped="'. ($row['equipped'] ? '1' : '0') .'"
+                data-use-kind="'. $row['useKind'] .'"
                 data-name="'. $itemName .'"
-                data-n="'. $row->n .'"
-                data-text="'. $item->data->text .'"
-                data-emplacement="'. $emp .'"
-                data-price="'. $item->data->price .'"
-                data-type="'. $type .'"
-                data-item-type="'. htmlspecialchars((string) $type, ENT_QUOTES, 'UTF-8') .'"
-                data-filter-text="'. htmlspecialchars($filterText, ENT_QUOTES, 'UTF-8') .'"
-                data-bankable="'. $item->row->is_bankable .'"
-                data-lockable="'. (!empty($item->row->lockable) ? '1' : '0') .'"
-                data-state="'. $stateAttr .'"
-                data-kept="'. htmlspecialchars($keptLabel, ENT_QUOTES, 'UTF-8') .'"
-                data-build-action="'. ($type == Item::TYPE_CONSTRUCTIBLE ? 'construire' : '') .'"
-                data-fp="'. ($type == Item::TYPE_CONSTRUCTIBLE ? self::constructibleFootprint((string) $item->row->name) : '') .'"
-                data-fp-img="'. ($type == Item::TYPE_CONSTRUCTIBLE ? self::constructibleGhostImage((string) $item->row->name, (string) $itemName) : '') .'"
-                data-img="'. htmlspecialchars($rowSprite, ENT_QUOTES, 'UTF-8') .'"
+                data-n="'. $row['n'] .'"
+                data-text="'. $row['text'] .'"
+                data-emplacement="'. $row['emplacement'] .'"
+                data-price="'. $row['price'] .'"
+                data-type="'. $row['type'] .'"
+                data-item-type="'. $esc($row['type']) .'"
+                data-filter-text="'. $esc($row['filterText']) .'"
+                data-bankable="'. ($row['bankable'] ? '1' : '0') .'"
+                data-lockable="'. ($row['lockable'] ? '1' : '0') .'"
+                data-state="'. $row['stateTitle'] .'"
+                data-kept="'. $esc($row['kept']) .'"
+                data-build-action="'. ($build['action'] ?? '') .'"
+                data-fp="'. ($build && $build['footprint'] !== null ? $esc((string) json_encode($build['footprint'])) : '') .'"
+                data-fp-img="'. ($build ? $esc($build['ghost']) : '') .'"
+                data-img="'. $esc($row['sprite']) .'"
             >
                 <td width="50">
                     <div>
                         <img
                             src="img/ui/fillers/50.png"
                             height="50"
-                            data-src="'. htmlspecialchars($rowMini, ENT_QUOTES, 'UTF-8') .'"
+                            data-src="'. $esc($row['mini']) .'"
                         />
                     </div>
                 </td>
                 <td align="left" class="item-name">
                     '. $itemName .'<br />
-                    '. implode(', ', $caracs) . $stateLine . self::keptLine($keptLabel) .'
+                    '. implode(', ', $caracs) . $stateLine . self::keptLine($row['kept']) .'
 
                     '. $emplacement .'
                 </td>
                 <td width="50">
-                    x'. $row->n .'
+                    x'. $row['n'] .'
                 </td>
                 ';
 
             if($rowActions){
 
-                /* Mêmes règles de coût que les actions `equiper` et
-                 * `consommer`, et que js/inventUi.js : déséquiper est gratuit ; équiper
-                 * coûte 1 Ae ; consommer coûte 1 Ac. Sans le point
-                 * requis, le bouton est grisé et l'infobulle dit
-                 * pourquoi. */
-                $isEquipped = !empty($row->equiped);
-
-                if($isEquipped){
-
-                    $usable = true;
-                    $useTitle = 'Déséquiper';
-                }
-                elseif($type == Item::TYPE_CONSTRUCTIBLE){
-
-                    /* Un objet constructible se bâtit DEPUIS l'inventaire —
-                     * un bouton par objet possédé, pas un bouton d'action
-                     * par type dans le panneau de case. */
-                    $usable = ($aLeft === null || $aLeft > 0);
-                    $useTitle = $usable ? 'Construire (1 A)' : 'Construire (1 A) — plus d\'Action ce tour';
-                }
-                elseif($useKind === \App\Service\InventoryService::USE_EQUIP){
-
-                    $usable = ($aeLeft === null || $aeLeft > 0);
-                    $verb = $type == 'equipement' ? 'Équiper' : 'Utiliser';
-                    $useTitle = $usable ? $verb .' (1 Ae)' : $verb .' (1 Ae) — plus d\'Action d\'Équipement ce tour';
-                }
-                elseif($useKind === \App\Service\InventoryService::USE_CONSUME){
-
-                    $usable = ($acLeft === null || $acLeft > 0);
-                    $useTitle = $usable ? 'Utiliser (1 Ac)' : 'Utiliser (1 Ac) — plus d\'Action de Consommable ce tour';
-                }
-                else{
-
-                    /* Aucun usage réel (consommable sans bonus,
-                     * matériau…) : un clic ne ferait RIEN — bouton
-                     * grisé, et le serveur refuserait de toute façon. */
-                    $usable = false;
-                    $useTitle = 'Cet objet n\'a pas d\'usage direct';
-                }
-
-                /* Porté : bouton « rendre » plein (nuit) — impossible à
-                 * confondre avec « équiper ». Une icône par geste :
-                 * équiper ≠ consommer ≠ lire (retours joueurs juillet
-                 * 2026 — la même main pour tout prêtait à confusion). */
-                if($isEquipped){
-                    $useIcon = 'ra-reverse';
-                }
-                elseif($type == 'equipement'){
-                    $useIcon = 'ra-vest';
-                }
-                elseif($type == 'consommable'){
-                    $useIcon = 'ra-potion';
-                }
-                else{
-                    $useIcon = 'ra-hand';
-                }
-                $wornClass = $isEquipped ? ' row-action--worn' : '';
-
-                /* Jeter vaut pour les deux représentations : la pile part
-                 * en bourse de case (map_items), l'instance individualisée
-                 * (arme usée…) descend au sol avec son identité (dropAt →
-                 * entité au sol) — une instance encore portée se
-                 * déséquipe d'abord. L'Artisanat, lui, n'opère que sur la
-                 * PILE (décrément) : masqué sur une ligne d'instance. */
-                $stackActions = '';
-                if(!$isInstance){
-
-                    $craftAction = '<button class="row-action" data-action="craft" title="Artisanat"><span class="ra ra-forging"></span></button>';
-
-                    $stackActions = '
-                    <button class="row-action" data-action="drop" title="Jeter"><span class="ra ra-underhand"></span></button>'. $craftAction;
-                }
-                elseif(!$isEquipped){
-
-                    $stackActions = '
-                    <button class="row-action" data-action="drop" title="Jeter"><span class="ra ra-underhand"></span></button>';
-                }
+                $use = $row['use'];
+                $drop = $row['drop'] ? '
+                    <button class="row-action" data-action="drop" title="Jeter"><span class="ra ra-underhand"></span></button>' : '';
+                $craft = $row['craft'] ? '<button class="row-action" data-action="craft" title="Artisanat"><span class="ra ra-forging"></span></button>' : '';
 
                 echo '
                 <td class="item-actions">
-                    <button class="row-action'. $wornClass .'" data-action="use" title="'. $useTitle .'" '. ($usable ? '' : 'disabled') .'><span class="ra '. $useIcon .'"></span></button>'. $stackActions .'
+                    <button class="row-action'. ($row['equipped'] ? ' row-action--worn' : '') .'" data-action="use" title="'. $use['title'] .'" '. ($use['usable'] ? '' : 'disabled') .'><span class="ra '. $use['icon'] .'"></span></button>'. $drop . $craft .'
                 </td>
                 ';
             }
@@ -804,7 +639,7 @@ class Ui{
         <script>
         window.id = <?php echo $defaultItem->row->id ?>;
         window.name = "<?php echo $defaultItem->row->name ?>";
-        window.type = "<?php echo $type ?? '' ?>";
+        window.type = "<?php echo $defaultItem->data->type ?? '' ?>";
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>

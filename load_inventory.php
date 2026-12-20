@@ -22,6 +22,14 @@ if (isset($_GET['bank'])) {
     exit();
 }
 
+// The chests, doors and buildings alone: the new board draws the rest from data (api/board/inventory.php)
+if (isset($_GET['assets'])) {
+
+    InventoryView::renderOwnAssets();
+
+    exit();
+}
+
 if (isset($_GET['craft'])) {
 
     CraftView::renderCraft();

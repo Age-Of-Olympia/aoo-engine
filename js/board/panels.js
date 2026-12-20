@@ -7,9 +7,10 @@
  * open panel and that history survive a reload (same keys as the game's
  * page).
  *
- * The fragments are the game's own screens (inventory, forum, merchants…),
- * with their own scripts: legacy-bridge.js injects them and gives them the
- * window.hud* functions they call, in one place to retire screen by screen.
+ * Most fragments are the game's own screens (forum, merchants…), with their
+ * own scripts: legacy-bridge.js injects them and gives them the window.hud*
+ * functions they call, in one place to retire screen by screen. The
+ * screens rebuilt on data (the inventory) are drawn by their own module.
  */
 
 import { element } from './dom.js';
@@ -118,8 +119,9 @@ async function refreshForumBadge() {
 
 /** The panel: what it shows, the way back, and keeping both across reloads. */
 class PanelRouter {
-    constructor(hud) {
+    constructor(hud, screens) {
         this.hud = hud;
+        this.screens = screens;
         this.panel = hud.querySelector('.hud-panel');
         this.content = this.panel.querySelector('.hud-panel-content');
         this.current = null; // { url, title }
@@ -128,7 +130,12 @@ class PanelRouter {
 
     async load(url) {
         this.content.textContent = 'Chargement…';
+        const screen = this.screens[url];
         try {
+            if (screen) {
+                await screen(this.content);
+                return;
+            }
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(String(response.status));
@@ -279,11 +286,13 @@ class PanelRouter {
 }
 
 /**
- * Brings the panel to life. Returns what the rest of the page (and the
+ * Brings the panel to life. `screens`: the panels drawn from data, by
+ * fragment URL, each a function drawing in the panel's content; the
+ * others are the game's HTML. Returns what the rest of the page (and the
  * legacy screens, through legacy-bridge.js) may ask of it.
  */
-export function mountPanels(hud) {
-    const router = new PanelRouter(hud);
+export function mountPanels(hud, screens = {}) {
+    const router = new PanelRouter(hud, screens);
     window.addEventListener('popstate', () => {
         if (router.current) {
             router.history.length ? router.back() : router.close();

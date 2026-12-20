@@ -875,31 +875,40 @@ class ItemInstanceService
      */
     public static function stateLine($row, bool $withBreak = true): string
     {
-        $get = static function (string $key) use ($row) {
-            if (is_array($row)) {
-                return $row[$key] ?? null;
-            }
-
-            return $row->$key ?? null;
-        };
-
-        $d = $get('durability');
-        $dMax = $get('durability_max');
-
-        if ($d === null || $dMax === null || (int) $dMax <= 0) {
+        $state = self::state($row);
+        if ($state === null) {
             return '';
         }
+        $text = $state['broken'] ? '<b>' . $state['text'] . '</b>' : $state['text'];
 
-        $prefix = $withBreak ? '<br />' : '';
+        return ($withBreak ? '<br />' : '') . '<font color="' . $state['tone'] . '">' . $text . '</font>';
+    }
 
-        if (self::isBroken((int) $d)) {
-            return $prefix . '<font color="red"><b>Brisé</b></font>';
+    /**
+     * An exemplar's state as data — its text and its colour — or null for
+     * an item without wear (a stack).
+     *
+     * @param array<string, mixed>|object $row
+     * @return ?array{text: string, tone: string, broken: bool}
+     */
+    public static function state(array|object $row): ?array
+    {
+        $get = static fn (string $key) => is_array($row) ? $row[$key] ?? null : $row->$key ?? null;
+        $d = $get('durability');
+        $dMax = $get('durability_max');
+        if ($d === null || $dMax === null || (int) $dMax <= 0) {
+            return null;
         }
-
+        if (self::isBroken((int) $d)) {
+            return ['text' => 'Brisé', 'tone' => 'red', 'broken' => true];
+        }
         $pct = (int) round((int) $d / (int) $dMax * 100);
-        $color = $pct < 20 ? 'red' : ($pct < 50 ? 'orange' : 'green');
 
-        return $prefix . '<font color="' . $color . '">Durabilité ' . (int) $d . '/' . (int) $dMax . '</font>';
+        return [
+            'text' => 'Durabilité ' . (int) $d . '/' . (int) $dMax,
+            'tone' => $pct < 20 ? 'red' : ($pct < 50 ? 'orange' : 'green'),
+            'broken' => false,
+        ];
     }
 
     /**
