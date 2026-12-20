@@ -20,6 +20,8 @@
  * with the same step again.
  */
 
+import { renderActions, renderSelection } from './selection.js';
+
 const TILE = 50;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const GRID_IMAGE = 'img/ui/view/grid.webp';
@@ -461,165 +463,26 @@ function element(tag, className, text) {
 
 /* What a look at a cell tells (api/board/observe.php): who is there,
  * topmost first, the elements, then what the cell itself says. */
-/** The card of the entity looked at: portrait, type, health, then what the viewer can do with it. */
-function entityCard(card, act) {
-    const box = element('div', 'board-entity');
-    const portrait = element('img', 'board-portrait');
-    portrait.src = card.portrait;
-    portrait.alt = '';
-    box.append(portrait, element('h2', '', card.name), element('p', 'board-type', card.typeLabel));
-    if (card.pvPct !== null) {
-        const health = element('div', 'board-health');
-        health.style.setProperty('--pv', `${card.pvPct}%`);
-        health.title = `${card.pvPct} %`;
-        box.append(health);
-    }
-    const buttons = element('div', 'board-actions');
-    for (const action of card.actions) {
-        const button = element('button', 'board-action');
-        const icon = element('span', `ra ${action.icon}`);
-        if (action.iconColor) {
-            icon.style.color = action.iconColor;
-        }
-        button.append(icon, ' ', element('span', '', action.label));
-        button.title = action.usable ? (action.costs.length ? `Coût : ${action.costs.join(', ')}` : '') : 'Action indisponible, les pré-requis ne sont pas remplis';
-        button.disabled = !action.usable;
-        button.addEventListener('click', () => (action.url ? location.assign(action.url) : act(card, action)));
-        buttons.append(button);
-    }
-    for (const link of card.links) {
-        const button = element('button', 'board-action');
-        button.append(element('span', `ra ${link.icon}`), ' ', element('span', '', link.label));
-        button.disabled = link.url === null;
-        button.title = link.title ?? '';
-        button.addEventListener('click', () => location.assign(link.url));
-        buttons.append(button);
-    }
-    box.append(buttons, element('div', 'board-report'));
-    return box;
-}
-
-/** A line with a small picture and a text. */
-function thumbLine(image, text) {
-    const line = element('div', 'board-line');
-    const picture = element('img');
-    picture.src = image;
-    picture.alt = '';
-    line.append(picture, element('span', '', text));
-    return line;
-}
-
 /**
- * What lies on the cell: on one's own cell, each line and the whole can
- * be picked up (pickup.php); elsewhere, where to go to do it.
+ * Looks at a cell (api/board/observe.php): the selection strip and the
+ * actions grid show it, as the HUD does on the game's page.
  */
-function lootBlock(loot, pick) {
-    const block = element('div', 'board-block');
-    block.append(element('h3', '', 'Au sol'));
-    const takeButton = (fields) => {
-        const button = element('button', 'board-take', '✋');
-        button.title = 'Ramasser cette ligne';
-        button.addEventListener('click', () => pick(fields));
-        return button;
-    };
-    for (const stack of loot.stacks) {
-        const line = thumbLine(stack.image, `${stack.label} x${stack.n}`);
-        if (loot.onOwnCell) {
-            line.append(takeButton({ itemId: stack.itemId }));
-        }
-        block.append(line);
-    }
-    for (const exemplar of loot.exemplars) {
-        const state = exemplar.broken ? ' — brisé' : ` — durabilité ${exemplar.durability}/${exemplar.durabilityMax}`;
-        const line = thumbLine(exemplar.image, exemplar.label + state);
-        if (loot.onOwnCell) {
-            line.append(takeButton({ instanceId: exemplar.instanceId }));
-        }
-        block.append(line);
-    }
-    if (loot.onOwnCell) {
-        const all = element('button', 'board-action');
-        all.append(element('span', 'ra ra-hand'), ' Tout ramasser');
-        all.addEventListener('click', () => pick({}));
-        block.append(all);
-    } else {
-        block.append(element('p', 'board-note', 'Allez sur la case pour pouvoir ramasser.'));
-    }
-    return block;
-}
-
-function observationPanel(cell, act, look, pick, takePassage) {
-    const panel = element('div', 'board-observation');
-    if (cell.card) {
-        panel.append(entityCard(cell.card, act));
-    }
-    if (cell.passage) {
-        const passage = element('button', 'board-action');
-        passage.append(element('span', 'ra ra-hole-ladder'), ` ${cell.passage}`);
-        passage.addEventListener('click', takePassage);
-        panel.append(passage);
-    }
-    if (cell.loot) {
-        panel.append(lootBlock(cell.loot, pick));
-    }
-    for (const container of cell.containers) {
-        const block = element('div', 'board-block');
-        block.append(element('h3', '', `Dans ${container.name}`));
-        container.entries.forEach((entry) => block.append(thumbLine(entry.image, entry.label)));
-        panel.append(block);
-    }
-    // The others on the cell: a click looks at them instead, as the current panel's "aussi ici"
-    for (const entity of cell.entities.filter((entity) => entity.id !== cell.card?.id)) {
-        const card = element('button', 'board-card board-other');
-        card.addEventListener('click', () => look(entity.id));
-        const image = element('img');
-        image.src = entity.image;
-        image.alt = '';
-        card.append(image, element('span', '', entity.name));
-        panel.append(card);
-    }
-    for (const found of cell.elements) {
-        const card = element('div', 'board-card');
-        const image = element('img');
-        image.src = found.image;
-        image.alt = '';
-        if (found.rotation) {
-            image.style.transform = `rotate(${found.rotation}deg)`;
-        }
-        const text = element('span', '', found.label);
-        if (found.effectIcon) {
-            text.append(' ', element('span', `ra ${found.effectIcon}`));
-        }
-        card.append(image, text);
-        panel.append(card);
-    }
-    const notes = [
-        cell.forbidden && '⛔ Case non praticable.',
-        cell.biomes.length && `🗺️ ${cell.biomes.length > 1 ? 'Biomes' : 'Biome'} : ${cell.biomes.join(' / ')}`,
-        cell.wayUp && `🧭 ${cell.wayUp}`,
-        cell.lineOfFireBlockedBy && `🏹 Ligne de tir bloquée par ${cell.lineOfFireBlockedBy}.`,
-        `x${cell.x}, y${cell.y}, z${cell.z}`,
-    ];
-    for (const note of notes.filter(Boolean)) {
-        panel.append(element('p', 'board-note', note));
-    }
-    return panel;
-}
-
-async function observe(x, y, panel, act, entity = 0, cellActions = {}) {
+async function observe(x, y, panels, act, entity = 0, cellActions = {}) {
     const response = await fetch(`api/board/observe.php?x=${x}&y=${y}${entity ? `&entity=${entity}` : ''}`);
     if (!response.ok) {
-        panel.replaceChildren(element('p', 'board-note', (await response.json()).error ?? `${response.status}`));
+        const note = element('div', 'case-infos');
+        note.append(element('div', 'text', (await response.json()).error ?? `${response.status}`));
+        panels.strip.replaceChildren(note);
+        panels.actions.replaceChildren();
         return;
     }
-    panel.replaceChildren(observationPanel(
-        await response.json(),
-        act,
-        (id) => observe(x, y, panel, act, id, cellActions),
-        cellActions.pick,
-        cellActions.takePassage,
-    ));
-    panel.hidden = false;
+    const cell = await response.json();
+    renderSelection(cell, panels.strip, {
+        look: (id) => observe(x, y, panels, act, id, cellActions),
+        pick: cellActions.pick,
+        takePassage: cellActions.takePassage,
+    });
+    renderActions(cell.card, panels.actions, act);
 }
 
 async function postAction(body) {
@@ -674,7 +537,12 @@ export function fitInto(svg, frame) {
     fit();
 }
 
-export async function loadBoard(svg, status, panel) {
+/**
+ * Draws the board in `svg` and plays it: steps (keys, two clicks), and a
+ * click on a cell shows it in `panels.strip`, its actions in
+ * `panels.actions`; `status` tells what the server answered.
+ */
+export async function loadBoard(svg, status, panels) {
     let board;
     await redraw();
 
@@ -721,6 +589,7 @@ export async function loadBoard(svg, status, panel) {
             tell([result.deathReport, message.innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
             if (result.status === 'moved' || result.paid) {
                 await redraw();
+                lookAtOwnCell();
             }
         } finally {
             moving = false;
@@ -738,6 +607,11 @@ export async function loadBoard(svg, status, panel) {
      * runs, shows the report in the card, then the board and the card
      * read the cell again (wounds, a building gone…). */
     let observed = null;
+    // As the HUD after every load or step: the panel shows one's own cell
+    function lookAtOwnCell() {
+        observed = [board.sight.x, board.sight.y];
+        observe(...observed, panels, act, 0, cellActions);
+    }
     async function act(card, action) {
         const body = { action: action.name, targetId: card.id, seenAt: card.at };
         if (action.askText) {
@@ -753,11 +627,13 @@ export async function loadBoard(svg, status, panel) {
             return;
         }
         await redraw();
-        await observe(observed[0], observed[1], panel, act, card.id, cellActions);
-        // The report is the game's own HTML (rolls, damage), as the current board shows it
-        const report = panel.querySelector('.board-report');
-        if (report) {
-            report.innerHTML = result.deathReport + result.report;
+        await observe(observed[0], observed[1], panels, act, card.id, cellActions);
+        // The report is the game's own HTML (rolls, damage), in place of the card's text as the current card without the HUD shows it
+        const main = panels.strip.querySelector('.hud-sel-main');
+        if (main) {
+            const text = main.querySelector('.card-text') ?? main.appendChild(element('div', 'card-text hud-plaque'));
+            text.classList.add('action-text');
+            text.innerHTML = result.deathReport + result.report;
         }
     }
 
@@ -769,7 +645,7 @@ export async function loadBoard(svg, status, panel) {
             const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
             tell(element('span', '', await response.text()).outerHTML);
             await redraw();
-            await observe(observed[0], observed[1], panel, act, 0, cellActions);
+            await observe(observed[0], observed[1], panels, act, 0, cellActions);
         },
         takePassage: () => step(0, 0),
     };
@@ -803,6 +679,7 @@ export async function loadBoard(svg, status, panel) {
         aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
         // Any cell in sight: what is there, as the current board's panel
         observed = cell;
-        observe(cell[0], cell[1], panel, act, 0, cellActions);
+        observe(cell[0], cell[1], panels, act, 0, cellActions);
     });
+    lookAtOwnCell();
 }

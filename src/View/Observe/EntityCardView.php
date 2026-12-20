@@ -100,15 +100,7 @@ final class EntityCardView
     private static function renderTarget(Player $player, Player $target, $x, $y, object $coords): array
     {
         $profile = new EntityProfile($player, $target);
-
-        /* An altar shows WHOSE it is: its god's portrait behind the card and
-         * a link to their sheet. */
-        $name = '<a href="infos.php?targetId=' . $target->id . '">' . $target->data->name . '</a>'
-            . EntityParts::effectIconsHtml($profile)
-            . ($profile->god !== null
-                ? ' <a href="infos.php?targetId=' . $profile->god->id . '">('
-                    . htmlspecialchars((string) $profile->god->data->name, ENT_QUOTES, 'UTF-8') . ')</a>'
-                : '');
+        $name = self::nameHtml($profile);
 
         $data = (object) [
             'bg' => $profile->portraitUrl(),
@@ -128,11 +120,31 @@ final class EntityCardView
             . EntityParts::statusHtml($profile)
             . self::familyStatusHtml($player, $target, (string) $coords->plan, (int) $x, (int) $y);
 
-        // Équipement porté — alvéoles de la vue de sélection du HUD (pas en old-school).
-        $equipStrip = Ui::theme() !== 'oldschool' && $profile->detailed ? \App\View\EquipmentSlotsView::render($target->id) : '';
-
-        return [$card, $equipStrip];
+        return [$card, self::equipStripHtml($profile)];
     }
+
+    /**
+     * The card's name line: a link to the sheet, the effects, and for an
+     * altar WHOSE it is, a link to its god's sheet.
+     */
+    public static function nameHtml(EntityProfile $profile): string
+    {
+        $target = $profile->target;
+
+        return '<a href="infos.php?targetId=' . $target->id . '">' . $target->data->name . '</a>'
+            . EntityParts::effectIconsHtml($profile)
+            . ($profile->god !== null
+                ? ' <a href="infos.php?targetId=' . $profile->god->id . '">('
+                    . htmlspecialchars((string) $profile->god->data->name, ENT_QUOTES, 'UTF-8') . ')</a>'
+                : '');
+    }
+
+    /** What the entity wears, in the HUD's selection (not in old-school). */
+    public static function equipStripHtml(EntityProfile $profile): string
+    {
+        return Ui::theme() !== 'oldschool' && $profile->detailed ? \App\View\EquipmentSlotsView::render($profile->target->id) : '';
+    }
+
 
     /**
      * Tous les boutons de la carte : Missive, les actions du joueur
@@ -189,7 +201,7 @@ final class EntityCardView
     }
 
     /** The badge under the card that says what this family of entity is good for. */
-    private static function familyStatusHtml(Player $viewer, Player $target, string $plan, int $x, int $y): string
+    public static function familyStatusHtml(Player $viewer, Player $target, string $plan, int $x, int $y): string
     {
         return match ((string) ($target->data->player_type ?? '')) {
             'resource' => self::resourceStatusHtml($target, $plan),

@@ -84,6 +84,25 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($this->look($viewer, -1, 0)->card, 'nobody there');
     }
 
+    public function testTheCardCarriesTheCurrentPanelsOwnPieces(): void
+    {
+        $viewer = $this->placed('GmLookViewer', 0, 0);
+        $other = $this->placed('GmLookOther', 1, 0);
+
+        $cell = $this->look($viewer, 1, 0);
+        $card = $cell->card;
+        $profile = \App\View\Entity\EntityProfile::of($this->loadedCharacter((int) $viewer->id), (int) $other->id);
+
+        $this->assertSame(\App\View\Observe\EntityCardView::nameHtml($profile), $card['nameHtml'], 'the name line of the current card');
+        $this->assertSame((new \App\Service\RaceService())->getRaceWoundColor('nain'), $card['woundColor']);
+        $this->assertNotNull($card['missive'], 'a letter to another character, before the actions');
+        $this->assertNotContains('Missive', array_column($card['links'], 'label'));
+        foreach ($card['actions'] as $action) {
+            $this->assertStringContainsString('<span', $action['iconHtml'], $action['name'] . ': the action bar icon');
+        }
+        $this->assertSame((string) $other->getDisplayId(), $cell->entities[0]['matricule']);
+    }
+
     public function testOnOnesOwnCellWhatLiesThereAndThePassageCanBeTaken(): void
     {
         $viewer = $this->placed('GmLookViewer', 0, 0);

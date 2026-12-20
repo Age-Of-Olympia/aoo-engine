@@ -11,7 +11,15 @@ use App\Service\Map\SceneryFiguresInSight;
 use App\Service\MapElementService;
 use App\Service\Observe\CellContents;
 use App\Service\Observe\EntityButtons;
+use App\Entity\Action;
+use App\Service\ActionService;
+use App\Service\RaceService;
+use App\View\Action\ActionIconView;
+use App\View\Entity\EntityParts;
 use App\View\Entity\EntityProfile;
+use App\View\MatriculeView;
+use App\View\Observe\EntityCardView;
+use App\View\Observe\SceneryPortraitView;
 use App\View\AnimatedLayersView;
 use Classes\Player;
 use Doctrine\DBAL\Connection;
@@ -60,7 +68,7 @@ final readonly class CellObserver
             // The way up shows where a biome shows it
             $biomes === [] ? null : (new CompassService())->line($at),
             $fire['tiles'] !== [] ? $fire['blockerName'] : null,
-            $looked === null ? null : self::card($viewer, $looked),
+            $looked === null ? null : self::card($viewer, $looked, $x, $y, $plan),
             CellContents::loot($viewer, $x, $y, $z, $plan),
             CellContents::passage($viewer, $x, $y, $z, $plan),
             CellContents::containers($viewer, $x, $y, $z, $plan),
@@ -72,26 +80,59 @@ final readonly class CellObserver
      * (EntityCardView): portrait, type, health when the viewer may see it,
      * the viewer's actions on it and the screens it leads to.
      *
-     * @return array{id: int, at: array{x: int, y: int, z: int}, name: string, portrait: string, typeLabel: string, pvPct: ?int, actions: list<array<string, mixed>>, links: list<array{label: string, icon: string, url: ?string, title: ?string}>}
+     * Its small widgets come as the current panel's own HTML, so they look
+     * the same: the name line (effects, an altar's god), the faction
+     * icons, the text, the status badges, the equipment worn, each
+     * action's icon.
+     *
+     * @return array<string, mixed>
      */
-    private static function card(Player $viewer, int $entityId): array
+    private static function card(Player $viewer, int $entityId, int $x, int $y, string $plan): array
     {
         $profile = EntityProfile::of($viewer, $entityId);
         $target = $profile->target;
         $missive = EntityButtons::missive($viewer, $target);
+        $races = new RaceService();
+        $race = $races->getRaceData((string) $target->data->race);
 
         $at = $target->getCoords();
+        $icons = new ActionIconView();
+        $actionService = new ActionService();
+        $actions = array_map(static function (array $button) use ($icons, $actionService): array {
+            $action = $actionService->getActionByName($button['name']);
+            $button['iconHtml'] = match (true) {
+                !$action instanceof Action => '',
+                $button['name'] === 'donner' => $button['label'] === 'Recevoir'
+                    ? $icons->render('ra-hand-emblem', null, 'span', ['player-exchange-incoming-icon'])
+                    : $icons->forAction($action, 'span'),
+                default => $icons->forActionBar($action),
+            };
+
+            return $button;
+        }, EntityButtons::actions($viewer, $target));
 
         return [
             'id' => $entityId,
             // Where it stands (its anchor cell): what an action names as the target's cell
             'at' => ['x' => (int) $at->x, 'y' => (int) $at->y, 'z' => (int) $at->z],
             'name' => $profile->name(),
+            'nameHtml' => EntityCardView::nameHtml($profile),
             'portrait' => $profile->portraitUrl(),
+            // A multi-cell decor shows whole, not by the corner its portrait names
+            'portraitHtml' => (new SceneryPortraitView())->compose($entityId),
             'typeLabel' => $profile->typeLabel(),
+            'factionHtml' => EntityParts::factionIconsHtml($profile),
+            'textHtml' => $profile->textHtml(),
+            'statusHtml' => EntityParts::statusHtml($profile) . EntityCardView::familyStatusHtml($viewer, $target, $plan, $x, $y),
+            'equipHtml' => EntityCardView::equipStripHtml($profile),
+            'race' => (string) $target->data->race,
+            'raceColors' => $race !== null && !empty($race->bgColor) ? ['bg' => (string) $race->bgColor, 'fg' => (string) ($race->color ?: '#eee')] : null,
+            'woundColor' => $races->getRaceWoundColor((string) $target->data->race),
             'pvPct' => $profile->pvPct,
-            'actions' => EntityButtons::actions($viewer, $target),
-            'links' => [...($missive === null ? [] : [$missive]), ...EntityButtons::links($viewer, $target, $profile->details, $profile->closure)],
+            'actions' => $actions,
+            // Before the actions, as on the current card
+            'missive' => $missive,
+            'links' => EntityButtons::links($viewer, $target, $profile->details, $profile->closure),
         ];
     }
 
@@ -126,7 +167,7 @@ final readonly class CellObserver
      * and what is not another player show.
      *
      * @param array{int, int, int, string} $cell
-     * @return list<array{id: int, name: string, type: string, race: string, image: string}>
+     * @return list<array{id: int, name: string, type: string, race: string, image: string, matricule: string}>
      */
     private function entities(Player $viewer, array $cell): array
     {
@@ -134,7 +175,7 @@ final readonly class CellObserver
         $othersHidden = !$planJson || (isset($planJson->player_visibility) && $planJson->player_visibility === false);
         $cellId = '(SELECT c.id FROM coords c WHERE ' . self::CELL . ')';
         $rows = $this->db->fetchAllAssociative(
-            "SELECT p.id, p.name, p.player_type, p.race, p.avatar
+            "SELECT p.id, p.name, p.player_type, p.race, p.avatar, p.display_id
                FROM (SELECT id FROM players WHERE coords_id = $cellId UNION SELECT player_id FROM entity_cells WHERE coords_id = $cellId) occ
                JOIN players p ON p.id = occ.id
                LEFT JOIN players_options po ON po.player_id = p.id AND po.name = 'invisibleMode'
@@ -159,6 +200,7 @@ final readonly class CellObserver
                 'type' => $type,
                 'race' => (string) $row['race'],
                 'image' => AnimatedLayersView::still($image),
+                'matricule' => MatriculeView::forIds((int) $row['id'], (int) ($row['display_id'] ?: $row['id'])),
             ];
         }, $rows);
     }
