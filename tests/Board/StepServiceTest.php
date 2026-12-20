@@ -2,6 +2,8 @@
 
 namespace Tests\Board;
 
+use App\Module\Module;
+use App\Module\Modules;
 use App\Service\Map\EntityCellService;
 use App\Service\Map\Step\StepQuestion;
 use App\Service\Map\Step\StepRequest;
@@ -34,6 +36,7 @@ class StepServiceTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        Modules::reset();
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
         foreach ([self::PLAN, self::OTHER_PLAN] as $plan) {
@@ -158,13 +161,32 @@ class StepServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([0, 0, 0, self::PLAN], $this->whereIs($walker));
     }
 
-    public function testAHoleAboveTheSurfaceAsksBeforeTheJump(): void
+    /** Floor under the walker at z 1, none on the cell east of it, grass at z 0 below. */
+    private function walkerByAHole(): Player
     {
-        // Floor under the walker at z 1, none on the cell east of it, grass at z 0 below
         $this->link->insert('map_tiles', ['name' => 'test_dalle', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, 1)]);
         $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 0, 0)]);
         $walker = $this->walker(0, 0, 1);
         $this->coordsIdOn(self::PLAN, 1, 0, 1);
+
+        return $walker;
+    }
+
+    public function testWithoutFallsAHoleAboveTheSurfaceNeedsWings(): void
+    {
+        Modules::force(Module::LevelFalls, false);
+        $walker = $this->walkerByAHole();
+
+        $result = $this->step($walker, 1, 0);
+
+        $this->assertSame(StepStatus::Refused, $result->status);
+        $this->assertSame('Il faut pouvoir voler pour accéder à ce lieu.', $result->message);
+    }
+
+    public function testAHoleAboveTheSurfaceAsksBeforeTheJump(): void
+    {
+        Modules::force(Module::LevelFalls, true);
+        $walker = $this->walkerByAHole();
 
         $result = $this->step($walker, 1, 0);
 
