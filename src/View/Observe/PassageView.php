@@ -2,7 +2,7 @@
 
 namespace App\View\Observe;
 
-use Classes\Db;
+use App\Service\Observe\CellContents;
 use Classes\Player;
 
 /**
@@ -20,30 +20,9 @@ final class PassageView
 {
     public static function render(Player $player, int $x, int $y, object $coords): void
     {
-        if (
-            $x !== (int) $player->coords->x || $y !== (int) $player->coords->y
-            || (int) $coords->z !== (int) $player->coords->z
-            || (string) $coords->plan !== (string) $player->coords->plan
-        ) {
+        $label = CellContents::passage($player, $x, $y, (int) $coords->z, (string) $coords->plan);
+        if ($label === null) {
             return;
-        }
-
-        $res = (new Db())->exe(
-            'SELECT t.params FROM map_triggers t INNER JOIN coords c ON c.id = t.coords_id
-             WHERE c.x = ? AND c.y = ? AND c.z = ? AND c.plan = ? AND t.name = "tp"',
-            array($x, $y, (int) $coords->z, (string) $coords->plan)
-        );
-        $row = $res->fetch_object();
-        if ($row === null) {
-            return;
-        }
-
-        /* Le sens du voyage donne son verbe au bouton : params
-         * « x,y,z,plan », z numérique quand la destination change d'étage. */
-        $destZ = explode(',', (string) $row->params)[2] ?? '';
-        $label = 'Emprunter le passage';
-        if (is_numeric($destZ)) {
-            $label = ((int) $destZ > (int) $coords->z) ? 'Monter' : 'Descendre';
         }
 
         echo '<div class="case-infos"><div class="text">'

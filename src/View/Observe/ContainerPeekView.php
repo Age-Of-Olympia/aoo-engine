@@ -2,8 +2,7 @@
 
 namespace App\View\Observe;
 
-use App\Service\ContainerService;
-use App\Service\LockService;
+use App\Service\Observe\CellContents;
 use Classes\Player;
 
 /**
@@ -17,56 +16,13 @@ final class ContainerPeekView
 {
     public static function render(Player $player, int $x, int $y, object $coords): void
     {
-        $conn = \App\Factory\EntityManagerFactory::getEntityManager()->getConnection();
-
-        /* The lockable entities standing on this cell — anchor or any cell
-         * of their footprint. Two indexed lookups, materialised once: a JOIN
-         * on `coords_id = c.id OR EXISTS …` scanned the whole players table. */
-        $cellId = '(SELECT id FROM coords WHERE x = ? AND y = ? AND z = ? AND plan = ?)';
-        $cell = [$x, $y, (int) $coords->z, (string) $coords->plan];
-        $entities = $conn->fetchAllAssociative(
-            'SELECT p.id, p.name
-               FROM (SELECT id FROM players WHERE coords_id = ' . $cellId . '
-                     UNION SELECT player_id FROM entity_cells WHERE coords_id = ' . $cellId . ') occ
-               JOIN players p ON p.id = occ.id',
-            array_merge($cell, $cell)
-        );
-
-        $lock = new LockService();
-        $service = new ContainerService();
-        $visibility = new \App\Service\EntityVisibility($player);
-
-        foreach ($entities as $entity) {
-            $entityId = (int) $entity['id'];
-
-            /* Verrouillable ET contenant : une banque a une porte mais
-             * pas de coffre à montrer (ContainerService::isContainer). */
-            if (!$lock->isLockable($entityId) || !$service->isContainer($entityId)) {
-                continue;
-            }
-            if (!$visibility->seesContentsOf($entityId)) {
-                continue;
-            }
-
-            $contents = $service->contentsOf($entityId);
-            if ($contents['stacks'] === [] && $contents['exemplars'] === []) {
-                continue;
-            }
-
+        foreach (CellContents::containers($player, $x, $y, (int) $coords->z, (string) $coords->plan) as $container) {
             echo '<div class="case-infos">';
-            echo '<div class="text"><b>Dans '
-                . htmlspecialchars((string) $entity['name'], ENT_QUOTES, 'UTF-8') . ' :</b><br />';
-
-            foreach ($contents['stacks'] as $row) {
-                echo '<img src="' . htmlspecialchars(\Classes\View::exemplarSprite((string) $row['name'], (string) $row['name']), ENT_QUOTES, 'UTF-8') . '" style="max-height:22px;vertical-align:middle;" alt="" /> '
-                    . htmlspecialchars(ContainerService::stackLabel($row), ENT_QUOTES, 'UTF-8') . '<br />';
+            echo '<div class="text"><b>Dans ' . htmlspecialchars($container['name'], ENT_QUOTES, 'UTF-8') . ' :</b><br />';
+            foreach ($container['entries'] as $entry) {
+                echo '<img src="' . htmlspecialchars($entry['image'], ENT_QUOTES, 'UTF-8') . '" style="max-height:22px;vertical-align:middle;" alt="" /> '
+                    . htmlspecialchars($entry['label'], ENT_QUOTES, 'UTF-8') . '<br />';
             }
-
-            foreach ($contents['exemplars'] as $row) {
-                echo '<img src="' . htmlspecialchars(\Classes\View::exemplarSprite((string) $row['name'], (string) $row['name']), ENT_QUOTES, 'UTF-8') . '" style="max-height:22px;vertical-align:middle;" alt="" /> '
-                    . htmlspecialchars(ContainerService::exemplarEntryLabel($row), ENT_QUOTES, 'UTF-8') . '<br />';
-            }
-
             echo '</div></div>';
         }
     }
