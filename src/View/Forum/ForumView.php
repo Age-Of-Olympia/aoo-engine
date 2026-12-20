@@ -78,172 +78,57 @@ class ForumView
     </tr>
     ';
 
-        $topicsTbl = $forumJson->topics;
-
-
-        $topicsViewsTbl = array();
-
-
-        if ($forumJson->name == 'Missives') {
-
-            if ($player->id > 0 && ($player->id != $_SESSION['originalPlayerId'])) {
-                exit('Accès refusé');
-            }
-
-            $topicsTbl = array();
-
-
-            $db = new Db();
-
-            $sql = 'SELECT name, viewed, last_post FROM players_forum_missives WHERE player_id = ?';
-
-            $res = $db->exe($sql, $player->id);
-
-            while ($row = $res->fetch_object()) {
-
-
-                $topicsTbl[] = (object) array('name' => $row->name);
-
-                $lastPostCompat=$row->last_post;
-                if($row->viewed && $row->last_post==0)
-                {
-                    $lastPostCompat=-1; // we can detect migration case
-                }
-
-                $topicsViewsTbl[$row->name] = (object)array($player->id=>$lastPostCompat);
-                
-            }
+        if ($forumJson->name == 'Missives' && $player->id > 0 && ($player->id != $_SESSION['originalPlayerId'])) {
+            exit('Accès refusé');
         }
 
-        $topicsHtml = array();
-        $pinnedTopicsHtml = array();
-        foreach ($topicsTbl as $top) {
-            $shoulBeDisplayed = true;
+        foreach (self::rows($player, $forumJson, $playerService, $_GET['search'] ?? null) as $row) {
 
-            $topJson = json()->decode('forum', 'topics/' . $top->name);
-            if (isset($_GET['search'])) {
-                $shoulBeDisplayed = false;
-                if (strpos(strtolower($topJson->title), strtolower($_GET['search'])) !== false) {
-                    $shoulBeDisplayed = true;
-                } else {
-                    $shoulBeDisplayed = self::SearchInPosts($topJson->posts, $_GET['search']);
-                }
+            $topicID = htmlentities($row['id']);
+            $pageLink = $row['unread'] ? $row['nextLink'] : $row['lastLink'];
+            $topName = htmlentities($row['title']);
+            $extra = '';
+
+            if ($row['unread']) {
+                $topName = '<span class="ra ra-quill-ink"></span><b>' . htmlentities($row['title']) . '</b>';
+            }
+            if ($row['waiting']) {
+                $extra .= ' <i><font color="red">(en attente de traduction)</font></i>';
+            }
+            if ($row['pinned']) {
+                $topName = '<i class="ra ra-gavel"></i>' . $topName;
             }
 
-            if (!$shoulBeDisplayed) continue;
-
-            $views = (count($topicsViewsTbl)) ? $topicsViewsTbl[$top->name] : Forum::get_views($topJson);
-
-            if (!$topJson) {
-                continue;
-            }
-
-            $author = $playerService->GetPlayer($topJson->author);
-
-            $author->get_data(false);
-            $topicID =htmlentities($top->name);
-            $postTotal = count($topJson->posts);
-            $lastPost = $topJson->last->time;
-            $lastReadedPost =ForumView::GetLastReadedPost($player->id, $lastPost, $views);
-            $isTopicUnread = $lastReadedPost < $lastPost;
-
-            $nextUnreadedpageLink="";
-            if ($isTopicUnread && $lastReadedPost > 0) {
-                $nextPostData = ForumView::GetNextPostData($lastReadedPost, $topJson);
-                $nextUnreadedpageLink="&page={$nextPostData['page']}#{$nextPostData['post']}";
-            }
-
-            $pagesN = Forum::get_pages($postTotal);
-            $lastPageLink = "&page={$pagesN}#{$lastPost}";
-            $pageLink=$isTopicUnread ? $nextUnreadedpageLink : $lastPageLink;
-            //title and author
-            {
-
-                $topName = htmlentities($topJson->title);
-                $extra = '';
-
-                if ($isTopicUnread) {
-                    $topName = '<span class="ra ra-quill-ink"></span><b>' . htmlentities($topJson->title) . '</b>';
-                }
-                if ($forumJson->category_id == 'RP' && !isset($topJson->approved)) {
-                    $extra .= ' <i><font color="red">(en attente de traduction)</font></i>';
-                }
-
-                if (isset($topJson->pined) && $topJson->pined) {
-
-                    $topName = '<i class="ra ra-gavel"></i>' . $topName;
-                }
-
-                $currentTopicHtml =<<<HTML
+            echo <<<HTML
             <tr class="tr-forum">
                 <td align="left">
                     <a href="forum.php?topic={$topicID}{$pageLink}">
                         <div>{$topName}</div>
                         {$extra}
-                        <i>Par {$author->data->name}</i>
+                        <i>Par {$row['author']}</i>
                     </a>
                 </td>
             HTML;
-            }
-            //reply count
-            {
-                $currentTopicHtml .=<<<HTML
+            // The cells follow each other without a space between them, as they always did
+            echo <<<HTML
                 <td align="center">
                     <a href="forum.php?topic={$topicID}{$pageLink}">
-                        {$postTotal}
+                        {$row['posts']}
                     </a>
                 </td>
                 HTML;
-            }
-
-
-
-            //last post
-            {
-                $lastAuthor = $playerService->GetPlayer($topJson->last->author);
-
-                $lastAuthor->get_data(false);
-
-                $date = date('d/m/Y', timestampNormalization($topJson->last->time));
-                $time =date('H:i', timestampNormalization($topJson->last->time));
-                if ($date == date('d/m/Y', time())) {
-
-                    $date = 'Aujourd\'hui';
-                } elseif ($date == date('d/m/Y', time() - 86400)) {
-
-                    $date = 'Hier';
-                }
-
-
-                $currentTopicHtml .= <<<HTML
+            echo <<<HTML
                     <td align="right" style="font-size: 88%;">
-                        <a href="forum.php?topic={$topicID}{$lastPageLink}">
-                            <span>Par  {$lastAuthor->data->name}</span>
+                        <a href="forum.php?topic={$topicID}{$row['lastLink']}">
+                            <span>Par  {$row['lastAuthor']}</span>
                             <div>
-                                {$date }<br />
-                                à {$time}
+                                {$row['lastDate']}<br />
+                                à {$row['lastTime']}
                             </div>
                         </a>
                     </td> 
                 </tr>
-                HTML;
-            }
-
-            if (isset($topJson->pined) && $topJson->pined) {
-                $pinnedTopicsHtml[timestampNormalization($topJson->last->time)] =  $currentTopicHtml;
-            } else {
-                $topicsHtml[timestampNormalization($topJson->last->time)] =  $currentTopicHtml;
-            }
-        }
-
-        krsort($pinnedTopicsHtml);
-        foreach ($pinnedTopicsHtml as $currentTopicHtml) {
-            echo $currentTopicHtml;
-        }
-        //sort by last post time
-        krsort($topicsHtml);
-        foreach ($topicsHtml as $currentTopicHtml) {
-            echo $currentTopicHtml;
+            HTML;
         }
 
         echo '
@@ -255,6 +140,112 @@ class ForumView
 
         echo Str::minify(ob_get_clean());
     }
+    /**
+     * A forum's topics as rows, the pinned ones first, then by their last
+     * post, newest first: title, author, how many posts, whether one has
+     * read them all, the link to the first post not read (or the last),
+     * and who wrote last and when. The missives are the reader's own.
+     * `search`: only the topics whose title or a post holds it.
+     *
+     * @return list<array{id: string, title: string, unread: bool, pinned: bool, waiting: bool, author: string, posts: int,
+     *     nextLink: string, lastLink: string, lastAuthor: string, lastDate: string, lastTime: string}>
+     */
+    public static function rows(object $player, object $forumJson, PlayerService $players, ?string $search = null): array
+    {
+        $topics = $forumJson->topics;
+        $views = [];
+        if ($forumJson->name == 'Missives') {
+            [$topics, $views] = self::missives((int) $player->id);
+        }
+        $pinned = [];
+        $others = [];
+        foreach ($topics as $top) {
+            $topJson = json()->decode('forum', 'topics/' . $top->name);
+            if (!$topJson || ($search !== null && !self::matches($topJson, $search))) {
+                continue;
+            }
+            $row = self::row($player, $forumJson, $topJson, (string) $top->name, $views[$top->name] ?? Forum::get_views($topJson), $players);
+            $at = timestampNormalization($topJson->last->time);
+            empty($topJson->pined) ? $others[] = [$at, $row] : $pinned[] = [$at, $row];
+        }
+        // Newest first; topics last written in the same second all stay
+        $sorted = static function (array $rows): array {
+            usort($rows, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
+
+            return array_column($rows, 1);
+        };
+
+        return [...$sorted($pinned), ...$sorted($others)];
+    }
+
+    /**
+     * The reader's missives and when they read each, as the forum's topic
+     * list and views read them.
+     *
+     * @return array{0: list<object>, 1: array<string, object>}
+     */
+    private static function missives(int $playerId): array
+    {
+        $topics = [];
+        $views = [];
+        $res = (new Db())->exe('SELECT name, viewed, last_post FROM players_forum_missives WHERE player_id = ?', $playerId);
+        while ($row = $res->fetch_object()) {
+            $topics[] = (object) ['name' => $row->name];
+            // Read before last_post was kept: the whole missive counts as read
+            $views[$row->name] = (object) [$playerId => ($row->viewed && $row->last_post == 0) ? -1 : $row->last_post];
+        }
+
+        return [$topics, $views];
+    }
+
+    private static function matches(object $topJson, string $search): bool
+    {
+        return strpos(strtolower($topJson->title), strtolower($search)) !== false || self::SearchInPosts($topJson->posts, $search);
+    }
+
+    /**
+     * @return array{id: string, title: string, unread: bool, pinned: bool, waiting: bool, author: string, posts: int,
+     *     nextLink: string, lastLink: string, lastAuthor: string, lastDate: string, lastTime: string}
+     */
+    private static function row(object $player, object $forumJson, object $topJson, string $id, mixed $views, PlayerService $players): array
+    {
+        $postTotal = count($topJson->posts);
+        $lastPost = $topJson->last->time;
+        $lastRead = self::GetLastReadedPost((int) $player->id, (int) $lastPost, $views);
+        $unread = $lastRead < $lastPost;
+        $nextLink = '';
+        if ($unread && $lastRead > 0) {
+            $next = self::GetNextPostData($lastRead, $topJson);
+            $nextLink = "&page={$next['page']}#{$next['post']}";
+        }
+        $author = $players->GetPlayer($topJson->author);
+        $author->get_data(false);
+        $lastAuthor = $players->GetPlayer($topJson->last->author);
+        $lastAuthor->get_data(false);
+        $at = timestampNormalization($topJson->last->time);
+        $date = date('d/m/Y', $at);
+        $date = match ($date) {
+            date('d/m/Y', time()) => 'Aujourd\'hui',
+            date('d/m/Y', time() - 86400) => 'Hier',
+            default => $date,
+        };
+
+        return [
+            'id' => $id,
+            'title' => (string) $topJson->title,
+            'unread' => $unread,
+            'pinned' => !empty($topJson->pined),
+            'waiting' => $forumJson->category_id == 'RP' && !isset($topJson->approved),
+            'author' => (string) $author->data->name,
+            'posts' => $postTotal,
+            'nextLink' => $nextLink,
+            'lastLink' => '&page=' . Forum::get_pages($postTotal) . '#' . $lastPost,
+            'lastAuthor' => (string) $lastAuthor->data->name,
+            'lastDate' => $date,
+            'lastTime' => date('H:i', $at),
+        ];
+    }
+
     public static function SearchInPosts($posts, $search)
     {
         $search = strtolower($search);

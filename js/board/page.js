@@ -6,6 +6,7 @@
 
 import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
+import { showForum } from './forum.js';
 import { showInventory } from './inventory.js';
 import { installLegacyBridge } from './legacy-bridge.js';
 import { keepLive } from './live.js';
@@ -40,7 +41,18 @@ export async function mountPage() {
     });
     const upgrades = (content) => showUpgrades(content, { reload: () => panels.reload(), refresh: () => board?.refresh() });
     const spells = (content) => showSpells(content, { reload: () => panels.reload(), refresh: () => board?.refresh() });
-    panels = mountPanels(hud, { 'load_inventory.php': inventory, 'load_upgrades.php': upgrades, 'load_upgrades.php?spells': spells });
+    const forum = (content, url) => showForum(content, url, {
+        open: (to, title) => panels.open(to, title),
+        reload: () => panels.reload(),
+        refreshBadges: () => panels.refreshForumBadge(),
+    });
+    panels = mountPanels(hud, [
+        [/^load_inventory\.php$/, inventory],
+        [/^load_upgrades\.php$/, upgrades],
+        [/^load_upgrades\.php\?spells$/, spells],
+        // The forum's home and one forum's topics; a topic and writing stay the game's screens
+        [/^load_forum\.php(\?forum=[^&]+)?$/, forum],
+    ]);
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
     board = await loadBoard(svg, document.getElementById('board-status'), {
         strip: document.getElementById('ajax-data'),

@@ -10,7 +10,8 @@
  * Most fragments are the game's own screens (forum, merchants…), with their
  * own scripts: legacy-bridge.js injects them and gives them the window.hud*
  * functions they call, in one place to retire screen by screen. The
- * screens rebuilt on data (the inventory) are drawn by their own module.
+ * screens rebuilt on data (inventory, characteristics, spells, the forum's
+ * home and topic lists) are drawn by their own module.
  */
 
 import { element } from './dom.js';
@@ -130,10 +131,10 @@ class PanelRouter {
 
     async load(url) {
         this.content.textContent = 'Chargement…';
-        const screen = this.screens[url];
+        const screen = this.screens.find(([pattern]) => pattern.test(url))?.[1];
         try {
             if (screen) {
-                await screen(this.content);
+                await screen(this.content, url);
                 return;
             }
             const response = await fetch(url);
@@ -286,12 +287,13 @@ class PanelRouter {
 }
 
 /**
- * Brings the panel to life. `screens`: the panels drawn from data, by
- * fragment URL, each a function drawing in the panel's content; the
- * others are the game's HTML. Returns what the rest of the page (and the
- * legacy screens, through legacy-bridge.js) may ask of it.
+ * Brings the panel to life. `screens`: the panels drawn from data, each
+ * [the fragment URLs it answers, a function drawing in the panel's content
+ * given that URL]; the others are the game's HTML. Returns what the rest
+ * of the page (and the legacy screens, through legacy-bridge.js) may ask
+ * of it.
  */
-export function mountPanels(hud, screens = {}) {
+export function mountPanels(hud, screens = []) {
     const router = new PanelRouter(hud, screens);
     window.addEventListener('popstate', () => {
         if (router.current) {

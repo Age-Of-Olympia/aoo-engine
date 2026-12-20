@@ -34,8 +34,6 @@ class ForumHomeView
 
         /* Pastilles orange : sujets non lus par forum, sommés sur la
          * catégorie — même couleur que la pastille du bouton Forum. */
-        $unreadByForum = (new \App\Service\ForumService())->GetUnreadCountByForum($player);
-
         $unreadBadge = function (int $n): string {
             return $n > 0
                 ? ' <span class="cartouche bulle-mini forum-unread-mini tx-bg-unread">' . $n . '</span>'
@@ -46,76 +44,41 @@ class ForumHomeView
 <table border="0" align="center" width="500">
     ';
 
-
-        foreach (array('RP', 'Privés', 'HRP') as $cat) {
-
-
-            $catJson = json()->decode('forum', 'categories/' . $cat);
-
-
-            $catUnread = 0;
-            foreach ($catJson->forums as $forum) {
-                $catUnread += $unreadByForum[$forum->name] ?? 0;
-            }
-
+        foreach (self::data($player) as $category) {
 
             echo '
         <tr>
             <th width="50" height="50"></th>
-            <th>' . $catJson->name . $unreadBadge($catUnread) . '</th>
+            <th>' . $category['name'] . $unreadBadge($category['unread']) . '</th>
             <th width="1%">Sujets</th>
         </tr>
         ';
 
-
-            foreach ($catJson->forums as $forum) {
-
-
-                $forJson = json()->decode('forum', 'forums/' . $forum->name);
-
-
-                $img = $forJson->name;
-
-                if ($catJson->name == 'Privés') {
-
-
-                    if (!Forum::may_access($player, $forJson)) {
-
-                        continue;
-                    }
-
-
-                    $img = 'Privés';
-                }
-
+            foreach ($category['forums'] as $forum) {
 
                 echo '
             <tr class="tr-cat">
                 ';
 
                 echo '
-                <td class="forum" data-forum="' . $forJson->name . '"><img src="img/ui/forum/' . $img . '.webp" width="50" height="50" /></td>
+                <td class="forum" data-forum="' . $forum['name'] . '"><img src="' . $forum['image'] . '" width="50" height="50" /></td>
                 ';
 
                 echo '
-                <td class="forum" data-forum="' . $forJson->name . '">
+                <td class="forum" data-forum="' . $forum['name'] . '">
                     ';
 
-
-                echo '' . $forJson->name . $unreadBadge($unreadByForum[$forJson->name] ?? 0) . '';
-
+                echo '' . $forum['name'] . $unreadBadge($forum['unread']) . '';
 
                 echo '
                 </td>
                 ';
 
                 echo '
-                <td class="forum" data-forum="' . $forJson->name . '" align="center">
+                <td class="forum" data-forum="' . $forum['name'] . '" align="center">
                     ';
 
-
-                echo count($forJson->topics);
-
+                echo $forum['topics'];
 
                 echo '
                 </td>
@@ -185,5 +148,42 @@ class ForumHomeView
 <?php
 
         echo Str::minify(ob_get_clean());
+    }
+
+    /**
+     * The forums by category, as the home shows them: the unread topics
+     * of each forum, summed on its category, and how many topics it has.
+     * A private forum one may not enter is left out.
+     *
+     * @return list<array{name: string, unread: int, forums: list<array{name: string, image: string, unread: int, topics: int}>}>
+     */
+    public static function data(object $player): array
+    {
+        $unreadByForum = (new \App\Service\ForumService())->GetUnreadCountByForum($player);
+        $categories = [];
+        foreach (['RP', 'Privés', 'HRP'] as $cat) {
+            $catJson = json()->decode('forum', 'categories/' . $cat);
+            $unread = 0;
+            foreach ($catJson->forums as $forum) {
+                $unread += $unreadByForum[$forum->name] ?? 0;
+            }
+            $forums = [];
+            foreach ($catJson->forums as $forum) {
+                $forJson = json()->decode('forum', 'forums/' . $forum->name);
+                $private = $catJson->name == 'Privés';
+                if ($private && !Forum::may_access($player, $forJson)) {
+                    continue;
+                }
+                $forums[] = [
+                    'name' => (string) $forJson->name,
+                    'image' => 'img/ui/forum/' . ($private ? 'Privés' : $forJson->name) . '.webp',
+                    'unread' => (int) ($unreadByForum[$forJson->name] ?? 0),
+                    'topics' => count($forJson->topics),
+                ];
+            }
+            $categories[] = ['name' => (string) $catJson->name, 'unread' => $unread, 'forums' => $forums];
+        }
+
+        return $categories;
     }
 }
