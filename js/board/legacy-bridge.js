@@ -17,6 +17,9 @@ export function injectLegacyFragment(element, html, url = '') {
     window.jQuery ? window.jQuery(element).html(html) : element.replaceChildren(document.createRange().createContextualFragment(html));
 }
 
+/** Two-finger zoom on `frame` (js/zoom-gestures.js, shared with the game's page). */
+export const legacyZoomGestures = (frame, zoom) => window.zoomGestures?.(frame, zoom.get, zoom.set, zoom.step);
+
 /** The missives' unread counts (js/main.js), after a thread was read. */
 export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
 

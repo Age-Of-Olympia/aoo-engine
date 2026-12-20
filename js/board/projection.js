@@ -99,28 +99,67 @@ function wrap(child, k) {
  * `frame` (#game-map). `zoom()` is the board's zoom. Returns the hooks the
  * board calls around a redraw.
  */
-export function mountProjection(svg, frameNode, zoom) {
-    const button = document.getElementById('hud-projection');
-    const state = { on: false, gap: 150, rot: 45 };
-    try {
-        Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}'));
-    } catch {
-        // A broken saved state falls back to the defaults
+/** The plane corner facing the viewer for a turn: the one the turn brings closest to the bottom. */
+function facingCorner(rot) {
+    const corners = [[1, 1], [0, 1], [0, 0], [1, 0]];
+    const distance = (angle) => {
+        const d = Math.abs((((angle + rot) % 360) + 360) % 360 - 90);
+        return Math.min(d, 360 - d);
+    };
+    const angles = [45, 135, 225, 315];
+    return corners[angles.indexOf(angles.reduce((best, angle) => (distance(angle) < distance(best) ? angle : best)))];
+}
+
+/**
+ * The planes of a board's levels, as wrapped layers in painting order:
+ * the levels below (deepest first) and those above (nearest first), with
+ * how deep and high the stack goes.
+ */
+function levelPlanes(board) {
+    const viewer = board.sight;
+    const below = [...board.below].sort((a, b) => a.sight.z - b.sight.z);
+    const above = board.above.map((level) => abovePlane(level, viewer)).filter(Boolean)
+        .map((plane) => wrap(plane, -Number(plane.dataset.depth)));
+    return {
+        below: below.map((level) => wrap(belowPlane(level, viewer), -(viewer.z - level.sight.z))),
+        above,
+        deepest: below.length ? viewer.z - below[0].sight.z : 0,
+        highest: Math.max(0, ...above.map((plane) => Number(plane.dataset.k))),
+    };
+}
+
+/** The projection's state and moves: tilt, fold back, follow a step. */
+class Projection {
+    constructor(svg, frame, zoom) {
+        this.svg = svg;
+        this.frame = frame;
+        this.zoom = () => Math.max(1, zoom());
+        this.state = { on: false, gap: 150, rot: 45 };
+        try {
+            Object.assign(this.state, JSON.parse(localStorage.getItem(KEY) || '{}'));
+        } catch {
+            // A broken saved state falls back to the defaults
+        }
+        this.built = null;
+        this.folding = null;
+        this.board = null;
+        this.quick = null;
     }
-    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-    let built = null;
-    let folding = null;
-    let current = null;
+
+    save() {
+        localStorage.setItem(KEY, JSON.stringify(this.state));
+    }
 
     /* Flat: the stage as the board lies on the page, every level on it, the
      * levels above faded out; the CSS transitions carry it to the tilt and back */
-    function flatten() {
-        const side = built.view.clientWidth;
-        const flat = built.flat ?? { x: 0, y: 0, size: side };
+    flatten() {
+        const { view, stage, flat: known } = this.built;
+        const side = view.clientWidth;
+        const flat = known ?? { x: 0, y: 0, size: side };
         const s = flat.size / side;
-        built.view.style.height = `${frameNode.clientHeight}px`;
+        view.style.height = `${this.frame.clientHeight}px`;
         const pose = `translate3d(${flat.x + flat.size / 2 - side / 2}px,${flat.y + flat.size / 2 - side / 2}px,0px) scale3d(${s},${s},${s}) rotateX(0deg) rotateZ(0deg)`;
-        for (const plane of built.stage.children) {
+        for (const plane of stage.children) {
             plane.style.transform = `${pose} translateZ(0px)`;
             if (Number(plane.dataset.k) >= 1) {
                 plane.style.opacity = '0';
@@ -128,51 +167,39 @@ export function mountProjection(svg, frameNode, zoom) {
         }
     }
 
-    // recenter: after a zoom, the frame scrolls back to the middle of the stack
-    function layout(recenter) {
-        if (!built) {
+    /* The tilted stack: the artifact's scale, smaller when the unzoomed
+     * stack would not fit the frame's height. No 3D scene: each plane
+     * carries the whole tilt and its own height, painted as flat layers in
+     * page order. recenter: the frame scrolls back to the middle */
+    layout(recenter = false) {
+        if (!this.built) {
             return;
         }
-        const w = frameNode.clientWidth * Math.max(1, zoom());
-        built.view.style.width = `${w}px`;
+        const { view, stage, deepest, highest } = this.built;
+        const w = this.frame.clientWidth * this.zoom();
+        view.style.width = `${w}px`;
         const lift = Math.sin(TILT * Math.PI / 180);
         const half = w * 0.707 * Math.cos(TILT * Math.PI / 180);
-        const gap = state.gap * Math.max(1, zoom());
-        const below = built.deepest * gap * lift;
-        const up = built.highest * gap * lift;
-        // The artifact's scale, smaller when the unzoomed stack would not fit the frame's height
-        const scale = Math.min(SCALE, (frameNode.clientHeight - 48) / ((2 * half + below + up) / Math.max(1, zoom())));
+        const gap = this.state.gap * this.zoom();
+        const [below, up] = [deepest * gap * lift, highest * gap * lift];
+        const scale = Math.min(SCALE, (this.frame.clientHeight - 48) / ((2 * half + below + up) / this.zoom()));
         const height = scale * (2 * half + below + up) + 48;
-        built.view.style.height = `${height}px`;
-        const ty = 24 + scale * (half + up) - w / 2;
-        /* No 3D scene: each plane carries the whole tilt and its own height,
-         * painted as flat layers in page order, the levels below first */
-        const pose = `translate3d(0px,${ty}px,0px) scale3d(${scale},${scale},${scale}) rotateX(${TILT}deg) rotateZ(${state.rot}deg)`;
-        for (const plane of built.stage.children) {
+        view.style.height = `${height}px`;
+        const pose = `translate3d(0px,${24 + scale * (half + up) - w / 2}px,0px) scale3d(${scale},${scale},${scale}) rotateX(${TILT}deg) rotateZ(${this.state.rot}deg)`;
+        for (const plane of stage.children) {
             plane.style.transform = `${pose} translateZ(${Number(plane.dataset.k) * gap}px)`;
             plane.style.opacity = '';
         }
-        placeTags();
-        if (recenter === true || recenter === 'smooth') {
-            frameNode.scrollTo({ left: (w - frameNode.clientWidth) / 2, top: (height - frameNode.clientHeight) / 2, behavior: recenter === true ? 'auto' : 'smooth' });
+        this.placeTags();
+        if (recenter) {
+            this.frame.scrollTo({ left: (w - this.frame.clientWidth) / 2, top: (height - this.frame.clientHeight) / 2, behavior: recenter === 'smooth' ? 'smooth' : 'auto' });
         }
     }
 
-    /* Each level's number on the corner of its plane that faces the viewer:
-     * the corner the turn brings closest to the bottom */
-    function placeTags() {
-        const corners = [[1, 1], [0, 1], [0, 0], [1, 0]];
-        let best = 0;
-        let nearest = 360;
-        [45, 135, 225, 315].forEach((angle, i) => {
-            const d = Math.abs((((angle + state.rot) % 360) + 360) % 360 - 90);
-            if (Math.min(d, 360 - d) < nearest) {
-                nearest = Math.min(d, 360 - d);
-                best = i;
-            }
-        });
-        const [right, bottom] = corners[best];
-        for (const tag of built.stage.querySelectorAll('.level-plane-tag')) {
+    // Each level's number on the corner of its plane that faces the viewer
+    placeTags() {
+        const [right, bottom] = facingCorner(this.state.rot);
+        for (const tag of this.built.stage.querySelectorAll('.level-plane-tag')) {
             const box = tag.ownerSVGElement.viewBox.baseVal;
             const size = parseFloat(tag.style.fontSize) || 20;
             tag.setAttribute('x', box.x + (right ? box.width - size * 0.5 : size * 0.5));
@@ -181,43 +208,13 @@ export function mountProjection(svg, frameNode, zoom) {
         }
     }
 
-    // Tilts the board, its levels from the board's data
-    function enter(instant) {
-        if (built || !current) {
-            return false;
-        }
-        const viewer = current.sight;
-        const level = viewer.z;
-        const box = sightBox(viewer);
-
-        // Where the sight lies on screen while the board is flat: the flat pose of the transitions
-        const entryScroll = [frameNode.scrollLeft, frameNode.scrollTop];
-        const mapBox = frameNode.getBoundingClientRect();
-        const svgBox = svg.getBoundingClientRect();
-        const vb = svg.viewBox.baseVal;
-        const k = vb.width ? svgBox.width / vb.width : 1;
-        const flat = vb.width ? { x: svgBox.left - mapBox.left + (box[0] - vb.x) * k, y: svgBox.top - mapBox.top + (box[1] - vb.y) * k, size: box[2] * k } : null;
-
-        const view = document.createElement('div');
-        view.className = `level-projection${instant ? ' level-projection--instant' : ''}`;
-        const stage = document.createElement('div');
-        stage.className = 'level-projection-stage';
-        view.append(stage);
-
-        // Painted in page order, deepest first; the levels above over the board, nearest first
-        const below = [...current.below].sort((a, b) => a.sight.z - b.sight.z);
-        for (const plane of below) {
-            stage.append(wrap(belowPlane(plane, viewer), -(viewer.z - plane.sight.z)));
-        }
-        const above = current.above.map((plane) => abovePlane(plane, viewer)).filter(Boolean)
-            .map((svgPlane) => wrap(svgPlane, -Number(svgPlane.dataset.depth)));
-        const deepest = below.length ? viewer.z - below[0].sight.z : 0;
-        const highest = Math.max(0, ...above.map((plane) => Number(plane.dataset.k)));
-
-        // The viewer's board, cut to the sight: an opaque base and a shadow under its floors
+    /* The viewer's board as the top plane, cut to the sight: an opaque base
+     * and a shadow under its floors, its frame and number. Returns what it
+     * added, to take away when the board goes home */
+    dressTopPlane(box, level) {
         const added = [];
-        const floor = svg.querySelector('#board-floor path');
-        const firstLayer = svg.querySelector('.board-placed');
+        const floor = this.svg.querySelector('#board-floor path');
+        const firstLayer = this.svg.querySelector('.board-placed');
         if (floor && firstLayer) {
             const shadow = floor.cloneNode();
             shadow.setAttribute('fill', '#000');
@@ -230,163 +227,214 @@ export function mountProjection(svg, frameNode, zoom) {
             added.push(shadow, base);
         }
         const tag = frame(box, level);
-        svg.append(tag);
+        this.svg.append(tag);
         added.push(tag);
-        const viewBox = svg.getAttribute('viewBox');
-        svg.setAttribute('viewBox', box.join(' '));
-        svg.classList.add('level-projection-top');
+        this.svg.setAttribute('viewBox', box.join(' '));
+        this.svg.classList.add('level-projection-top');
         // Above level 0 the board's ground is the sky: hidden, the levels below show through
-        svg.classList.toggle('level-projection-air', level > 0);
+        this.svg.classList.toggle('level-projection-air', level > 0);
+        return added;
+    }
 
+    // Where the sight lies on screen while the board is flat: the flat pose of the transitions
+    flatPose(box) {
+        const mapBox = this.frame.getBoundingClientRect();
+        const svgBox = this.svg.getBoundingClientRect();
+        const vb = this.svg.viewBox.baseVal;
+        if (!vb.width) {
+            return null;
+        }
+        const k = svgBox.width / vb.width;
+        return { x: svgBox.left - mapBox.left + (box[0] - vb.x) * k, y: svgBox.top - mapBox.top + (box[1] - vb.y) * k, size: box[2] * k };
+    }
+
+    // Tilts the board, its levels from the board's data; false without the module
+    enter(instant) {
+        if (this.built || !this.board) {
+            return false;
+        }
+        const box = sightBox(this.board.sight);
+        const entryScroll = [this.frame.scrollLeft, this.frame.scrollTop];
+        const flat = this.flatPose(box);
+        const view = document.createElement('div');
+        view.className = `level-projection${instant ? ' level-projection--instant' : ''}`;
+        const stage = document.createElement('div');
+        stage.className = 'level-projection-stage';
+        view.append(stage);
+        const { below, above, deepest, highest } = levelPlanes(this.board);
+
+        const viewBox = this.svg.getAttribute('viewBox');
+        const added = this.dressTopPlane(box, this.board.sight.z);
         const placeholder = document.createComment('level projection');
-        svg.before(placeholder);
-        stage.append(wrap(svg, 0));
-        above.forEach((plane) => stage.append(plane));
+        this.svg.before(placeholder);
+        stage.append(...below, wrap(this.svg, 0), ...above);
         placeholder.before(view);
-        frameNode.scrollLeft = 0;
-        frameNode.scrollTop = 0;
-        built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll };
+        this.frame.scrollLeft = 0;
+        this.frame.scrollTop = 0;
+        this.built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll };
         if (!instant) {
             // The flat pose at once, transitions off, then on again: the tilt starts from it
             view.classList.add('level-projection--instant');
-            flatten();
+            this.flatten();
             [...stage.children].forEach((plane) => getComputedStyle(plane).transform);
             view.classList.remove('level-projection--instant');
             [...stage.children].forEach((plane) => getComputedStyle(plane).transform);
         }
-        layout(instant ? true : 'smooth');
+        this.layout(instant ? true : 'smooth');
         return true;
     }
 
-    function leave() {
-        clearTimeout(folding);
-        folding = null;
-        if (!built) {
+    // The board goes home, flat, where the frame was scrolled
+    leave() {
+        clearTimeout(this.folding);
+        this.folding = null;
+        if (!this.built) {
             return;
         }
-        const b = built;
-        built = null;
-        b.added.forEach((node) => node.remove());
-        svg.setAttribute('viewBox', b.viewBox);
-        svg.classList.remove('level-projection-top', 'level-projection-air');
-        b.placeholder.before(svg);
-        b.placeholder.remove();
-        b.view.remove();
-        frameNode.scrollLeft = b.entryScroll[0];
-        frameNode.scrollTop = b.entryScroll[1];
+        const { added, viewBox, placeholder, view, entryScroll } = this.built;
+        this.built = null;
+        added.forEach((node) => node.remove());
+        this.svg.setAttribute('viewBox', viewBox);
+        this.svg.classList.remove('level-projection-top', 'level-projection-air');
+        placeholder.before(this.svg);
+        placeholder.remove();
+        view.remove();
+        [this.frame.scrollLeft, this.frame.scrollTop] = entryScroll;
     }
 
-    // Back to flat, then the board goes home once the transition is over
-    function fold() {
-        if (!built || folding) {
+    // Back to flat, then home once the transition is over
+    fold() {
+        if (!this.built || this.folding) {
             return;
         }
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            leave();
-            showControls();
+            this.leave();
+            this.showControls();
             return;
         }
-        flatten();
-        frameNode.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
-        folding = setTimeout(() => {
-            folding = null;
-            leave();
-            showControls();
+        this.flatten();
+        this.frame.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+        this.folding = setTimeout(() => {
+            this.folding = null;
+            this.leave();
+            this.showControls();
         }, 900);
     }
 
-    const quick = document.createElement('button');
-    function showControls() {
-        button?.classList.toggle('hud-layer--on', Boolean(built));
-        quick.classList.toggle('hud-projection-quick--on', Boolean(built));
+    showControls() {
+        document.getElementById('hud-projection')?.classList.toggle('hud-layer--on', Boolean(this.built));
+        this.quick?.classList.toggle('hud-projection-quick--on', Boolean(this.built));
         const controls = document.getElementById('hud-projection-controls');
         if (controls) {
-            controls.hidden = !built;
+            controls.hidden = !this.built;
         }
     }
 
     /* After a step every level slides one cell into its new place, as the
      * flat board does, while the viewer's own sprites stay in the middle */
-    function slide(step, viewerId) {
-        const cells = sightBox(current.sight)[2] / 50;
+    slide(step, viewerId) {
+        const cells = sightBox(this.board.sight)[2] / 50;
         const from = `translate(${step[0] * 100 / cells}%,${-step[1] * 100 / cells}%)`;
-        for (const plane of built.stage.querySelectorAll('.level-plane-wrap > svg')) {
+        for (const plane of this.built.stage.querySelectorAll('.level-plane-wrap > svg')) {
             plane.animate([{ transform: from }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
         }
-        const avatar = svg.querySelector(`image[data-id="${viewerId}"]`);
+        const avatar = this.svg.querySelector(`image[data-id="${viewerId}"]`);
         const stay = `translate(${-step[0] * 50}px,${step[1] * 50}px)`;
         for (const sprite of [avatar, avatar?.previousElementSibling].filter((node) => node && node.tagName === 'image')) {
             sprite.animate([{ transform: stay }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
         }
     }
 
-    function apply(instant, step = null, viewerId = 0) {
-        leave();
-        if (state.on && enter(instant) && instant) {
-            const view = built.view;
+    // Tilted again if on: at once after a step (sliding by it), or from flat
+    apply(instant, step = null, viewerId = 0) {
+        this.leave();
+        if (this.state.on && this.enter(instant) && instant) {
+            const { view } = this.built;
             void view.offsetHeight;
             requestAnimationFrame(() => view.classList.remove('level-projection--instant'));
             if (step && (step[0] || step[1]) && Math.abs(step[0]) <= 1 && Math.abs(step[1]) <= 1) {
-                slide(step, viewerId);
+                this.slide(step, viewerId);
             }
         }
-        showControls();
+        this.showControls();
     }
 
+    // The switch in the display options: on (tilts) or off (folds back)
+    toggle() {
+        if (this.folding) {
+            return;
+        }
+        this.state.on = !this.built;
+        this.save();
+        if (!this.state.on) {
+            this.fold();
+            return;
+        }
+        this.apply(false);
+        if (!this.built) {
+            (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible sur ce plateau : faites un pas, puis réessayez.');
+            this.state.on = false;
+            this.save();
+        }
+    }
+}
+
+/* The quick switch among the board's buttons: on a computer with the
+ * zoom, on a phone in place of the display options' medallion */
+function quickSwitch(onClick) {
+    const quick = document.createElement('button');
+    quick.id = 'hud-projection-quick';
+    quick.title = 'Vue en projection';
+    quick.setAttribute('aria-label', 'Vue en projection');
+    quick.append(Object.assign(document.createElement('span'), { className: 'ra ra-level-three' }));
+    quick.addEventListener('click', onClick);
+    const phone = matchMedia('(max-width: 1023px)');
+    const place = () => (phone.matches
+        ? document.getElementById('hud-layers').append(quick)
+        : document.getElementById('hud-zoom').insertBefore(quick, document.getElementById('hud-zoom-in')));
+    place();
+    phone.addEventListener('change', place);
+    return quick;
+}
+
+/**
+ * Mounts the projection's switches (the display options' entry, its gap and
+ * turn sliders, a quick button) around `svg` in `frame` (#game-map);
+ * `zoom()` is the board's zoom. Returns the hooks the board calls around a
+ * redraw.
+ */
+export function mountProjection(svg, frame, zoom) {
+    const projection = new Projection(svg, frame, zoom);
+    const button = document.getElementById('hud-projection');
     if (button) {
         const gap = document.getElementById('hud-projection-gap');
         const rot = document.getElementById('hud-projection-rot');
-        gap.value = state.gap;
-        rot.value = state.rot;
-        // At hand on the board too: on a computer with the zoom, on a phone in place of the display options' medallion
-        quick.id = 'hud-projection-quick';
-        quick.title = 'Vue en projection';
-        quick.setAttribute('aria-label', 'Vue en projection');
-        quick.innerHTML = '<span class="ra ra-level-three"></span>';
-        quick.addEventListener('click', () => button.click());
-        const phone = matchMedia('(max-width: 1023px)');
-        const placeQuick = () => {
-            phone.matches
-                ? document.getElementById('hud-layers').append(quick)
-                : document.getElementById('hud-zoom').insertBefore(quick, document.getElementById('hud-zoom-in'));
-            showControls();
-        };
-        placeQuick();
-        phone.addEventListener('change', placeQuick);
-        button.addEventListener('click', () => {
-            if (folding) {
-                return;
-            }
-            state.on = !built;
-            save();
-            if (!state.on) {
-                fold();
-                return;
-            }
-            apply(false);
-            if (!built) {
-                (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible sur ce plateau : faites un pas, puis réessayez.');
-                state.on = false;
-                save();
-            }
+        gap.value = projection.state.gap;
+        rot.value = projection.state.rot;
+        projection.quick = quickSwitch(() => button.click());
+        projection.showControls();
+        button.addEventListener('click', () => projection.toggle());
+        const setting = (input, key) => input.addEventListener('input', () => {
+            projection.state[key] = Number(input.value);
+            projection.save();
+            projection.layout();
         });
-        gap.addEventListener('input', () => { state.gap = Number(gap.value); save(); layout(); });
-        rot.addEventListener('input', () => { state.rot = Number(rot.value); save(); layout(); });
-        new ResizeObserver(() => layout()).observe(frameNode);
+        setting(gap, 'gap');
+        setting(rot, 'rot');
+        new ResizeObserver(() => projection.layout()).observe(frame);
     }
 
     return {
-        isOn: () => Boolean(built),
-        // Before the board is drawn again: back to flat at once
-        beforeRedraw: () => {
-            const was = Boolean(built);
-            leave();
-            return was;
+        // Before the board is drawn again: back to flat at once; whether it was tilted
+        beforeRedraw() {
+            const tilted = Boolean(projection.built);
+            projection.leave();
+            return tilted;
         },
         // The new board is in: tilted again at once, sliding by the step taken
         afterRedraw(board, step = null, viewerId = 0) {
-            current = board.projection ? board : null;
-            apply(true, step, viewerId);
+            projection.board = board.projection ? board : null;
+            projection.apply(true, step, viewerId);
         },
     };
 }

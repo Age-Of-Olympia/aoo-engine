@@ -75,46 +75,71 @@ const tutorial = () => sessionStorage.getItem('tutorial_active') === 'true';
  * Brings the panel to life. Returns what the rest of the page (and the
  * legacy screens, through legacy-bridge.js) may ask of it.
  */
-export function mountPanels(hud) {
-    const panel = hud.querySelector('.hud-panel');
-    const content = panel.querySelector('.hud-panel-content');
-    let open = [];
-    let history = [];
-
-    /* Legacy fragments carry chrome the panel's head already gives: a first
-     * heading repeating the title goes, and a row of link buttons holding
-     * the current page is a tab row, its current tab marked */
-    function tidy(url, title) {
-        const norm = (text) => text.trim().toLowerCase().replace(/s$/, '');
-        const heading = content.querySelector('h1');
-        if (title && heading && norm(heading.textContent) === norm(title)) {
-            heading.remove();
-        }
-        for (const row of content.querySelectorAll('div')) {
-            const links = [...row.children].filter((child) => child.matches('a[href]') && child.querySelector(':scope > button'));
-            const current = links.filter((link) => panelUrl(link.getAttribute('href')) === url);
-            if (links.length >= 2 && current.length) {
-                row.classList.add('hud-tabs-row');
-                current.forEach((link) => link.classList.add('hud-tab--current') || link.setAttribute('aria-current', 'page'));
-            }
+/* Legacy fragments carry chrome the panel's head already gives: a first
+ * heading repeating the title goes, and a row of link buttons holding the
+ * current page is a tab row, its current tab marked */
+function tidy(content, url, title) {
+    const norm = (text) => text.trim().toLowerCase().replace(/s$/, '');
+    const heading = content.querySelector('h1');
+    if (title && heading && norm(heading.textContent) === norm(title)) {
+        heading.remove();
+    }
+    for (const row of content.querySelectorAll('div')) {
+        const links = [...row.children].filter((child) => child.matches('a[href]') && child.querySelector(':scope > button'));
+        const current = links.filter((link) => panelUrl(link.getAttribute('href')) === url);
+        if (links.length >= 2 && current.length) {
+            row.classList.add('hud-tabs-row');
+            current.forEach((link) => {
+                link.classList.add('hud-tab--current');
+                link.setAttribute('aria-current', 'page');
+            });
         }
     }
+}
 
-    async function load(url) {
-        content.textContent = 'Chargement…';
+/* The forum's unread count on its buttons (top bar and drawer), counted
+ * again by the server: reading a thread marks it seen */
+async function refreshForumBadge() {
+    const response = await fetch('check_forum.php');
+    const n = response.ok ? (await response.json())?.n ?? 0 : 0;
+    const badges = document.querySelectorAll('[id="forum-unread-badge"]');
+    if (n < 1) {
+        badges.forEach((badge) => badge.remove());
+    } else if (badges.length) {
+        badges.forEach((badge) => { badge.textContent = n; });
+    } else {
+        for (const button of document.querySelectorAll('#hud-topbar a[href="forum.php"] > button, #hud-rail a.hud-quick-clone[href="forum.php"] > button')) {
+            const badge = element('span', 'cartouche bulle', String(n));
+            badge.id = 'forum-unread-badge';
+            button.append(badge);
+        }
+    }
+}
+
+/** The panel: what it shows, the way back, and keeping both across reloads. */
+class PanelRouter {
+    constructor(hud) {
+        this.hud = hud;
+        this.panel = hud.querySelector('.hud-panel');
+        this.content = this.panel.querySelector('.hud-panel-content');
+        this.current = null; // { url, title }
+        this.history = [];
+    }
+
+    async load(url) {
+        this.content.textContent = 'Chargement…';
         try {
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(String(response.status));
             }
-            const html = await response.text();
-            injectLegacyFragment(content, html, url);
-            tidy(url, open[0]?.title ?? '');
+            injectLegacyFragment(this.content, await response.text(), url);
+            tidy(this.content, url, this.current?.title ?? '');
             // The fragment may name itself: a structure's sheet comes by the same URL as a character's
-            const named = content.querySelector('[data-panel-title]')?.dataset.panelTitle;
-            if (named && open[0]) {
-                open[0].title = named;
-                sync();
+            const named = this.content.querySelector('[data-panel-title]')?.dataset.panelTitle;
+            if (named && this.current) {
+                this.current.title = named;
+                this.sync();
             }
             // Opening a thread marks it seen: the missives' and the forum's counts follow at once
             if (/^load_forum\.php\?topic=/.test(url)) {
@@ -122,99 +147,94 @@ export function mountPanels(hud) {
                 refreshForumBadge();
             }
         } catch {
-            content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible de charger cette page.'));
+            this.content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible de charger cette page.'));
         }
     }
 
-    function sync() {
-        const entry = open[0];
-        panel.classList.toggle('hud-panel--open', Boolean(entry));
-        panel.setAttribute('aria-hidden', entry ? 'false' : 'true');
-        panel.querySelector('.hud-panel-title').textContent = entry?.title ?? '';
+    // The panel on screen as the state says, the state kept, the browser's history in step
+    sync() {
+        const { panel, current, history } = this;
+        panel.classList.toggle('hud-panel--open', Boolean(current));
+        panel.setAttribute('aria-hidden', current ? 'false' : 'true');
+        panel.querySelector('.hud-panel-title').textContent = current?.title ?? '';
         panel.querySelector('.hud-panel-back').style.display = history.length ? '' : 'none';
-        hud.classList.toggle('hud--panel-open', open.length > 0);
+        this.hud.classList.toggle('hud--panel-open', Boolean(current));
         // On a phone the sheet starts right under the top bar, whose height follows its content
         const topbar = document.getElementById('hud-topbar');
         if (topbar) {
             document.documentElement.style.setProperty('--hud-panel-top', `${topbar.getBoundingClientRect().bottom}px`);
         }
-        store()?.set('hudPanels', JSON.stringify(open));
+        store()?.set('hudPanels', JSON.stringify(current ? [current] : []));
         store()?.set('hudPanelHistory', JSON.stringify(history));
         // The browser's Back closes the panel or goes to the previous one: one history entry stands for "a panel is open"
         const onEntry = Boolean(window.history.state?.hudPanel);
-        if (open.length && !onEntry) {
+        if (current && !onEntry) {
             window.history.pushState({ hudPanel: true }, '');
-        } else if (!open.length && onEntry) {
+        } else if (!current && onEntry) {
             window.history.back();
         }
     }
 
-    function openPanel(url, title, fromHistory = false) {
-        if (open[0]?.url === url) {
-            open[0].title = title || open[0].title;
-            sync();
-            load(url);
-            return;
+    open(url, title, fromHistory = false) {
+        if (this.current?.url === url) {
+            this.current.title = title || this.current.title;
+        } else {
+            // The one replaced can be reopened, unless one is going back to it
+            if (this.current && !fromHistory) {
+                this.history = [...this.history, this.current].slice(-HISTORY_MAX);
+            }
+            this.current = { url, title: title || '' };
         }
-        // The one replaced can be reopened, unless one is going back to it
-        if (open[0] && !fromHistory) {
-            history.push(open[0]);
-            history = history.slice(-HISTORY_MAX);
-        }
-        open = [{ url, title: title || '' }];
-        sync();
-        load(url);
+        this.sync();
+        this.load(url);
     }
 
-    function closePanel() {
-        if (!open.length) {
-            return;
+    // Closed on purpose: the way back goes with it
+    close() {
+        if (this.current) {
+            this.current = null;
+            this.history = [];
+            this.sync();
         }
-        open = [];
-        // Closed on purpose: the way back goes with it
-        history = [];
-        sync();
     }
 
-    function goBack() {
-        const previous = history.pop();
+    back() {
+        const previous = this.history.pop();
         if (previous) {
-            openPanel(previous.url, previous.title, true);
+            this.open(previous.url, previous.title, true);
         }
     }
 
     // A second click on the same entry closes it
-    function toggle(url, title) {
-        open[0]?.url === url ? closePanel() : openPanel(url, title);
+    toggle(url, title) {
+        this.current?.url === url ? this.close() : this.open(url, title);
     }
 
-    async function refreshForumBadge() {
-        const response = await fetch('check_forum.php');
-        const n = response.ok ? (await response.json())?.n ?? 0 : 0;
-        const badges = document.querySelectorAll('[id="forum-unread-badge"]');
-        if (n < 1) {
-            badges.forEach((badge) => badge.remove());
-            return;
-        }
-        if (badges.length) {
-            badges.forEach((badge) => { badge.textContent = n; });
-            return;
-        }
-        for (const button of document.querySelectorAll('#hud-topbar a[href="forum.php"] > button, #hud-rail a.hud-quick-clone[href="forum.php"] > button')) {
-            button.insertAdjacentHTML('beforeend', `<span id="forum-unread-badge" class="cartouche bulle">${n}</span>`);
-        }
+    forget(part) {
+        const keep = (entry) => !(entry?.url ?? '').includes(part);
+        this.current = keep(this.current) ? this.current : null;
+        this.history = this.history.filter(keep);
+        this.sync();
     }
 
-    window.addEventListener('popstate', () => {
-        if (open.length) {
-            history.length ? goBack() : closePanel();
+    // The panel left open before a reload comes back, with its way back
+    restore() {
+        try {
+            this.current = JSON.parse(store()?.get('hudPanels') || '[]')[0] ?? null;
+            this.history = JSON.parse(store()?.get('hudPanelHistory') || '[]');
+        } catch {
+            [this.current, this.history] = [null, []];
         }
-    });
+        if (this.current) {
+            this.sync();
+            this.load(this.current.url);
+        }
+    }
 
     /* One delegate for every link with a fragment, wherever it is; in a
-     * panel, the bare « Retour » (index.php) closes it. Inside a panel,
-     * clicking the entry shown reloads it instead of closing it */
-    document.addEventListener('click', (event) => {
+     * panel, the bare « Retour » (index.php) closes it, and the entry shown
+     * reloads instead of closing */
+    followLink(event) {
         const link = event.target.closest('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
             return;
@@ -223,29 +243,19 @@ export function mountPanels(hud) {
         const inPanel = Boolean(link.closest('.hud-panel-content'));
         if (href === 'index.php' && inPanel) {
             event.preventDefault();
-            closePanel();
+            this.close();
             return;
         }
         const fragment = panelUrl(href);
-        if (!fragment) {
-            return;
+        if (fragment) {
+            event.preventDefault();
+            this.hud.classList.remove('hud--drawer-open');
+            inPanel ? this.open(fragment, panelTitle(href)) : this.toggle(fragment, panelTitle(href));
         }
-        event.preventDefault();
-        hud.classList.remove('hud--drawer-open');
-        inPanel ? openPanel(fragment, panelTitle(href)) : toggle(fragment, panelTitle(href));
-    });
+    }
 
-    // Characteristics opens the upgrades straight away; inert during the tutorial
-    document.getElementById('show-caracs')?.addEventListener('click', (event) => {
-        event.preventDefault();
-        if (!tutorial()) {
-            toggle('load_upgrades.php', 'Caractéristiques');
-        }
-    });
-
-    /* A form whose action has a fragment is sent to it and its answer
-     * replaces the panel's content; any other form is sent as usual */
-    document.addEventListener('submit', async (event) => {
+    // A form whose action has a fragment is sent to it, its answer in the panel; any other is sent as usual
+    async sendForm(event) {
         const form = event.target.closest('.hud-panel-content form');
         const fragment = form && !tutorial() ? panelUrl(form.getAttribute('action') ?? '') : null;
         if (!fragment) {
@@ -254,52 +264,56 @@ export function mountPanels(hud) {
         event.preventDefault();
         try {
             const response = await fetch(fragment, { method: 'POST', body: new URLSearchParams(new FormData(form)) });
-            injectLegacyFragment(content, await response.text());
+            injectLegacyFragment(this.content, await response.text());
         } catch {
-            content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible d\'envoyer le formulaire.'));
-        }
-    });
-
-    panel.querySelector('.hud-panel-close').addEventListener('click', closePanel);
-    panel.querySelector('.hud-panel-back').addEventListener('click', goBack);
-    // Wider: the panel over the whole width, without leaving the page
-    const wideButton = panel.querySelector('.hud-panel-fullpage');
-    const setWide = (wide) => {
-        hud.classList.toggle('hud--panel-wide', wide);
-        store()?.set('hudPanelWide', wide ? '1' : '');
-        wideButton.title = wide ? 'Réduire le panneau' : 'Agrandir le panneau';
-    };
-    wideButton.addEventListener('click', () => setWide(!hud.classList.contains('hud--panel-wide')));
-    setWide(store()?.get('hudPanelWide') === '1');
-
-    // The panel left open before a reload comes back, with its way back
-    if (!tutorial()) {
-        try {
-            open = JSON.parse(store()?.get('hudPanels') || '[]').slice(0, 1);
-            history = JSON.parse(store()?.get('hudPanelHistory') || '[]');
-        } catch {
-            open = [];
-            history = [];
-        }
-        if (open.length) {
-            sync();
-            load(open[0].url);
+            this.content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible d\'envoyer le formulaire.'));
         }
     }
 
+    // Wider: the panel over the whole width, without leaving the page
+    setWide(wide) {
+        this.hud.classList.toggle('hud--panel-wide', wide);
+        store()?.set('hudPanelWide', wide ? '1' : '');
+        this.panel.querySelector('.hud-panel-fullpage').title = wide ? 'Réduire le panneau' : 'Agrandir le panneau';
+    }
+}
+
+/**
+ * Brings the panel to life. Returns what the rest of the page (and the
+ * legacy screens, through legacy-bridge.js) may ask of it.
+ */
+export function mountPanels(hud) {
+    const router = new PanelRouter(hud);
+    window.addEventListener('popstate', () => {
+        if (router.current) {
+            router.history.length ? router.back() : router.close();
+        }
+    });
+    document.addEventListener('click', (event) => router.followLink(event));
+    document.addEventListener('submit', (event) => router.sendForm(event));
+    // Characteristics opens the upgrades straight away; inert during the tutorial
+    document.getElementById('show-caracs')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (!tutorial()) {
+            router.toggle('load_upgrades.php', 'Caractéristiques');
+        }
+    });
+    router.panel.querySelector('.hud-panel-close').addEventListener('click', () => router.close());
+    router.panel.querySelector('.hud-panel-back').addEventListener('click', () => router.back());
+    router.panel.querySelector('.hud-panel-fullpage').addEventListener('click', () => router.setWide(!hud.classList.contains('hud--panel-wide')));
+    router.setWide(store()?.get('hudPanelWide') === '1');
+    if (!tutorial()) {
+        router.restore();
+    }
+
     return {
-        open: openPanel,
-        reload: () => open[0] && load(open[0].url),
+        open: (url, title) => router.open(url, title),
+        reload: () => router.current && router.load(router.current.url),
         navigate: (url) => {
             const fragment = panelUrl(url);
-            fragment ? openPanel(fragment, panelTitle(url)) : (document.location = url);
+            fragment ? router.open(fragment, panelTitle(url)) : (document.location = url);
         },
-        forget(part) {
-            const keep = (entry) => !(entry?.url ?? '').includes(part);
-            open = open.filter(keep);
-            history = history.filter(keep);
-            sync();
-        },
+        forget: (part) => router.forget(part),
         refreshForumBadge,
     };
 }

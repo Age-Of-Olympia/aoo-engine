@@ -20,44 +20,56 @@ import { TILE, cellLeft, cellTop } from './svg.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/**
- * Draws the board in `svg` and plays it; the selection lives in
- * `panels.strip` and `panels.actions`, `status` tells what the server
- * answered. Hooks: onMoved after a step, onChanged after anything that
- * changes the feeds, `projection` around a redraw.
- */
-export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {}, projection = null } = {}) {
-    let board = null;
-    let options = new Set();
-
-    // step: the cell moved by, for the projection's slide
-    async function redraw(step = null) {
-        showCounters();
-        const next = await fetchBoard();
-        const tilted = projection?.beforeRedraw() ?? false;
-        board = next;
-        options = new Set(board.options);
-        await drawBoard(svg, board, options);
-        // Tilted, the projection slides its planes itself
-        tilted ? svg.setAttribute('viewBox', viewBoxOf(board.sight, options).join(' ')) : slideView(svg, viewBoxOf(board.sight, options));
-        const viewer = board.entities.find((entity) => entity.x === board.sight.x && entity.y === board.sight.y && CHARACTERS.includes(entity.type));
-        projection?.afterRedraw(board, step, viewer?.id ?? 0);
+/** The board in play: its data, its drawing, steps, actions, the step arrow. */
+class BoardPlay {
+    constructor(svg, status, panels, hooks) {
+        this.svg = svg;
+        this.status = status;
+        this.hooks = hooks;
+        this.board = null;
+        this.options = new Set();
+        this.moving = false;
+        this.aimed = null;
+        this.selection = createSelection(panels, {
+            act: (card, action) => this.act(card, action),
+            // What lies on one's own cell, picked up (pickup.php answers a sentence)
+            pick: (fields) => this.pick(fields),
+            // The passage under one's feet: a step onto one's own cell
+            takePassage: () => this.step(0, 0),
+        }, () => this.board?.weather?.label ?? '');
     }
 
-    /* Notices are the game's own HTML (biome names in colour…), as the
-     * current board shows them */
-    const tell = (html) => { status.innerHTML = html; };
+    // step: the cell moved by, for the projection's slide
+    async redraw(step = null) {
+        showCounters();
+        const next = await fetchBoard();
+        const tilted = this.hooks.projection?.beforeRedraw() ?? false;
+        this.board = next;
+        this.options = new Set(next.options);
+        await drawBoard(this.svg, next, this.options);
+        const view = viewBoxOf(next.sight, this.options);
+        // Tilted, the projection slides its planes itself
+        tilted ? this.svg.setAttribute('viewBox', view.join(' ')) : slideView(this.svg, view);
+        const viewer = next.entities.find((entity) => entity.x === next.sight.x && entity.y === next.sight.y && CHARACTERS.includes(entity.type));
+        this.hooks.projection?.afterRedraw(next, step, viewer?.id ?? 0);
+    }
 
-    let moving = false;
-    async function step(dx, dy) {
-        if (moving) {
+    // Notices are the game's own HTML (biome names in colour…), as the current board shows them
+    tell(html) {
+        this.status.innerHTML = html;
+    }
+
+    /* A step, its questions answered (dig bare-handed, jump, a choice) and
+     * sent again with the answer; moved, the board follows */
+    async step(dx, dy) {
+        if (this.moving) {
             return;
         }
-        moving = true;
-        aim(null);
-        tell('');
+        this.moving = true;
+        this.aim(null);
+        this.tell('');
         try {
-            const request = { x: board.sight.x + dx, y: board.sight.y + dy };
+            const request = { x: this.board.sight.x + dx, y: this.board.sight.y + dy };
             let result = await postStep(request);
             while (result.status === 'asks') {
                 const answer = await ask(result.question);
@@ -67,27 +79,31 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
                 request[result.question.field] = answer;
                 result = await postStep(request);
             }
-            if (result.status === 'died') {
-                // The death screen is armed: the game's page shows it
-                location.href = 'index.php';
-                return;
-            }
-            tell([result.deathReport, element('span', '', result.message).innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
-            if (result.status === 'moved' || result.paid) {
-                await redraw(result.status === 'moved' ? [dx, dy] : null);
-                onMoved();
-                onChanged();
-                selection.lookAtOwnCell(board.sight);
-            }
+            await this.stepped(result, [dx, dy]);
         } finally {
-            moving = false;
+            this.moving = false;
+        }
+    }
+
+    async stepped(result, delta) {
+        if (result.status === 'died') {
+            // The death screen is armed: the game's page shows it
+            location.href = 'index.php';
+            return;
+        }
+        this.tell([result.deathReport, element('span', '', result.message).innerHTML, ...result.biomeNotices, ...result.notices].filter(Boolean).join('<br>'));
+        if (result.status === 'moved' || result.paid) {
+            await this.redraw(result.status === 'moved' ? delta : null);
+            this.hooks.onMoved();
+            this.hooks.onChanged();
+            this.selection.lookAtOwnCell(this.board.sight);
         }
     }
 
     /* An action from the card: its text first when it carries one; the
      * result in the HUD's sheet, dice first when it rolls some; the board
      * and the card read again (wounds, a building gone…) */
-    async function act(card, action, request = null) {
+    async act(card, action, request = null) {
         const body = request ?? { action: action.name, targetId: card.id, seenAt: card.at };
         if (!request && action.askText) {
             const text = await askText(action.askText.label, action.askText.default);
@@ -102,31 +118,25 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
             ran = result.status === 'ran';
             return ran ? result.deathReport + result.report : element('div', 'action-blocked', result.message).outerHTML;
         });
-        showResult(html, ran ? () => act(card, action, body) : null);
+        showResult(html, ran ? () => this.act(card, action, body) : null);
         if (ran) {
-            onChanged();
-            await redraw();
-            await selection.lookAgain(card.id);
+            this.hooks.onChanged();
+            await this.redraw();
+            await this.selection.lookAgain(card.id);
         }
     }
 
-    const selection = createSelection(panels, {
-        act,
-        // What lies on one's own cell, picked up (pickup.php answers a sentence)
-        pick: async (fields) => {
-            const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
-            tell(element('span', '', await response.text()).outerHTML);
-            await redraw();
-            await selection.lookAgain(0);
-        },
-        // The passage under one's feet: a step onto one's own cell
-        takePassage: () => step(0, 0),
-    }, () => board?.weather?.label ?? '');
+    async pick(fields) {
+        const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
+        this.tell(element('span', '', await response.text()).outerHTML);
+        await this.redraw();
+        await this.selection.lookAgain(0);
+    }
 
-    let aimed = null;
-    function aim(cell) {
-        aimed = cell;
-        const arrow = svg.querySelector('#board-step-arrow');
+    // The step arrow over a cell around the character, or hidden
+    aim(cell) {
+        this.aimed = cell;
+        const arrow = this.svg.querySelector('#board-step-arrow');
         arrow.setAttribute('visibility', cell ? 'visible' : 'hidden');
         if (cell) {
             arrow.setAttribute('x', cellLeft(cell[0]));
@@ -134,46 +144,60 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         }
     }
 
-    svg.addEventListener('click', (event) => {
-        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    /* A click looks at the cell; on one of the eight around the character
+     * it shows the step arrow there unless the step would be refused, and
+     * a second click on it takes the step */
+    click(event) {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
         const cell = [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
-        const [dx, dy] = [cell[0] - board.sight.x, cell[1] - board.sight.y];
-        if (aimed && aimed[0] === cell[0] && aimed[1] === cell[1]) {
-            aim(null);
-            step(dx, dy);
+        const [dx, dy] = [cell[0] - this.board.sight.x, cell[1] - this.board.sight.y];
+        if (this.aimed && this.aimed[0] === cell[0] && this.aimed[1] === cell[1]) {
+            this.aim(null);
+            this.step(dx, dy);
             return;
         }
-        const blocked = board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
-        aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
-        selection.look(...cell);
-    });
+        const blocked = this.board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
+        this.aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked ? cell : null);
+        this.selection.look(...cell);
+    }
 
+    // A display option switched (map-controls.js): drawn again at once
+    async switchOption({ option, on }) {
+        on ? this.options.add(option) : this.options.delete(option);
+        await drawBoard(this.svg, this.board, this.options);
+        this.svg.setAttribute('viewBox', viewBoxOf(this.board.sight, this.options).join(' '));
+    }
+}
+
+/**
+ * Draws the board in `svg` and plays it; the selection lives in
+ * `panels.strip` and `panels.actions`, `status` tells what the server
+ * answered. Hooks: onMoved after a step, onChanged after anything that
+ * changes the feeds, `projection` around a redraw.
+ */
+export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {}, projection = null } = {}) {
+    const play = new BoardPlay(svg, status, panels, { onMoved, onChanged, projection });
+    svg.addEventListener('click', (event) => play.click(event));
     document.addEventListener('keydown', (event) => {
         const delta = STEP_KEYS[event.key];
         if (delta) {
             event.preventDefault();
-            step(...delta);
+            play.step(...delta);
         }
     });
+    document.addEventListener('board:option', ({ detail }) => play.switchOption(detail));
 
-    // A display option switched (map-controls.js): drawn again at once
-    document.addEventListener('board:option', async ({ detail }) => {
-        detail.on ? options.add(detail.option) : options.delete(detail.option);
-        await drawBoard(svg, board, options);
-        svg.setAttribute('viewBox', viewBoxOf(board.sight, options).join(' '));
-    });
-
-    await redraw();
-    selection.reopen(board.sight);
+    await play.redraw();
+    play.selection.reopen(play.board.sight);
 
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
-        refreshSelection: () => selection.lookAgain(),
+        refreshSelection: () => play.selection.lookAgain(),
         // After something done elsewhere (a screen in the panel): the board, the counters, the feeds, the card
         async refresh() {
-            await redraw();
+            await play.redraw();
             onChanged();
-            await selection.lookAgain();
+            await play.selection.lookAgain();
         },
     };
 }

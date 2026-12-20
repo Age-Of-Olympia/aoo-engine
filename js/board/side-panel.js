@@ -13,10 +13,10 @@ const FEEDS = {
 };
 const SEEN_KEY = 'hudEventsSeen';
 const store = () => window.aooStore;
-const $ = (id) => document.getElementById(id);
+const byId = (id) => document.getElementById(id);
 
 const activeTab = () => document.querySelector('.hud-tab--active')?.dataset.tab ?? 'mdj';
-const items = () => [...$('hud-feed-events').querySelectorAll('.hud-feed-item')];
+const items = () => [...byId('hud-feed-events').querySelectorAll('.hud-feed-item')];
 
 /* Unread events: newer than the last visit to the tab, one's own actions
  * (data-own) never counted */
@@ -24,7 +24,7 @@ function updateBadge() {
     const lastSeen = Number(store()?.getLocal(SEEN_KEY)) || 0;
     const unread = items().filter((item) => !item.hasAttribute('data-own') && Number(item.dataset.time) > lastSeen).length;
     // Echoed on the phone bar's « Discussions » segment, the tab being out of sight there
-    for (const badge of [$('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
+    for (const badge of [byId('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
         badge.textContent = unread;
         badge.style.display = unread > 0 && activeTab() !== 'events' ? '' : 'none';
     }
@@ -35,13 +35,13 @@ function markSeen() {
     if (latest > 0) {
         store()?.setLocal(SEEN_KEY, String(latest));
     }
-    for (const badge of [$('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
+    for (const badge of [byId('hud-events-badge'), document.querySelector('.hud-seg[data-index="0"] .hud-seg-badge')].filter(Boolean)) {
         badge.style.display = 'none';
     }
 }
 
 async function loadFeed(name) {
-    const pane = $(FEEDS[name].pane);
+    const pane = byId(FEEDS[name].pane);
     try {
         const response = await fetch(FEEDS[name].url, { method: 'POST' });
         if (!response.ok) {
@@ -62,98 +62,111 @@ async function loadFeed(name) {
  * the day changed (it shows on one's card). Returns `refresh()`, for after
  * an action: both feeds again.
  */
-export function mountSidePanel({ onMessage = () => {} } = {}) {
-    const form = $('hud-mdj-form');
-    const input = $('hud-mdj-input');
-    let editId = 0;
-
-    function selectTab(tab) {
-        document.querySelectorAll('.hud-tab').forEach((button) => button.classList.toggle('hud-tab--active', button.dataset.tab === tab));
-        $('hud-feed-mdj').style.display = tab === 'mdj' ? '' : 'none';
-        $('hud-feed-events').style.display = tab === 'events' ? '' : 'none';
-        form.style.display = tab === 'mdj' ? '' : 'none';
-        if (tab === 'events') {
-            markSeen();
-        }
-        // A reload opens the feed one was reading
-        store()?.set('hudFeedTab', tab);
-        loadFeed(tab);
+function selectTab(tab) {
+    document.querySelectorAll('.hud-tab').forEach((button) => button.classList.toggle('hud-tab--active', button.dataset.tab === tab));
+    byId('hud-feed-mdj').style.display = tab === 'mdj' ? '' : 'none';
+    byId('hud-feed-events').style.display = tab === 'events' ? '' : 'none';
+    byId('hud-mdj-form').style.display = tab === 'mdj' ? '' : 'none';
+    if (tab === 'events') {
+        markSeen();
     }
-    document.querySelectorAll('.hud-tab').forEach((button) => button.addEventListener('click', () => selectTab(button.dataset.tab)));
+    // A reload opens the feed one was reading
+    store()?.set('hudFeedTab', tab);
+    loadFeed(tab);
+}
 
-    /* Editing one of one's own messages: the input refilled, the form
-     * remembering which entry it replaces; Escape leaves */
-    function editMode(item) {
+/** The message-of-the-day form: posting, or editing one of one's own messages. */
+class MessageForm {
+    constructor(onPosted) {
+        this.form = byId('hud-mdj-form');
+        this.input = byId('hud-mdj-input');
+        this.editId = 0;
+        this.onPosted = onPosted;
+    }
+
+    /* Editing: the input refilled, the form remembering which entry it
+     * replaces; null leaves */
+    edit(item) {
         document.querySelectorAll('.hud-feed-item--editing').forEach((other) => other.classList.remove('hud-feed-item--editing'));
-        editId = item ? Number(item.dataset.logId) : 0;
-        form.classList.toggle('hud-mdj-form--editing', Boolean(item));
-        if (item) {
-            item.classList.add('hud-feed-item--editing');
-            input.value = item.dataset.text ?? '';
-            input.placeholder = 'Modifier le message… (Échap pour annuler)';
-            input.focus();
-        } else {
-            input.value = '';
-            input.placeholder = 'Votre message du jour…';
-        }
+        this.editId = item ? Number(item.dataset.logId) : 0;
+        this.form.classList.toggle('hud-mdj-form--editing', Boolean(item));
+        item?.classList.add('hud-feed-item--editing');
+        this.input.value = item?.dataset.text ?? '';
+        this.input.placeholder = item ? 'Modifier le message… (Échap pour annuler)' : 'Votre message du jour…';
+        item && this.input.focus();
     }
-    $('hud-feed-mdj').addEventListener('click', (event) => {
-        const edit = event.target.closest('.hud-mdj-edit');
-        if (edit) {
-            editMode(edit.closest('.hud-feed-item--mdj'));
-        }
-    });
 
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const text = input.value.trim();
+    async send() {
+        const text = this.input.value.trim();
         if (!text) {
             return;
         }
-        const send = form.querySelector('button');
-        send.disabled = true;
+        const button = this.form.querySelector('button');
+        button.disabled = true;
         try {
             const response = await fetch('account.php?mdj', {
                 method: 'POST',
-                body: new URLSearchParams({ text, 'author-id': $('player-avatar')?.dataset.id ?? '', 'edit-id': String(editId) }),
+                body: new URLSearchParams({ text, 'author-id': byId('player-avatar')?.dataset.id ?? '', 'edit-id': String(this.editId) }),
             });
             const answer = await response.text();
             if (!response.ok || answer.includes('Changement de personnage') || answer.includes('Message introuvable')) {
-                alert('Erreur lors de la sauvegarde du message du jour, veuillez réessayer.');
+                (window.aooAlert ?? alert)('Erreur lors de la sauvegarde du message du jour, veuillez réessayer.');
                 return;
             }
             // Posted: the field emptied and let go, so a phone keyboard closes
-            editMode(null);
-            input.blur();
-            loadFeed('mdj');
-            onMessage();
+            this.edit(null);
+            this.input.blur();
+            this.onPosted();
         } finally {
-            send.disabled = false;
+            button.disabled = false;
         }
-    });
+    }
 
     /* Enter sends, Shift+Enter breaks the line; on a touch keyboard (no
-     * Shift) Enter breaks the line and the button sends */
-    input.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && editId) {
-            editMode(null);
+     * Shift) Enter breaks the line and the button sends; Escape leaves an edit */
+    key(event) {
+        if (event.key === 'Escape' && this.editId) {
+            this.edit(null);
         }
         if (event.key === 'Enter' && !event.shiftKey && !matchMedia('(pointer: coarse)').matches) {
             event.preventDefault();
-            form.requestSubmit();
+            this.form.requestSubmit();
+        }
+    }
+}
+
+/**
+ * Brings the side panel to life: the two feeds, their tabs, the message of
+ * the day. `onMessage` runs after one's message changed (it shows on one's
+ * card). Returns refresh(), both feeds read again.
+ */
+export function mountSidePanel({ onMessage = () => {} } = {}) {
+    const message = new MessageForm(() => {
+        loadFeed('mdj');
+        onMessage();
+    });
+    document.querySelectorAll('.hud-tab').forEach((button) => button.addEventListener('click', () => selectTab(button.dataset.tab)));
+    byId('hud-feed-mdj').addEventListener('click', (event) => {
+        const edit = event.target.closest('.hud-mdj-edit');
+        if (edit) {
+            message.edit(edit.closest('.hud-feed-item--mdj'));
         }
     });
+    message.form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        message.send();
+    });
+    message.input.addEventListener('keydown', (event) => message.key(event));
 
     const refresh = () => {
         loadFeed('mdj');
         loadFeed('events');
     };
     // Both feeds: the button belongs to both tabs
-    $('hud-feed-refresh').addEventListener('click', () => {
+    byId('hud-feed-refresh').addEventListener('click', () => {
         refresh();
         onMessage();
     });
-
     loadFeed('events');
     selectTab(store()?.get('hudFeedTab') === 'events' ? 'events' : 'mdj');
     return { refresh };

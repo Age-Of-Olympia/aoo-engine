@@ -82,57 +82,63 @@ function lootInfos(loot, pick) {
 }
 
 /** The cell's contents, in observe.php's order. */
+function elementLine(found) {
+    const text = element('div', 'text', found.label);
+    text.append(element('br'), ...(found.effectIcon ? ['Effet: ', glyph(found.effectIcon)] : ['Aucun effet.']));
+    return caseInfos(text, picture(found.image, { rotation: found.rotation }));
+}
+
+// Another one on the cell: a click looks at them instead
+function otherLine(other, look) {
+    const text = element('div', 'text', ' aussi ici : ');
+    const link = element('a', 'case-other', other.name);
+    link.href = '#';
+    link.addEventListener('click', (event) => {
+        event.preventDefault();
+        look(other.id);
+    });
+    text.append(link, ` [${other.matricule}]`);
+    return caseInfos(text);
+}
+
+function passageLine(passage, takePassage) {
+    const button = actionButton('action action--direct', glyph('ra-hole-ladder'), passage);
+    button.id = 'take-passage';
+    button.addEventListener('click', takePassage);
+    const text = element('div', 'text');
+    text.append(button);
+    return caseInfos(text);
+}
+
+function containerLine(container) {
+    const text = element('div', 'text');
+    text.append(element('b', '', `Dans ${container.name} :`), element('br'));
+    for (const entry of container.entries) {
+        text.append(picture(entry.image, { small: true }), ` ${entry.label}`, element('br'));
+    }
+    return caseInfos(text);
+}
+
+// What the ground says: blocked, its biomes and the way up, the line of fire
+function groundLines(cell) {
+    const biomes = cell.biomes.length ? `🗺️ ${cell.biomes.length > 1 ? 'Biomes' : 'Biome'} : ${cell.biomes.join(' / ')}` : null;
+    return [
+        cell.forbidden && '⛔ Case non praticable.',
+        biomes,
+        biomes && cell.wayUp && `🧭 ${cell.wayUp}`,
+        cell.lineOfFireBlockedBy && `🏹 Ligne de tir bloquée par ${cell.lineOfFireBlockedBy}.`,
+    ].filter(Boolean).map((line) => caseInfos(line));
+}
+
 function tileLines(cell, { look, pick, takePassage }) {
-    const lines = [];
-    for (const found of cell.elements) {
-        const text = element('div', 'text', found.label);
-        text.append(element('br'), ...(found.effectIcon ? ['Effet: ', glyph(found.effectIcon)] : ['Aucun effet.']));
-        lines.push(caseInfos(text, picture(found.image, { rotation: found.rotation })));
-    }
-    // The others on the cell: a click looks at them instead
-    for (const other of cell.entities.filter((entity) => entity.id !== cell.card?.id)) {
-        const text = element('div', 'text', ' aussi ici : ');
-        const link = element('a', 'case-other', other.name);
-        link.href = '#';
-        link.addEventListener('click', (event) => {
-            event.preventDefault();
-            look(other.id);
-        });
-        text.append(link, ` [${other.matricule}]`);
-        lines.push(caseInfos(text));
-    }
-    if (cell.loot) {
-        lines.push(lootInfos(cell.loot, pick));
-    }
-    if (cell.passage) {
-        const button = actionButton('action action--direct', glyph('ra-hole-ladder'), cell.passage);
-        button.id = 'take-passage';
-        button.addEventListener('click', takePassage);
-        const text = element('div', 'text');
-        text.append(button);
-        lines.push(caseInfos(text));
-    }
-    for (const container of cell.containers) {
-        const text = element('div', 'text');
-        text.append(element('b', '', `Dans ${container.name} :`), element('br'));
-        for (const entry of container.entries) {
-            text.append(picture(entry.image, { small: true }), ` ${entry.label}`, element('br'));
-        }
-        lines.push(caseInfos(text));
-    }
-    if (cell.forbidden) {
-        lines.push(caseInfos('⛔ Case non praticable.'));
-    }
-    if (cell.biomes.length) {
-        lines.push(caseInfos(`🗺️ ${cell.biomes.length > 1 ? 'Biomes' : 'Biome'} : ${cell.biomes.join(' / ')}`));
-        if (cell.wayUp) {
-            lines.push(caseInfos(`🧭 ${cell.wayUp}`));
-        }
-    }
-    if (cell.lineOfFireBlockedBy) {
-        lines.push(caseInfos(`🏹 Ligne de tir bloquée par ${cell.lineOfFireBlockedBy}.`));
-    }
-    return lines;
+    return [
+        ...cell.elements.map(elementLine),
+        ...cell.entities.filter((entity) => entity.id !== cell.card?.id).map((other) => otherLine(other, look)),
+        ...(cell.loot ? [lootInfos(cell.loot, pick)] : []),
+        ...(cell.passage ? [passageLine(cell.passage, takePassage)] : []),
+        ...cell.containers.map(containerLine),
+        ...groundLines(cell),
+    ];
 }
 
 /**

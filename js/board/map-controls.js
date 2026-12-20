@@ -18,110 +18,137 @@ const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(po
  * buttons in `hud`. Returns `recenter()`, for after a step: the
  * character's new cell is the centre again.
  */
-export function mountMapControls(svg, frame, hud) {
-    let zoom = Number(store()?.get(ZOOM_KEY)) || 1;
+/** The board's frame: its size, zoom, theatre mode and pan. */
+class BoardFrame {
+    constructor(svg, frame, hud) {
+        this.svg = svg;
+        this.frame = frame;
+        this.hud = hud;
+        this.zoom = Number(store()?.get(ZOOM_KEY)) || 1;
+        this.zoomIn = button('hud-zoom-in', 'Zoomer', '+');
+        this.zoomOut = button('hud-zoom-out', 'Dézoomer', '-');
+        this.theaterButton = button('hud-theater-btn', 'Mode théâtre : le plateau seul en scène', '⛶');
+    }
 
     /* Zoom 1 fits the whole board, so the cap grows with the board: a
      * 13-cell board gets 2.5 plus two steps, a bigger one proportionally */
-    const maxZoom = () => {
-        const cells = svg.viewBox.baseVal.width / 50 || 13;
+    maxZoom() {
+        const cells = this.svg.viewBox.baseVal.width / 50 || 13;
         return 2.5 * ZOOM_STEP * ZOOM_STEP * Math.max(1, cells / 13);
-    };
+    }
 
-    function center(pan = { dx: 0, dy: 0 }) {
+    center(pan = { dx: 0, dy: 0 }) {
+        const { frame } = this;
         frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2 + pan.dx;
         frame.scrollTop = (frame.scrollHeight - frame.clientHeight) / 2 + pan.dy;
     }
 
-    function fit() {
-        const theater = hud.classList.contains('hud--theater') && !matchMedia('(max-width: 1023px)').matches;
-        if (phone() && zoom <= 1) {
+    /* On a phone at zoom 1, the board's natural size (capped at the frame's
+     * height when that is shorter); elsewhere the whole frame's height, the
+     * width following the square board. In theatre the board's column sizes
+     * itself: the height is the only steady reference */
+    fit() {
+        const { svg, frame } = this;
+        if (phone() && this.zoom <= 1) {
             svg.style.width = '';
             svg.style.height = '';
             svg.style.maxWidth = frame.clientHeight < frame.clientWidth ? `${Math.max(120, frame.clientHeight - 2)}px` : '';
             frame.style.width = '';
             return;
         }
-        /* The whole frame's height, the width following the square board;
-         * in theatre the board's column sizes itself, the height is the only
-         * steady reference */
+        const theater = this.hud.classList.contains('hud--theater') && !matchMedia('(max-width: 1023px)').matches;
         const fitted = Math.max(120, (theater ? frame.clientHeight : Math.min(frame.clientWidth, frame.clientHeight)) - 2);
         frame.style.width = theater ? `${fitted}px` : '';
-        svg.style.width = `${fitted * zoom}px`;
-        svg.style.height = `${fitted * zoom}px`;
+        svg.style.width = `${fitted * this.zoom}px`;
+        svg.style.height = `${fitted * this.zoom}px`;
         svg.style.maxWidth = 'none';
     }
 
-    const zoomIn = button('hud-zoom-in', 'Zoomer', '+');
-    const zoomOut = button('hud-zoom-out', 'Dézoomer', '-');
-    function setZoom(value) {
-        zoom = Math.min(maxZoom(), Math.max(1, value));
-        store()?.set(ZOOM_KEY, String(zoom));
-        fit();
-        center();
-        zoomOut.disabled = zoom <= 1;
-        zoomIn.disabled = zoom >= maxZoom();
+    setZoom(value) {
+        this.zoom = Math.min(this.maxZoom(), Math.max(1, value));
+        store()?.set(ZOOM_KEY, String(this.zoom));
+        this.fit();
+        this.center();
+        this.zoomOut.disabled = this.zoom <= 1;
+        this.zoomIn.disabled = this.zoom >= this.maxZoom();
     }
-    zoomIn.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
-    zoomOut.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
 
-    const theaterButton = button('hud-theater-btn', 'Mode théâtre : le plateau seul en scène', '⛶');
-    function setTheater(on) {
-        hud.classList.toggle('hud--theater', on);
-        theaterButton.title = on ? 'Quitter le mode théâtre' : 'Mode théâtre : le plateau seul en scène';
+    setTheater(on) {
+        this.hud.classList.toggle('hud--theater', on);
+        this.theaterButton.title = on ? 'Quitter le mode théâtre' : 'Mode théâtre : le plateau seul en scène';
         store()?.set('hudTheater', on ? '1' : '0');
-        fit();
-        center();
+        this.fit();
+        this.center();
     }
-    theaterButton.addEventListener('click', () => setTheater(!hud.classList.contains('hud--theater')));
 
-    // In theatre one still looks at what people say: the discussions open and close
-    const chatButton = button('hud-theater-chat-btn', 'Discussions', '');
-    chatButton.innerHTML = '<span class="ra ra-speech-bubbles"></span>';
-    chatButton.addEventListener('click', () => {
+    // The pan, as a shift from the centre, kept while scrolling
+    savePan() {
+        const { frame } = this;
+        store()?.set(PAN_KEY, JSON.stringify({
+            dx: Math.round(frame.scrollLeft - (frame.scrollWidth - frame.clientWidth) / 2),
+            dy: Math.round(frame.scrollTop - (frame.scrollHeight - frame.clientHeight) / 2),
+        }));
+    }
+
+    restorePan() {
+        try {
+            this.center(JSON.parse(store()?.get(PAN_KEY) ?? 'null') ?? undefined);
+        } catch {
+            this.center();
+        }
+    }
+}
+
+// In theatre one still looks at what people say: the discussions open and close
+function chatHandle(hud) {
+    const chat = button('hud-theater-chat-btn', 'Discussions', '');
+    chat.append(Object.assign(document.createElement('span'), { className: 'ra ra-speech-bubbles' }));
+    chat.addEventListener('click', () => {
         const on = !hud.classList.contains('hud--theater-chat');
         hud.classList.toggle('hud--theater-chat', on);
         store()?.set('hudTheaterChat', on ? '1' : '0');
     });
     hud.classList.toggle('hud--theater-chat', store()?.get('hudTheaterChat') === '1');
+    return chat;
+}
 
+/**
+ * Mounts the frame's controls around `svg`, in `frame` (#game-map), the
+ * buttons in `hud`. Returns recenter() (after a step: the character's new
+ * cell is the centre again), refit() (after the board is drawn) and the
+ * zoom for two-finger gestures.
+ */
+export function mountMapControls(svg, frame, hud) {
+    const board = new BoardFrame(svg, frame, hud);
+    board.zoomIn.addEventListener('click', () => board.setZoom(board.zoom * ZOOM_STEP));
+    board.zoomOut.addEventListener('click', () => board.setZoom(board.zoom / ZOOM_STEP));
+    board.theaterButton.addEventListener('click', () => board.setTheater(!hud.classList.contains('hud--theater')));
     const controls = document.createElement('div');
     controls.id = 'hud-zoom';
-    controls.append(chatButton, theaterButton, zoomIn, zoomOut);
+    controls.append(chatHandle(hud), board.theaterButton, board.zoomIn, board.zoomOut);
     hud.append(controls);
 
-    // The pan, as a shift from the centre, kept while scrolling
     let panTimer = null;
     frame.addEventListener('scroll', () => {
         clearTimeout(panTimer);
-        panTimer = setTimeout(() => store()?.set(PAN_KEY, JSON.stringify({
-            dx: Math.round(frame.scrollLeft - (frame.scrollWidth - frame.clientWidth) / 2),
-            dy: Math.round(frame.scrollTop - (frame.scrollHeight - frame.clientHeight) / 2),
-        })), 150);
+        panTimer = setTimeout(() => board.savePan(), 150);
     });
-
-    new ResizeObserver(() => fit()).observe(frame);
+    new ResizeObserver(() => board.fit()).observe(frame);
     mountMinimap();
     mountLayers();
     if (store()?.get('hudTheater') === '1') {
-        setTheater(true);
+        board.setTheater(true);
     }
-    setZoom(zoom);
-    try {
-        center(JSON.parse(store()?.get(PAN_KEY) ?? 'null') ?? undefined);
-    } catch {
-        center();
-    }
+    board.setZoom(board.zoom);
+    board.restorePan();
 
     return {
         recenter() {
             store()?.remove(PAN_KEY);
-            center();
+            board.center();
         },
-        refit() {
-            setZoom(zoom);
-        },
-        zoom: { get: () => zoom, set: setZoom, step: ZOOM_STEP },
+        refit: () => board.setZoom(board.zoom),
+        zoom: { get: () => board.zoom, set: (value) => board.setZoom(value), step: ZOOM_STEP },
     };
 }
 
