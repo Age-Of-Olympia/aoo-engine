@@ -30,11 +30,7 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords
     exit();
 }
 
-// Each module of the new board at its file's date, so a new version is never served from cache
-$imports = [];
-foreach (glob('js/board/*.js') as $module) {
-    $imports['./' . $module] = './' . $module . '?v=' . filemtime($module);
-}
+$imports = \App\Board\BoardModules::imports();
 // Death screen dismissal: POST + redirect, before any output (as index.php)
 DeathView::handleDismissRequest('plateau.php');
 

@@ -171,22 +171,31 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
 
 
 
-$viewRange = \App\Board\EditorView::range((int) ($player->get_caracsJson()->p ?? 0));
-$view = new View($here, p:$viewRange, tiled:true);
+/* The board chosen with the top bar's toggle: the new one is drawn by
+ * js/board/editor.js from api/board/editor.php, the old one here */
+$newBoard = \App\Board\BoardChoice::onNewBoard();
+if ($newBoard) {
+    $data = '<div id="view"><div id="svg-container" style="display:block;">'
+        . '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"'
+        . ' style="background: ' . View::BOARD_BACKGROUND . '"></svg></div></div>';
+} else {
+    $viewRange = \App\Board\EditorView::range((int) ($player->get_caracsJson()->p ?? 0));
+    $view = new View($here, p:$viewRange, tiled:true);
 
-$data = $view->get_view();
+    $data = $view->get_view();
 
-/* What the editor draws over the board, sent with the view so it follows
- * an AJAX refresh: the scripts repaint right after the board is replaced */
-$overlays = \App\Board\EditorView::overlays($here, $viewRange, $undo);
-$json = static fn (mixed $value, int $flags = 0): string => (string) json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | $flags);
-$data .= '<script>window.tiledBiomes = ' . $json($overlays['biomes'])
-    . '; window.tiledBiomeLevels = ' . $json($overlays['biomeLevels'], JSON_FORCE_OBJECT)
-    . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.drawOutline) { window.drawOutline(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
-$data .= '<script>window.tiledDigWarnings = ' . $json($overlays['digWarnings'])
-    . '; window.tiledWhere = ' . $json($overlays['where'])
-    . '; window.tiledUndoNext = ' . $json($overlays['undoNext'])
-    . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
+    /* What the editor draws over the board, sent with the view so it follows
+     * an AJAX refresh: the scripts repaint right after the board is replaced */
+    $overlays = \App\Board\EditorView::overlays($here, $viewRange, $undo);
+    $json = static fn (mixed $value, int $flags = 0): string => (string) json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | $flags);
+    $data .= '<script>window.tiledBiomes = ' . $json($overlays['biomes'])
+        . '; window.tiledBiomeLevels = ' . $json($overlays['biomeLevels'], JSON_FORCE_OBJECT)
+        . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.drawOutline) { window.drawOutline(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
+    $data .= '<script>window.tiledDigWarnings = ' . $json($overlays['digWarnings'])
+        . '; window.tiledWhere = ' . $json($overlays['where'])
+        . '; window.tiledUndoNext = ' . $json($overlays['undoNext'])
+        . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
+}
 
 // View-only mode: return just the map view HTML for AJAX refresh
 if(!empty($_GET['view_only'])){
@@ -739,7 +748,7 @@ const tiledUndo = function () {
     }
     $.post("tiled.php", {type: "undo"}, function (answer) {
         showTiledMessage(answer);
-        $.get("tiled.php", {view_only: 1}, replaceBoard);
+        refreshBoard();
     });
 };
 document.getElementById("tiled-undo").addEventListener("click", tiledUndo);
@@ -834,9 +843,16 @@ $modalView->displayModal('tile-info','info-display');
 }
 </style>
 
-<script src="js/admin-tools.js?v=20261218"></script>
+<script src="js/admin-tools.js?v=20261221"></script>
 <script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261219a"></script>
+<script src="js/tiled.js?v=20261221"></script>
+<?php if ($newBoard) : ?>
+<script type="importmap"><?= json_encode(['imports' => \App\Board\BoardModules::imports()], JSON_UNESCAPED_SLASHES) ?></script>
+<script type="module">
+    import { mountEditorBoard } from './js/board/editor.js';
+    mountEditorBoard(document.getElementById('svg-view'));
+</script>
+<?php endif ?>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script>
 /* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or
@@ -858,7 +874,7 @@ document.addEventListener("DOMContentLoaded", function() {
         var fitted = Math.min(document.getElementById("view").clientWidth, viewBox.width);
         svg.style.width = zoom > 1 ? fitted * zoom + "px" : "";
         svg.style.height = zoom > 1 ? fitted * zoom * viewBox.height / viewBox.width + "px" : "";
-        svg.style.maxWidth = zoom > 1 ? "none" : "";
+        svg.style.maxWidth = zoom > 1 ? "none" : viewBox.width + "px";
         document.getElementById("tiled-zoom-in").disabled = zoom >= ZOOM_MAX;
         document.getElementById("tiled-zoom-out").disabled = zoom <= 1;
         /* the blocked-tile markers are placed in pixels: redrawn on resize */
@@ -1039,7 +1055,7 @@ document.addEventListener("DOMContentLoaded", function() {
             aooAlert(refusal);
             return;
         }
-        $.get("tiled.php", {view_only: 1}, replaceBoard);
+        refreshBoard();
     }
 
     window.paintBiomes = function() {

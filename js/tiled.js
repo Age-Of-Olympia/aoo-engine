@@ -45,6 +45,19 @@ function replaceBoard(viewHtml){
   container.scrollTop = top;
 }
 
+/* Redraws the board after a change, then calls `done`: the new board from its
+   data (js/board/editor.js sets tiledRedraw), the old one from its HTML */
+function refreshBoard(done){
+  if (window.tiledRedraw) {
+    window.tiledRedraw().then(done || $.noop);
+    return;
+  }
+  $.get('tiled.php', {view_only: 1}, function (viewHtml) {
+    replaceBoard(viewHtml);
+    (done || $.noop)();
+  });
+}
+
 function selectPreviousTool($customCursor){
   let selectedTool = getParameterByName('selectedTool');
 
@@ -226,18 +239,12 @@ $(document).off('click.objectComplete').on('click.objectComplete', '.object-comp
     'src': $btn.data('name')
   }, function (data) {
     $btn.replaceWith($('<span>').text($('<div>').html(data).text()));
-    $.get('tiled.php', {view_only: 1}, replaceBoard);
+    refreshBoard();
   });
 });
 
 //Delete button on "info" modal
 $(document).on("click", ".delete-btn", function () {
-  // Remember current selection
-  var $selected = $('.map.selected');
-  var selectedToolName = $selected.data('name');
-  var selectedToolSrc = $selected.attr('src');
-  var selectedParams = $selected.data('params') ? $('#' + $selected.data('type') + '-params').val() : '';
-
   var deleteData = {
     'delete': 1,
     'coord-id': $(this).data("coord-id"),
@@ -261,49 +268,17 @@ $(document).on("click", ".delete-btn", function () {
           }
           deleteData.force = 1;
           $.post('tiled.php', deleteData, function(){
-            $.get('tiled.php', {'view_only': 1}, function(viewHtml){
-              replaceBoard(viewHtml);
-            });
+            refreshBoard();
           });
         });
       }
 
       // Reload only the map view
-      $.ajax({
-        type: "GET",
-        url: 'tiled.php',
-        data: {'view_only': 1},
-        success: function(viewHtml) {
-          replaceBoard(viewHtml);
-          // Close the modal
-          const infoModal = document.getElementById('tile-info');
-          if(infoModal) {
-            infoModal.style.display = 'none';
-          }
-
-          // Reselect tool if there was one
-          if(selectedToolName) {
-            $('.map').filter(function() {
-              return $(this).data('name') === selectedToolName;
-            }).each(function() {
-              $(this).addClass('selected').css('border', '1px solid red');
-              var $customCursor = $('.custom-cursor');
-              $customCursor.attr('src', selectedToolSrc).show();
-              window.tiledApplyRotation();
-
-              // Rebind mousemove handler for cursor tracking
-              $('body').off('mousemove.customcursor').on('mousemove.customcursor', function(e) {
-                $customCursor.css({
-                  left: e.pageX - 25 +'px',
-                  top: e.pageY - 25+'px'
-                });
-              });
-
-              if(selectedParams) {
-                $('#' + $(this).data('type') + '-params').val(selectedParams);
-              }
-            });
-          }
+      refreshBoard(function() {
+        // Close the modal
+        const infoModal = document.getElementById('tile-info');
+        if(infoModal) {
+          infoModal.style.display = 'none';
         }
       });
     }
@@ -489,10 +464,6 @@ $(document).ready(function(){
       }
       window.tiledBrushConfirmed = false;
 
-      // Store current selection before AJAX
-      var selectedToolName = $selected.data('name');
-      var selectedToolSrc = $selected.attr('src');
-
       $.ajax({
           type: "POST",
           url: 'tiled.php',
@@ -507,43 +478,7 @@ $(document).ready(function(){
           {
             showTiledMessage(data);
             // Reload only the map view instead of the entire page
-            $.ajax({
-              type: "GET",
-              url: 'tiled.php',
-              data: {
-                'view_only': 1,
-                'selectedTool': selectedToolName,
-                'selectedParams': params
-              },
-              success: function(viewHtml) {
-                replaceBoard(viewHtml);
-
-                // Reselect the tool after map reload
-                $('.map').filter(function() {
-                  return $(this).data('name') === selectedToolName;
-                }).each(function() {
-                  $(this).addClass('selected').css('border', '1px solid red');
-
-                  // Update cursor and rebind mousemove
-                  var $customCursor = $('.custom-cursor');
-                  $customCursor.attr('src', selectedToolSrc).show();
-
-                  // Rebind mousemove handler for cursor tracking
-                  $('body').off('mousemove.customcursor').on('mousemove.customcursor', function(e) {
-                    $customCursor.css({
-                      left: e.pageX - 25 +'px',
-                      top: e.pageY - 25+'px'
-                    });
-                  });
-
-                  // Restore params if any
-                  var $paramsField = $('#' + $(this).data('type') + '-params');
-                  if($paramsField.length && params) {
-                    $paramsField.val(params);
-                  }
-                });
-              }
-            });
+            refreshBoard();
           }
       });
   });
@@ -625,7 +560,7 @@ function centerView(coords) {
   $.post('tiled.php', {type: 'goto', plan: $('#goto-plan').val(), z: $('#goto-z').val(), x: x, y: y})
     .done(function () {
       $('#goto-xy').val(x + ',' + y);
-      $.get('tiled.php', {view_only: 1}, replaceBoard);
+      refreshBoard();
     })
     .fail(function (r) { showTiledMessage(r.responseText || 'Déplacement impossible.'); });
 }
@@ -785,7 +720,7 @@ $(function () {
         window.tiledOutlinePick = null;
         showTiledMessage(answer);
         /* A new biome joins the list: the page reloads; otherwise the board is enough */
-        if (isNew) { location.reload(); } else { $.get('tiled.php', {view_only: 1}, replaceBoard); }
+        if (isNew) { location.reload(); } else { refreshBoard(); }
       }).fail(function (r) { aooAlert(r.responseText || 'Enregistrement impossible.'); });
     });
   });

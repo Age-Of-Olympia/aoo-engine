@@ -3,7 +3,8 @@
  * (Classes\View): the ground image, the levels below, the ground, plants
  * and roads walked on, what lies there and the marks, the characters, the
  * structures they stand behind, foreground pieces, the cells darkened by
- * hand, the grid, then the weather, the ⛔, the border and the step arrow.
+ * hand, the editor's triggers and dialogs, the grid, then the weather, the
+ * ⛔, the border and the step arrow.
  */
 
 import { drawLevelsBelow } from './below.js';
@@ -44,6 +45,8 @@ export async function drawBoard(svg, board, options) {
         drawEntities(entities((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), look),
         drawPlaced(placedIn(['foreground']), defs, 'board-front', look),
         ...(board.shade ? [drawShade(board.shade)] : []),
+        // The map editor's triggers and dialogs, never drawn in play: nothing may hide them
+        ...(board.editor ? [drawPlaced(placedIn(['trigger', 'dialog']), defs, 'board-editor')] : []),
         ...(options.has('hideGrid') ? [] : [drawGrid(board, defs)]),
         ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : []),
 

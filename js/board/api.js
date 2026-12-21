@@ -30,6 +30,7 @@ function spread(board) {
 }
 
 export const fetchBoard = async () => spread(await get('api/board/view.php'));
+export const fetchEditorBoard = async () => spread(await get('api/board/editor.php'));
 export const fetchCharacter = () => get('api/board/character.php');
 export const postStep = (body) => post('api/board/move.php', body);
 export const postAction = (body) => post('api/board/act.php', body);
