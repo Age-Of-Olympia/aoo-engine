@@ -24,7 +24,8 @@ final class HtmlTree
     private const POST = [
         'ul' => [], 'li' => [], 'pre' => [], 'code' => [], 'blockquote' => [],
         'ol' => ['style'],
-        'a' => ['href'],
+        // A link may open a new tab (the profile's links to the forum)
+        'a' => ['href', 'target'],
         'img' => ['src'],
         'iframe' => ['src', 'class', 'width', 'height'],
     ];
@@ -128,6 +129,9 @@ final class HtmlTree
         }
         if ($tag === 'iframe' && $name === 'src') {
             return str_starts_with($value, self::VIDEO);
+        }
+        if ($name === 'target') {
+            return $value === '_blank';
         }
         if ($name === 'href' || $name === 'src') {
             $scheme = preg_match('~^([^/?#]*?):~', $value, $match) ? strtolower(trim($match[1])) : null;

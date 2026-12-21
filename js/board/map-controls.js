@@ -166,6 +166,27 @@ function button(id, title, text) {
 /* The board's display options the new board draws itself, at once; any
  * other reloads the page, as js/hud.js hudApplyBoardOption does */
 const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask', 'raceHint', 'raceHintMax', 'showBlockedTiles', 'hideStructureBorders'];
+// What the board shows: the live ones, and the buildings' layer, drawn again with the page
+const BOARD_OPTIONS = [...LIVE_OPTIONS, 'hideBuildingsLayer'];
+
+/**
+ * An option the server just switched (account.php), applied to the board
+ * as the game's page does (js/hud.js hudApplyBoardOption): the layers
+ * menu shows it, the board draws it at once or the page reloads. False
+ * for an option the board does not show.
+ */
+export function applyBoardOption(option, on) {
+    if (!BOARD_OPTIONS.includes(option)) {
+        return false;
+    }
+    document.querySelector(`.hud-layer[data-option="${option}"]`)?.classList.toggle('hud-layer--on', on);
+    if (LIVE_OPTIONS.includes(option)) {
+        document.dispatchEvent(new CustomEvent('board:option', { detail: { option, on } }));
+    } else {
+        location.reload();
+    }
+    return true;
+}
 
 /* The popover grows upwards from its medallion: on a short screen it
  * keeps to the room under the top bar and scrolls (css/hud.css) */
@@ -208,11 +229,6 @@ function mountLayers() {
         if (!response.ok) {
             return;
         }
-        if (!LIVE_OPTIONS.includes(layer.dataset.option)) {
-            location.reload();
-            return;
-        }
-        const on = layer.classList.toggle('hud-layer--on');
-        document.dispatchEvent(new CustomEvent('board:option', { detail: { option: layer.dataset.option, on } }));
+        applyBoardOption(layer.dataset.option, !layer.classList.contains('hud-layer--on'));
     });
 }

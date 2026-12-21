@@ -28,6 +28,12 @@ function legacyNodes(html) {
     return [...template.content.childNodes];
 }
 
+/** The admin console (js/console.js), its command line ready. */
+export function openLegacyConsole() {
+    window.create_console?.();
+    document.getElementById('input-line')?.focus();
+}
+
 /** The missives' unread counts (js/main.js), after a thread was read. */
 export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
 

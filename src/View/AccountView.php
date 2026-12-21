@@ -6,7 +6,6 @@ use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialSessionManager;
 use App\Service\TurnScheduleService;
 use Classes\Db;
-use Classes\File;
 use Classes\Player;
 use Classes\Str;
 
@@ -117,6 +116,56 @@ final class AccountView
     }
 
     /**
+     * The profile's rows as data, in their order: each option's key, its
+     * label (the game's markup), what its second cell holds (`kind`) and
+     * what that needs: a toggle and whether it is on, a picture, the
+     * next turn's window, whether the character is an NPC. In the HUD
+     * panel the message of the day and the story go (edited elsewhere),
+     * and the board's animations follow « noMask ». A player never sees
+     * the NPCs' incognito options.
+     *
+     * @param array<string, string> $options buildOptions()
+     * @return list<array{key: string, kind: string, label: string, checked?: bool, image?: string, npc?: bool,
+     *     nextTurn?: array{moved: bool, min: string, max: string}}>
+     */
+    public static function rows(Player $player, array $options, bool $hudPanel = false): array
+    {
+        if ($hudPanel) {
+            unset($options['changeMdj'], $options['changeStory']);
+        }
+        $on = array_flip($player->get_options());
+        $window = self::nextTurnWindow($player);
+        $kinds = ['changePortrait' => 'portrait', 'changeAvatar' => 'avatar', 'changeMdj' => 'mdj', 'changeStory' => 'story',
+            'nextTurn' => 'nextTurn', 'showTuto' => 'tutorial', 'changeMail' => 'mail'];
+        $rows = [];
+        foreach ($options as $k => $label) {
+            if (($k == 'incognitoMode' || $k == 'anonymeMode') && $player->id >= 0) {
+                continue;
+            }
+            $row = ['key' => $k, 'kind' => $kinds[$k] ?? 'toggle', 'label' => $label];
+            $rows[] = array_replace($row, match ($row['kind']) {
+                'toggle' => ['checked' => isset($on[$k])],
+                'portrait' => ['image' => (string) $player->data->mini],
+                'avatar' => ['image' => (string) $player->data->avatar],
+                'mail' => ['npc' => $player->id <= 0],
+                'nextTurn' => ['nextTurn' => [
+                    'moved' => !empty($player->data->nextTurnRescheduled),
+                    'min' => date('Y-m-d\TH:i', $window['min']),
+                    'max' => date('Y-m-d\TH:i', $window['max']),
+                ]],
+                'mdj' => ['label' => 'Modifier son MDJ<br /><sup>' . explode("\n", $player->data->text)[0] . ' [...]</sup>'],
+                'story' => ['label' => 'Modifier son Histoire<br /><sup>' . explode("\n", $player->data->story)[0] . ' [...]</sup>'],
+                default => [],
+            });
+            if ($k == 'noMask' && $hudPanel) {
+                $rows[] = ['key' => 'animation', 'kind' => 'animation', 'label' => 'Animations du plateau<br /><sup>Eau, lave et météo, pour ce navigateur</sup>'];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * @param array<string, string> $options sortie de buildOptions()
      * @param bool $hudPanel rendu en panneau du HUD : mdj et histoire
      *                       disparaissent des options — le mdj s'édite
@@ -127,12 +176,6 @@ final class AccountView
      */
     public static function render(Player $player, array $options, bool $hudPanel = false): void
     {
-        if ($hudPanel) {
-            unset($options['changeMdj'], $options['changeStory']);
-        }
-
-        $nextTurnWindow = self::nextTurnWindow($player);
-
         ob_start();
 
         echo '<a href="index.php"><button><span class="ra ra-sideswipe"></span> Retour</button></a>';
@@ -146,105 +189,72 @@ final class AccountView
         echo self::renderThemeChoice();
 
 
-        $checked = array();
+        foreach (self::rows($player, $options, $hudPanel) as $row) {
 
+            $k = $row['key'];
 
-        foreach ($options as $k => $e) {
-
-
-            $checked[$k] = '';
-        }
-
-        foreach ($player->get_options() as $e) {
-
-
-            $checked[$e] = 'checked';
-        }
-
-
-        foreach ($options as $k => $e) {
-
-
-            if (($k == 'incognitoMode' || $k == 'anonymeMode') && $player->id >= 0) { //Option non disponible pour les PJ
+            /* Per browser, not a player option: only the HUD panel loads
+             * the script that applies it. */
+            if ($row['kind'] === 'animation') {
+                echo '<tr><td colspan="2">Animations du plateau<br /><sup>Eau, lave et météo, pour ce navigateur</sup>'
+                    . \App\View\Hud\AnimationQualityView::render() . '</td></tr>';
                 continue;
-            } else {
-                echo '<tr>';
             }
+
+            echo '<tr>';
             echo '
 
                 <td>
                     ';
 
-            if ($k == 'changeMdj') {
-
-                echo "Modifier son MDJ<br /><sup>";
-                echo explode("\n", $player->data->text)[0] . ' [...]';
-                echo '</sup>';
-            } elseif ($k == 'changeStory') {
-
-                echo "Modifier son Histoire<br /><sup>";
-                echo explode("\n", $player->data->story)[0] . ' [...]';
-                echo '</sup>';
-            } elseif ($k == 'manageUploads') {
-
-                echo $e . '<br />';
-
-                // drag and drop for upload img
-                $uploadedN = count(File::get_uploaded($player));
-                $uploadMax = File::get_uploaded_max($player);
-
-                echo '<sup>Vous avez uploadé ' . $uploadedN . '/' . $uploadMax . ' images</sup>';
-            } else {
-
-                echo $e;
-            }
+            echo $row['label'];
 
             echo '
                 </td>
                 <td>';
 
-            if ($k == 'changePortrait') {
+            if ($row['kind'] === 'portrait') {
 
                 echo '
-                <a href="account.php?portraits"><img src="' . $player->data->mini . '" /></a>
+                <a href="account.php?portraits"><img src="' . $row['image'] . '" /></a>
                 ';
-            } elseif ($k == 'changeAvatar') {
+            } elseif ($row['kind'] === 'avatar') {
 
                 echo '
-                <a href="account.php?avatars"><img src="' . $player->data->avatar . '" width="50" /></a>
+                <a href="account.php?avatars"><img src="' . $row['image'] . '" width="50" /></a>
                 ';
-            } elseif ($k == 'changeMdj') {
+            } elseif ($row['kind'] === 'mdj') {
 
                 echo '
                 <a href="account.php?mdj"><button>Changer</button></a>
                 ';
-            } elseif ($k == 'changeStory') {
+            } elseif ($row['kind'] === 'story') {
 
                 echo '
                 <a href="account.php?story"><button>Changer</button></a>
                 ';
-            } elseif ($k == 'nextTurn') {
+            } elseif ($row['kind'] === 'nextTurn') {
                 /* Pas une bascule : un créneau à choisir dans la fenêtre
                  * autorisée, appliqué par api/player/set_next_turn.php.
                  * Même contrôle qu'en page pleine (account.php). */
-                if (!empty($player->data->nextTurnRescheduled)) {
+                if ($row['nextTurn']['moved']) {
                     echo '<sup>À nouveau disponible après votre prochain tour</sup>';
                 } else {
                     echo '
                     <input type="datetime-local" id="next-turn-input"
-                        min="' . date('Y-m-d\TH:i', $nextTurnWindow['min']) . '"
-                        max="' . date('Y-m-d\TH:i', $nextTurnWindow['max']) . '"
-                        value="' . date('Y-m-d\TH:i', $nextTurnWindow['min']) . '" />
+                        min="' . $row['nextTurn']['min'] . '"
+                        max="' . $row['nextTurn']['max'] . '"
+                        value="' . $row['nextTurn']['min'] . '" />
                     <button id="next-turn-apply">Appliquer</button>
                     ';
                 }
-            } elseif ($k == 'showTuto') {
+            } elseif ($row['kind'] === 'tutorial') {
                 echo '
                 <a href="index.php?replay_tutorial=1"><button style="width: 100%;">Tutoriel</button></a>
                 ';
-            } elseif ($k == 'changeMail') {
+            } elseif ($row['kind'] === 'mail') {
                 // Disable email change for PNJs
-                if ($player->id > 0) {
+                if (!$row['npc']) {
                     echo '<a href="account.php?changeMail"><button style="width: 100%;">Changer</button></a>';
                 } else {
                     echo '<button style="width: 100%; opacity: 0.5; cursor: not-allowed;" disabled>PNJ - Non disponible</button>';
@@ -252,7 +262,7 @@ final class AccountView
             } else {
 
                 echo '
-                <input type="checkbox" class="option" data-option="' . $k . '" ' . $checked[$k] . ' />
+                <input type="checkbox" class="option" data-option="' . $k . '" ' . ($row['checked'] ? 'checked' : '') . ' />
                 ';
             }
 
@@ -260,13 +270,6 @@ final class AccountView
                 </td>
             </tr>
             ';
-
-            /* Per browser, not a player option: only the HUD panel loads
-             * the script that applies it. */
-            if ($k == 'noMask' && $hudPanel) {
-                echo '<tr><td colspan="2">Animations du plateau<br /><sup>Eau, lave et météo, pour ce navigateur</sup>'
-                    . \App\View\Hud\AnimationQualityView::render() . '</td></tr>';
-            }
         }
 
 

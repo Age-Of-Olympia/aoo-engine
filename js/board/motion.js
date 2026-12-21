@@ -307,21 +307,27 @@ function applyQuality(rate) {
  * click chooses, kept per browser under the game page's key; the lit
  * rate is the only one in the tab order, its line says what it means.
  */
-export function mountAnimationQuality() {
-    const show = (rate) => {
-        for (const menu of document.querySelectorAll('.anim-quality')) {
-            for (const button of menu.querySelectorAll('[data-quality]')) {
-                const chosen = button.dataset.quality === rate;
-                button.setAttribute('aria-checked', String(chosen));
-                button.tabIndex = chosen ? 0 : -1;
-            }
-            const hint = menu.querySelector('.anim-quality-hint');
-            if (hint) {
-                hint.textContent = menu.querySelector(`[data-quality="${rate}"]`)?.dataset.hint ?? '';
-            }
+/* Every rates menu on the page shows `rate` chosen, with its hint, and
+ * the animations follow it */
+function showQuality(rate) {
+    for (const menu of document.querySelectorAll('.anim-quality')) {
+        for (const button of menu.querySelectorAll('[data-quality]')) {
+            const chosen = button.dataset.quality === rate;
+            button.setAttribute('aria-checked', String(chosen));
+            button.tabIndex = chosen ? 0 : -1;
         }
-        applyQuality(rate);
-    };
+        const hint = menu.querySelector('.anim-quality-hint');
+        if (hint) {
+            hint.textContent = menu.querySelector(`[data-quality="${rate}"]`)?.dataset.hint ?? '';
+        }
+    }
+    applyQuality(rate);
+}
+
+/** A rates menu drawn later (the profile on the new board) shows the rate chosen. */
+export const markAnimationQuality = () => showQuality(quality());
+
+export function mountAnimationQuality() {
     document.addEventListener('click', (event) => {
         const button = event.target.closest('.anim-quality [data-quality]');
         if (!button) {
@@ -332,7 +338,7 @@ export function mountAnimationQuality() {
         } catch {
             // Private mode: this page only
         }
-        show(button.dataset.quality);
+        showQuality(button.dataset.quality);
     });
-    show(quality());
+    showQuality(quality());
 }

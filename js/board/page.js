@@ -4,6 +4,7 @@
  * them together.
  */
 
+import { showAccount } from './account.js';
 import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
 import { showCraft } from './craft.js';
@@ -50,6 +51,8 @@ function dataScreens(panels, board) {
         [/^load_inventory\.php$/, (content) => showInventory(content, host)],
         [/^load_inventory\.php\?craft(&itemId=\d+)?$/, (content, url) => showCraft(content, url, host)],
         [/^load_upgrades\.php$/, (content) => showUpgrades(content, host)],
+        // The profile; its sub-pages (mail, password, pictures, story) stay the game's screens
+        [/^load_account\.php$/, (content) => showAccount(content)],
         [/^load_upgrades\.php\?spells$/, (content) => showSpells(content, host)],
         // The forum's home and one forum's topics, then a topic; writing stays the game's screens
         [/^load_forum\.php(\?forum=[^&]+)?$/, (content, url) => showForum(content, url, host)],
