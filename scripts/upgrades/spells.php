@@ -46,10 +46,10 @@ $grantedSpells = array_diff_key($player->get_item_granted_spells(), array_flip($
 $trStyle = '';
 $buttonClass = '';
 
-/* dix colonnes : image, nom, icône, coût, bonus, touche, effet, type,
+/* onze colonnes : image, nom, icône, coût, bonus, touche, durée, effet, type,
  * niveau, action — la dernière n'est plus conditionnelle depuis que le bouton
  * « Oublier » vit sur chaque ligne. */
-$maxColSpan = 10;
+$maxColSpan = 11;
 
 $skillPrerequisites = SkillPrerequisiteService::forPlayer($player->getId());
 $nbComp = $skillPrerequisites->capCount();
@@ -76,7 +76,7 @@ $ownedSpells = array_merge($spellList, array_keys($grantedSpells));
 if (!$ownedSpells) {
     echo '<tr><td colspan="'.$maxColSpan.'" align="center">Aucun sort ni technique appris : les arbres ci-dessous montrent ce qui vous est ouvert.</td></tr>';
 } else {
-    echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Touche</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
+    echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Touche</th><th>Durée</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
 }
 
 $actionService = new ActionService();
@@ -97,6 +97,17 @@ $toHitBonusForAction = static function (\App\Entity\Action $action): ?int {
     }
 
     return (int) preg_replace('/\s+/', '', $matches[1]);
+};
+$formatEffectDuration = static function (int $duration): string {
+    if ($duration === 0) {
+        return 'Tour courant';
+    }
+
+    if ($duration < 0) {
+        return 'Sans limite';
+    }
+
+    return $duration . ' activation' . ($duration === 1 ? '' : 's');
 };
 foreach($ownedSpells as $e){
     $grantedBy = $grantedSpells[$e] ?? null;
@@ -165,6 +176,7 @@ foreach($ownedSpells as $e){
 
     // Effets posés par le sort (instructions applystatus) : icône + nom + tooltip explicatif
     $effectBadges = [];
+    $effectDurations = [];
     $seenEffects = [];
     foreach ($outcomes as $outcome) {
         $statusInstructions = $outcomeInstructionService->getOutcomeInstructionByTypeByOutcome("ApplyStatusOutcomeInstruction", $outcome->getId());
@@ -184,16 +196,23 @@ foreach($ownedSpells as $e){
              * catalogue — qui vit en base depuis la conversion des effets :
              * l'icône et le libellé s'éditent donc depuis l'administration
              * au lieu d'être figés dans un `define()`. */
-            if (!$apply || $effectName === '' || isset($seenEffects[$effectName]) || !$effectService->exists($effectName)) {
+            if (!$apply || $effectName === '' || !$effectService->exists($effectName)) {
                 continue;
             }
-            $seenEffects[$effectName] = true;
 
             /* Le libellé titre la pastille ; la bulle ajoute la description
              * quand le catalogue en porte une (« Protection : Augmente votre
              * jet de défense »). Sans description, la bulle répète le
              * libellé — mieux que rien à survoler. */
             $label = $effectService->getLabel($effectName);
+            $duration = (int) ($statusParams['duration'] ?? 1);
+            $effectDurations[$effectName][$duration] = $label;
+
+            if (isset($seenEffects[$effectName])) {
+                continue;
+            }
+            $seenEffects[$effectName] = true;
+
             $effectDescription = $effectService->getEffectByName($effectName)?->getDescription() ?? '';
             $tooltip = ($effectDescription !== '') ? $label .' : '. $effectDescription : $label;
 
@@ -229,6 +248,28 @@ foreach($ownedSpells as $e){
         $effetCell .= '<br />' . implode(' ; ', $effectBadges);
     }
 
+    $uniqueDurations = [];
+    foreach ($effectDurations as $durations) {
+        foreach (array_keys($durations) as $duration) {
+            $uniqueDurations[(int) $duration] = true;
+        }
+    }
+
+    if (count($uniqueDurations) === 1) {
+        $durationCell = $formatEffectDuration((int) array_key_first($uniqueDurations));
+    } elseif (count($uniqueDurations) > 1) {
+        $durationDetails = [];
+        foreach ($effectDurations as $durations) {
+            foreach ($durations as $duration => $label) {
+                $durationDetails[] = htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
+                    . ' : ' . $formatEffectDuration((int) $duration);
+            }
+        }
+        $durationCell = implode('<br />', $durationDetails);
+    } else {
+        $durationCell = '&mdash;';
+    }
+
     echo '
     <tr'. $spellRowClass . $spellRowTitle .'>
         <td valign="top" width="50">
@@ -262,6 +303,7 @@ foreach($ownedSpells as $e){
 
         echo '<td align="center">'. $bonus .'</td>';
         echo '<td align="center">'. $toHit .'</td>';
+        echo '<td align="center">'. $durationCell .'</td>';
 
 
         echo '
