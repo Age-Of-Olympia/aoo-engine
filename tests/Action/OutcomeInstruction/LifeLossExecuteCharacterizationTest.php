@@ -38,7 +38,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         array $effects = [],
         ?int $id = null
     ): Player&MockObject {
-        $id = $name === 'Actor' ? 1 : 2;
+        $id ??= ($name === 'Actor' ? 1 : 2);
         $player = $this->createMock(Player::class);
         $player->data = (object) ['name' => $name];
         $player->caracs = (object) $caracs;
