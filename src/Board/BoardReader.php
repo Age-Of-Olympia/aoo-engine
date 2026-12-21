@@ -5,6 +5,7 @@ namespace App\Board;
 use App\Entity\BuildingDetails;
 use App\Enum\EntityCategory;
 use App\Service\BuildingService;
+use App\Service\CellShadeService;
 use App\Service\Map\EntitySpriteService;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Service\Map\FallService;
@@ -75,7 +76,32 @@ final readonly class BoardReader
             $this->weather($sight, (int) $viewerId),
             $levelsAbove && $sight->z >= 0 ? $this->above($sight, $viewerId) : [],
             $below === [] ? [] : $this->landings($sight),
+            $this->shade($sight),
         );
+    }
+
+    /**
+     * As Classes\View: the cells darkened by hand, each one square of its
+     * level's opacity on the plan, with the ring beyond the sight a step
+     * slides in; null where none is.
+     *
+     * @return ?array{color: string, cells: list<array{int, int, float}>}
+     */
+    private function shade(Sight $sight): ?array
+    {
+        $rows = $this->db->fetchAllNumeric(
+            'SELECT c.x, c.y, c.shade FROM coords c WHERE ' . self::IN_SIGHT . ' AND c.shade > 0',
+            [$sight->plan, $sight->z, $sight->minX - 1, $sight->maxX + 1, $sight->minY - 1, $sight->maxY + 1]
+        );
+        if ($rows === []) {
+            return null;
+        }
+        $shades = new CellShadeService();
+
+        return [
+            'color' => $shades->forPlan($sight->plan)['color'],
+            'cells' => array_map(static fn (array $row): array => [(int) $row[0], (int) $row[1], $shades->opacityOnPlan($sight->plan, (int) $row[2])], $rows),
+        ];
     }
 
     /**

@@ -205,6 +205,22 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('img/triggers/tp.png', $this->reader()->read($this->sight(), null, editor: true)->placed[3]->image);
     }
 
+    public function testTheCellsDarkenedByHandComeWithTheirOpacityTheRingIncluded(): void
+    {
+        $this->link->executeStatement('UPDATE coords SET shade = 2 WHERE id = ?', [$this->coordsIdOn(self::PLAN, 1, 0)]);
+        $this->link->executeStatement('UPDATE coords SET shade = 1 WHERE id = ?', [$this->coordsIdOn(self::PLAN, 3, 0)]);
+        $this->link->executeStatement('UPDATE coords SET shade = 1 WHERE id = ?', [$this->coordsIdOn(self::PLAN, 4, 0)]);
+        $shades = new \App\Service\CellShadeService();
+
+        $shade = $this->reader()->read($this->sight(), null)->shade;
+
+        $this->assertNotNull($shade);
+        $cells = $shade['cells'];
+        sort($cells);
+        $this->assertSame([[1, 0, $shades->opacityOnPlan(self::PLAN, 2)], [3, 0, $shades->opacityOnPlan(self::PLAN, 1)]], $cells, 'the ring one cell beyond the sight, not farther');
+        $this->assertNull($this->reader()->read(Sight::around(self::PLAN, 20, 20, 0, 2), null)->shade, 'none where no cell is darkened');
+    }
+
     public function testAnElementCarriesHowTheOldBoardShadesItAndTwoOnACellKeepTheirOrder(): void
     {
         $here = $this->coordsIdOn(self::PLAN, 1, 0);

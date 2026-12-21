@@ -1,14 +1,14 @@
 /*
  * The whole board, in the current board's depths, bottom to top
  * (Classes\View): the ground image, the levels below, the ground, plants
- * and roads walked on, the grid, what lies there and the marks, the
- * characters, the structures they stand behind, foreground pieces, then the
- * weather, the ⛔, the border and the step arrow.
+ * and roads walked on, what lies there and the marks, the characters, the
+ * structures they stand behind, foreground pieces, the cells darkened by
+ * hand, the grid, then the weather, the ⛔, the border and the step arrow.
  */
 
 import { drawLevelsBelow } from './below.js';
 import { drawEntities, drawPlaced, sunkMask } from './layers.js';
-import { drawArrow, drawBlocked, drawGrid, drawRulers, drawWeather } from './overlays.js';
+import { drawArrow, drawBlocked, drawGrid, drawRulers, drawShade, drawWeather } from './overlays.js';
 import { motionOff } from './motion.js';
 import { TILE, imageSize, node, pattern, sightBox } from './svg.js';
 
@@ -38,13 +38,15 @@ export async function drawBoard(svg, board, options) {
     const look = { sunkAt: new Set(placedIn(['element']).map((cell) => `${cell.x},${cell.y}`)), options };
     content.push(
         drawPlaced(placedIn(GROUND_LAYERS), defs, 'board', { shores: true }),
-        ...(options.has('hideGrid') ? [] : [drawGrid(board, defs)]),
         drawEntities(entities((type) => WALKED_ON.includes(type)), look),
         drawPlaced(placedIn(LYING_LAYERS), defs, 'board-lying', look),
         drawEntities(entities((type) => CHARACTERS.includes(type)), look),
         drawEntities(entities((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), look),
         drawPlaced(placedIn(['foreground']), defs, 'board-front', look),
+        ...(board.shade ? [drawShade(board.shade)] : []),
+        ...(options.has('hideGrid') ? [] : [drawGrid(board, defs)]),
         ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : []),
+
         ...(options.has('showBlockedTiles') ? [drawBlocked(board.blocked)] : []),
         drawRulers(board.sight, options),
         ...drawArrow(),

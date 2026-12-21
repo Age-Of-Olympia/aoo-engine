@@ -6,7 +6,7 @@
  */
 
 import { weatherLayer } from './motion.js';
-import { TILE, cellLeft, cellTop, imageSize, node, pattern, sightBox } from './svg.js';
+import { TILE, cellLeft, cellPath, cellTop, imageSize, node, pattern, sightBox } from './svg.js';
 
 export const GRID_IMAGE = 'img/ui/view/grid.webp';
 const ARROW_IMAGE = 'img/ui/view/arrow.webp';
@@ -31,6 +31,19 @@ export function drawGrid(board, defs) {
         x, y, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none',
         ...(board.lowerView && board.below.length ? { mask: 'url(#board-floor)' } : {}),
     });
+}
+
+/** The cells darkened by hand (Classes\View .cell-shade), one shape per opacity, over what stands there. */
+export function drawShade({ color, cells }) {
+    const paths = new Map();
+    for (const [x, y, opacity] of cells) {
+        paths.set(opacity, (paths.get(opacity) ?? '') + cellPath(x, y));
+    }
+    const shade = node('g', { class: 'board-shade', 'pointer-events': 'none' });
+    for (const [opacity, d] of paths) {
+        shade.append(node('path', { d, fill: color, 'fill-opacity': opacity }));
+    }
+    return shade;
 }
 
 /** The weather over the whole view, as the current board's mask (motion.js). */

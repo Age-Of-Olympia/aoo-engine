@@ -20,6 +20,7 @@ final readonly class Board implements \JsonSerializable
      * @param ?array{label: string, image: string, direction: string, seconds: float} $weather laid over the whole view, null for none
      * @param list<array{int, int}> $floorAround the cells with ground just outside the view, when levels below show: they shade the holes at its edge
      * @param list<array{int, int, int}> $landings the empty cells around the viewer and how many levels down a jump from them lands, x, y and depth, when levels below show
+     * @param ?array{color: string, cells: list<array{int, int, float}>} $shade the cells darkened by hand (CellShadeService), x, y and opacity, over what stands there
      */
     public function __construct(
         public Sight $sight,
@@ -32,6 +33,7 @@ final readonly class Board implements \JsonSerializable
         public ?array $weather = null,
         public array $above = [],
         public array $landings = [],
+        public ?array $shade = null,
     ) {
     }
 
