@@ -118,12 +118,11 @@ function cardName(card) {
 }
 
 /**
- * A worn item's sheet, as js/hud.js shows it: its picture, name,
- * description and characteristics, and the slot's title (its hand, its
- * durability).
+ * An item's sheet (Item::sheet), as js/hud.js shows it: its picture, name,
+ * description and characteristics, and `meta` under them (a worn item's
+ * hand and durability).
  */
-function itemSheet(slot) {
-    const { sheet } = slot;
+export function itemSheet(sheet, meta = '') {
     const picture = element('img', 'hud-item-sheet-img');
     picture.alt = '';
     picture.src = sheet.img;
@@ -140,7 +139,7 @@ function itemSheet(slot) {
     const text = element('p', 'hud-item-sheet-text');
     text.append(drawTree(sheet.text));
     const main = element('div', 'hud-item-sheet-main');
-    main.append(element('h1', '', sheet.name), text, caracs, element('p', 'hud-item-sheet-meta', slot.title));
+    main.append(element('h1', '', sheet.name), text, caracs, element('p', 'hud-item-sheet-meta', meta));
     const box = element('div', 'hud-item-sheet');
     box.append(picture, main);
     return box;
@@ -157,7 +156,7 @@ function equipment(slots) {
         img.title = slot.title;
         img.alt = slot.alt;
         img.src = slot.image;
-        img.addEventListener('click', () => showSheet(itemSheet(slot)));
+        img.addEventListener('click', () => showSheet(itemSheet(slot.sheet, slot.title)));
         cell.append(img);
         if (slot.wear) {
             const gauge = element('span', `equip-wear equip-wear--${slot.wear.level}`);

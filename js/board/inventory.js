@@ -20,26 +20,39 @@ const cellOf = (row, ...children) => {
 };
 const label = (row) => (row.customName !== null ? `« ${row.customName} » (${row.name})` : row.name);
 
-// The table the game's panel lays out: preview, counters and filter, then the list
-function frame(data) {
+/**
+ * The table the game's panel lays out (Ui::print_inventory): preview,
+ * counters and filter, then the list. Crafting's first screen
+ * (craft.js) gives `intro`, its text in place of the preview, and no
+ * counters.
+ */
+export function inventoryFrame(data, intro = null) {
     const table = Object.assign(element('table', 'marbre'), { border: '1', align: 'center' });
     const [top, middle, bottom] = [table.insertRow(), table.insertRow(), table.insertRow()];
     const container = element('div', 'inventory-container');
     const preview = element('div', 'inventory-preview');
-    const left = element('div', 'preview-left');
-    const image = Object.assign(element('img'), { src: `img/items/${data.preview.name}.webp`, width: 150, height: 150 });
-    const imageBox = element('div', 'preview-img');
-    imageBox.append(image);
-    left.append(element('div', 'preview-n', `x${data.preview.n}`), imageBox);
-    const text = element('div', 'preview-text', data.preview.text);
-    text.append(element('div', 'preview-state'));
-    preview.append(left, text);
+    let shown = null;
+    if (intro) {
+        // As the game's script left it: its text in place of the preview, shown as a block
+        preview.append(...intro);
+        preview.style.display = 'block';
+    } else {
+        const left = element('div', 'preview-left');
+        const image = Object.assign(element('img'), { src: `img/items/${data.preview.name}.webp`, width: 150, height: 150 });
+        const imageBox = element('div', 'preview-img');
+        imageBox.append(image);
+        left.append(element('div', 'preview-n', `x${data.preview.n}`), imageBox);
+        const text = element('div', 'preview-text', data.preview.text);
+        text.append(element('div', 'preview-state'));
+        preview.append(left, text);
+        shown = { image, n: left.firstChild, text };
+    }
     container.append(preview);
     cellOf(top, container);
 
     const counters = cellOf(middle);
     counters.align = 'right';
-    for (const pool of data.pools) {
+    for (const pool of data.pools ?? []) {
         const span = element('span', `inventory-${pool.key}`, `${pool.label} : ${pool.left}/${pool.max}`);
         span.style.cssText = 'float: left; line-height: 28px; margin-right: 12px;';
         span.setAttribute('flow', 'right');
@@ -55,7 +68,7 @@ function frame(data) {
     listTable.append(rows);
     list.append(listTable);
     cellOf(bottom, list);
-    return { table, rows, filterBar, preview: { image, n: left.firstChild, text } };
+    return { table, rows, filterBar, preview: shown };
 }
 
 // What a line says under its name: characteristics, state, keeping, the slots it fills
@@ -95,7 +108,8 @@ function rowButton(action, title, icon, extra = '') {
     return button;
 }
 
-function line(row) {
+/** An inventory line; `withActions`: its buttons (use, drop, craft), the inventory's own. */
+export function inventoryLine(row, withActions = true) {
     const tr = element('tr', 'item-case');
     tr.id = row.instanceId !== null ? `i${row.instanceId}` : String(row.id);
     tr.dataset.filterText = row.filterText;
@@ -107,6 +121,9 @@ function line(row) {
     Object.assign(name, { align: 'left', className: 'item-name' });
     describe(name, row);
     cellOf(tr, `x${row.n}`).width = '50';
+    if (!withActions) {
+        return tr;
+    }
     const actions = cellOf(tr);
     actions.className = 'item-actions';
     const use = rowButton('use', row.use.title, row.use.icon, row.equipped ? ' row-action--worn' : '');
@@ -249,13 +266,13 @@ export async function showInventory(content, panel) {
         throw new Error(String(response.status));
     }
     const data = await response.json();
-    const { table, rows, filterBar, preview } = frame(data);
+    const { table, rows, filterBar, preview } = inventoryFrame(data);
     const gestures = new InventoryGestures(data, panel);
     const lines = [];
     for (const section of data.sections.filter((part) => part.rows.length)) {
         rows.append(sectionTitle(section.title));
         for (const row of section.rows) {
-            const tr = line(row);
+            const tr = inventoryLine(row);
             tr.addEventListener('click', (event) => clicked(event, row, preview, gestures));
             rows.append(tr);
             lines.push(tr);

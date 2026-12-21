@@ -642,6 +642,23 @@ class Item{
      * a click opens its sheet in the HUD (js/hud.js initItemSheet), a hover
      * shows its caracs and description.
      */
+    /**
+     * An item's sheet as data, as a click on its picture shows it: its
+     * name, its description (a rich text tree), its picture and its
+     * characteristics (caracs()).
+     *
+     * @return array{name: string, text: list<mixed>, img: string, caracs: list<array{text: string, tone: string, struck: bool}>}
+     */
+    public static function sheet(object $data): array
+    {
+        return [
+            'name' => (string) $data->name,
+            'text' => \Classes\Str::richTextTree((string) ($data->text ?? '')),
+            'img' => (string) $data->img,
+            'caracs' => self::caracs($data),
+        ];
+    }
+
     public static function sheetAttributes(object $data): string
     {
         $caracs = implode(', ', self::get_item_carac($data));
