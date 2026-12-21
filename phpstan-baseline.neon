@@ -2995,18 +2995,6 @@ parameters:
 			path: src/View/FactionView.php
 
 		-
-			message: '#^Method App\\View\\Forum\\CookieView\:\:displayCookieView\(\) has parameter \$player with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/View/Forum/CookieView.php
-
-		-
-			message: '#^Method App\\View\\Forum\\CookieView\:\:displayCookieView\(\) has parameter \$postJson with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/View/Forum/CookieView.php
-
-		-
 			message: '#^Method App\\View\\Forum\\ForumView\:\:GetLastReadedPost\(\) has parameter \$TopicView with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1

@@ -296,21 +296,31 @@ class Forum{
     /** Forum access, plus recipients only when the topic is a missive. */
     public static function check_topic_access($player, $forumJson, $topJson): void{
 
-        self::check_access($player, $forumJson);
+        if(!self::may_read_topic($player, $forumJson, $topJson)){
 
-        if($topJson->forum_id == 'Missives'){
-
-            self::check_missive_access($player, $topJson);
+            exit('Accès refusé');
         }
+    }
+
+    /** The forum's access, and a missive's recipients only. */
+    public static function may_read_topic($player, $forumJson, $topJson): bool{
+
+        return self::may_access($player, $forumJson)
+            && ($topJson->forum_id != 'Missives' || self::may_read_missive($player, $topJson));
     }
 
     /** Recipients only, and never through a character played in their place. */
     public static function check_missive_access($player, $topJson): void{
 
-        if(!in_array($player->id, self::get_top_dest($topJson)) || (($player->id > 0) && ($player->id != $_SESSION['originalPlayerId']))){
+        if(!self::may_read_missive($player, $topJson)){
 
             exit('Accès refusé');
         }
+    }
+
+    public static function may_read_missive($player, $topJson): bool{
+
+        return in_array($player->id, self::get_top_dest($topJson)) && !(($player->id > 0) && ($player->id != $_SESSION['originalPlayerId']));
     }
 
     public static function put_topic($player, $forumJson, $title, $text){

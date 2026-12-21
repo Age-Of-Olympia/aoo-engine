@@ -135,15 +135,15 @@ class PanelRouter {
         try {
             if (screen) {
                 await screen(this.content, url);
-                return;
+            } else {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(String(response.status));
+                }
+                injectLegacyFragment(this.content, await response.text(), url);
+                tidy(this.content, url, this.current?.title ?? '');
             }
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(String(response.status));
-            }
-            injectLegacyFragment(this.content, await response.text(), url);
-            tidy(this.content, url, this.current?.title ?? '');
-            // The fragment may name itself: a structure's sheet comes by the same URL as a character's
+            // The screen may name itself: a structure's sheet comes by the same URL as a character's, a missive as a topic
             const named = this.content.querySelector('[data-panel-title]')?.dataset.panelTitle;
             if (named && this.current) {
                 this.current.title = named;

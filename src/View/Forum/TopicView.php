@@ -69,27 +69,13 @@ class TopicView
         }
 
 
-        $postMin = 0;
-        $page = 1;
-
         $postTotal = count($topJson->posts);
+        $paging = self::paging($topJson, $_GET['page'] ?? null);
+        if ($paging === null) {
 
-        $pagesN = Forum::get_pages($postTotal);
-
-
-        if (!empty($_GET['page'])) {
-
-
-            if (!is_numeric($_GET['page']) || $_GET['page'] < 1 || $_GET['page'] > $pagesN) {
-
-                exit('error page');
-            }
-
-
-            $page = $_GET['page'];
-
-            $postMin += ($_GET['page'] - 1) * Forum::$PostsPerPage;
+            exit('error page');
         }
+        [$page, $pagesN, $postMin] = $paging;
 
         $forumJson = json()->decode('forum', 'forums/' . $topJson->forum_id);
 
@@ -202,6 +188,26 @@ class TopicView
 <?php
     }
 
+    /**
+     * The page asked of a topic (the first when none), how many pages it
+     * has, and the index of the page's first post; null for a page it
+     * does not have.
+     *
+     * @return ?array{0: int, 1: int, 2: int}
+     */
+    public static function paging(object $topJson, mixed $asked): ?array
+    {
+        $pages = Forum::get_pages(count($topJson->posts));
+        if (empty($asked)) {
+            return [1, $pages, 0];
+        }
+        if (!is_numeric($asked) || $asked < 1 || $asked > $pages) {
+            return null;
+        }
+
+        return [(int) $asked, $pages, ((int) $asked - 1) * Forum::$PostsPerPage];
+    }
+
     /** Posts shown under a reply or edit form. */
     private const HISTORY_SIZE = 5;
 
@@ -267,6 +273,114 @@ class TopicView
     }
 
     /**
+     * The posts as data, keyed by their index in the topic, and the name of
+     * the last one looked at (what the reader has now seen). A post hidden
+     * by the moderation is left out for whoever may not moderate. Read-only
+     * (under a reply) drops the gift, edit, moderation and cookies.
+     *
+     * @param array<int, object> $posts post refs keyed by their index in the topic
+     * @return array{0: array<int, array<string, mixed>>, 1: int|string}
+     */
+    public static function posts(
+        array $posts,
+        object $topJson,
+        object $forumJson,
+        \Classes\Player $player,
+        PlayerService $playerService,
+        bool $canModerate,
+        bool $readOnly = false
+    ): array {
+        $services = [new RaceService(), new FactionService(), new ReputationService()];
+        $cookies = !$readOnly && ($topJson->forum_id != 'Missives' || (new ReputationSettingsService())->missiveCookies());
+        $rows = [];
+        $last = 0;
+        foreach ($posts as $postN => $post) {
+            $postJson = json()->decode('forum', 'posts/' . $post->name);
+            $last = $postJson->name;
+            if (!$canModerate && !empty($postJson->deleted->hidden)) {
+                continue;
+            }
+            $rows[$postN] = self::post($postN, $postJson, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly, $services)
+                + ['cookies' => $cookies ? CookieView::data($postJson, $player) : null];
+        }
+
+        return [$rows, $last];
+    }
+
+    /**
+     * @param array{0: RaceService, 1: FactionService, 2: ReputationService} $services
+     * @return array<string, mixed>
+     */
+    private static function post(int $postN, object $postJson, object $topJson, object $forumJson, \Classes\Player $player, PlayerService $playerService, bool $canModerate, bool $readOnly, array $services): array
+    {
+        [$races, $factions, $reputation] = $services;
+        $author = $playerService->GetPlayer($postJson->author);
+        $author->get_data(false);
+        // A faction's own forum shows the author's secret faction, when it is one of its factions
+        $secret = isset($forumJson->factions) && in_array($author->data->secretFaction, $forumJson->factions);
+        $factionId = $secret ? $author->data->secretFaction : $author->data->faction;
+        $factionJson = $factions->getFactionData($factionId);
+        $at = timestampNormalization($postJson->name);
+        $date = date('d/m/Y', $at);
+        $date = match ($date) {
+            date('d/m/Y', time()) => 'Aujourd\'hui',
+            date('d/m/Y', time() - 86400) => 'Hier',
+            default => $date,
+        };
+        $text = $postJson->text;
+        if ($forumJson->category_id == 'RP' && !isset($topJson->approved) && !\App\Service\AdminAuthorizationService::isAdmin()) {
+            $text = '[i]Texte dans une langue qui vous est inconnue.[/i]
+
+                        hrp: ce texte est en attente de l\'approbation d\'un modérateur.';
+        }
+        if (!empty($postJson->deleted)) {
+            $text = $canModerate
+                ? "[i]" . (empty($postJson->deleted->hidden) ? 'Supprimé' : 'Masqué') . " par la modération le " . date('d/m/Y H:i', $postJson->deleted->time) . " :[/i]\n\n" . $text
+                : '[i]Message supprimé par la modération.[/i]';
+        }
+        $rewards = [];
+        foreach ($postJson->rewards ?? [] as $reward) {
+            $giver = $playerService->GetPlayer($reward->player_id);
+            $giver->get_data(false);
+            $rewards[] = ['image' => (string) $reward->img, 'title' => $giver->data->name . ' (' . $reward->pr . 'Pr)'];
+        }
+        $own = $postJson->author == $_SESSION['playerId'];
+
+        return [
+            'name' => (string) $postJson->name,
+            'number' => $postN + 1,
+            'page' => intdiv($postN, Forum::$PostsPerPage) + 1,
+            'author' => [
+                'id' => (int) $author->id,
+                'name' => (string) $author->data->name,
+                'mini' => (string) $author->data->mini,
+                'matricule' => MatriculeView::label($author),
+                'race' => (string) $races->getRaceData($author->data->race)->name,
+                'npc' => $author->id < 0,
+                'reputation' => $reputation->title(ReputationService::fromStored((int) $author->data->pr)),
+                'rank' => (int) $author->data->rank,
+                'faction' => [
+                    'id' => (string) $factionId,
+                    'name' => (string) $factionJson->name,
+                    'icon' => (string) $factionJson->raFont,
+                    'role' => (string) $factionJson->role[$secret ? $author->data->secretFactionRole : $author->data->factionRole]->name,
+                ],
+            ],
+            'date' => $date,
+            'time' => date('H:i', $at),
+            'deleted' => !empty($postJson->deleted),
+            'html' => '<div style="padding: 10px;">' . (new bbcode())->render(htmlentities($text)) . '</div>',
+            'rewards' => $rewards,
+            // What the reader may do: give a reward to another's post, edit their own (or anyone's, as super admin), moderate
+            'gift' => !$readOnly && !$own,
+            'edit' => !$readOnly && ($own ? !isset($_GET['hideMenu']) : \App\Service\AdminAuthorizationService::isSuperAdmin()),
+            'moderation' => $canModerate && !$readOnly
+                ? (empty($postJson->deleted) ? ['delete' => 'Supprimer', 'hide' => 'Masquer'] : ['restore' => 'Restaurer'])
+                : [],
+        ];
+    }
+
+    /**
      * Echoes posts as rows of the topic table and returns the name of the
      * last one rendered. Read-only drops the gift, edit, moderation and
      * cookie controls, whose scripts only the topic page loads.
@@ -282,26 +396,14 @@ class TopicView
         bool $canModerate,
         bool $readOnly = false
     ): int|string {
-        $raceService = new RaceService();
-        $factionService = new FactionService();
-        $reputation = new ReputationService();
-        $missiveCookies = (new ReputationSettingsService())->missiveCookies();
+        [$rows, $lastRenderedPost] = self::posts($posts, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly);
 
-        $lastRenderedPost = 0;
+        foreach ($rows as $postN => $row) {
 
-        foreach ($posts as $postN => $post) {
-
-            $postJson = json()->decode('forum', 'posts/' . $post->name);
-
-            $lastRenderedPost = $postJson->name;
-
-            if (!$canModerate && !empty($postJson->deleted->hidden)) {
-
-                continue;
-            }
-
+            $author = $row['author'];
+            $faction = $author['faction'];
             // Deleted or hidden: greyed out, spotted without reading the text
-            $greyed = empty($postJson->deleted) ? '' : ' style="opacity: .45; filter: grayscale(1);"';
+            $greyed = $row['deleted'] ? ' style="opacity: .45; filter: grayscale(1);"' : '';
 
             echo '
         <tr class="tr-topic2 box-shadow"' . $greyed . '>
@@ -313,18 +415,11 @@ class TopicView
                 >
                 ';
 
-
-            $author = $playerService->GetPlayer($postJson->author);
-
-            $author->get_data(false);
-
-            echo '<a href="infos.php?targetId=' . $author->id . '"><img class="box-shadow" src="' . $author->data->mini . '" width="50" /></a>';
-
+            echo '<a href="infos.php?targetId=' . $author['id'] . '"><img class="box-shadow" src="' . $author['mini'] . '" width="50" /></a>';
 
             echo '
             </td>
             ';
-
 
             echo '
             <td
@@ -335,55 +430,27 @@ class TopicView
                 >
                 ';
 
-            echo '<div><a href="infos.php?targetId=' . $author->id . '">' . $author->data->name . '</a>, mat.' . MatriculeView::label($author) . '</div>';
+            echo '<div><a href="infos.php?targetId=' . $author['id'] . '">' . $author['name'] . '</a>, mat.' . $author['matricule'] . '</div>';
 
+            echo '<div class="post-author-meta" style="font-size: 88%;"><i>' . $author['race'] . ($author['npc'] ? ' - PNJ' : '') . ' - <a href="infos.php?targetId=' . $author['id'] . '&reputation">' . $author['reputation'] . '</a> Rang ' . $author['rank'] . '</i></div>';
 
-            $raceJson = $raceService->getRaceData($author->data->race);
-            $pnjText = $author->id < 0 ? ' - PNJ' : '';
-
-            echo '<div class="post-author-meta" style="font-size: 88%;"><i>' . $raceJson->name . $pnjText . ' - <a href="infos.php?targetId=' . $author->id . '&reputation">' . $reputation->title(ReputationService::fromStored((int) $author->data->pr)) . '</a> Rang ' . $author->data->rank . '</i></div>';
-
-
-
-            if (isset($forumJson->factions) && in_array($author->data->secretFaction, $forumJson->factions)) {
-                $factionJson = $factionService->getFactionData($author->data->secretFaction);
-                echo '<div class="post-author-meta" style="font-size: 88%;"><a href="faction.php?faction=' . $author->data->secretFaction . '">' . $factionJson->name . '</a> <span style="font-size: 1.3em" class="ra ' . $factionJson->raFont . '"></span> (<i>' . $factionJson->role[$author->data->secretFactionRole]->name . '</i>)</div>';
-            } else {
-
-                $factionJson = $factionService->getFactionData($author->data->faction);
-
-                echo '<div class="post-author-meta" style="font-size: 88%;"><a href="faction.php?faction=' . $author->data->faction . '">' . $factionJson->name . '</a> <span style="font-size: 1.3em" class="ra ' . $factionJson->raFont . '"></span> (<i>' . $factionJson->role[$author->data->factionRole]->name . '</i>)</div>';
-            }
-
-
-            $date = date('d/m/Y', timestampNormalization($postJson->name));
-
-            if ($date == date('d/m/Y', time())) {
-
-                $date = 'Aujourd\'hui';
-            } elseif ($date == date('d/m/Y', time() - 86400)) {
-
-                $date = 'Hier';
-            }
-
+            echo '<div class="post-author-meta" style="font-size: 88%;"><a href="faction.php?faction=' . $faction['id'] . '">' . $faction['name'] . '</a> <span style="font-size: 1.3em" class="ra ' . $faction['icon'] . '"></span> (<i>' . $faction['role'] . '</i>)</div>';
 
             echo '
                 <div
-                    id="' . $postJson->name . '"
+                    id="' . $row['name'] . '"
                     class="post-date"
 
                     style="position: absolute; right: 0; top: 0; text-align: right"
                     >
-                        <a href="forum.php?topic=' . htmlentities((string) $topJson->name) . '&page=' . (intdiv($postN, Forum::$PostsPerPage) + 1) . '#' . $postJson->name . '">#' . $postN + 1 . '</a>
+                        <a href="forum.php?topic=' . htmlentities((string) $topJson->name) . '&page=' . $row['page'] . '#' . $row['name'] . '">#' . $row['number'] . '</a>
                         <br />
-                        <span class="tx-grey" style="font-size: 75%;"><span>' . $date . '</span><br /><span>' . date('H:i', timestampNormalization($postJson->name)) . '</span></span>
+                        <span class="tx-grey" style="font-size: 75%;"><span>' . $row['date'] . '</span><br /><span>' . $row['time'] . '</span></span>
                     </div>';
-
 
             echo '
             </td>
             ';
-
 
             echo '
         </tr>
@@ -395,7 +462,7 @@ class TopicView
 
             echo '
             <td
-                data-post="' . $post->name . '"
+                data-post="' . $row['name'] . '"
 
                 colspan="2"
 
@@ -404,100 +471,53 @@ class TopicView
                 >
                 ';
 
-
-            $text = $postJson->text;
-
-            if ($forumJson->category_id == 'RP' && !isset($topJson->approved)) {
-
-
-                $player = $playerService->GetPlayer($_SESSION['playerId']);
-
-                if (!\App\Service\AdminAuthorizationService::isAdmin()) {
-
-
-                    $text = '[i]Texte dans une langue qui vous est inconnue.[/i]
-
-                        hrp: ce texte est en attente de l\'approbation d\'un modérateur.';
-                }
-            }
-
-
-            if (!empty($postJson->deleted)) {
-
-                $text = $canModerate
-                    ? "[i]" . (empty($postJson->deleted->hidden) ? 'Supprimé' : 'Masqué') . " par la modération le " . date('d/m/Y H:i', $postJson->deleted->time) . " :[/i]\n\n" . $text
-                    : '[i]Message supprimé par la modération.[/i]';
-            }
-
-            $bbcode = new bbcode();
-
-            echo '<div style="padding: 10px;">' . $bbcode->render(htmlentities($text)) . '</div>';
+            echo $row['html'];
             echo '
                 <div class="post-rewards-container">';
-               
+
                 echo '
                     <div class="post-rewards">
 
                         ';
 
-            //recompenses
-            if (!empty($postJson->rewards)) {
-
-
-                foreach ($postJson->rewards as $e) {
-
-
-                    $giver = $playerService->GetPlayer($e->player_id);
-                    $giver->get_data(false);
-
-
-                    echo '<img src="' . $e->img . '" title="' . $giver->data->name . ' (' . $e->pr . 'Pr)" /><span>&nbsp;</span>';
-                }
+            foreach ($row['rewards'] as $reward) {
+                echo '<img src="' . $reward['image'] . '" title="' . $reward['title'] . '" /><span>&nbsp;</span>';
             }
 
-           
-
-            if ($readOnly) {
-                // History under a reply: rewards shown, no action wired
-            } elseif ($postJson->author != $_SESSION['playerId']) {
+            if ($row['gift']) {
 
                 echo '
                         <img
-                            data-post="' . $post->name . '"
+                            data-post="' . $row['name'] . '"
                             class="give-reward"
                             src="img/ui/forum/gift.webp"
                         />
                         <span
                             class="give-reward-span"
                         >';
-                if (\App\Service\AdminAuthorizationService::isSuperAdmin()) {
-                    echo '<a href="forum.php?edit=' . $post->name . '">Edit</a>';
+                if ($row['edit']) {
+                    echo '<a href="forum.php?edit=' . $row['name'] . '">Edit</a>';
                 }
                 echo '</span>';
-            } elseif ($postJson->author == $_SESSION['playerId'] && !isset($_GET['hideMenu'])) {
-
+            } elseif ($row['edit']) {
 
                 echo '
                     <span class="give-reward-span">
 
-                        <a href="forum.php?edit=' . $post->name . '">Edit</a>
+                        <a href="forum.php?edit=' . $row['name'] . '">Edit</a>
                     </span>';
             }
 
-            if ($canModerate && !$readOnly) {
-
-                $actions = empty($postJson->deleted) ? ['delete' => 'Supprimer', 'hide' => 'Masquer'] : ['restore' => 'Restaurer'];
-                foreach ($actions as $action => $label) {
-                    echo ' <span class="give-reward-span"><a href="#" class="forum-moderate" data-action="' . $action . '" data-post="' . $post->name . '">' . $label . '</a></span>';
-                }
+            foreach ($row['moderation'] as $action => $label) {
+                echo ' <span class="give-reward-span"><a href="#" class="forum-moderate" data-action="' . $action . '" data-post="' . $row['name'] . '">' . $label . '</a></span>';
             }
 
             echo '
                 </div>';
-                 if (!$readOnly && ($topJson->forum_id != 'Missives' || $missiveCookies)) {
-                     CookieView::displayCookieView($postJson,$player);
+                 if ($row['cookies'] !== null) {
+                     CookieView::render($row['name'], $row['cookies']);
                 }
-                
+
         echo '  </div>
                 ';
 

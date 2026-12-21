@@ -18,6 +18,7 @@ import { mountProjection } from './projection.js';
 import { showResult } from './sheet.js';
 import { mountSidePanel } from './side-panel.js';
 import { showSpells } from './spells.js';
+import { showTopic } from './topic.js';
 import { showUpgrades } from './upgrades.js';
 
 export async function mountPage() {
@@ -46,12 +47,14 @@ export async function mountPage() {
         reload: () => panels.reload(),
         refreshBadges: () => panels.refreshForumBadge(),
     });
+    const topic = (content, url) => showTopic(content, url, { open: (to, title) => panels.open(to, title), reload: () => panels.reload() });
     panels = mountPanels(hud, [
         [/^load_inventory\.php$/, inventory],
         [/^load_upgrades\.php$/, upgrades],
         [/^load_upgrades\.php\?spells$/, spells],
         // The forum's home and one forum's topics; a topic and writing stay the game's screens
         [/^load_forum\.php(\?forum=[^&]+)?$/, forum],
+        [/^load_forum\.php\?topic=\d+(&page=\d+)?(#.*)?$/, topic],
     ]);
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
     board = await loadBoard(svg, document.getElementById('board-status'), {

@@ -27,4 +27,31 @@ class HtmlTreeTest extends TestCase
         );
         $this->assertSame([], HtmlTree::of(''));
     }
+
+    public function testAPostKeepsItsLinksPicturesAndVideos(): void
+    {
+        $this->assertSame([
+            ['tag' => 'a', 'attrs' => ['href' => 'https://example.org/'], 'children' => ['lien']],
+            ['tag' => 'img', 'attrs' => ['src' => 'img/ui/forum/gift.webp']],
+            ['tag' => 'iframe', 'attrs' => ['src' => 'https://www.youtube.com/embed/abc', 'class' => 'youtube-player']],
+            ['tag' => 'ul', 'children' => [['tag' => 'li', 'children' => ['un']]]],
+        ], HtmlTree::ofPost('<a href="https://example.org/">lien</a><img src="img/ui/forum/gift.webp" onerror="x()" />'
+            . '<iframe class="youtube-player" src="https://www.youtube.com/embed/abc"></iframe><ul><li>un</li></ul>'));
+    }
+
+    public function testAPostLosesWhatCouldRunOrLoadElsewhere(): void
+    {
+        $this->assertSame([
+            ['tag' => 'a', 'children' => ['clic']],
+            ['tag' => 'img'],
+            ['tag' => 'iframe'],
+            'texte',
+        ], HtmlTree::ofPost('<a href="javascript:alert(1)">clic</a><img src="data:image/png;base64,AA" />'
+            . '<iframe src="https://evil.example/"></iframe><script>alert(1)</script>texte'));
+    }
+
+    public function testTheGamesMarkupGetsNoLinkNorPicture(): void
+    {
+        $this->assertSame(['clic'], HtmlTree::of('<a href="https://example.org/">clic</a><img src="x.png" />'));
+    }
 }

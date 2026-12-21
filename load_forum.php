@@ -52,6 +52,19 @@ if (!empty($_GET['edit'])) {
     exit();
 }
 
+// A missive's recipients alone, for the new board's topic (js/board/topic.js)
+if (!empty($_GET['recipients']) && ctype_digit((string) $_GET['recipients'])) {
+
+    $playerService = new \App\Service\PlayerService($_SESSION['playerId']);
+    $player = $playerService->GetPlayer($_SESSION['playerId']);
+    $topJson = json()->decode('forum', 'topics/' . $_GET['recipients']);
+    if (!$topJson || $topJson->forum_id != 'Missives') {
+        exit('error top');
+    }
+    \App\View\Forum\MissiveView::renderMissive($topJson, $player, $playerService);
+    exit();
+}
+
 if (!empty($_GET['topic'])) {
 
     TopicView::$fragment = true;
