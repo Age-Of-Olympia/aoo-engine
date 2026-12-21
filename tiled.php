@@ -12,16 +12,8 @@ $player->getCoords();
 
 AdminAuthorizationService::DoAdminCheck();
 
-/* The editor's camera: the board is centred on it. It starts on the admin's
-   character; « Aller » moves it without moving the character */
-$here = clone $player->coords;
-$camera = $_SESSION['tiled_view'] ?? null;
-if (is_array($camera) && plans()->exists((string) $camera['plan'])) {
-    $here->plan = (string) $camera['plan'];
-    $here->x = (int) $camera['x'];
-    $here->y = (int) $camera['y'];
-    $here->z = (int) $camera['z'];
-}
+// The editor's camera: the board is centred on it
+$here = \App\Board\EditorView::camera($player->coords);
 
 /* Undo: the cells each change touches are copied first, in this session */
 $_SESSION['tiled_undo'] ??= [];
@@ -179,37 +171,21 @@ if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
 
 
 
-/** Fewest cells shown around the editor on each side; a character who sees farther keeps their Perception */
-const TILED_MIN_VIEW_RANGE = 10;
-/** Extra cells of biome data past the view: a viewer wider than one cell sees farther, and a border leaving the view is followed to its edge */
-const TILED_BIOME_MARGIN = 5;
-
-$viewRange = max(TILED_MIN_VIEW_RANGE, (int) ($player->get_caracsJson()->p ?? 0));
+$viewRange = \App\Board\EditorView::range((int) ($player->get_caracsJson()->p ?? 0));
 $view = new View($here, p:$viewRange, tiled:true);
 
 $data = $view->get_view();
 
-/* Biomes of the area on screen, sent with the view so the overlay follows an
- * AJAX refresh: the script repaints right after the board is replaced. */
-$biomeReach = $viewRange + TILED_BIOME_MARGIN;
-$biomeCoverage = (new \App\Service\Map\BiomeCellService())->coverage((string) $here->plan, (int) $here->z, [
-    'xMin' => (int) $here->x - $biomeReach, 'xMax' => (int) $here->x + $biomeReach,
-    'yMin' => (int) $here->y - $biomeReach, 'yMax' => (int) $here->y + $biomeReach,
-]);
-$biomeLevels = \App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)
-    ? (new BiomeAdminService())->levelsOnPlan((string) $here->plan)
-    : [];
-$data .= '<script>window.tiledBiomes = ' . json_encode($biomeCoverage, JSON_HEX_TAG | JSON_HEX_APOS)
-    . '; window.tiledBiomeLevels = ' . json_encode($biomeLevels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_FORCE_OBJECT)
+/* What the editor draws over the board, sent with the view so it follows
+ * an AJAX refresh: the scripts repaint right after the board is replaced */
+$overlays = \App\Board\EditorView::overlays($here, $viewRange, $undo);
+$json = static fn (mixed $value, int $flags = 0): string => (string) json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | $flags);
+$data .= '<script>window.tiledBiomes = ' . $json($overlays['biomes'])
+    . '; window.tiledBiomeLevels = ' . $json($overlays['biomeLevels'], JSON_FORCE_OBJECT)
     . '; if (window.paintBiomes) { window.paintBiomes(); } if (window.drawOutline) { window.drawOutline(); } if (window.applyTiledZoom) { window.applyTiledZoom(); }</script>';
-
-/* Where this level already passes a digging limit: sent with the view so
- * the warning follows each change; warned, never refused */
-$digWarnings = (new \App\Service\Map\DigLimitService())->breaches((string) $here->plan, (int) $here->z);
-$where = $here->plan . ' · z ' . $here->z . ' · centre ' . $here->x . ',' . $here->y;
-$data .= '<script>window.tiledDigWarnings = ' . json_encode($digWarnings, JSON_HEX_TAG | JSON_HEX_APOS)
-    . '; window.tiledWhere = ' . json_encode($where, JSON_HEX_TAG | JSON_HEX_APOS)
-    . '; window.tiledUndoNext = ' . json_encode($undo->next(), JSON_HEX_TAG | JSON_HEX_APOS)
+$data .= '<script>window.tiledDigWarnings = ' . $json($overlays['digWarnings'])
+    . '; window.tiledWhere = ' . $json($overlays['where'])
+    . '; window.tiledUndoNext = ' . $json($overlays['undoNext'])
     . '; if (window.showDigWarnings) { window.showDigWarnings(); }</script>';
 
 // View-only mode: return just the map view HTML for AJAX refresh

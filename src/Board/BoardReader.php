@@ -8,7 +8,9 @@ use App\Service\BuildingService;
 use App\Service\Map\EntitySpriteService;
 use App\Service\Map\EntityTypeFootprintService;
 use App\Service\Map\FallService;
+use App\Service\Map\MaterialService;
 use App\Service\Map\SceneryFiguresInSight;
+use App\Service\Map\SolidGroundService;
 use App\Service\Map\TileOccupancyService;
 use App\Service\Map\WeatherService;
 use App\Service\MapElementService;
@@ -43,8 +45,10 @@ final readonly class BoardReader
     /**
      * @param bool $levelsBelow above the surface, the levels under the viewer too, seen through its empty cells
      * @param bool $levelsAbove for the projection view, the levels over the viewer (none underground, where what is above stays unknown)
+     * @param bool $editor the map editor's board (tiled.php): the materials as painted, the triggers and dialogs,
+     *                     the weather marks, and what lies under a material, only its ground hidden
      */
-    public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false): Board
+    public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false, bool $editor = false): Board
     {
         $below = [];
         for ($z = 0; $levelsBelow && $z < $sight->z; $z++) {
@@ -63,7 +67,7 @@ final readonly class BoardReader
         return new Board(
             $sight,
             self::background($sight),
-            $this->placed($sight, Layer::cases(), $scenery['covered'], viewersLevel: true),
+            $this->placed($sight, $editor ? Layer::cases() : Layer::play(), $scenery['covered'], viewersLevel: true, editor: $editor),
             [...$this->entities($sight, $viewerId), ...self::figures($scenery['figures'])],
             $below,
             $this->blocked($sight, $cells, (int) $viewerId),
@@ -209,11 +213,15 @@ final readonly class BoardReader
      * @param array<int, true> $covered coords ids drawn by a figure: their pieces are not
      * @return list<Placed>
      */
-    private function placed(Sight $sight, array $layers, array $covered = [], bool $viewersLevel = false): array
+    private function placed(Sight $sight, array $layers, array $covered = [], bool $viewersLevel = false, bool $editor = false): array
     {
         $rowsByLayer = [];
         foreach ($layers as $layer) {
-            [$sql, $params] = $this->layerQuery($layer, $sight);
+            if ($layer === Layer::Material) {
+                $rowsByLayer[$layer->value] = $this->materials($sight, $editor);
+                continue;
+            }
+            [$sql, $params] = $this->layerQuery($layer, $sight, $editor);
             $rowsByLayer[$layer->value] = $this->db->fetchAllAssociative($sql, $params);
         }
         // A full material (rock) hides the ground, elements and items of its cell, on the viewer's level
@@ -227,7 +235,7 @@ final readonly class BoardReader
         $placed = [];
         foreach ($layers as $layer) {
             foreach ($rowsByLayer[$layer->value] as $row) {
-                if (!self::hidden($layer, $row, $covered, $full)) {
+                if (!self::hidden($layer, $row, $covered, $full, $editor)) {
                     array_push($placed, ...self::placedOf($layer, $row, $elements, $elbows, $viewersLevel));
                 }
             }
@@ -243,14 +251,38 @@ final readonly class BoardReader
      * @param array<string, mixed> $row
      * @param array<int, true>     $covered coords ids of figures drawn whole
      * @param array<string, true>  $full    "x,y" of full materials
+     * @param bool                 $editor  the editor keeps the water and the items in view, to clean them up
      */
-    private static function hidden(Layer $layer, array $row, array $covered, array $full): bool
+    private static function hidden(Layer $layer, array $row, array $covered, array $full, bool $editor = false): bool
     {
         if ($layer === Layer::Foreground) {
             return isset($covered[(int) $row['coords_id']]);
         }
 
-        return in_array($layer, [Layer::Ground, Layer::Element, Layer::Item], true) && isset($full[$row['x'] . ',' . $row['y']]);
+        return in_array($layer, $editor ? [Layer::Ground] : [Layer::Ground, Layer::Element, Layer::Item], true) && isset($full[$row['x'] . ',' . $row['y']]);
+    }
+
+    /**
+     * The materials in sight, as the current board draws them (Classes\View):
+     * in play the ones painted and the ones the biomes lay, in the editor the
+     * painted ones only; a material shows where it fills its cell.
+     *
+     * @return list<array{name: string, coords_id: int, x: int, y: int, rotation: int}>
+     */
+    private function materials(Sight $sight, bool $editor): array
+    {
+        $area = ['xMin' => $sight->minX, 'xMax' => $sight->maxX, 'yMin' => $sight->minY, 'yMax' => $sight->maxY];
+        $service = new MaterialService($this->db);
+        $codes = $editor ? $service->paintedIn($sight->plan, $sight->z, $area) : $service->codesIn($sight->plan, $sight->z, $area);
+        $cells = array_map(static fn (string $cell): array => array_map('intval', explode(',', $cell)), array_keys($codes));
+        $full = (new SolidGroundService($this->db))->fullAmong($sight->plan, $sight->z, $cells);
+        $rows = [];
+        foreach (array_intersect_key($codes, $full) as $cell => $code) {
+            [$x, $y] = array_map('intval', explode(',', $cell));
+            $rows[] = ['name' => (string) $code, 'coords_id' => 0, 'x' => $x, 'y' => $y, 'rotation' => 0];
+        }
+
+        return $rows;
     }
 
     /**
@@ -358,7 +390,7 @@ final readonly class BoardReader
      *
      * @return array{string, list<int|string>}
      */
-    private function layerQuery(Layer $layer, Sight $sight): array
+    private function layerQuery(Layer $layer, Sight $sight, bool $editor = false): array
     {
         $params = self::params($sight);
         $select = 'SELECT t.name, t.coords_id, c.x, c.y, ' . (in_array($layer, [Layer::Ground, Layer::Element], true) ? 't.rotation' : '0') . ' AS rotation'
@@ -371,8 +403,8 @@ final readonly class BoardReader
                 . " OR EXISTS (SELECT 1 FROM players d WHERE d.coords_id = c.id AND d.slot = 'dropped'))", $params],
             // Elements stack by their type's level: sheets, then traces, then volumes
             Layer::Element => [$select . ' ORDER BY ' . (new MapElementService())->depthSql('t.name') . ', t.id', $params],
-            // A weather mark is never drawn: it sets the weather of the cell
-            Layer::Mark => [$select . " AND t.name NOT LIKE '" . WeatherService::MARK_PREFIX . "%'", $params],
+            // A weather mark is never drawn in play: it sets the weather of the cell; the editor shows it
+            Layer::Mark => [$select . ($editor ? '' : " AND t.name NOT LIKE '" . WeatherService::MARK_PREFIX . "%'"), $params],
             // The followers by a character (a merchant's stall, an illusion's double) are drawn as pieces
             Layer::Foreground => [$select . ' UNION ALL SELECT t.name, t.coords_id, c.x, c.y, 0 FROM players_followers t JOIN coords c ON c.id = t.coords_id WHERE '
                 . self::IN_SIGHT, [...$params, ...$params]],

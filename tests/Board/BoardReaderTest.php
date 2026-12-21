@@ -185,6 +185,26 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['material'], $layers);
     }
 
+    public function testTheEditorShowsItsTriggersDialogsAndWeatherAndWhatAMaterialHides(): void
+    {
+        $here = $this->coordsIdOn(self::PLAN, 1, 0);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $here]);
+        $this->link->insert('map_elements', ['name' => 'test_eau', 'coords_id' => $here, 'rotation' => 0, 'endTime' => 0]);
+        $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $here]);
+        $this->link->insert('map_triggers', ['name' => 'tp', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 1), 'params' => '']);
+        $this->link->insert('map_dialogs', ['name' => 'test_dialogue', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 1), 'params' => '']);
+        $this->link->insert('map_marks', ['name' => 'meteo_pluie', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, -1), 'endTime' => time() + 60]);
+
+        $layers = fn (bool $editor): array => array_map(
+            static fn (Placed $p): string => $p->layer->value . ':' . $p->name,
+            $this->reader()->read($this->sight(), null, editor: $editor)->placed
+        );
+
+        $this->assertSame(['material:test_roche', 'element:test_eau', 'mark:meteo_pluie', 'trigger:tp', 'dialog:test_dialogue'], $layers(true), 'the water stays in view, to clean it up; the triggers and dialogs above everything');
+        $this->assertSame(['material:test_roche'], $layers(false), 'in play none of them');
+        $this->assertSame('img/triggers/tp.png', $this->reader()->read($this->sight(), null, editor: true)->placed[3]->image);
+    }
+
     public function testAnElementCarriesHowTheOldBoardShadesItAndTwoOnACellKeepTheirOrder(): void
     {
         $here = $this->coordsIdOn(self::PLAN, 1, 0);

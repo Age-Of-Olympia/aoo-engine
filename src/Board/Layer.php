@@ -16,6 +16,15 @@ enum Layer: string
     case Item = 'item';
     case Mark = 'mark';
     case Foreground = 'foreground';
+    // The map editor's only: never drawn in play, above everything there
+    case Trigger = 'trigger';
+    case Dialog = 'dialog';
+
+    /** @return list<self> what the game's board draws: all but the editor's */
+    public static function play(): array
+    {
+        return [self::Ground, self::Material, self::Element, self::Item, self::Mark, self::Foreground];
+    }
 
     /** Where its images are, under img/ */
     public function imageDir(): string
@@ -28,6 +37,8 @@ enum Layer: string
             self::Item => 'tiles',
             self::Mark => 'marks',
             self::Foreground => 'foregrounds',
+            self::Trigger => 'triggers',
+            self::Dialog => 'dialogs',
         };
     }
 
@@ -40,6 +51,8 @@ enum Layer: string
             self::Item => 'map_items',
             self::Mark => 'map_marks',
             self::Foreground => 'map_foregrounds',
+            self::Trigger => 'map_triggers',
+            self::Dialog => 'map_dialogs',
         };
     }
 }
