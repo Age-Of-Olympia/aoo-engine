@@ -1,0 +1,63 @@
+/*
+ * The editor's board: the new board's drawing around the editor's camera,
+ * and over it what the tools draw (biomes, an outline, a zone, an object's
+ * cells). Each tool gives a layer: a function from the board's data to SVG
+ * nodes, drawn again after every change.
+ */
+
+import { fetchEditorBoard } from '../board/api.js';
+import { drawBoard } from '../board/draw.js';
+import { node, sightBox } from '../board/svg.js';
+
+export class EditorCanvas {
+    /** `onData` is told of the board's data each time the server sends it. */
+    constructor(svg, onData) {
+        this.svg = svg;
+        this.onData = onData;
+        this.data = null;
+        this.layers = [];
+        // The editor numbers the cells in its own tool: no border
+        this.options = new Set(['hideBoardCoords']);
+        this.over = node('g', { id: 'editor-layers', 'pointer-events': 'none' });
+        this.asked = 0;
+    }
+
+    addLayer(layer) {
+        this.layers.push(layer);
+    }
+
+    /** The board after a change; of two asked at once, only the last is drawn. */
+    async refresh() {
+        const asked = ++this.asked;
+        const data = await fetchEditorBoard();
+        if (asked === this.asked) {
+            this.data = data;
+            await this.draw();
+            this.onData(data);
+        }
+    }
+
+    async draw() {
+        await drawBoard(this.svg, this.data, this.options);
+        this.svg.setAttribute('viewBox', sightBox(this.data.sight).join(' '));
+        this.svg.append(this.over);
+        this.drawLayers();
+    }
+
+    /** Only what the tools draw, the board under it untouched. */
+    drawLayers() {
+        if (this.data) {
+            this.over.replaceChildren(...this.layers.flatMap((layer) => layer(this.data)));
+        }
+    }
+
+    /** Shows or hides the ⛔ on the cells a step is refused on; true when shown. */
+    async toggleBlocked() {
+        const shown = !this.options.delete('showBlockedTiles');
+        if (shown) {
+            this.options.add('showBlockedTiles');
+        }
+        await this.draw();
+        return shown;
+    }
+}

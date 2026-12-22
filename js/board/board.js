@@ -22,7 +22,7 @@ import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './m
 import { motionOff } from './motion.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
-import { TILE, cellLeft, cellTop, node } from './svg.js';
+import { TILE, cellAt, cellLeft, cellTop, node } from './svg.js';
 import { addTutorialHooks, tutorialActed, tutorialMoved } from './tutorial-hooks.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -258,16 +258,10 @@ class BoardPlay {
     /* A click looks at the cell; on one of the eight around the character
      * it shows the step arrow there unless the step would be refused, and
      * a second click on it takes the step */
-    // The cell under a pointer event
-    cellAt(event) {
-        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
-        return [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
-    }
-
     // A right click selects the cell and traces the line of fire to it: what one traces is what one hits
     async traceTo(event) {
         event.preventDefault();
-        const cell = this.cellAt(event);
+        const cell = cellAt(this.svg, event);
         // An admin also gets the cell's coordinates and a way to teleport there
         if (this.board.admin) {
             showAdminCoords(cell, this.board.sight, event, async () => {
@@ -281,7 +275,7 @@ class BoardPlay {
     }
 
     click(event) {
-        const cell = this.cellAt(event);
+        const cell = cellAt(this.svg, event);
         if (this.picker) {
             this.picker.click(cell);
             return;
@@ -321,7 +315,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         }
     });
     svg.addEventListener('contextmenu', (event) => play.traceTo(event));
-    svg.addEventListener('pointermove', (event) => play.picker?.hover(play.cellAt(event)));
+    svg.addEventListener('pointermove', (event) => play.picker?.hover(cellAt(svg, event)));
     // On a touch screen, a long press (half a second without moving) traces it
     let pressTimer = null;
     let pressedUntil = 0;
@@ -330,7 +324,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
         clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
             pressedUntil = Date.now() + 800;
-            const cell = play.cellAt(touch);
+            const cell = cellAt(svg, touch);
             play.lineOfFire.ask(...cell);
         }, 500);
     }, { passive: true });

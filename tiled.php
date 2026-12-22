@@ -185,6 +185,7 @@ foreach ($gotoPlans as $slug => $label) {
 
 echo '
 <link rel="stylesheet" href="css/modal.css" />
+<link rel="stylesheet" href="css/board-dialog.css?v=20261222" />
 
 <style>
     .dig-warnings{background:#fff3cd;border:1px solid #d9a400;color:#6b4e00;border-radius:4px;padding:2px 8px;cursor:pointer}
@@ -208,15 +209,10 @@ echo '
        Elle n\'était visible nulle part : on posait et on effaçait des
        morceaux sans jamais voir la figure. Le liseré plein dit ce qui est
        posé, le liseré d\'alerte les cases où il MANQUE un morceau. */
-    .case.zone-pick { fill: rgba(255, 196, 0, 0.35); stroke: #d99a00; stroke-width: 2; }
-    .case.scenery-outline {
-        outline: 2px solid rgba(60, 130, 220, 0.9);
-        outline-offset: -2px;
-    }
-    .case.scenery-hole {
-        outline: 2px dashed rgba(220, 70, 70, 0.95);
-        outline-offset: -2px;
-    }
+    .tool-sidebar .map.selected, .top-toolbar .map.selected { border: 1px solid red; }
+    .zone-pick { fill: rgba(255, 196, 0, 0.35); stroke: #d99a00; stroke-width: 2; }
+    .scenery-outline, .scenery-hole { fill: none; stroke: rgba(60, 130, 220, 0.9); stroke-width: 2; }
+    .scenery-hole { stroke: rgba(220, 70, 70, 0.95); stroke-dasharray: 6 4; }
 
     /* Palette : une vignette par OBJET, pas par morceau. */
     .scenery-palette .scenery-object {
@@ -637,10 +633,9 @@ echo '</div>
 <div class="tiled-container">
     <!-- Map view on the left -->
     <div id="map-view-container">
-        <script src="js/modal.js?v=20261219"></script>
         ';
 
-// Drawn by js/board/editor.js from api/board/editor.php
+// Drawn by js/editor/ from api/board/editor.php
 echo '<div id="view"><div id="svg-container" style="display:block;">'
     . '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"'
     . ' style="background: ' . View::BOARD_BACKGROUND . '"></svg></div></div>';
@@ -693,93 +688,6 @@ echo '
 </div>
 
 <div id="admin-coords"></div>
-
-<script>
-/* The digging limits this level already passes: a button that says how many, the list on a click */
-window.showDigWarnings = function () {
-    const button = document.getElementById("dig-warnings");
-    const lines = window.tiledDigWarnings || [];
-    button.hidden = lines.length === 0;
-    button.textContent = "⚠ Limites de creusage dépassées (" + lines.length + ")";
-    button.title = lines.join("\n");
-    document.getElementById("tiled-where").textContent = window.tiledWhere || "";
-    const undoButton = document.getElementById("tiled-undo");
-    undoButton.disabled = !window.tiledUndoNext;
-    undoButton.title = window.tiledUndoNext ? "Annuler : " + window.tiledUndoNext + " (Ctrl + Z)" : "Rien à annuler";
-};
-
-/* Undo the last change: the server says what it took back, the board follows */
-const tiledUndo = function () {
-    if (!window.tiledUndoNext) {
-        return;
-    }
-    $.post("tiled.php", {type: "undo"}, function (answer) {
-        showTiledMessage(answer);
-        refreshBoard();
-    });
-};
-document.getElementById("tiled-undo").addEventListener("click", tiledUndo);
-document.addEventListener("keydown", function (e) {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !e.target.closest("input, textarea, select")) {
-        e.preventDefault();
-        tiledUndo();
-    }
-});
-document.getElementById("dig-warnings").addEventListener("click", function () {
-    aooAlert("Les galeries de ce niveau dépassent déjà les limites de creusage. Les joueurs ne pourront pas creuser à ces endroits.\n\n" + (window.tiledDigWarnings || []).join("\n"));
-});
-window.showDigWarnings();
-
-/* « Aller » : the camera moves there, then the whole page reloads (the palette depends on the plan and level) */
-(function () {
-    const go = function () {
-        const xy = document.getElementById("goto-xy").value.split(",").map(function (v) { return v.trim(); });
-        if (xy.length !== 2 || !/^-?\d+$/.test(xy[0]) || !/^-?\d+$/.test(xy[1]) || !/^-?\d+$/.test(document.getElementById("goto-z").value)) {
-            aooAlert("Indiquez la case en x,y et le niveau en nombres entiers, par exemple 4,-2.");
-            return;
-        }
-        $.post("tiled.php", {type: "goto", plan: document.getElementById("goto-plan").value, z: document.getElementById("goto-z").value, x: xy[0], y: xy[1]})
-            .done(function () { location.reload(); })
-            .fail(function (r) { aooAlert(r.responseText || "Déplacement impossible."); });
-    };
-    const step = function (delta) {
-        const z = document.getElementById("goto-z");
-        z.value = (parseInt(z.value, 10) || 0) + delta;
-        go();
-    };
-    document.getElementById("goto-apply").addEventListener("click", go);
-    document.getElementById("goto-self").addEventListener("click", function () {
-        $.post("tiled.php", {type: "goto_self"}).done(function () { location.reload(); });
-    });
-    document.getElementById("goto-plan").addEventListener("change", go);
-    document.getElementById("goto-z-down").addEventListener("click", function () { step(-1); });
-    document.getElementById("goto-z-up").addEventListener("click", function () { step(1); });
-    ["goto-z", "goto-xy"].forEach(function (id) {
-        document.getElementById(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { go(); } });
-    });
-})();
-</script>
-
-<script>
-// Close ajax-data box when clicking the X button
-document.addEventListener("DOMContentLoaded", function() {
-    const closeBtn = document.getElementById("ajax-data-close");
-    const ajaxData = document.getElementById("ajax-data");
-
-    if(closeBtn && ajaxData) {
-        closeBtn.addEventListener("click", function(e) {
-            e.stopPropagation();
-            ajaxData.innerHTML = \'<button id="ajax-data-close" title="Fermer">✕</button>\';
-            ajaxData.classList.remove("has-content");
-            // Re-bind the close button
-            const newCloseBtn = document.getElementById("ajax-data-close");
-            if(newCloseBtn) {
-                newCloseBtn.addEventListener("click", arguments.callee);
-            }
-        });
-    }
-});
-</script>
 ';
 
 use App\View\ModalView;
@@ -810,240 +718,11 @@ $modalView->displayModal('tile-info','info-display');
 }
 </style>
 
-<script src="js/admin-tools.js?v=20261221"></script>
-<script src="js/blocked-tiles.js?v=20260727"></script>
-<script src="js/tiled.js?v=20261222"></script>
-<script type="importmap"><?= json_encode(['imports' => \App\Board\BoardModules::imports()], JSON_UNESCAPED_SLASHES) ?></script>
-<script type="module">
-    import { mountEditorBoard } from './js/board/editor.js';
-    mountEditorBoard(document.getElementById('svg-view'));
-</script>
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
-<script>
-/* Zoom of the board, as on the game board: the buttons and Ctrl+wheel or
-   pinch (js/zoom-gestures.js). Zoom 1 is the board's own fit; beyond, the
-   SVG gets an explicit size and the container scrolls, the point at its
-   centre staying there. Applied again after each AJAX refresh of the board. */
-document.addEventListener("DOMContentLoaded", function() {
-    var container = document.getElementById("map-view-container");
-    var ZOOM_STEP = 1.25;
-    var ZOOM_MAX = 4;
-    var zoom = 1;
-
-    window.applyTiledZoom = function() {
-        var svg = document.getElementById("svg-view");
-        if (!svg) return;
-        /* Zoom 1 fits the view's width, at most the board's own size; computed
-           rather than measured, so the scroll stays put through a refresh */
-        var viewBox = svg.viewBox.baseVal;
-        var fitted = Math.min(document.getElementById("view").clientWidth, viewBox.width);
-        svg.style.width = zoom > 1 ? fitted * zoom + "px" : "";
-        svg.style.height = zoom > 1 ? fitted * zoom * viewBox.height / viewBox.width + "px" : "";
-        svg.style.maxWidth = zoom > 1 ? "none" : viewBox.width + "px";
-        document.getElementById("tiled-zoom-in").disabled = zoom >= ZOOM_MAX;
-        document.getElementById("tiled-zoom-out").disabled = zoom <= 1;
-        /* the blocked-tile markers are placed in pixels: redrawn on resize */
-        window.dispatchEvent(new Event("resize"));
-    };
-
-    function setZoom(z) {
-        var cx = (container.scrollLeft + container.clientWidth / 2) / container.scrollWidth;
-        var cy = (container.scrollTop + container.clientHeight / 2) / container.scrollHeight;
-        zoom = Math.min(ZOOM_MAX, Math.max(1, z));
-        window.applyTiledZoom();
-        container.scrollLeft = cx * container.scrollWidth - container.clientWidth / 2;
-        container.scrollTop = cy * container.scrollHeight - container.clientHeight / 2;
-    }
-
-    document.getElementById("tiled-zoom-in").addEventListener("click", function() { setZoom(zoom * ZOOM_STEP); });
-    document.getElementById("tiled-zoom-out").addEventListener("click", function() { setZoom(zoom / ZOOM_STEP); });
-    window.zoomGestures(container, function() { return zoom; }, setZoom, ZOOM_STEP);
-});
-</script>
-<script>
-/* Tiled editor: toggle the "blocked tiles" overlay so admins can
-   verify forbidden triggers / walls / players visually. Reuses
-   the same blocked-tile-marker class as in-game and the tutorial
-   so the visual is identical everywhere — tiled has no concurrent
-   tutorial or showBlockedTiles caller, so no marker collision. */
-document.addEventListener("DOMContentLoaded", function() {
-    var btn = document.getElementById("toggle-blocked-tiles");
-    if (!btn) return;
-    var $container = $("#map-view-container");
-    var on = false;
-    function redraw() {
-        if (on) window.drawBlockedTileMarkers(null, "blocked-tile-marker", $container);
-    }
-    btn.addEventListener("click", function() {
-        on = !on;
-        btn.classList.toggle("active", on);
-        if (on) {
-            redraw();
-        } else {
-            window.clearBlockedTileMarkers("blocked-tile-marker");
-        }
-    });
-    /* Markers live inside #map-view-container (position:absolute),
-       so scrolling the container moves them natively — no scroll
-       listener needed. Resize still requires a redraw because the
-       container dimensions change. */
-    window.addEventListener("resize", redraw);
-});
-</script>
-<script>
-/* Tiled editor: tint each cell with the colour of its top biome, draw the
-   borders where the top biome changes, each in its biome's colour, and list
-   the biomes on screen. The data comes with the view (window.tiledBiomes); the view
-   calls paintBiomes again after each AJAX refresh of the board. */
-document.addEventListener("DOMContentLoaded", function() {
-    const button = document.getElementById("toggle-biomes");
-    if (!button) return;
-    const legend = document.getElementById("biome-legend");
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const BORDER_WIDTH = 3;
-    let on = false;
-
-    /* The cell takes the colour of the biome that applies there, its top
-       one; the cell panel lists every biome under it */
-    function paintCell(rect, biomeIds, biomes) {
-        if (!on || !biomeIds) {
-            rect.setAttribute("fill", "transparent");
-            rect.removeAttribute("fill-opacity");
-            return;
-        }
-        rect.setAttribute("fill", biomes[biomeIds[0]].color);
-        rect.setAttribute("fill-opacity", "0.45");
-    }
-
-    /* Where the top biome changes between two cells, a line on their shared
-       side: the border follows the zone's outline, whatever the ground. A cell
-       under several biomes is striped in all their colours. */
-    function drawBorders(rects, cells, biomes) {
-        const axes = screenAxes(rects);
-        rects.forEach(function(rect, key) {
-            const ids = cells[key] || [];
-            if (ids.length === 0) return;
-            const [x, y] = key.split(",").map(Number);
-            [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function([dx, dy]) {
-                const neighbourKey = (x + dx) + "," + (y + dy);
-                const neighbourTop = (cells[neighbourKey] || [])[0];
-                if (!rects.has(neighbourKey) || neighbourTop === ids[0]) return;
-                side(rect, {x: dx * axes.x, y: dy * axes.y}, biomes[ids[0]].color).forEach(line => rect.parentNode.appendChild(line));
-            });
-        });
-    }
-
-    /* Which way x and y run on screen (+1 or -1), read from two neighbouring
-       cells: the board draws y upwards, the SVG counts it downwards */
-    function screenAxes(rects) {
-        for (const [key, rect] of rects) {
-            const [x, y] = key.split(",").map(Number);
-            const right = rects.get((x + 1) + "," + y);
-            const above = rects.get(x + "," + (y + 1));
-            if (right && above) {
-                const box = boxOf(rect);
-                return {x: Math.sign(boxOf(right).x - box.x), y: Math.sign(boxOf(above).y - box.y)};
-            }
-        }
-        return {x: 1, y: -1};
-    }
-
-    /* The cell's whole side in screen direction `toward`, just inside the
-       cell: on a border, each biome's line runs on its own side of it, in
-       its legend colour, over a dark line that keeps it readable */
-    function side(rect, toward, color) {
-        const box = boxOf(rect);
-        const inset = BORDER_WIDTH / 2 + 1;
-        const sideX = box.x + box.size / 2 + toward.x * (box.size / 2 - inset);
-        const sideY = box.y + box.size / 2 + toward.y * (box.size / 2 - inset);
-        const ends = toward.x !== 0
-            ? {x1: sideX, x2: sideX, y1: box.y, y2: box.y + box.size}
-            : {x1: box.x, x2: box.x + box.size, y1: sideY, y2: sideY};
-        return [line(ends, "rgba(0, 0, 0, 0.55)", BORDER_WIDTH + 2), line(ends, color, BORDER_WIDTH)];
-    }
-
-    function line(ends, color, width) {
-        const element = document.createElementNS(SVG_NS, "line");
-        Object.entries(ends).forEach(([name, value]) => element.setAttribute(name, value));
-        element.setAttribute("class", "biome-border");
-        element.setAttribute("stroke", color);
-        element.setAttribute("stroke-width", width);
-        element.setAttribute("stroke-linecap", "square");
-        element.setAttribute("pointer-events", "none");
-        return element;
-    }
-
-    function boxOf(rect) {
-        return {x: +rect.getAttribute("x"), y: +rect.getAttribute("y"), size: +rect.getAttribute("width")};
-    }
-
-    function fillLegend(shownIds, biomes) {
-        const levels = window.tiledBiomeLevels || {};
-        legend.replaceChildren(...[...shownIds].map(function(id) {
-            const chip = document.createElement("span");
-            chip.className = "biome-chip";
-            chip.style.setProperty("--biome-color", biomes[id].color);
-            chip.textContent = biomes[id].name;
-            /* A type found by default on this level has no levels of its own */
-            if (levels[id]) {
-                chip.classList.add("biome-chip--levels");
-                chip.title = "Niveaux : " + levelsText(levels[id]) + ". Cliquer pour les changer.";
-                chip.addEventListener("click", () => askLevels(levels[id]));
-            } else {
-                chip.title = "Type de ce niveau sous les biomes du dessus";
-            }
-            return chip;
-        }));
-        legend.hidden = !on || legend.childElementCount === 0;
-    }
-
-    function levelsText(biome) {
-        if (biome.z_min === null && biome.z_max === null) return "tous niveaux";
-        if (biome.z_min === biome.z_max) return "z " + biome.z_min;
-        if (biome.z_min === null) return "z " + biome.z_max + " et moins";
-        if (biome.z_max === null) return "z " + biome.z_min + " et plus";
-        return "z " + biome.z_min + " à " + biome.z_max;
-    }
-
-    async function askLevels(biome) {
-        const ask = (which, value) => aooPrompt("Niveau z le plus " + which + " de « " + biome.name + " » (vide : aucune limite)", value === null ? "" : value);
-        const zMin = await ask("bas", biome.z_min);
-        if (zMin === null) return;
-        const zMax = await ask("haut", biome.z_max);
-        if (zMax === null) return;
-        if (![zMin, zMax].every(z => /^\s*(-?\d+)?\s*$/.test(z))) {
-            aooAlert("Un niveau z est un nombre entier.");
-            return;
-        }
-        const refusal = await $.post("tiled.php", {biome_levels: biome.id, z_min: zMin, z_max: zMax});
-        if (refusal) {
-            aooAlert(refusal);
-            return;
-        }
-        refreshBoard();
-    }
-
-    window.paintBiomes = function() {
-        const data = window.tiledBiomes || {biomes: {}, cells: {}};
-        const shownIds = new Set();
-        const rects = new Map();
-        document.querySelectorAll("#map-view-container .biome-border").forEach(line => line.remove());
-        document.querySelectorAll("#map-view-container rect.case[data-coords]").forEach(function(rect) {
-            const biomeIds = data.cells[rect.dataset.coords];
-            rects.set(rect.dataset.coords, rect);
-            paintCell(rect, biomeIds, data.biomes);
-            if (on && biomeIds) shownIds.add(biomeIds[0]);
-        });
-        if (on) drawBorders(rects, data.cells, data.biomes);
-        fillLegend(shownIds, data.biomes);
-    };
-
-    button.addEventListener("click", function() {
-        on = !on;
-        button.classList.toggle("active", on);
-        window.paintBiomes();
-    });
-});
+<script type="importmap"><?= json_encode(['imports' => \App\Board\BoardModules::imports('board', 'editor')], JSON_UNESCAPED_SLASHES) ?></script>
+<script type="module">
+    import { mountEditor } from './js/editor/page.js';
+    mountEditor();
 </script>
 <style>
 #toggle-biomes.active {

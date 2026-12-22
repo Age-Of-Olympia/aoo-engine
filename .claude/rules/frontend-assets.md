@@ -43,11 +43,11 @@ Browsers aggressively cache JS/CSS files. Without cache-busting, users will cont
 **Always update the version parameter** when you modify a JS or CSS file:
 
 ```html
-<!-- Before modifying js/tiled.js -->
-<script src="js/tiled.js?v=20251111"></script>
+<!-- Before modifying js/hud.js -->
+<script src="js/hud.js?v=20251111"></script>
 
-<!-- After modifying js/tiled.js, increment the version -->
-<script src="js/tiled.js?v=20251112"></script>
+<!-- After modifying js/hud.js, increment the version -->
+<script src="js/hud.js?v=20251112"></script>
 ```
 
 ## Version Format
@@ -60,9 +60,9 @@ Check these files when looking for JS/CSS includes:
 - Template/view files in `src/View/`
 
 ## Example Workflow
-1. Modify `js/tiled.js`
+1. Modify `js/hud.js`
 2. Find where it's loaded: `tiled.php` line 182
-3. Update: `<script src="js/tiled.js?v=20251111"></script>` → `<script src="js/tiled.js?v=20251112"></script>`
+3. Update: `<script src="js/hud.js?v=20251111"></script>` → `<script src="js/hud.js?v=20251112"></script>`
 4. Test in browser (hard refresh with Ctrl+F5 if needed)
 
 **Remember**: Forgetting this step will make it appear like your changes don't work!

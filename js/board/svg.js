@@ -20,6 +20,15 @@ export const cellLeft = (x) => x * TILE;
 export const cellTop = (y) => -y * TILE;
 export const cellPath = (x, y) => `M${cellLeft(x)} ${cellTop(y)}h${TILE}v${TILE}h-${TILE}z`;
 
+/** Where a pointer event falls on the board, in its units. */
+export const pointAt = (svg, event) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+
+/** The cell under a pointer event: x, y. */
+export function cellAt(svg, event) {
+    const point = pointAt(svg, event);
+    return [Math.floor(point.x / TILE), -Math.floor(point.y / TILE)];
+}
+
 /** The part of the world in sight: left, top, width, height. */
 export function sightBox(sight) {
     return [cellLeft(sight.minX), cellTop(sight.maxY), (sight.maxX - sight.minX + 1) * TILE, (sight.maxY - sight.minY + 1) * TILE];

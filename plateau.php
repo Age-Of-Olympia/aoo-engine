@@ -30,7 +30,7 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords
     exit();
 }
 
-$imports = \App\Board\BoardModules::imports();
+$imports = \App\Board\BoardModules::imports('board');
 // Death screen dismissal: POST + redirect, before any output (as index.php)
 DeathView::handleDismissRequest('plateau.php');
 
@@ -47,12 +47,8 @@ echo '</div>';
 <link rel="modulepreload" href="<?= $url ?>">
 <?php endforeach ?>
 <link rel="preload" href="api/board/view.php" as="fetch" crossorigin>
+<link rel="stylesheet" href="css/board-dialog.css?v=20261222">
 <style>
-    .board-dialog { max-width: 28em; border: 0; border-radius: 6px; font: 15px sans-serif; white-space: pre-line; }
-    .board-dialog::backdrop { background: rgba(0, 0, 0, .4); }
-    .board-dialog button { padding: .4em 1em; font: inherit; cursor: pointer; }
-    .board-dialog input { width: 100%; margin-bottom: .6em; box-sizing: border-box; }
-    .board-dialog-buttons { display: flex; gap: .5em; justify-content: flex-end; }
     #board-status { position: fixed; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
         padding: .4em .8em; background: rgba(0, 0, 0, .7); color: #fff; font: 15px sans-serif; border-radius: 4px; }
     #board-status:empty { display: none; }

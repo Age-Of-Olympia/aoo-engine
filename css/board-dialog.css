@@ -1,0 +1,6 @@
+/* The new board's questions (js/board/dialog.js), in the game and in the map editor */
+.board-dialog { max-width: 28em; border: 0; border-radius: 6px; font: 15px sans-serif; white-space: pre-line; }
+.board-dialog::backdrop { background: rgba(0, 0, 0, .4); }
+.board-dialog button { padding: .4em 1em; font: inherit; cursor: pointer; }
+.board-dialog input { width: 100%; margin-bottom: .6em; box-sizing: border-box; }
+.board-dialog-buttons { display: flex; gap: .5em; justify-content: flex-end; }

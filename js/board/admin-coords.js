@@ -14,20 +14,21 @@ function close() {
     box?.replaceChildren();
 }
 
-async function teleport([x, y], onMoved) {
+async function teleport([x, y], onMoved, crossBiomes) {
     if (await ask({ text: `Téléporter vers ${x},${y} ?`, choices: [] }) === null) {
         return;
     }
-    await fetch('tiled.php', { method: 'POST', body: new URLSearchParams({ coords: `${x},${y}`, type: 'tp', src: '1', events: '1' }) });
+    await fetch('tiled.php', { method: 'POST', body: new URLSearchParams({ coords: `${x},${y}`, type: 'tp', src: '1', events: crossBiomes ? '1' : '0' }) });
     close();
     await onMoved();
 }
 
 /**
  * Shows the tool for `cell` ([x, y] on `sight`'s level and plan) at the
- * pointer of `event`; `onMoved` redraws what a teleport changed.
+ * pointer of `event`; `onMoved` redraws what a teleport changed. The map
+ * editor adds its own `buttons`, and its teleport crosses no biome.
  */
-export function showAdminCoords(cell, sight, event, onMoved) {
+export function showAdminCoords(cell, sight, event, onMoved, { crossBiomes = true, buttons = [] } = {}) {
     box ??= document.getElementById('admin-coords') ?? document.body.appendChild(Object.assign(element('div'), { id: 'admin-coords' }));
     const full = `${cell[0]},${cell[1]},${sight.z},${sight.plan}`;
     const closeButton = Object.assign(element('button', '', '✕'), { id: 'admin-coords-close', title: 'Fermer' });
@@ -41,10 +42,10 @@ export function showAdminCoords(cell, sight, event, onMoved) {
         copy.textContent = 'Copié!';
     });
     const tp = element('button', '', 'TP');
-    tp.addEventListener('click', () => teleport(cell, onMoved));
+    tp.addEventListener('click', () => teleport(cell, onMoved, crossBiomes));
     const coords = element('div');
     coords.id = 'case-coords';
-    coords.append(copy, element('br'), tp);
+    coords.append(copy, element('br'), tp, ...(buttons.length ? [element('br'), ...buttons] : []));
     box.replaceChildren(closeButton, coords);
     // Where the click was, kept inside the screen
     Object.assign(box.style, { right: 'auto', bottom: 'auto' });

@@ -1,4 +1,4 @@
-// Shared admin tools for both tiled editor and main game view
+// The admins' teleport on the game's page
 
 function teleport(coords){
     aooConfirm('Téléporter vers ' + coords + ' ?').then(function(ok){
@@ -18,17 +18,11 @@ function doTeleport(coords){
             'coords': coords,
             'type': 'tp',
             'src': 1,
-            /* From the game board the biome effects apply; the Tiled editor moves silently */
-            'events': $('#map-view-container').length ? 0 : 1
+            // Crosses the biomes as a step would
+            'events': 1
         },
         success: function(data) {
-            // If we're in tiled editor (has map-view-container), reload only the map view
-            if($('#map-view-container').length) {
-                refreshBoard();
-            } else {
-                // For main game view, reload the entire page
-                document.location.reload();
-            }
+            document.location.reload();
         }
     });
 }

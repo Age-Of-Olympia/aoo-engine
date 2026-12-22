@@ -1,6 +1,5 @@
-/* Fantôme d'emprise PARTAGÉ — le même dessin pour le choix de case de
-   construction (build_picker.js) et pour le pinceau bâtiments de l'éditeur
-   (tiled.js) : les cases de la figure prennent un liseré vert quand tout
+/* Fantôme d'emprise du choix de case de construction (build_picker.js) :
+   les cases de la figure prennent un liseré vert quand tout
    est libre, rouge sinon, et le sprite s'étire sur l'union des cases.
 
    La validité reste l'affaire de l'appelant (portée du bâtisseur, règles
