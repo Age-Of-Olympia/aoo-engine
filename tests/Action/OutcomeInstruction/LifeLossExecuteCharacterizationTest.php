@@ -132,6 +132,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor->method('getCoords')->willReturn((object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
         $target->method('getCoords')->willReturn((object) ['x' => 4, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
         $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['subtype' => 'tir']]];
+        $actor->method('getEmplacements')->willReturn($actor->emplacements);
 
         try {
             $definition->setRemoveMalusDistance(['tir' => ['touche']]);
