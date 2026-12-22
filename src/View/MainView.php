@@ -49,7 +49,7 @@ class MainView
 
                 $playerOptions = $player->get_options();
 
-                $view = new View($coords, $p, tiled: false, options: $playerOptions, playerId: $player->id);
+                $view = new View($coords, $p, options: $playerOptions, playerId: $player->id);
 
                 $data = $view->get_view();
 

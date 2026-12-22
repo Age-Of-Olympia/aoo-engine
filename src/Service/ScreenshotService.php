@@ -421,7 +421,7 @@ class ScreenshotService
         $playerOptions = $player->get_options();
         $player->get_caracs();
 
-        $view = new View($coords, $range, false, $playerOptions, self::VIEW_AS_NOBODY);
+        $view = new View($coords, $range, $playerOptions, self::VIEW_AS_NOBODY);
         $data = $view->get_view();
 
         if (strpos($data, '<svg') !== false) {

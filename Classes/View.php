@@ -374,7 +374,6 @@ class View{
 
     private $coords; // Coordonnées de la vue
     private $p; // Portée de la vue
-    private $tiled; // Indique si la vue est dans l'éditeur de map
     private $inSight; // Coordonnées des objets dans le champ de vision
     private $inSightId; // id de ces coordonnées
     /** @var array<int, object> the cells one step beyond sight, coords id => row */
@@ -382,22 +381,20 @@ class View{
     /** Structure types drawn on the ring, with the public layers (tiles, elements, roads, scenery) */
     private const RING_ENTITY_TYPES = '"building", "resource"';
     private $useTbl; // array qui permettra d'augmenter le z-level des images
-    private array $editorTopTbl = []; // editor only: triggers and dialogs, repeated above everything
     /** @var list<array{id:int, name:string, family:string, image:string, x:int, y:int, w:int, h:int}> */
     private $sceneryFigures = []; // scenery drawn whole, across its footprint
     private $options; // player->get_options()
     private $playerId; // ID du joueur pour qui la vue est générée
-    private $fullCoordsOnCases; // data-coords-full sur les cases (éditeur + admins)
+    private $fullCoordsOnCases; // data-coords-full sur les cases (admins)
     private $footW = 1; // the viewer's footprint, in tiles — a 2×2
     private $footH = 1; // building senses from its whole box
 
 
-    function __construct($coords, $p, $tiled=false, $options=array(), $playerId=null){
+    function __construct($coords, $p, $options=array(), $playerId=null){
 
 
         $this->coords = $coords;
         $this->p = $p;
-        $this->tiled = $tiled;
 
         // Use provided playerId or fall back to session
         $this->playerId = $playerId ?? ($_SESSION['playerId'] ?? null);
@@ -431,21 +428,17 @@ class View{
          * slides real ground in before the server answers. Public layers
          * only: what stands or lies there (characters, items, plants,
          * footprints) stays unsent until it comes into sight. */
-        if(!$tiled){
-
-            $around = array();
-            $aroundId = array();
-            View::get_coords_id_arround($around, $aroundId, $coords, $p + 1, $this->footW - 1, $this->footH - 1);
-            $this->ring = array_diff_key($around, $this->inSight);
-        }
+        $around = array();
+        $aroundId = array();
+        View::get_coords_id_arround($around, $aroundId, $coords, $p + 1, $this->footW - 1, $this->footH - 1);
+        $this->ring = array_diff_key($around, $this->inSight);
 
         $this->useTbl = array();
         $this->options = $options;
 
-        /* Coordonnées complètes x,y,z,plan sur chaque case : l'éditeur
-         * de map en a besoin pour ses outils, et les admins en jeu pour
-         * l'outil clic droit (format directement collable en console). */
-        $this->fullCoordsOnCases = $tiled || in_array('isAdmin', $options);
+        /* Coordonnées complètes x,y,z,plan sur chaque case : les admins en
+         * ont besoin pour l'outil clic droit (format collable en console). */
+        $this->fullCoordsOnCases = in_array('isAdmin', $options);
     }
    
     /**
@@ -464,7 +457,7 @@ class View{
         ];
         $materials = new \App\Service\Map\MaterialService();
         [$plan, $z] = [(string) $this->coords->plan, (int) $this->coords->z];
-        $codes = $this->tiled ? $materials->paintedIn($plan, $z, $area) : $materials->codesIn($plan, $z, $area);
+        $codes = $materials->codesIn($plan, $z, $area);
         $cells = array_map(static fn (string $cell): array => array_map('intval', explode(',', $cell)), array_keys($codes));
         $codes = array_intersect_key($codes, (new \App\Service\Map\SolidGroundService())->fullAmong($plan, $z, $cells));
 
@@ -649,14 +642,13 @@ class View{
              * drawn over this level's floors, under everything else (the draw
              * loop echoes it once the floors are done). */
             $lowerView = new \App\View\LowerLevelView();
-            $lowerLayer = $this->tiled ? '' : $lowerView->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
+            $lowerLayer = $lowerView->render($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
             // The same levels as planes for the projection view, drawn after the board
-            $levelPlanes = $this->tiled ? '' : $lowerView->planes($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
+            $levelPlanes = $lowerView->planes($this->coords, (int) $this->p, (int) ($this->p * 2 + $this->footW), (int) ($this->p * 2 + $this->footH), $this->playerId === null ? null : (int) $this->playerId);
 
             // Cells full of a material, over whatever ground is under them
             $full = $this->echoMaterials();
 
-            $tiledSql = '';
             $inSightIdImploded = implode(',', $this->inSightId);
             $ringIds = array_keys($this->ring);
             $ringIdImploded = $ringIds === [] ? '0' : implode(',', $ringIds);
@@ -769,7 +761,7 @@ class View{
              * volume): 97.01 to 97.03, still under plants (97.5). */
             $elementDepth = (new \App\Service\MapElementService())->depthSql('name');
 
-            if (!$this->tiled && !empty($this->inSightId)) {
+            if (!empty($this->inSightId)) {
                 $inSight = (new \App\Service\Map\SceneryFiguresInSight())->forWindow(
                     array_map('intval', array_merge($this->inSightId, $ringIds))
                 );
@@ -785,34 +777,6 @@ class View{
                 return;
             }
 
-            if($this->tiled){
-
-                // only for tiled
-
-                $tiledSql = '
-                UNION
-
-                SELECT
-                id, name, coords_id,
-                "triggers" AS whichTable,
-                200 AS tableOrder
-                FROM
-                map_triggers
-                WHERE
-                coords_id IN ('. $inSightIdImploded .')
-
-                UNION
-
-                SELECT
-                id, name, coords_id,
-                "dialogs" AS whichTable,
-                300 AS tableOrder
-                FROM
-                map_dialogs
-                WHERE
-                coords_id IN ('. $inSightIdImploded .')
-                ';
-            }
 
 
             $sql = '
@@ -976,7 +940,6 @@ class View{
             WHERE
             coords_id IN ('. $inSightIdImploded .')
 
-            '. $tiledSql .'
 
             ORDER BY
             tableOrder,
@@ -1030,10 +993,9 @@ class View{
 
                 $coords = $this->inSight[$row->coords_id] ?? $this->ring[$row->coords_id];
 
-                /* A weather mark is never drawn on its cell (the editor
-                 * excepted, where the mapper must see it): the one under
+                /* A weather mark is never drawn on its cell: the one under
                  * the viewer picks the mask laid over the whole board. */
-                if(!$this->tiled && $row->whichTable == 'marks' && str_starts_with($row->name, \App\Service\Map\WeatherService::MARK_PREFIX)){
+                if($row->whichTable == 'marks' && str_starts_with($row->name, \App\Service\Map\WeatherService::MARK_PREFIX)){
 
                     if($coords->x == $this->coords->x && $coords->y == $this->coords->y){
 
@@ -1044,8 +1006,8 @@ class View{
                 }
 
 
-                // What lies under a material shows once dug; the editor keeps the water in view, to clean it up
-                if(isset($full[$coords->x .','. $coords->y]) && in_array($row->whichTable, $this->tiled ? ['tiles'] : ['tiles', 'elements', 'items'], true)){
+                // What lies under a material shows once dug
+                if(isset($full[$coords->x .','. $coords->y]) && in_array($row->whichTable, ['tiles', 'elements', 'items'], true)){
 
                     continue;
                 }
@@ -1222,11 +1184,6 @@ class View{
 
 
                     $this->useTbl[] = $id;
-                }
-
-                elseif($row->whichTable == 'triggers' || $row->whichTable == 'dialogs'){
-
-                    $this->editorTopTbl[] = $id;
                 }
 
 
@@ -1533,13 +1490,6 @@ class View{
                 ';
             }
 
-
-            /* Editor only: triggers and dialogs are never drawn in play, so
-             * nothing may hide them — scenery repeated above, shade included. */
-            foreach($this->editorTopTbl as $e){
-
-                echo '<use xlink:href="#'. $e .'" />';
-            }
 
 
             // go cases

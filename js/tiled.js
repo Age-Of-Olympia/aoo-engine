@@ -37,25 +37,9 @@ function filterPalette(query){
 }
 $(document).on('input', '#palette-search', function () { filterPalette(this.value); });
 
-function replaceBoard(viewHtml){
-  var container = document.getElementById('map-view-container');
-  var left = container.scrollLeft, top = container.scrollTop;
-  $(container).html(viewHtml);
-  container.scrollLeft = left;
-  container.scrollTop = top;
-}
-
-/* Redraws the board after a change, then calls `done`: the new board from its
-   data (js/board/editor.js sets tiledRedraw), the old one from its HTML */
+/* Redraws the board after a change, then calls `done` (js/board/editor.js sets tiledRedraw) */
 function refreshBoard(done){
-  if (window.tiledRedraw) {
-    window.tiledRedraw().then(done || $.noop);
-    return;
-  }
-  $.get('tiled.php', {view_only: 1}, function (viewHtml) {
-    replaceBoard(viewHtml);
-    (done || $.noop)();
-  });
+  window.tiledRedraw().then(done || $.noop);
 }
 
 function selectPreviousTool($customCursor){
