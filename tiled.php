@@ -187,415 +187,11 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 <link rel="stylesheet" href="css/board-dialog.css?v=20261222" />
 
-<style>
-    .dig-warnings{background:#fff3cd;border:1px solid #d9a400;color:#6b4e00;border-radius:4px;padding:2px 8px;cursor:pointer}
-    .dig-warnings[hidden]{display:none}
-    .biome-legend[hidden]{display:none}
-    .tiled-where{font-weight:bold;padding:2px 6px;white-space:nowrap}
-    .tiled-goto{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-    .tiled-goto select{max-width:170px}
-    .tiled-goto input[type=number]{width:3.5em}
-    .tiled-goto #goto-xy{width:5.5em}
-    .palette-search{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:4px 8px}
-    .palette-search-empty{font-size:.85em;opacity:.7}
-    .tool-sidebar [hidden], .top-toolbar [hidden]{display:none !important}
-    .tb-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-    .tb-group{display:inline-flex;align-items:center;gap:4px;padding-left:8px;margin-left:4px;border-left:1px solid rgba(0,0,0,.25)}
-    .palette-note{font-size:.85em;color:var(--muted,#777);margin:4px 0}
-    .palette-note[title]{cursor:help}
-    details.palette-note summary{cursor:pointer}
-    .palette-hidden{display:none !important}
-    /* Emprise d\'un objet de décor, entourée sur le damier.
-       Elle n\'était visible nulle part : on posait et on effaçait des
-       morceaux sans jamais voir la figure. Le liseré plein dit ce qui est
-       posé, le liseré d\'alerte les cases où il MANQUE un morceau. */
-    .tool-sidebar .map.selected, .top-toolbar .map.selected { border: 1px solid red; }
-    .zone-pick { fill: rgba(255, 196, 0, 0.35); stroke: #d99a00; stroke-width: 2; }
-    .scenery-outline, .scenery-hole { fill: none; stroke: rgba(60, 130, 220, 0.9); stroke-width: 2; }
-    .scenery-hole { stroke: rgba(220, 70, 70, 0.95); stroke-dasharray: 6 4; }
+<link rel="stylesheet" href="css/editor.css?v=20261223" />
 
-    /* Palette : une vignette par OBJET, pas par morceau. */
-    .scenery-palette .scenery-object {
-        border: 1px solid rgba(0, 0, 0, 0.15);
-        margin: 1px;
-        vertical-align: top;
-    }
-
-    /* Les morceaux qui composent la vignette ne reçoivent PAS le clic.
-       Sans cela l\'événement a pour cible l\'image intérieure, que le
-       désélecteur global ne reconnaît pas comme un outil de palette : la
-       sélection était retirée aussitôt posée, et plus rien n\'était
-       sélectionnable. */
-    .scenery-palette .scenery-object img {
-        pointer-events: none;
-    }
-
-    /* Découpe inconnue : la vignette groupe les morceaux mais la pose reste
-       morceau par morceau — le liseré le dit. */
-    .scenery-palette .scenery-object--unknown {
-        border-style: dashed;
-        border-color: rgba(180, 140, 60, 0.7);
-    }
-
-    /* Tiled editor specific layout - override body centering and ensure no overflow */
-    html, body {
-        height: 100%;
-        overflow: hidden;
-    }
-
-    body {
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-
-    /* Top toolbar for global tools - compact layout */
-    .top-toolbar {
-        background: rgba(255, 255, 255, 0.3);
-        border-bottom: 2px solid #333;
-        padding: 5px 15px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 15px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        flex-wrap: nowrap;
-    }
-
-    .top-toolbar h3 {
-        margin: 0;
-        font-size: 12px;
-        font-weight: bold;
-    }
-
-    /* Main layout container - perfectly fits remaining screen */
-    .tiled-container {
-        display: flex;
-        height: calc(100vh - var(--tiled-top, 50px)); /* The toolbar and the legend row, measured by the page */
-        overflow: hidden;
-    }
-
-    /* Map container - left side. position:relative so the
-       blocked-tile markers (position:absolute) anchor here and
-       scroll with the map natively. */
-    #map-view-container {
-        position: relative;
-        flex: 0 0 70%;
-        overflow: auto;
-        padding: 10px;
-        box-sizing: border-box;
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    /* The editor container scrolls a zoomed board, not the inner #view */
-    #map-view-container #view {
-        overflow: visible;
-    }
-
-    /* Tool palette - fixed right sidebar */
-    .tool-sidebar {
-        flex: 0 0 30%;
-        overflow-y: auto;
-        overflow-x: hidden;
-        padding: 15px;
-        background: var(--veil-light, rgba(255, 255, 255, 0.25));
-        border-left: 3px solid rgba(0, 0, 0, 0.3);
-        box-sizing: border-box;
-    }
-
-    .tool-sidebar h2 {
-        position: sticky;
-        top: 0;
-        background: var(--surface, rgba(255, 255, 255, 0.95));
-        color: var(--ink, inherit);
-        margin: 0 0 15px 0;
-        padding: 10px 0;
-        z-index: 10;
-        border-bottom: 2px solid #333;
-        font-size: 18px;
-        font-family: goudy;
-        text-align: center;
-        user-select: none;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-
-    .tool-sidebar details {
-        margin-bottom: 15px;
-    }
-
-    .tool-sidebar summary {
-        background: rgba(0, 0, 0, 0.1);
-        padding: 8px;
-        border-radius: 4px;
-        margin-bottom: 5px;
-        cursor: pointer;
-    }
-
-    .tool-sidebar summary:hover {
-        background: rgba(0, 0, 0, 0.15);
-    }
-
-    .tool-sidebar img {
-        max-width: 50px;
-        height: auto;
-    }
-
-    #ajax-data {
-        position: fixed;
-        bottom: 10px;
-        left: 10px;
-        background: var(--surface, rgba(255, 255, 255, 0.95));
-        color: var(--ink, inherit);
-        padding: 10px;
-        padding-top: 25px;
-        border: 2px solid #333;
-        border-radius: 4px;
-        z-index: 100;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-        display: none;
-    }
-
-    #ajax-data.has-content {
-        display: block;
-    }
-
-    #ajax-data-close {
-        position: absolute;
-        top: 2px;
-        right: 5px;
-        background: transparent;
-        border: none;
-        font-size: 18px;
-        cursor: pointer;
-        padding: 0;
-        width: 20px;
-        height: 20px;
-        line-height: 1;
-        color: var(--ink, #333);
-    }
-
-    #ajax-data-close:hover {
-        color: red;
-    }
-
-    .back-button {
-        margin-right: 10px;
-    }
-
-    #tool-div {
-        display: flex;
-        gap: 5px;
-        align-items: center;
-        flex-wrap: nowrap;
-        flex-direction: column;
-    }
-
-    #tool-div h3 {
-        text-align: center;
-        width: 100%;
-    }
-
-    #tool-div > div {
-        display: flex;
-        gap: 5px;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .zone-tools-container {
-        display: flex;
-        gap: 5px;
-        align-items: center;
-        flex-wrap: wrap;
-        max-width: 400px;
-    }
-
-    .zone-tools-container input {
-        width: 60px;
-        padding: 2px 4px;
-        font-size: 12px;
-    }
-
-    .zone-tools-container button {
-        padding: 4px 8px;
-        font-size: 12px;
-    }
-
-    /* Tablet view */
-    @media (max-width: 1024px) {
-        .tiled-container {
-            flex-direction: column;
-        }
-
-        #map-view-container {
-            flex: 0 0 55%;
-            height: 55vh;
-        }
-
-        .tool-sidebar {
-            flex: 0 0 45%;
-            height: calc(45vh - 70px);
-            border-left: none;
-            border-top: 3px solid rgba(0, 0, 0, 0.3);
-        }
-
-        .top-toolbar {
-            flex-direction: row;
-            justify-content: flex-start;
-        }
-
-        #tool-div {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-    }
-
-    /* Mobile view - optimized for touch */
-    @media (max-width: 768px) {
-        .back-button {
-            position: fixed;
-            top: 5px;
-            left: 5px;
-            z-index: 200;
-            margin: 0;
-        }
-
-        .back-button button {
-            padding: 6px 10px;
-            font-size: 11px;
-            min-height: 32px;
-            opacity: 0.85;
-        }
-
-        .top-toolbar {
-            padding: 5px;
-            flex-direction: row;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            background: rgba(255, 255, 255, 0.9);
-            border-bottom: 3px solid #333;
-            flex-wrap: nowrap;
-        }
-
-        #tool-div {
-            flex: 1 1 auto;
-            justify-content: center;
-            flex-wrap: nowrap;
-            padding: 4px;
-            background: rgba(0, 0, 0, 0.05);
-            border-radius: 4px;
-            gap: 3px;
-        }
-
-        #tool-div img {
-            max-width: 32px;
-            max-height: 32px;
-        }
-
-        .zone-tools-container {
-            display: none !important;
-        }
-
-        .tiled-container {
-            flex-direction: column;
-            height: calc(100vh - 45px);
-        }
-
-        #map-view-container {
-            flex: 0 0 30%;
-            padding: 5px;
-        }
-
-        .tool-sidebar {
-            flex: 0 0 70%;
-            padding: 8px;
-            -webkit-overflow-scrolling: touch;
-            overflow-y: scroll;
-        }
-
-        .tool-sidebar h2 {
-            font-size: 13px;
-            padding: 6px 0;
-            margin-bottom: 8px;
-            background: rgba(255, 255, 255, 1);
-            border: 1px solid #666;
-            text-align: center;
-        }
-
-        .tool-sidebar img {
-            max-width: 45px;
-            min-height: 45px;
-        }
-
-        .tool-sidebar details {
-            margin-bottom: 8px;
-        }
-
-        .tool-sidebar summary {
-            padding: 10px 6px;
-            font-size: 13px;
-            min-height: 40px;
-            display: flex;
-            align-items: center;
-        }
-
-        button {
-            padding: 8px 10px;
-            font-size: 13px;
-            min-height: 38px;
-        }
-    }
-
-    /* Large phones - more balanced split */
-    @media (min-width: 481px) and (max-width: 768px) {
-        #map-view-container {
-            flex: 0 0 45%;
-        }
-
-        .tool-sidebar {
-            flex: 0 0 55%;
-        }
-    }
-
-    /* Very small screens - prioritize tiles more */
-    @media (max-width: 480px) {
-        .top-toolbar {
-            min-height: auto;
-        }
-
-        .tool-sidebar img {
-            max-width: 35px;
-        }
-
-        #map-view-container {
-            flex: 0 0 25%;
-        }
-
-        .tool-sidebar {
-            flex: 0 0 75%;
-        }
-    }
-
-    /* Very tall screens (like modern phones in portrait) - give more space to map */
-    @media (min-height: 700px) and (max-width: 768px) {
-        #map-view-container {
-            flex: 0 0 40%;
-        }
-
-        .tool-sidebar {
-            flex: 0 0 60%;
-        }
-    }
-
-</style>
-
-<!-- Top toolbar for global/zone tools -->
-<div class="top-toolbar">
-    <div class="back-button tb-row">
-        <a href="index.php"><button>← Retour</button></a>
-        <span id="tiled-where" class="tiled-where" hidden></span>
-        <span class="tb-group tiled-goto" title="Plan, niveau et case au centre de la vue">
+<div class="editor-bar">
+        <span class="editor-group"><a href="index.php"><button>← Retour</button></a></span>
+        <span class="editor-group" title="Plan, niveau et case au centre de la vue">
             <select id="goto-plan" aria-label="Plan">' . $gotoOptions . '</select>
             <button type="button" id="goto-z-down" title="Niveau du dessous">▼</button>
             <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $here->z . '" aria-label="Niveau z"></span>
@@ -604,8 +200,8 @@ echo '
             <button type="button" id="goto-apply">Aller</button>
             <button type="button" id="goto-self" title="Revenir sur la case de votre personnage">Mon personnage</button>
         </span>
-        <span class="tb-group"><button type="button" id="tiled-undo" disabled>↶ Annuler</button></span>
-        <span class="tb-group" title="Affichage">
+        <span class="editor-group"><button type="button" id="tiled-undo" disabled>↶ Annuler</button></span>
+        <span class="editor-group" title="Affichage">
             <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
             <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
             <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
@@ -614,20 +210,11 @@ echo '
                 : '') .'
             <button id="dig-warnings" type="button" class="dig-warnings" hidden></button>
         </span>
-    </div>
-
-    <div id="tool-div" class="tb-group">';
-
-include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_tools.php';
-
-echo '</div>
-
-    <div class="zone-tools-container tb-group">';
+';
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_mass_tools.php';
 
 echo '</div>
-</div>
 '. (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan) ? '<div id="biome-legend" class="biome-legend" hidden></div>' : '') .'
 
 <div class="tiled-container">
@@ -645,8 +232,13 @@ echo '
 
     <!-- Tool palette sidebar on the right -->
     <div class="tool-sidebar">
-        <h2>🎨 Palette</h2>
+        <div class="palette-head">';
+
+include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_tools.php';
+
+echo '
         <input type="search" id="palette-search" class="palette-search" placeholder="Chercher dans la palette (nom de l\'image)" autocomplete="off">
+        </div>
         <p id="palette-search-empty" class="palette-search-empty" hidden>Aucune image ne correspond.</p>';
 
 /* Images hidden from the palettes in admin → Tuiles & images: one query,
@@ -697,60 +289,9 @@ $modalView->displayModal('tile-info','info-display');
 ?>
 
 
-<style>
-.custom-cursor {
-    position: absolute;
-    width: 50px;
-    height: 50px;
-    pointer-events: none;
-    z-index: 1000;
-}
-
-/* Curseur d\'OBJET : la figure entière, à l\'échelle de la carte.
-   Le curseur simple est une image de 50×50 ; il ne montrait qu\'un morceau,
-   si bien qu\'on posait un fort de quatorze cases en ne voyant qu\'un pan de
-   mur. Celui-ci porte les morceaux à leur place, en semi-transparence pour
-   qu\'on distingue la carte dessous. */
-.custom-cursor--object {
-    width: auto;
-    height: auto;
-    opacity: 0.75;
-}
-</style>
-
 <script src="js/zoom-gestures.js?v=<?= \App\View\Hud\HudLayoutView::VERSION ?>"></script>
 <script type="importmap"><?= json_encode(['imports' => \App\Board\BoardModules::imports('board', 'editor')], JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module">
     import { mountEditor } from './js/editor/page.js';
     mountEditor();
 </script>
-<style>
-#toggle-biomes.active {
-    background: #3f6b4f;
-    color: #fff;
-}
-.biome-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 3px 15px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
-}
-.biome-chip--levels {
-    cursor: pointer;
-}
-.biome-chip {
-    border-left: 12px solid var(--biome-color);
-    background: rgba(255, 255, 255, 0.85);
-    padding: 0 6px;
-    font-size: 12px;
-}
-#toggle-blocked-tiles.active {
-    background: #c0392b;
-    color: #fff;
-}
-</style>
-
-
-
-

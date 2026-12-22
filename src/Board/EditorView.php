@@ -48,11 +48,11 @@ final class EditorView
     /**
      * What the editor draws over the board, sent with each view so it
      * follows a refresh: the biomes of the area and their levels, where a
-     * level already passes a digging limit (warned, never refused), the
-     * place on screen and the change undo would take back.
+     * level already passes a digging limit (warned, never refused), and the change
+     * undo would take back.
      *
      * @param object $here the camera: plan, x, y, z
-     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, digWarnings: list<string>, where: string, undoNext: ?string}
+     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, digWarnings: list<string>, undoNext: ?string}
      */
     public static function overlays(object $here, int $range, TiledUndoService $undo): array
     {
@@ -63,7 +63,6 @@ final class EditorView
             'biomes' => (new BiomeCellService())->coverage($plan, $z, ['xMin' => $x - $reach, 'xMax' => $x + $reach, 'yMin' => $y - $reach, 'yMax' => $y + $reach]),
             'biomeLevels' => Modules::on(Module::Biomes, null, $plan) ? (new BiomeAdminService())->levelsOnPlan($plan) : [],
             'digWarnings' => (new DigLimitService())->breaches($plan, $z),
-            'where' => $plan . ' · z ' . $z . ' · centre ' . $x . ',' . $y,
             'undoNext' => $undo->next(),
         ];
     }

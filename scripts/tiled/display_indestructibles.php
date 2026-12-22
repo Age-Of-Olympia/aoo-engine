@@ -18,7 +18,7 @@ try {
 }
 
 echo '<details open>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Sols (indestructibles, on y marche)</h3></summary>';
+echo '<summary><h3>Sols (indestructibles, on y marche)</h3></summary>';
 
 echo '
 <div>
@@ -79,7 +79,7 @@ echo '
 
 if(!empty($transitionThumbnails)){
 
-    echo '<details class="palette-transitions"><summary style="cursor: pointer; margin: 6px 0;">Transitions (' . count($transitionThumbnails) . ')</summary><div>'
+    echo '<details class="palette-transitions"><summary>Transitions (' . count($transitionThumbnails) . ')</summary><div>'
         . implode('', $transitionThumbnails) . '</div></details>';
 }
 

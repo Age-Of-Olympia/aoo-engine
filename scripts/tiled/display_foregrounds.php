@@ -4,7 +4,7 @@ use App\View\Tiled\SceneryPaletteView;
 use Classes\File;
 
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Décor (indestructible, on y marche)</h3></summary>';
+echo '<summary><h3>Décor (indestructible, on y marche)</h3></summary>';
 
 // Separate regular and unique foregrounds
 $hiddenScenery = [];
@@ -50,9 +50,9 @@ echo SceneryPaletteView::render($regularForegrounds, $catalogue);
 
 // Display unique foregrounds in a subsection if any exist
 if(!empty($uniqueForegrounds)){
-    echo '<details style="margin-top: 10px;">';
-    echo '<summary style="cursor: pointer; font-weight: bold; padding: 5px; background: rgba(0, 0, 0, 0.05); border-radius: 4px;"><h4 style="display: inline; font-size: 14px;">Uniques</h4></summary>';
-    echo '<div style="margin-top: 5px;">';
+    echo '<details>';
+    echo '<summary><h4>Uniques</h4></summary>';
+    echo '<div>';
 
     echo SceneryPaletteView::render($uniqueForegrounds, $catalogue);
 

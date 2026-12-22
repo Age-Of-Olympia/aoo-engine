@@ -6,7 +6,7 @@ $brushIcon = 'data:image/svg+xml,' . rawurlencode(
 );
 
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Pinceau de biome</h3></summary>';
+echo '<summary><h3>Pinceau de biome</h3></summary>';
 echo '<div>
     <img class="map select-name" data-type="biome_brush" data-name="biome_brush" src="' . $brushIcon . '" title="Peindre tout le biome de la case avec sa palette" />
     <p class="palette-note" title="Un clic repeint tout le biome de cette case sur ce niveau, selon sa palette (Le monde &gt; Biomes), et remplace le sol posé à la main. Au bord, le pinceau raccorde le biome au sol voisin. Repeindre redonne le même dessin ; pour en avoir un autre, cliquez « Nouveau tirage » sur la fiche du biome.">Un clic repeint tout le biome de la case, sur ce niveau.</p>
@@ -29,7 +29,7 @@ foreach ($outlineAdmin->types() as $type) {
     $outlineTypes .= '<option value="' . $type['id'] . '">' . htmlspecialchars($type['label']) . '</option>';
 }
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Contour de biome</h3></summary>';
+echo '<summary><h3>Contour de biome</h3></summary>';
 echo '<div class="biome-outline-tool">
     <img class="map select-name" data-type="biome_outline" data-name="biome_outline" src="' . $outlineIcon . '" title="Tracer un contour de biome : un clic par coin" />
     <p class="palette-note" title="Choisissez l\'outil, puis cliquez les coins du contour dans l\'ordre : chaque clic prend le coin de la case le plus proche. Pour tracer au-delà de la vue, déplacez-la avec « Aller ». Le contour vaut pour tous les niveaux du biome. Pour retoucher un biome : choisissez-le, cliquez « Reprendre ce contour », puis cliquez un coin du tracé pour le choisir ; le clic suivant le déplace.">Un clic par coin ; un clic sur un coin le choisit, le suivant le déplace.</p>

@@ -14,7 +14,6 @@ const onClick = (id, action) => byId(id).addEventListener('click', action);
 
 /** What the board's data says in the bar. */
 export function showPlace({ sight, editor }) {
-    byId('tiled-where').textContent = editor.where;
     byId('goto-xy').value = `${sight.x},${sight.y}`;
     const undo = byId('tiled-undo');
     undo.disabled = !editor.undoNext;
@@ -105,19 +104,10 @@ function mountZoom(svg) {
     return size;
 }
 
-/* The board's height follows the bar and the biomes' legend above it */
-function followHeight() {
-    const above = [document.querySelector('.top-toolbar'), byId('biome-legend')].filter(Boolean);
-    const measure = () => document.documentElement.style.setProperty('--tiled-top', `${above.reduce((sum, part) => sum + part.offsetHeight, 0)}px`);
-    const observer = new ResizeObserver(measure);
-    above.forEach((part) => observer.observe(part));
-}
-
 /** Returns what sizes the board again once drawn. */
 export function mountToolbar(canvas, showMessage) {
     mountGoto();
     mountUndo(canvas, showMessage);
-    followHeight();
     onClick('toggle-blocked-tiles', async (event) => {
         const button = event.currentTarget;
         button.classList.toggle('active', await canvas.toggleBlocked());

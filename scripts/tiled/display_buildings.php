@@ -7,7 +7,7 @@ use App\Service\RaceService;
    pas une ligne map_*. La gomme et « info » savent les retirer. */
 
 echo '<details>';
-echo '<summary style="cursor: pointer; font-weight: bold; margin: 10px 0;"><h3 style="display: inline;">Bâtiments (murs, statues, coffres…)</h3></summary>';
+echo '<summary><h3>Bâtiments (murs, statues, coffres…)</h3></summary>';
 
 echo '
 <div>

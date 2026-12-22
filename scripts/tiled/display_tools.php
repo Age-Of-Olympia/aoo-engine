@@ -1,10 +1,9 @@
 <?php
 
 
-echo '<h3 style="text-align: center; margin: 0 0 5px 0;">Outils</h3>';
 
 echo '
-<div>
+<div class="palette-tools">
 ';
 
 echo '
@@ -45,8 +44,9 @@ echo '
     />    
 ';
 
-echo '<div id="dialogs-params-row" hidden><label>Dialogue <input type="text" id="dialogs-params" placeholder="nom du dialogue" /></label></div>';
 
 echo '
 </div>
 ';
+
+echo '<div id="dialogs-params-row" hidden><label>Dialogue <input type="text" id="dialogs-params" placeholder="nom du dialogue" /></label></div>';
