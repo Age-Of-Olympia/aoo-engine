@@ -2,6 +2,10 @@
 
 namespace Tests\Various;
 
+use App\Board\BoardReader;
+use App\Board\Layer;
+use App\Board\Placed;
+use App\Board\Sight;
 use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
@@ -46,6 +50,25 @@ class BiomeRulesTest extends LegacyPlayerFixtureTestCase
         $admin->saveRules($lake, ['material' => null, 'can_build' => 1, 'build_refusal' => null]);
         $admin->saveBiome(0, self::PLAN, $desert, 'Désert', '0,0 6,0 6,1 0,1', 0);
         $admin->saveBiome(0, self::PLAN, $lake, 'Lac', '4,0 6,0 6,1 4,1', 1);
+    }
+
+    public function testUndergroundTheBoardShowsTheBiomesMaterialAndTheEditorFadesIt(): void
+    {
+        foreach ([0, 1, 2] as $x) {
+            $this->coordsIdOn(self::PLAN, $x, 0, -1);
+        }
+        $this->materials->paint('test_argile', $this->coordsIdOn(self::PLAN, 1, 0, -1));
+        $this->link->insert('map_tiles', ['name' => 'test_galerie', 'coords_id' => $this->coordsIdOn(self::PLAN, 2, 0, -1)]);
+        $materials = fn (bool $editor): array => array_column(array_map(
+            static fn (Placed $placed): array => [$placed->x, $placed->name . ' ' . $placed->opacity],
+            array_filter(
+                (new BoardReader($this->link))->read(Sight::around(self::PLAN, 1, 0, -1, 1), null, editor: $editor)->placed,
+                static fn (Placed $placed): bool => $placed->layer === Layer::Material && $placed->y === 0
+            )
+        ), 1, 0);
+
+        $this->assertEquals([0 => 'test_sable 1', 1 => 'test_argile 1'], $materials(false), 'nothing on the dug cell (2,0)');
+        $this->assertEquals([0 => 'test_sable 0.45', 1 => 'test_argile 1'], $materials(true));
     }
 
     protected function tearDown(): void

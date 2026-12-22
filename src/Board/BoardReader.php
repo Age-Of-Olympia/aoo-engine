@@ -32,6 +32,8 @@ final readonly class BoardReader
     private const IN_SIGHT = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
     /** Seen from above, a level shows its characters and structures, not its plants (LowerLevelView) */
     private const HIDDEN_BELOW = ['plant'];
+    /** In the map editor, what a biome lays by itself, beside what was painted */
+    private const LAID_BY_BIOME_OPACITY = 0.45;
     /** Layers whose animated images move on the viewer's level */
     private const MOVING = [Layer::Ground, Layer::Element, Layer::Mark];
     /** What the board draws under the entities, and what a level below shows */
@@ -46,7 +48,7 @@ final readonly class BoardReader
     /**
      * @param bool $levelsBelow above the surface, the levels under the viewer too, seen through its empty cells
      * @param bool $levelsAbove for the projection view, the levels over the viewer (none underground, where what is above stays unknown)
-     * @param bool $editor the map editor's board (tiled.php): the materials as painted, the triggers and dialogs,
+     * @param bool $editor the map editor's board (tiled.php): the materials a biome lays faded, the triggers and dialogs,
      *                     the weather marks, and what lies under a material, only its ground hidden
      */
     public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false, bool $editor = false): Board
@@ -290,22 +292,24 @@ final readonly class BoardReader
 
     /**
      * The materials in sight, as the current board draws them (Classes\View):
-     * in play the ones painted and the ones the biomes lay, in the editor the
-     * painted ones only; a material shows where it fills its cell.
+     * the ones painted and the ones the biomes lay; a material shows where it
+     * fills its cell. The editor fades what a biome lays, to tell it from the
+     * painted ones.
      *
-     * @return list<array{name: string, coords_id: int, x: int, y: int, rotation: int}>
+     * @return list<array{name: string, coords_id: int, x: int, y: int, rotation: int, opacity: float}>
      */
     private function materials(Sight $sight, bool $editor): array
     {
         $area = ['xMin' => $sight->minX, 'xMax' => $sight->maxX, 'yMin' => $sight->minY, 'yMax' => $sight->maxY];
         $service = new MaterialService($this->db);
-        $codes = $editor ? $service->paintedIn($sight->plan, $sight->z, $area) : $service->codesIn($sight->plan, $sight->z, $area);
+        $codes = $service->codesIn($sight->plan, $sight->z, $area);
+        $painted = $editor ? $service->paintedIn($sight->plan, $sight->z, $area) : $codes;
         $cells = array_map(static fn (string $cell): array => array_map('intval', explode(',', $cell)), array_keys($codes));
         $full = (new SolidGroundService($this->db))->fullAmong($sight->plan, $sight->z, $cells);
         $rows = [];
         foreach (array_intersect_key($codes, $full) as $cell => $code) {
             [$x, $y] = array_map('intval', explode(',', $cell));
-            $rows[] = ['name' => (string) $code, 'coords_id' => 0, 'x' => $x, 'y' => $y, 'rotation' => 0];
+            $rows[] = ['name' => (string) $code, 'coords_id' => 0, 'x' => $x, 'y' => $y, 'rotation' => 0, 'opacity' => isset($painted[$cell]) ? 1.0 : self::LAID_BY_BIOME_OPACITY];
         }
 
         return $rows;
@@ -338,7 +342,7 @@ final readonly class BoardReader
             $name,
             AnimatedLayersView::still($image),
             $half['rotation'],
-            self::opacity($layer, $image, $name, $elements),
+            $row['opacity'] ?? self::opacity($layer, $image, $name, $elements),
             $layer === Layer::Element && $elements->glows($name),
             $fluid,
             $fluid && $viewersLevel ? self::shift($image, $half['rotation'], $x, $y) : [0.0, 0.0],
