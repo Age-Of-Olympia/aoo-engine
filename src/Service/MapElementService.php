@@ -53,7 +53,7 @@ class MapElementService
         self::DEPTH_VOLUME => 'Volume ou effet',
     ];
 
-    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int}>|null element_types, read once per request */
+    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int, glows: bool}>|null element_types, read once per request */
     private static ?array $types = null;
 
     /** Placeable elements that do apply an effect on step. @return list<string> */

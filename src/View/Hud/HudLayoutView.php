@@ -21,7 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261221c';
+    public const VERSION = '20261223a';
 
     /** The board's display options, by option name: the layers popover's entries */
     public const BOARD_OPTIONS = [

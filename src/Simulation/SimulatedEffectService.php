@@ -4,8 +4,7 @@ namespace App\Simulation;
 
 /**
  * DB-free stand-in for PlayerEffectService used by SimulatedPlayer. Effect
- * values come from an injected map; writes are no-ops so a simulation never
- * persists anything.
+ * values come from an injected map; writes only update that in-memory map.
  */
 final class SimulatedEffectService
 {

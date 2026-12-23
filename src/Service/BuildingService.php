@@ -176,9 +176,10 @@ class BuildingService
 
         $solidGround = new \App\Service\Map\SolidGroundService($conn);
         $solid = $solidGround->solidAmong((string) $from->plan, (int) ($from->z ?? 0), $tiles);
-        // One obstacle per solid cell; its material is named below, for the one cell the shooter reads
         foreach (array_keys($solid) as $key) {
-            $blockersByTile[$key]['ground:' . $key] = '';
+            // A full material cell has no entity id, so use its coordinate as
+            // a stable obstacle id for path scoring and de-duplication.
+            $blockersByTile[$key]['solid:' . $key] = '';
         }
 
         $charactersByTile = [];
@@ -217,7 +218,11 @@ class BuildingService
                     $pathCharacters[$id] ??= ['name' => $name, 'tile' => $tile];
                 }
                 foreach ($blockersByTile[$key] ?? [] as $id => $name) {
-                    $pathObstacles[$id] ??= ['name' => $name, 'tile' => $tile];
+                    // A projectile-blocking character gets the character
+                    // malus only, not a second obstacle malus.
+                    if (!isset($charactersByTile[$key][$id])) {
+                        $pathObstacles[$id] ??= ['name' => $name, 'tile' => $tile];
+                    }
                 }
                 if ($hit === null && isset($blockersByTile[$key])) {
                     $hit = $tile;
@@ -252,8 +257,18 @@ class BuildingService
             if ($hits !== []) {
                 $first = self::nearestAlongTheShot($hits, $from, $to);
                 foreach ($blockersByTile[$first[0] . ',' . $first[1]] ?? [] as $name) {
-                    $blockerName = $name;
-                    break;
+                    if ($name !== '') {
+                        $blockerName = $name;
+                        break;
+                    }
+                }
+                if ($blockerName === null) {
+                    $blockerName = (new \App\Service\Map\MaterialService($conn))->at((object) [
+                        'x' => $first[0],
+                        'y' => $first[1],
+                        'z' => $from->z,
+                        'plan' => $from->plan,
+                    ])['label'];
                 }
             }
         }
@@ -285,8 +300,7 @@ class BuildingService
         return [
             'tiles' => $tiles,
             'blocker' => $first,
-            'blockerName' => $first === null ? null : ($blockerName
-                ?: (new \App\Service\Map\MaterialService($conn))->at((object) ['x' => $first[0], 'y' => $first[1], 'z' => $from->z, 'plan' => $from->plan])['label']),
+            'blockerName' => $blockerName,
             'blockers' => $blockers,
             'path' => $chosen['path'],
             'characters' => $crossedCharacters,

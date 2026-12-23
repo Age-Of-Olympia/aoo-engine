@@ -201,30 +201,26 @@ class WearService
             [(int) $row['entity_id'], $after - (int) $row['durability_max']]
         );
 
-        return $this->wearLine($row, $before - $after, isBroken: $after === 0);
+        $isDestroyed = $after === 0
+            && !empty($row['fragile'])
+            && (new ItemInstanceService())->destroy((int) $row['id']);
+
+        return self::wearLine($row, $before - $after, isBroken: $after === 0, isDestroyed: $isDestroyed);
     }
 
     /** @param array<string, mixed> $row */
-    private function wearLine(array $row, int $loss, bool $isBroken): RuleMessage
+    private static function wearLine(array $row, int $loss, bool $isBroken, bool $isDestroyed = false): RuleMessage
     {
         $label = ItemInstanceService::plainLabel($row['custom_name'], (string) $row['catalog_name']);
 
-        // A fragile object does not break: it is destroyed
-        if ($isBroken && !empty($row['fragile'])) {
-            (new ItemInstanceService())->destroy((int) $row['id']);
-
-            return new RuleMessage('{objet} a été {etat} !', [
+        if ($isBroken) {
+            return new RuleMessage($isDestroyed ? '{objet} a été {etat} !' : '{objet} s\'est {etat} !', [
                 'objet' => new MessagePart($label, icon: 'ra-broken-shield'),
-                'etat' => new MessagePart('détruit', style: TextStyle::Bold),
+                'etat' => new MessagePart($isDestroyed ? 'détruit' : 'brisé', style: TextStyle::Bold),
             ]);
         }
 
-        return $isBroken
-            ? new RuleMessage('{objet} s\'est {etat} !', [
-                'objet' => new MessagePart($label, icon: 'ra-broken-shield'),
-                'etat' => new MessagePart('brisé', style: TextStyle::Bold),
-            ])
-            : new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
+        return new RuleMessage('{objet} s\'use (−{perte}).', ['objet' => $label, 'perte' => $loss]);
     }
 
     /**
@@ -369,7 +365,16 @@ class WearService
                 [(int) $row['id']]
             );
 
-            $recap[] = $this->wearLine($row, $before - $after, isBroken: $after === 0 && $before > 0);
+            $isDestroyed = $after === 0
+                && $before > 0
+                && !empty($row['fragile'])
+                && (new ItemInstanceService())->destroy((int) $row['id']);
+            $recap[] = self::wearLine(
+                $row,
+                $before - $after,
+                isBroken: $after === 0 && $before > 0,
+                isDestroyed: $isDestroyed,
+            );
         }
 
         return $recap;

@@ -490,79 +490,79 @@ final class Version20261218100000_AddWarSchoolSkills extends AbstractMigration
         ],
     ];
 
-    /** @var list<array{action: string, name: string, apply_to: string, on_success: int}> */
+    /** @var list<array{action: string, name: string, apply_to: string, runs_on: string}> */
     private array $actionOutcomes = [
         [
             'action' => 'tir_cloche',
             'name' => 'dtechnique_tir_cloche',
             'apply_to' => 'target',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'tir_enflamme',
             'name' => 'dtechnique_tir_enflamme',
             'apply_to' => 'target',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'tir_engourdissant',
             'name' => 'dtechnique_tir_engourdissant',
             'apply_to' => 'target',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'tir_harcelant',
             'name' => 'dtechnique_tir_harcelant',
             'apply_to' => 'target',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'position_allongee',
             'name' => 'buff_position_allongee',
             'apply_to' => 'self',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'brulure',
              'name' => 'spell_brulure',
               'apply_to' => 'target',
-               'on_success' => 1
+               'runs_on' => 'success'
         ],
         [
             'action' => 'incendie',
              'name' => 'spell_incendie',
               'apply_to' => 'target',
-               'on_success' => 1
+               'runs_on' => 'success'
         ],
         [
             'action' => 'soin',
              'name' => 'heal_soin',
               'apply_to' => 'target',
-               'on_success' => 1
+               'runs_on' => 'success'
         ],
         [
             'action' => 'soin_majeur',
              'name' => 'heal_soin_majeur',
               'apply_to' => 'target',
-               'on_success' => 1
+               'runs_on' => 'success'
         ],
         [
             'action' => 'bourrasque',
             'name' => 'spell_bourrasque',
             'apply_to' => 'target',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'purification',
             'name' => 'buff_purification',
             'apply_to' => 'self',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
         [
             'action' => 'purge',
             'name' => 'buff_purge',
             'apply_to' => 'self',
-            'on_success' => 1,
+            'runs_on' => 'success',
         ],
     ];
 
@@ -728,7 +728,7 @@ final class Version20261218100000_AddWarSchoolSkills extends AbstractMigration
                 [
                     $outcome['apply_to'],
                     $outcome['name'],
-                    $outcome['on_success'] ? 'success' : 'failure',
+                    $outcome['runs_on'],
                     $outcome['action'],
                 ]
             );

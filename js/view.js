@@ -395,7 +395,7 @@ $(document).ready(function(){
             var center = tileCenter(tile);
             var key = tile[0] + ',' + tile[1];
             if(center && !markedObstacleTiles[key]){
-                events.push({point: projectOnLine(center), color: red, label: '-5'});
+                events.push({point: projectOnLine(center), color: red, label: passWall ? '-5' : ''});
                 markedObstacleTiles[key] = true;
             }
         });
@@ -405,7 +405,7 @@ $(document).ready(function(){
             });
             var blockerKey = blocker[0] + ',' + blocker[1];
             if(!hasBlockerMarker && !markedObstacleTiles[blockerKey]){
-                events.push({point: projectOnLine(blockerCenter), color: red, label: '-5'});
+                events.push({point: projectOnLine(blockerCenter), color: red, label: passWall ? '-5' : ''});
             }
         }
         events.sort(function(left, right){
@@ -454,9 +454,12 @@ $(document).ready(function(){
         if(!coords){
             return;
         }
-        var $action = $(e.target).closest('.action');
-        var passWall = $action.length > 0 && String($action.attr('data-pass-wall')) === '1';
-        openObservation(coords, {done: function(){ requestLineOfFire($case, passWall); }});
+        openObservation(coords, {done: function(){
+            /* The action buttons are rendered into #ajax-data after the
+               observation; they are not children of the map cell. */
+            var passWall = $('#ajax-data .action[data-pass-wall="1"]').length > 0;
+            requestLineOfFire($case, passWall);
+        }});
     });
 
     var lofPressTimer = null;

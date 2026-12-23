@@ -11,7 +11,7 @@ import { element } from './dom.js';
 import { injectLegacyFragment } from './legacy-bridge.js';
 import { drawTree } from './tree.js';
 
-const COLUMNS = 9;
+const COLUMNS = 11;
 const NOTE_STYLE = 'text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;';
 
 const cell = (row, tag, attributes = {}, ...children) => {
@@ -81,10 +81,13 @@ function spellLine(row, over, forget) {
         tr.title = 'Pré-requis ou emplacement de sort manquant';
     }
     cell(tr, 'td', { vAlign: 'top', width: '50' }, image(row.image));
-    cell(tr, 'td', { align: 'left' }, row.label);
+    cell(tr, 'td', { align: 'left' }, element('strong', `action-type-name${row.tone ? ` action-type-name--${row.tone}` : ''}`, row.label));
     cell(tr, 'td', {}, drawTree(row.icon));
     cell(tr, 'td', {}, drawTree(row.cost));
-    cell(tr, 'td', {}, row.bonus);
+    cell(tr, 'td', { align: 'center' }, row.bonus);
+    cell(tr, 'td', { align: 'center' }, row.toHit);
+    const durations = row.durations.length ? row.durations : ['—'];
+    cell(tr, 'td', { align: 'center' }, ...durations.flatMap((line, i) => (i ? [element('br'), line] : [line])));
     cell(tr, 'td', { align: 'left' }, drawTree(row.effect));
     cell(tr, 'td', {}, row.type);
     cell(tr, 'td', { align: 'center' }, String(row.level));
@@ -103,7 +106,7 @@ function spellsTable(data, forget) {
     const rows = spells.tBodies[0];
     rows.append(head(['Sorts et Techniques Possédés', COLUMNS]));
     if (data.spells.length) {
-        rows.append(head(['Sort', 2], [''], ['Coût'], ['Bonus'], ['Description'], ['Type'], ['Niveau'], ['Action']));
+        rows.append(head(['Sort', 2], [''], ['Coût'], ['Bonus'], ['Touche'], ['Durée'], ['Description'], ['Type'], ['Niveau'], ['Action']));
         rows.append(...data.spells.map((row) => spellLine(row, over, forget)));
     } else {
         const tr = element('tr');

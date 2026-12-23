@@ -10,6 +10,7 @@ use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Enum\FieldType;
 use App\Enum\PassiveRule;
+use App\Enum\RollReach;
 use App\Service\Action\ActionTypeRegistry;
 use App\Enum\TextStyle;
 use App\Interface\HasParameterSchemaInterface;
@@ -33,6 +34,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             new ParameterField('actorDamagesTrait', FieldType::TRAIT, "Caractéristique d'attaque", required: true),
             new ParameterField('targetDamagesTrait', FieldType::TRAIT, 'Caractéristique de défense', required: true, side: 'target'),
             new ParameterField('bonusDamagesTrait', FieldType::TRAIT_OR_INT, 'Bonus de dégâts'),
+            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
             new ParameterField('bonusTargetTraitDamages', FieldType::TRAIT_OR_INT, 'Bonus de dégâts dépendant de l\'état de la cible'),
             new ParameterField('bonusDefenseTrait', FieldType::TRAIT_OR_INT, 'Bonus de défense', side: 'target'),
             new ParameterField('distance', FieldType::BOOL, 'Influence de la distance', default: false),
@@ -40,7 +42,6 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             new ParameterField('drain', FieldType::BOOL, 'Drain (PV)', default: false),
             new ParameterField('siphon', FieldType::BOOL, 'Siphon (PM)', default: false),
             new ParameterField('autoCrit', FieldType::BOOL, 'Critique automatique', default: false),
-            new ParameterField('bonusMalus', FieldType::INT, 'Bonus de malus infligé', default: 0),
         );
     }
 
@@ -134,7 +135,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $bonusDefense = is_numeric($bonusDefenseTrait) ? $bonusDefenseTrait : $target->caracs->{$bonusDefenseTrait};
 
         $effectService = new \App\Service\EffectService();
-        $dealtMods = $effectService->modifierContributions($actor->getEffects(), 'getDamageDealtMod');
+        $actorEffects = $actor->getEffects();
+        $dealtMods = $effectService->modifierContributions($actorEffects, 'getDamageDealtMod');
         $takenMods = $effectService->modifierContributions($target->getEffects(), 'getDamageTakenMod');
 
         $total = (new DamageCalculator())->rawDamage((int) $attack, (int) $defense, new DamageModifiers(
@@ -154,7 +156,13 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
             $cellCount = $distance - 1;
             if ($params['distance'] ?? false) {
-                $cellsLost = \App\Enum\RollReach::rangedDamageMalus($distance, $actor);
+                $cellsLost = RollReach::rangedDamageMalus($distance, $actor);
+                $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
+                if ($cellsLost > 0 && is_string($weaponType) && $weaponType !== ''
+                    && $effectService->removesDistanceMalus($actorEffects, $weaponType, 'dmg')
+                ) {
+                    $cellsLost = 0;
+                }
                 $total -= $cellsLost;
             }
             if ($params['saut'] ?? false) {

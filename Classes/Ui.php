@@ -45,7 +45,7 @@ class Ui{
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
                 <link href="css/content-colors.css?v=20261219" rel="stylesheet">
                 <link rel="stylesheet" href="css/rpg-awesome.min.css">
-                <link rel="stylesheet" href="css/action-bar-icons.css?v=20261218a">';
+                <link rel="stylesheet" href="css/action-bar-icons.css?v=20261219a">';
         echo '<style>' . (new \App\Service\Action\IconCatalog())->usedIconsCss() . '</style>';
 
         if ($theme === 'oldschool') {

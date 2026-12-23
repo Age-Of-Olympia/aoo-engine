@@ -236,6 +236,12 @@ class Action implements ActionInterface
         return $this->actionConditions;
     }
 
+    /** Whether one of its conditions lets it through the walls on its line */
+    public function canPassWalls(): bool
+    {
+        return $this->actionConditions->exists(static fn (int $key, ActionCondition $condition): bool => $condition->canPassWalls());
+    }
+
     public function addCondition(ActionCondition $condition): self
     {
         if (!$this->actionConditions->contains($condition)) {

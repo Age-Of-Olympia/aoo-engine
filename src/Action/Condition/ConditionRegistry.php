@@ -49,8 +49,8 @@ class ConditionRegistry
             // SpellCompute says "La technique": both as they always have.
             'Compute' => new ComputeCondition(),
             'ComputePure' => new ComputeCondition(pure: true),
-            'MeleeCompute' => new ComputeCondition(defense: RollDefense::Melee, reach: RollReach::Melee, throwName: 'L\'attaque', landsJump: true),
-            'MeleePureCompute' => new ComputeCondition(pure: true, landsJump: true),
+            'MeleeCompute' => new ComputeCondition(defense: RollDefense::Melee, reach: RollReach::Melee, throwName: 'L\'attaque'),
+            'MeleePureCompute' => new ComputeCondition(pure: true),
             'DistanceCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged),
             'DistancePureCompute' => new ComputeCondition(defense: RollDefense::Ranged, reach: RollReach::Ranged, pure: true),
             'SpellCompute' => new ComputeCondition(reach: RollReach::Spell, throwName: 'Le sort'),

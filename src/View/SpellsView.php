@@ -2,6 +2,7 @@
 
 namespace App\View;
 
+use App\Entity\Action;
 use App\Service\ActionService;
 use App\Service\EffectService;
 use App\Service\OutcomeInstructionService;
@@ -19,7 +20,7 @@ use Classes\Player;
  * HtmlTree.
  *
  * @phpstan-type SpellRow array{name: string, broken: bool, label: string, image: string, icon: string, cost: string,
- *     bonus: string, effect: string, type: string, level: int, usable: bool, grantedBy: ?string, innate: bool}
+ *     tone: ?string, bonus: string, toHit: string, durations: list<string>, effect: string, type: string, level: int, usable: bool, grantedBy: ?string, innate: bool}
  * @phpstan-type PassiveRow array{name: string, label: string, image: string, text: string, category: string, level: string, usable: bool}
  */
 final class SpellsView
@@ -63,6 +64,7 @@ final class SpellsView
         private readonly ActionCostView $costs,
         private readonly EffectService $effects,
         private readonly RulesTextView $rulesText = new RulesTextView(),
+        private readonly ActionIconView $icons = new ActionIconView(),
         private readonly OutcomeInstructionService $instructions = new OutcomeInstructionService(),
     ) {
     }
@@ -80,12 +82,14 @@ final class SpellsView
     {
         $spell = $this->actions->getActionByName($name);
         if ($spell === null) {
-            return ['name' => $name, 'broken' => true, 'label' => $name, 'image' => '', 'icon' => '', 'cost' => '', 'bonus' => '', 'effect' => '',
+            return ['name' => $name, 'broken' => true, 'label' => $name, 'image' => '', 'icon' => '', 'cost' => '',
+                'tone' => null, 'bonus' => '', 'toHit' => '', 'durations' => [], 'effect' => '',
                 'type' => '', 'level' => 0, 'usable' => false, 'grantedBy' => $grantedBy, 'innate' => false];
         }
         $outcomes = $spell->getOnSuccessOutcomes();
         $effect = $this->rulesText->render($spell->getText());
-        $badges = $this->effectBadges($outcomes);
+        $applied = $this->appliedEffects($outcomes);
+        $badges = $this->effectBadges($applied);
         if ($badges !== []) {
             $effect .= '<br />' . implode(' ; ', $badges);
         }
@@ -95,9 +99,12 @@ final class SpellsView
             'broken' => false,
             'label' => (string) $spell->getDisplayName(),
             'image' => self::image('img/spells/' . $name . '.jpeg'),
-            'icon' => (new ActionIconView())->forAction($spell, 'span'),
+            'icon' => $this->icons->forAction($spell, 'span'),
             'cost' => $this->costs->forAction($spell),
+            'tone' => $this->icons->toneForAction($spell),
             'bonus' => self::bonus($this->bonusValue($outcomes[0] ?? null)),
+            'toHit' => self::toHit($spell),
+            'durations' => $this->durations($applied),
             'effect' => $effect,
             // heal, buff and spell are spells; only 'technique' is a technique (#287)
             'type' => in_array($spell->getType(), ['spell', 'heal', 'buff'], true) ? 'Sort' : 'Technique',
@@ -140,33 +147,89 @@ final class SpellsView
         return '+' . strtoupper((string) $value);
     }
 
+    /** The bonus to the attacker's roll, signed: the first condition carrying one, else what the text says (« +2 pour toucher »). */
+    private static function toHit(Action $spell): string
+    {
+        $bonus = null;
+        foreach ($spell->getConditions() as $condition) {
+            $bonus ??= $condition->getParameters()['actorRollBonus'] ?? null;
+        }
+        if ($bonus === null && preg_match('/([+-]\s*\d+)\s*(?:(?:pour|à|au)\s+)?toucher\b/iu', (string) $spell->getText(), $matches) === 1) {
+            $bonus = preg_replace('/\s+/', '', $matches[1]);
+        }
+
+        return (int) $bonus === 0 ? '' : sprintf('%+d', (int) $bonus);
+    }
+
     /**
-     * The effects the spell lays (ApplyStatus instructions), once each and
-     * known to the catalogue: icon, label, value, and the description in
-     * the tooltip.
+     * How long the effects last: one line when they all last the same,
+     * else one per effect and duration, named.
      *
-     * @param iterable<object> $outcomes
+     * @param list<array{name: string, parameters: array<string, mixed>}> $applied
      * @return list<string>
      */
-    private function effectBadges(iterable $outcomes): array
+    private function durations(array $applied): array
     {
-        $badges = [];
-        $seen = [];
+        $lines = [];
+        $distinct = [];
+        foreach ($applied as ['name' => $name, 'parameters' => $parameters]) {
+            $duration = self::duration((int) ($parameters['duration'] ?? 1));
+            $distinct[$duration] = $duration;
+            $lines[$name . ' ' . $duration] = $this->effects->getLabel($name) . ' : ' . $duration;
+        }
+
+        return array_values(count($distinct) > 1 ? $lines : $distinct);
+    }
+
+    private static function duration(int $turns): string
+    {
+        return match (true) {
+            $turns === 0 => 'Tour courant',
+            $turns < 0 => 'Sans limite',
+            default => $turns . ' activation' . ($turns === 1 ? '' : 's'),
+        };
+    }
+
+    /**
+     * The effects the spell lays (ApplyStatus instructions), known to the
+     * catalogue.
+     *
+     * @param iterable<object> $outcomes
+     * @return list<array{name: string, parameters: array<string, mixed>}>
+     */
+    private function appliedEffects(iterable $outcomes): array
+    {
+        $applied = [];
         foreach ($outcomes as $outcome) {
             foreach ($this->instructions->getOutcomeInstructionByTypeByOutcome('ApplyStatusOutcomeInstruction', $outcome->getId()) as $status) {
                 $parameters = $status->getParameters();
                 // The recent form {"effect":"x","apply":true} and the legacy one {"x":true}
                 $name = array_key_exists('effect', $parameters) ? (string) $parameters['effect'] : (string) array_key_first($parameters);
                 $apply = filter_var(array_key_exists('effect', $parameters) ? ($parameters['apply'] ?? true) : ($parameters[$name] ?? true), FILTER_VALIDATE_BOOLEAN);
-                if (!$apply || $name === '' || isset($seen[$name]) || !$this->effects->exists($name)) {
-                    continue;
+                if ($apply && $name !== '' && $this->effects->exists($name)) {
+                    $applied[] = ['name' => $name, 'parameters' => $parameters];
                 }
-                $seen[$name] = true;
-                $badges[] = $this->badge($name, $parameters);
             }
         }
 
-        return $badges;
+        return $applied;
+    }
+
+    /**
+     * Each effect laid, once: icon, label, value, and the description in
+     * the tooltip.
+     *
+     * @param list<array{name: string, parameters: array<string, mixed>}> $applied
+     * @return list<string>
+     */
+    private function effectBadges(array $applied): array
+    {
+        $badges = [];
+        foreach ($applied as ['name' => $name, 'parameters' => $parameters]) {
+            $badges[$name] ??= $this->badge($name, $parameters);
+        }
+
+        return array_values($badges);
     }
 
     /**

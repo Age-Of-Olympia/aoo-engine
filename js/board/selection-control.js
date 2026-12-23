@@ -24,6 +24,7 @@ const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-
 export function createSelection(panels, handlers, weather) {
     let looked = null;
 
+    // Gives back the card shown, if any
     async function look(x, y, entity = 0) {
         looked = [x, y];
         const { cell, error } = await fetchCell(x, y, entity);
@@ -32,12 +33,13 @@ export function createSelection(panels, handlers, weather) {
             note.append(element('div', 'text', error));
             panels.strip.replaceChildren(note);
             panels.actions.replaceChildren();
-            return;
+            return null;
         }
         store()?.set('hudSelCoords', `${x},${y}`);
         cell.card ? store()?.set('hudSelEntity', String(cell.card.id)) : store()?.remove('hudSelEntity');
         renderSelection(cell, panels.strip, { ...handlers, showNodes, look: (id) => look(x, y, id) });
         renderActions(cell.card, panels.actions, handlers.act);
+        return cell.card;
     }
 
     function rest() {

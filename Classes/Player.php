@@ -351,19 +351,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $this->caracs->p = max(4, $this->caracs->p - $intensity);
         }
 
-
-        // Reincarnation weakens perception and action capacity with floors.
-        foreach ($effectsList as $effect) {
-            if ($effect->getName() !== 'reincarne') {
-                continue;
-            }
-
-            $intensity = max(0, (int) ($effect->getValue() ?? 1));
-            $this->caracs->a = max(2, $this->caracs->a - intdiv($intensity, 4));
-            $this->caracs->p = max(4, $this->caracs->p - $intensity);
-        }
-
-
         // turn caracs with bonus / malus
         $sql = '
         SELECT name, n FROM
@@ -686,18 +673,10 @@ class Player implements ActorInterface, HasMatriculeInterface {
     }
 
     /**
-     * @param int $duration durée en TOURS. Le compteur est décrémenté à
-     *        chaque tour du joueur et l'effet tombe à zéro.
-     *        PlayerEffectService::DURATION_INFINITE pour un effet qui ne
-     *        s'éteint jamais (vol des oiseaux, trait de race).
-     * @return list<string> effects this one cancelled, itself included when a carried one cancels it
-     */
-    /**
      * The status the ground gives on a step (an element, a bramble): applied,
      * logged for the walker, and told in the step's notices.
      *
      * @param list<mixed> $notices the step's notices, added to
-     * @param bool $degressive the status loses one intensity per turn
      */
     private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices, bool $degressive = false): void
     {
@@ -724,6 +703,13 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
     }
 
+    /**
+     * @param int $duration durée en TOURS. Le compteur est décrémenté à
+     *        chaque tour du joueur et l'effet tombe à zéro.
+     *        PlayerEffectService::DURATION_INFINITE pour un effet qui ne
+     *        s'éteint jamais (vol des oiseaux, trait de race).
+     * @return list<string> effects this one cancelled, itself included when a carried one cancels it
+     */
     public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array{
 
         /* endTime porte désormais un NOMBRE DE TOURS, plus un instant.
@@ -927,7 +913,14 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $effect = $elements->effectOf($row->name);
             if($effect !== null){
 
-                $this->stepStatus($effect, $elements->effectDurationOf($row->name), $elements->effectValueOf($row->name), $elements->labelOf($row->name), $notices, $elements->effectDegressiveOf($row->name));
+                $this->stepStatus(
+                    $effect,
+                    $elements->effectDurationOf($row->name),
+                    $elements->effectValueOf($row->name),
+                    $elements->labelOf($row->name),
+                    $notices,
+                    $elements->effectDegressiveOf($row->name)
+                );
             }
         }
 

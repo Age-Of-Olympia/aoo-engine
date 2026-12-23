@@ -7,9 +7,9 @@ use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Entity\OutcomeInstruction;
 use App\Enum\FieldType;
-use App\Interface\HasParameterSchemaInterface;
 use App\Interface\ActorInterface;
-use App\Service\PlayerEffectService;
+use App\Interface\HasParameterSchemaInterface;
+use Classes\Player;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -28,6 +28,10 @@ class PurgeOutcomeInstruction extends OutcomeInstruction implements HasParameter
         $parameters = $this->getParameters() ?? [];
         $intensity = max(0, (int) ($parameters['intensity'] ?? 1));
         $subject = $this->receiver($actor, $target);
+        if (!$subject instanceof Player) {
+            return new OutcomeResult(true, ['La Purge ne réduit aucun effet chez ' . $subject->data->name . '.'], []);
+        }
+
         $effectService = new \App\Service\EffectService();
         $changes = [];
 
@@ -48,8 +52,8 @@ class PurgeOutcomeInstruction extends OutcomeInstruction implements HasParameter
                     continue;
                 }
 
-                (new PlayerEffectService())->updateEffectByPlayerId(
-                    $subject->getId(),
+                $subject->playerEffectService->updateEffectByPlayerId(
+                    (int) $subject->id,
                     $effect->getName(),
                     $carriedEffect->getEndTime(),
                     $remaining

@@ -110,6 +110,7 @@ final readonly class CellObserver
             $button['icon'] = $action instanceof Action && !$button['incoming']
                 ? $icons->of($action)
                 : ['glyph' => $button['icon'], 'color' => null, 'plate' => null];
+            $button['passWall'] = $action instanceof Action && $action->canPassWalls();
 
             return $button;
         }, EntityButtons::actions($viewer, $target));

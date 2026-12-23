@@ -151,7 +151,11 @@ class EffectService
         $values = [
             'cible' => $receiverName,
             'acteur' => $actorName,
-            'effet' => new MessagePart($this->getLabel($name), $effect?->getDescription() ?? '', $effect?->getIcon() ?? ''),
+            'effet' => new MessagePart(
+                $this->getLabel($name),
+                $effect?->getDescription() ?? '',
+                $effect?->getIcon() ?? ''
+            ),
             'intensite' => ($stackable ? '+' : 'x') . $value,
             'duree' => self::durationText($duration),
             'consequences' => $what === '' ? '' : ', ' . $what,
@@ -337,19 +341,6 @@ class EffectService
         return $map;
     }
 
-    /** @param iterable<\App\Entity\PlayerEffect> $carried */
-    public function removesDistanceMalus(iterable $carried, string $weaponType, string $component): bool
-    {
-        foreach ($carried as $playerEffect) {
-            $exemptions = $this->getEffectByName($playerEffect->getName())?->getRemoveMalusDistance();
-            if (in_array($component, $exemptions[$weaponType] ?? [], true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Effects this one cancels when applied (ex-ELE_CONTROLS : eau
      * éteint feu… — une liste, certains effets en annulent plusieurs).
@@ -417,6 +408,19 @@ class EffectService
         }
 
         return $result;
+    }
+
+    /** @param iterable<\App\Entity\PlayerEffect> $carried */
+    public function removesDistanceMalus(iterable $carried, string $weaponType, string $component): bool
+    {
+        foreach ($carried as $playerEffect) {
+            $exemptions = $this->getEffectByName($playerEffect->getName())?->getRemoveMalusDistance();
+            if (in_array($component, $exemptions[$weaponType] ?? [], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

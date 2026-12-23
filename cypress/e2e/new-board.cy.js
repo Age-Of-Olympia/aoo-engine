@@ -67,6 +67,32 @@ describe('Nouveau plateau', () => {
     cy.get('#hud-action-modal').should('be.visible').and('contain', 'Réussite !').and('contain', 'Résultat de test');
   });
 
+  it('traces the line of fire through the walls when an action on the target passes them', () => {
+    const card = (passWall) => ({ passWall, name: 'test', label: 'Test', icon: { glyph: 'ra-sword', color: null, plate: null }, incoming: false, costs: [], usable: true, url: null });
+    let passWall = false;
+    cy.intercept('GET', '**/api/board/observe.php*', (request) => request.continue((response) => {
+      if (response.body.card) {
+        response.body.card.actions = [card(passWall)];
+      }
+    }));
+    cy.intercept('GET', '**/api/map/line_of_fire.php*').as('fire');
+    cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+    cy.get('#svg-view').rightclick('center');
+    cy.wait('@fire').its('request.url').should('contain', 'passWall=0').then(() => { passWall = true; });
+    cy.reload();
+    cy.get('#svg-view image').should('exist');
+    cy.get('#svg-view').rightclick('center');
+    cy.wait('@fire').its('request.url').should('contain', 'passWall=1');
+  });
+
+  it('shows the spells with their to-hit bonus and duration', () => {
+    cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+    cy.get('#show-spells').click();
+    cy.get('.hud-panel-content table.marbre', { timeout: 15000 }).first().should('contain', 'Touche').and('contain', 'Durée');
+  });
+
   it('opens a game screen in the side panel', () => {
     cy.visit('/board.php');
     cy.get('#show-inventory').click();

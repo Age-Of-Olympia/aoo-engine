@@ -30,6 +30,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
      * @param array<int,int>     $bonusCapture filled with every putBonus() argument
      * @param list<PlayerEffect> $effects
      */
+
     private function player(
         string $name,
         array $caracs,
@@ -37,7 +38,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         array $effects = [],
         ?int $id = null
     ): Player&MockObject {
-        $id ??= $name === 'Actor' ? 1 : 2;
+        $id ??= ($name === 'Actor' ? 1 : 2);
         $player = $this->createMock(Player::class);
         $player->data = (object) ['name' => $name];
         $player->caracs = (object) $caracs;
@@ -131,6 +132,7 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $actor->method('getCoords')->willReturn((object) ['x' => 0, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
         $target->method('getCoords')->willReturn((object) ['x' => 4, 'y' => 0, 'z' => 0, 'plan' => 'gaia']);
         $actor->emplacements = (object) ['main1' => (object) ['data' => (object) ['subtype' => 'tir']]];
+        $actor->method('getEmplacements')->willReturn($actor->emplacements);
 
         try {
             $definition->setRemoveMalusDistance(['tir' => ['touche']]);

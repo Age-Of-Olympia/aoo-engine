@@ -7,7 +7,7 @@ use App\Service\EffectService;
 
 /**
  * How distance weighs on an opposed roll: a malus on the attacker's total, and
- * a threshold that total must reach beyond contact (or always, for a spell).
+ * a threshold that total must reach beyond contact.
  */
 enum RollReach
 {
@@ -26,7 +26,45 @@ enum RollReach
         };
     }
 
-    /** $level: the action's level, which a spell's threshold rises with */
+    public static function rangedMalus(int $distance, ActorInterface $actor): int
+    {
+        $distanceBeyondTwo = $distance - 2;
+        if ($distanceBeyondTwo <= 0) {
+            return 0;
+        }
+
+        $weaponType = $actor->getEmplacements()->main1->data->subtype ?? null;
+        if (is_string($weaponType) && $weaponType !== ''
+            && (new EffectService())->removesDistanceMalus($actor->getEffects(), $weaponType, 'touche')
+        ) {
+            return 0;
+        }
+
+        $malusPerCell = match ($weaponType) {
+            'tir' => 1.5,
+            'jet' => 2.5,
+            default => 2.5,
+        };
+
+        return (int) ceil($malusPerCell * $distanceBeyondTwo);
+    }
+
+    public static function rangedDamageMalus(int $distance, ActorInterface $actor): int
+    {
+        $distanceBeyondTwo = max(0, $distance - 2);
+
+        return self::weaponType($actor) === 'jet'
+            ? (int) ceil($distanceBeyondTwo / 2)
+            : $distanceBeyondTwo;
+    }
+
+    private static function weaponType(ActorInterface $actor): ?string
+    {
+        $subtype = $actor->getEmplacements()->main1->data->subtype ?? null;
+
+        return is_string($subtype) && $subtype !== '' ? $subtype : null;
+    }
+
     public function threshold(int $distance, ActorInterface $actor, int $level = 0): int
     {
         return match ($this) {
@@ -37,58 +75,13 @@ enum RollReach
         };
     }
 
-    /** Whether the threshold holds at contact too: a spell must always reach it */
     public function thresholdAtContact(): bool
     {
         return $this === self::Spell;
     }
 
-    /**
-     * A ranged roll loses, per cell beyond the second, 1.5 with a shooting
-     * weapon (subtype « tir ») and 2.5 otherwise, rounded up; an effect of
-     * the actor may lift it for its weapon type (« touche »).
-     */
-    public static function rangedMalus(int $distance, ActorInterface $actor): int
-    {
-        $beyond = $distance - 2;
-        if ($beyond <= 0) {
-            return 0;
-        }
-        $weapon = self::weaponType($actor);
-        $malus = (int) ceil(($weapon === 'tir' ? 1.5 : 2.5) * $beyond);
-
-        return self::lifted($actor, $weapon, 'touche') ? 0 : $malus;
-    }
-
-    /**
-     * Ranged damage loses a point per cell beyond the second, half as much
-     * (rounded up) with a thrown weapon (subtype « jet »); an effect of the
-     * actor may lift it for its weapon type (« dmg »).
-     */
-    public static function rangedDamageMalus(int $distance, ActorInterface $actor): int
-    {
-        $beyond = max(0, $distance - 2);
-        $weapon = self::weaponType($actor);
-        $malus = $weapon === 'jet' ? (int) ceil($beyond / 2) : $beyond;
-
-        return $malus > 0 && self::lifted($actor, $weapon, 'dmg') ? 0 : $malus;
-    }
-
-    /** The sum 1 + 2 + … + $n */
     public static function triangular(int $n): int
     {
         return intdiv($n * ($n + 1), 2);
-    }
-
-    private static function weaponType(ActorInterface $actor): ?string
-    {
-        $subtype = $actor->emplacements->main1->data->subtype ?? null;
-
-        return is_string($subtype) && $subtype !== '' ? $subtype : null;
-    }
-
-    private static function lifted(ActorInterface $actor, ?string $weapon, string $component): bool
-    {
-        return $weapon !== null && (new EffectService())->removesDistanceMalus($actor->getEffects(), $weapon, $component);
     }
 }

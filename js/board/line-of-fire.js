@@ -1,8 +1,8 @@
 /*
  * The line of fire on the board, as js/view.js draws it: from the
  * character to a cell, green while clear, orange past a character (-2),
- * red past an obstacle (-5), each penalty marked where the line meets it,
- * an arrowhead at the end. Asked by a right click or a long press on a
+ * red past an obstacle (-5 when the shot passes walls), each penalty marked
+ * where the line meets it, an arrowhead at the end. Asked by a right click or a long press on a
  * cell (api/map/line_of_fire.php), or carried by an action's result
  * (RuleMessage::lineOfFire).
  */
@@ -58,7 +58,7 @@ function penalties(trace, from, to) {
     const red = (tile) => {
         if (!marked.has(key(tile))) {
             marked.add(key(tile));
-            events.push({ at: along(tile), color: RED, label: '-5' });
+            events.push({ at: along(tile), color: RED, label: trace.passWall ? '-5' : '' });
         }
     };
     (trace.passWall ? trace.obstacles ?? [] : []).forEach(red);
@@ -88,8 +88,8 @@ export function lineOfFire(trace) {
 
 /**
  * The line of fire on `svg`: show(trace) draws one in place of the last,
- * ask(x, y) asks the server for the one to a cell (again on the same cell:
- * cleared), clear() takes it away. An answer arriving after the board
+ * ask(x, y, passWall) asks the server for the one to a cell (again on the
+ * same cell: cleared), through the walls or not, clear() takes it away. An answer arriving after the board
  * changed is dropped.
  */
 export function mountLineOfFire(svg) {
@@ -109,13 +109,13 @@ export function mountLineOfFire(svg) {
             generation++;
             clear();
         },
-        async ask(x, y) {
+        async ask(x, y, passWall = false) {
             if (shownFor === `${x},${y}`) {
                 clear();
                 return;
             }
             const asked = generation;
-            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}&passWall=0`);
+            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}&passWall=${passWall ? 1 : 0}`);
             const trace = response.ok ? await response.json() : null;
             if (asked !== generation) {
                 return;

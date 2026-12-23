@@ -33,16 +33,14 @@ export function actionIcon(icon, incoming = false) {
     if (!icon.plate) {
         return plain;
     }
-    const { tree, tone, source, level, label } = icon.plate;
+    const { tree, tone, level, label } = icon.plate;
     const badge = element('span', `action-bar-icon action-bar-icon--tree-${tree}${tone ? ` action-bar-icon--type-${tone}` : ''}`);
     badge.setAttribute('role', 'img');
     badge.setAttribute('aria-label', label);
     plain.classList.add('action-bar-icon__glyph');
     const plate = element('span', 'action-bar-icon__plate');
     plate.append(plain);
-    const mark = element('span', 'action-bar-icon__source', source);
-    mark.setAttribute('aria-hidden', 'true');
-    badge.append(plate, mark);
+    badge.append(plate);
     if (level > 0) {
         const levelMark = element('span', 'action-bar-icon__level', String(level));
         levelMark.setAttribute('aria-hidden', 'true');

@@ -27,6 +27,7 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
 
         $baseRoll = random_int(1, 3);
         $params = $this->getParameters();
+        $bonusMalus = (int) ($params['bonusMalus'] ?? 0);
 
         $difference = 0;
         $malusText = null;
@@ -38,10 +39,6 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
             );
             $malusText = $baseRoll . ' + ' . $difference . ' (Jet)';
         }
-        $bonusMalus = (int) ($params['bonusMalus'] ?? 0);
-        if ($bonusMalus !== 0) {
-            $malusText = ($malusText ?? (string) $baseRoll) . ' + ' . $bonusMalus . ' (Bonus compétence)';
-        }
 
         $receiver = $this->receiver($actor, $target);
         $reduced = $receiver->playerPassiveService->passiveByRule($receiver->getId(), PassiveRule::MalusTakenReduced);
@@ -51,6 +48,9 @@ class MalusOutcomeInstruction extends OutcomeInstruction implements HasParameter
         $malusTot = $this->computeMalusTotal($baseRoll, $difference, (int) $reduced?->getValue(), $bonusMalus);
         $receiver->put_malus($malusTot);
 
+        if ($bonusMalus !== 0) {
+            $malusText = ($malusText ?? (string) $baseRoll) . ' + ' . $bonusMalus . ' (Bonus compétence)';
+        }
         $malusTotalTxt = $malusText !== null ? $malusText . ' = ' . $malusTot : $baseRoll;
         $outcomeMalusMessages = array();
         $outcomeMalusMessages[0] = 'Votre action inflige '. $malusTotalTxt .' malus à ' . $receiver->data->name . '.';

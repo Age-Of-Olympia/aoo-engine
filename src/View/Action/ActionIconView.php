@@ -50,9 +50,9 @@ final class ActionIconView
     /**
      * An action's icon as data: its glyph and colour, and for a spell or a
      * technique the plate the action bar draws around it (tree, effect
-     * type, source letter, level), with the label read aloud.
+     * type, level), with the label read aloud.
      *
-     * @return array{glyph: string, color: ?string, plate: ?array{tree: string, tone: ?string, source: string, level: int, label: string}}
+     * @return array{glyph: string, color: ?string, plate: ?array{tree: string, tone: ?string, level: int, label: string}}
      */
     public function of(Action $action): array
     {
@@ -63,7 +63,25 @@ final class ActionIconView
         ];
     }
 
-    /** Renders the compact source, tree, level and effect-type marks used in the action bar. */
+    /** What an action does (offensive, blessing, defensive, curse), from its category, else its type: the colour it wears. */
+    public function toneForAction(Action $action): ?string
+    {
+        $categoryParts = explode('-', (string) $action->getCategory(), 2);
+
+        return match ($categoryParts[1] ?? '') {
+            'off' => 'offensive',
+            'support' => 'blessing',
+            'buff' => 'defensive',
+            'curse' => 'curse',
+            default => match ($action->getType()) {
+                'heal' => 'blessing',
+                'buff' => 'defensive',
+                default => null,
+            },
+        };
+    }
+
+    /** Renders the compact tree, level and effect-type marks used in the action bar. */
     public function forActionBar(Action $action): string
     {
         $plate = $this->plate($action);
@@ -84,16 +102,15 @@ final class ActionIconView
 
         return '<span class="' . $classAttr . '" role="img" aria-label="' . $labelAttr . '">'
             . '<span class="action-bar-icon__plate">' . $glyph . '</span>'
-            . '<span class="action-bar-icon__source" aria-hidden="true">' . $plate['source'] . '</span>'
             . $levelBadge
             . '</span>';
     }
 
     /**
-     * The plate of a spell or a technique: its tree, effect type, source
-     * letter and level; null for any other action, drawn as its bare glyph.
+     * The plate of a spell or a technique: its tree, effect type and
+     * level; null for any other action, drawn as its bare glyph.
      *
-     * @return ?array{tree: string, tone: ?string, source: string, level: int, label: string}
+     * @return ?array{tree: string, tone: ?string, level: int, label: string}
      */
     private function plate(Action $action): ?array
     {
@@ -114,17 +131,7 @@ final class ActionIconView
             $tree = $isSpell ? 'spell' : 'technique';
         }
 
-        $tone = match ($categoryParts[1] ?? '') {
-            'off' => 'offensive',
-            'support' => 'blessing',
-            'buff' => 'defensive',
-            'curse' => 'curse',
-            default => match ($ormType) {
-                'heal' => 'blessing',
-                'buff' => 'defensive',
-                default => null,
-            },
-        };
+        $tone = $this->toneForAction($action);
 
         $treeLabel = match ($tree) {
             'melee' => 'Mêlée',
@@ -146,7 +153,6 @@ final class ActionIconView
         return [
             'tree' => $tree,
             'tone' => $tone,
-            'source' => $isSpell ? 'S' : 'T',
             'level' => (int) $action->getLevel(),
             'label' => implode(' · ', array_filter([
                 $action->getDisplayName(),
