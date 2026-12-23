@@ -1,8 +1,9 @@
 /*
  * The new board in play: it draws what api/board/view.php sends and the
- * view follows the character through the viewBox. A step goes through
- * api/board/move.php (the game's step rules): moved, the board reads its
- * data again and the view slides one cell; a question (dig bare-handed,
+ * view follows the character through the viewBox. A step slides the board
+ * one cell at once and goes through api/board/move.php (the game's step
+ * rules): moved, the board reads its data again and is drawn in its new
+ * place, else it slides back; a question (dig bare-handed,
  * jump, a choice) opens a dialog and the answer goes with the same step
  * again. A click on a cell looks at it; on one of the eight around the
  * character it also shows the step arrow, a second click takes the step.
@@ -15,7 +16,7 @@ import { BuildPicker } from './build-picker.js';
 import { showCounters } from './counters.js';
 import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
-import { CHARACTERS, drawBoard, keptContent, slideStep } from './draw.js';
+import { CHARACTERS, drawBoard, slideBoard } from './draw.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { mountLineOfFire } from './line-of-fire.js';
 import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
@@ -23,7 +24,7 @@ import { motionOff } from './motion.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellAt, cellLeft, cellTop, node } from './svg.js';
-import { addTutorialHooks, tutorialActed, tutorialMoved } from './tutorial-hooks.js';
+import { addTutorialHooks, tutorialActed, tutorialFollows, tutorialMoved } from './tutorial-hooks.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -47,22 +48,17 @@ class BoardPlay {
         }, () => this.board?.weather?.label ?? '');
     }
 
-    // step: the cell moved by, for the projection's slide
-    async redraw(step = null) {
+    // slid: when the slide of a step ends, the new board drawn no sooner
+    async redraw(slid = null) {
         showCounters();
-        const next = await fetchBoard();
+        const [next] = await Promise.all([fetchBoard(), slid]);
         this.lineOfFire.clear();
-        const tilted = this.hooks.projection?.beforeRedraw() ?? false;
-        // Tilted, the projection slides its planes itself
-        const before = step && !tilted ? keptContent(this.svg) : [];
+        this.hooks.projection?.beforeRedraw();
         this.board = next;
         this.options = new Set(next.options);
         await this.draw();
         this.svg.setAttribute('viewBox', viewBoxOf(next.sight, this.options).join(' '));
-        if (step) {
-            slideStep(this.svg, step, before, next.sight, this.viewerId());
-        }
-        this.hooks.projection?.afterRedraw(next, step, this.viewerId());
+        this.hooks.projection?.afterRedraw(next);
     }
 
     // The character's own entity: the one of a character type on the cell in the middle
@@ -107,7 +103,9 @@ class BoardPlay {
     }
 
     /* A step, its questions answered (dig bare-handed, jump, a choice) and
-     * sent again with the answer; moved, the board follows */
+     * sent again with the answer. The board slides without waiting for the
+     * server, unless the cell is known to be blocked, and slides back when
+     * the character has not moved */
     async step(dx, dy) {
         // The projection is only a view: no step from it
         if (this.moving || this.hooks.projection?.tilted()) {
@@ -118,18 +116,40 @@ class BoardPlay {
         this.tell();
         try {
             const request = { x: this.board.sight.x + dx, y: this.board.sight.y + dy };
-            let result = await this.waiting(postStep(request));
+            let { result, slid } = await this.attempt(request, this.blocked(request) ? null : [dx, dy]);
             while (result.status === 'asks') {
                 const answer = await ask(result.question);
                 if (answer === null) {
                     return;
                 }
                 request[result.question.field] = answer;
-                result = await this.waiting(postStep(request));
+                ({ result, slid } = await this.attempt(request, [dx, dy]));
             }
-            await this.stepped(result, [dx, dy]);
+            await this.stepped(result, slid);
         } finally {
             this.moving = false;
+        }
+    }
+
+    blocked({ x, y }) {
+        return this.board.blocked.some(([bx, by]) => bx === x && by === y);
+    }
+
+    // Asks for a step, the board sliding by `delta` meanwhile; `slid`: when the slide ends. Not moved, it is undone first
+    async attempt(request, delta) {
+        const slide = delta && (delta[0] || delta[1]) ? slideBoard(this.svg, delta, this.viewerId()) : null;
+        tutorialFollows(slide?.finished);
+        let moved = false;
+        try {
+            const result = await this.waiting(postStep(request));
+            moved = result.status === 'moved';
+            return { result, slid: slide?.finished };
+        } finally {
+            if (slide && !moved) {
+                const undone = slide.back();
+                tutorialFollows(undone);
+                await undone;
+            }
         }
     }
 
@@ -156,7 +176,7 @@ class BoardPlay {
         }
     }
 
-    async stepped(result, delta) {
+    async stepped(result, slid) {
         if (result.status === 'died') {
             // The death screen is armed: the game's page shows it
             location.href = 'index.php';
@@ -164,7 +184,7 @@ class BoardPlay {
         }
         this.tell(result);
         if (result.status === 'moved' || result.paid) {
-            await this.redraw(result.status === 'moved' ? delta : null);
+            await this.redraw(slid);
             if (result.status === 'moved') {
                 tutorialMoved(this.board.sight);
             }
@@ -287,7 +307,7 @@ class BoardPlay {
             this.step(dx, dy);
             return;
         }
-        const blocked = this.board.blocked.some(([x, y]) => x === cell[0] && y === cell[1]);
+        const blocked = this.blocked({ x: cell[0], y: cell[1] });
         const tilted = this.hooks.projection?.tilted() ?? false;
         this.aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !blocked && !tilted ? cell : null);
         this.selection.look(...cell);

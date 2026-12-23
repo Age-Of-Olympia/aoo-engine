@@ -49,6 +49,43 @@ describe('Nouveau plateau', () => {
     cy.get('#board-status').should('contain', 'Test : pas cette fois.');
   });
 
+  // The board's shift, read on the group a step slides; null when nothing slides
+  const slidBy = (svg) => {
+    const group = [...svg.children].find((child) => child.tagName === 'g' && child.getAnimations().length);
+    return group ? new DOMMatrix(getComputedStyle(group).transform).e : null;
+  };
+  // The step's answer comes after a second: a slow server
+  const answerStep = (status) => cy.intercept('POST', '**/api/board/move.php', {
+    delay: 1000, body: { status, message: '', biomeNotices: [], notices: [], deathReports: [], paid: false }
+  }).as('step');
+  // The board as if nothing blocked the way, so every step slides
+  const openBoard = () => {
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue((response) => {
+      response.body.blocked = [];
+    })).as('board');
+    cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+  };
+
+  it('slides on the step without waiting for the server, and back when refused', () => {
+    answerStep('refused');
+    openBoard();
+    cy.get('body').type('{rightarrow}');
+    cy.get('#svg-view', { timeout: 900 }).should(([svg]) => expect(slidBy(svg)).to.equal(-50));
+    cy.wait('@step');
+    cy.get('#svg-view').should(([svg]) => expect(slidBy(svg)).to.equal(null));
+  });
+
+  it('draws the new board in place once the step is taken', () => {
+    answerStep('moved');
+    openBoard();
+    cy.wait('@board');
+    cy.get('body').type('{leftarrow}');
+    cy.get('#svg-view', { timeout: 900 }).should(([svg]) => expect(slidBy(svg)).to.equal(50));
+    cy.wait('@board');
+    cy.get('#svg-view').should(([svg]) => expect(slidBy(svg)).to.equal(null));
+  });
+
   it('shows an action\'s result in the sheet', () => {
     cy.intercept('POST', '**/api/board/act.php', {
       status: 'ran', message: '', deathReports: [], targetPvPct: null, redraw: false,

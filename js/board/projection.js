@@ -381,31 +381,13 @@ class Projection {
         }
     }
 
-    /* After a step every level slides one cell into its new place, as the
-     * flat board does, while the viewer's own sprites stay in the middle */
-    slide(step, viewerId) {
-        const cells = sightBox(this.board.sight)[2] / 50;
-        const from = `translate(${step[0] * 100 / cells}%,${-step[1] * 100 / cells}%)`;
-        for (const plane of this.built.stage.querySelectorAll('.level-plane-wrap > svg')) {
-            plane.animate([{ transform: from }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
-        }
-        const avatar = this.svg.querySelector(`image[data-id="${viewerId}"]`);
-        const stay = `translate(${-step[0] * 50}px,${step[1] * 50}px)`;
-        for (const sprite of [avatar, avatar?.previousElementSibling].filter((node) => node && node.tagName === 'image')) {
-            sprite.animate([{ transform: stay }, { transform: 'none' }], { duration: 250, easing: 'ease-out' });
-        }
-    }
-
-    // Tilted again if on: at once after a step (sliding by it), or from flat
-    apply(instant, step = null, viewerId = 0) {
+    // Tilted again if on: at once after a redraw, or from flat
+    apply(instant) {
         this.leave();
         if (this.state.on && this.enter(instant) && instant) {
             const { view } = this.built;
             void view.offsetHeight;
             requestAnimationFrame(() => view.classList.remove('level-projection--instant'));
-            if (step && (step[0] || step[1]) && Math.abs(step[0]) <= 1 && Math.abs(step[1]) <= 1) {
-                this.slide(step, viewerId);
-            }
         }
         this.showControls();
     }
@@ -480,16 +462,14 @@ export function mountProjection(svg, frame, zoom) {
     return {
         // Tilted or folding back: only a view, no step from it
         tilted: () => Boolean(projection.built || projection.folding),
-        // Before the board is drawn again: back to flat at once; whether it was tilted
+        // Before the board is drawn again: back to flat at once
         beforeRedraw() {
-            const tilted = Boolean(projection.built);
             projection.leave();
-            return tilted;
         },
-        // The new board is in: tilted again at once, sliding by the step taken
-        afterRedraw(board, step = null, viewerId = 0) {
+        // The new board is in: tilted again at once
+        afterRedraw(board) {
             projection.board = board.projection ? board : null;
-            projection.apply(true, step, viewerId);
+            projection.apply(true);
         },
     };
 }

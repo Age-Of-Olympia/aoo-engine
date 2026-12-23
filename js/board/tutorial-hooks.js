@@ -41,6 +41,22 @@ export function addTutorialHooks(svg, board, viewerId) {
     requestAnimationFrame(() => tutorial()?.highlighter?.updatePositions());
 }
 
+/** While the board slides, the highlights, drawn over the page, follow their cells until `slid`. */
+export function tutorialFollows(slid) {
+    if (!slid || !tutorial()) {
+        return;
+    }
+    let moving = true;
+    slid.finally(() => { moving = false; });
+    const follow = () => {
+        tutorial()?.highlighter?.updatePositions();
+        if (moving) {
+            requestAnimationFrame(follow);
+        }
+    };
+    follow();
+}
+
 /** A step taken: the tutorial checks it against its step. */
 export const tutorialMoved = (sight) => tutorial()?.onMoved(`${sight.x},${sight.y}`);
 

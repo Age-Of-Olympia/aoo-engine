@@ -18,6 +18,7 @@ const LYING_LAYERS = ['item', 'mark'];
 const WALKED_ON = ['plant', 'route'];
 export const CHARACTERS = ['real', 'tutorial', 'npc', ''];
 const SLIDE_MS = 200;
+const GROUND_PATTERN = 'ground-pattern';
 
 /** The board's content into `svg`; `options`: the display options on. */
 export async function drawBoard(svg, board, options) {
@@ -28,7 +29,7 @@ export async function drawBoard(svg, board, options) {
         // The ground image keeps its own size: some are ten cells wide
         const [w, h] = await imageSize(board.background);
         const [x, y, width, height] = area;
-        content.push(node('rect', { x, y, width, height, fill: pattern(defs, 'ground-pattern', board.background, w, h) }));
+        content.push(node('rect', { x, y, width, height, fill: pattern(defs, GROUND_PATTERN, board.background, w, h) }));
     }
     if (board.lowerView && board.below.length) {
         content.push(drawLevelsBelow(board, defs));
@@ -62,49 +63,47 @@ const FIXED = ['hud-svg-coords', 'board-step-square', 'board-step-arrow', 'board
 const sliding = (svg) => [...svg.childNodes].filter((child) => child.nodeName !== 'defs' && !FIXED.includes(child.id));
 
 /**
- * The content drawn now, kept before a step to slide out the strip the
- * step leaves; with its defs: placed after the new ones, they only lend
- * what the new board no longer draws (a pattern out of the new sight).
+ * The board slides by `step` ([dx, dy], one cell) as soon as the step is
+ * asked, without waiting for the server, as the current board does
+ * (js/hud.js hudSlideBoard): everything but the border moves, the
+ * character's own sprites (`viewerId`) stay in the middle, and the strip
+ * uncovered shows the ground image until the new board is drawn over it
+ * all. With the animations off, it moves at once.
+ *
+ * `finished` is when the slide has ended; back() undoes it, the step
+ * having been refused.
  */
-export const keptContent = (svg) => [...svg.childNodes].filter((child) => !FIXED.includes(child.id));
-
-/**
- * A step of `step` cells, as the current board shows it (js/hud.js
- * slideIn): the view is where it goes at once, and its content slides in
- * from where it was, under the border, which stays; the strip left behind
- * (`before`, cut to outside the new sight) slides out with it; the
- * character's own sprites (`viewerId`) stay in the middle.
- */
-export function slideStep(svg, step, before, sight, viewerId) {
-    if (motionOff() || !before.length || Math.max(Math.abs(step[0]), Math.abs(step[1])) !== 1) {
-        return;
-    }
-    const [dx, dy] = [step[0] * TILE, -step[1] * TILE];
-    const [left, top, width, height] = sightBox(sight);
-    const clip = node('clipPath', { id: 'board-slide-out' });
-    clip.append(node('path', {
-        d: `M${left - 2 * width} ${top - 2 * height}h${5 * width}v${5 * height}h${-5 * width}zM${left} ${top}h${width}v${height}h${-width}z`,
-        'clip-rule': 'evenodd',
-    }));
-    const leaving = node('g', { 'clip-path': 'url(#board-slide-out)' });
-    leaving.append(clip, ...before);
-    const moving = node('g');
+export function slideBoard(svg, step, viewerId) {
+    const [x, y] = [-step[0] * TILE, step[1] * TILE];
     const content = sliding(svg);
+    const moving = node('g');
     content[0].before(moving);
-    moving.append(leaving, ...content);
-    const avatar = svg.querySelector(`image[data-id="${viewerId}"]`);
+    moving.append(...content);
+    widen(moving.querySelector(`:scope > rect[fill="url(#${GROUND_PATTERN})"]`));
+    const avatar = moving.querySelector(`image[data-id="${viewerId}"]`);
     const stay = [avatar, avatar?.previousElementSibling].filter((sprite) => sprite?.tagName === 'image');
-    // Where they start, set at once: the first frame painted must not show the board already in place
-    const moves = [[moving, `translate(${dx}px,${dy}px)`], ...stay.map((sprite) => [sprite, `translate(${-dx}px,${-dy}px)`])];
-    const slides = moves.map(([element, from]) => {
-        element.style.transform = from;
-        // Held at the end until the cleanup below, so the start set above never shows again
-        return element.animate([{ transform: from }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'ease-out', fill: 'forwards' });
-    });
-    Promise.all(slides.map((slide) => slide.finished)).then(() => {
-        stay.forEach((sprite) => sprite.style.removeProperty('transform'));
-        slides.forEach((slide) => slide.cancel());
-        leaving.remove();
-        moving.replaceWith(...moving.childNodes);
-    }, () => {});
+    const slides = [[moving, x, y], ...stay.map((sprite) => [sprite, -x, -y])].map(([element, dx, dy]) => element.animate(
+        [{ transform: 'translate(0px,0px)' }, { transform: `translate(${dx}px,${dy}px)` }],
+        { duration: motionOff() ? 0 : SLIDE_MS, easing: 'ease-out', fill: 'forwards' },
+    ));
+    const ended = () => Promise.all(slides.map((slide) => slide.finished));
+    const finished = ended();
+    return {
+        finished,
+        async back() {
+            // Reversed before its first frame, it would play from its end
+            await finished;
+            slides.forEach((slide) => slide.reverse());
+            await ended();
+            slides.forEach((slide) => slide.cancel());
+            moving.replaceWith(...moving.childNodes);
+        },
+    };
+}
+
+// The ground image, a cell wider on every side: a slide uncovers one
+function widen(ground) {
+    for (const [name, by] of [['x', -TILE], ['y', -TILE], ['width', 2 * TILE], ['height', 2 * TILE]]) {
+        ground?.setAttribute(name, Number(ground.getAttribute(name)) + by);
+    }
 }
