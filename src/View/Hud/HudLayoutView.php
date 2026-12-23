@@ -35,13 +35,21 @@ final class HudLayoutView
         'hideStructureBorders' => 'Masquer la bordure des décors',
     ];
 
+    public static function stylesheet(): string
+    {
+        return '<link rel="stylesheet" href="css/hud.min.css?v=' . self::VERSION . '" />';
+    }
+
     /**
      * @param ?callable(): void $main what fills the board's cell, the current board by default
-     * @param bool $newBoard for the new board: the rail drawn in its final order, without the current board's scripts (js/hud.js…)
+     * @param bool $newBoard for the new board: the rail drawn in its final order, without the current board's scripts (js/hud.js…);
+     *                       its page asks for the stylesheet() in its <head>
      */
     public static function render(Player $player, ?callable $main = null, bool $newBoard = false): void
     {
-        echo '<link rel="stylesheet" href="css/hud.min.css?v=' . self::VERSION . '" />';
+        if (!$newBoard) {
+            echo self::stylesheet();
+        }
 
         /* Papier filigrané « aootest » hors prod (cf. aoo_paper_background) : seule la texture (--paper-tex, css/theme.css)
          * change, cadrage et calques du CSS conservés. */

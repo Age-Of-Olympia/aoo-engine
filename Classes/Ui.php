@@ -3,16 +3,17 @@ namespace Classes;
 
 class Ui{
 
-    public function __construct($title='', $loadJQueryUi=false){
+    /** @param string $head the page's own markup for its <head>: no browser shows the page before the stylesheets there */
+    public function __construct($title='', $loadJQueryUi=false, string $head=''){
 
         /*
          * construct html page with a title
          */
-        echo $this->get_header($title, $loadJQueryUi);
+        echo $this->get_header($title, $loadJQueryUi, $head);
     }
 
 
-    public function get_header($title, $loadJQueryUi){
+    public function get_header($title, $loadJQueryUi, string $head=''){
 
         /*
          * return header and extra files timestamped
@@ -89,7 +90,7 @@ class Ui{
                 <script src="js/build_picker.js?v=20261018"></script>
         ';
 
-        echo '    </head>
+        echo $head . '    </head>
             <body' . (self::bodyClass($theme) !== '' ? ' class="' . self::bodyClass($theme) . '"' : '') . '>
                 ';
 

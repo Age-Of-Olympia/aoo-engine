@@ -41,6 +41,8 @@ describe('Nouveau plateau', () => {
   it('shows a skeleton the size of the board until it is there, each module fetched once', () => {
     cy.intercept('GET', '**/api/board/view.php*', (request) => request.on('response', (response) => response.setDelay(1500))).as('board');
     cy.visit('/board.php');
+    // In the body, Firefox would show the page before it
+    cy.get('head link[href*="hud.min.css"]').should('exist');
     cy.get('#svg-view .board-skeleton').should('exist');
     cy.get('#ajax-data .skeleton-card').should('exist');
     cy.get('#svg-view').then(([svg]) => {

@@ -36,13 +36,8 @@ $imports = \App\Board\BoardModules::imports('board');
 // Death screen dismissal: POST + redirect, before any output (as index.php)
 DeathView::handleDismissRequest('board.php');
 
-$ui = new Ui('Nouveau plateau');
-
-// As on the game's page: the death screen, then the turn the player's coming starts
-DeathView::renderDeathScreen($player, 'board.php');
-echo '<div id="new-turn">';
-NewTurnView::renderNewTurn($player, 'board.php');
-echo '</div>';
+// In the page's <head>: in its body, Firefox would show the page before its stylesheets
+ob_start();
 ?>
 <?php /* Before the modules: one asked for first would keep its address without version, and be fetched twice */ ?>
 <script type="importmap"><?= json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES) ?></script>
@@ -52,6 +47,7 @@ echo '</div>';
 <?php endforeach ?>
 <link rel="preload" href="api/board/view.php" as="fetch" crossorigin>
 <link rel="preload" href="css/fonts/rpgawesome-webfont.woff?v=0.1.0" as="font" type="font/woff" crossorigin>
+<?= HudLayoutView::stylesheet() ?>
 <link rel="stylesheet" href="css/board-dialog.css?v=20261222">
 <link rel="stylesheet" href="css/board-skeleton.css?v=20261224">
 <style>
@@ -60,6 +56,14 @@ echo '</div>';
     #board-status:empty { display: none; }
 </style>
 <?php
+$ui = new Ui('Nouveau plateau', head: (string) ob_get_clean());
+
+// As on the game's page: the death screen, then the turn the player's coming starts
+DeathView::renderDeathScreen($player, 'board.php');
+echo '<div id="new-turn">';
+NewTurnView::renderNewTurn($player, 'board.php');
+echo '</div>';
+
 HudLayoutView::render($player, static function () use ($player): void {
     // The current board's frame and ids, for hud.css
     echo '<div id="game-map"><div id="view"><div id="svg-container" style="display:block;">'
