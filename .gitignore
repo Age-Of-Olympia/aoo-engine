@@ -43,3 +43,6 @@ db/migrations/
 # Serena local index and memories
 .serena/
 /var/cache/
+
+# Local code graph (graphify)
+graphify-out/

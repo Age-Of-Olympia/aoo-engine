@@ -79,6 +79,33 @@ plays every action on both versions and compares the messages (from the host, se
 Security: `make sqlmap-login` / `make sqlmap-register` (disabled in CI by default, results in
 `tmp/security/`).
 
+## Exploring the Code Cheaply
+
+Command output and file reads fill the context: fetch the lines you need, not the file.
+
+- **Find first, then read the range**: locate the symbol, then `Read` with `offset`/`limit`
+  (or `sed -n 'a,bp'`). Read a whole file only when it is short or about to be replaced.
+- **Never re-read what is already in context**, nor a file just edited to check the edit.
+- **Bound every command**: `| head`, `| tail`, `grep -m`, `cut -c1-200`, `git diff --stat`
+  before the full diff. No `cat` on a long file; send long logs to a file and grep it.
+- **Screenshots are costly**: crop to the area under test, and prefer a measured check.
+
+**Use graphify before grep for structure questions** (who calls, what breaks, where defined).
+It answers in `file:line` from a local graph of the code:
+
+```bash
+graphify outline src/Board/EditorView.php  # symbols of a file, instead of reading it
+graphify def BoardReader                   # where it is defined
+graphify callers drawBoard                 # call sites (also: callees, importers, tests)
+graphify affected Race --depth 1 | head -40   # what depends on it, before a refactor
+graphify update .                          # (re)build after edits or a checkout, no LLM
+```
+
+- Install once: `uv tool install graphifyy`. The graph lives in `graphify-out/`, one per
+  worktree, never committed.
+- The graph can miss calls (dynamic PHP, inline scripts, SQL): confirm with a bounded `grep`
+  before deleting or renaming anything. Plain text (labels, CSS, SQL) stays a `grep` job.
+
 ## Git Workflow
 
 **Never commit without user validation.** Do not create commits after making changes; show
