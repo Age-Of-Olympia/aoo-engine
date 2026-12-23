@@ -58,10 +58,8 @@ class File{
     public static function scan_dir($path, $without = 0) : array{
 
 
-        $files = scandir($path);
-
-        // exclude
-        $files = array_diff(scandir($path), array('.', '..', 'tmp'));
+        // A server may lack an image folder (img/ is not in git): nothing to list
+        $files = is_dir($path) ? array_diff(scandir($path), array('.', '..', 'tmp')) : array();
 
         $return = array();
 
