@@ -62,6 +62,8 @@ const travel = (frames) => frames.slice(1).reduce((sum, [x, y], i) => sum + Math
 function loop(element, keyframes, seconds, timing) {
     element.style.willChange = 'transform';
     const animation = element.animate(keyframes, { duration: seconds * 1000, iterations: Infinity, easing: timing });
+    // Counted from the page's start: a board drawn again goes on where the last one was
+    animation.startTime = 0;
     if (quality() === 'off' || reducedMotion()) {
         animation.pause();
     }
@@ -324,6 +326,15 @@ function showQuality(rate) {
     applyQuality(rate);
 }
 
+function choose(rate) {
+    try {
+        localStorage.setItem(QUALITY_KEY, rate);
+    } catch {
+        // Private mode: this page only
+    }
+    showQuality(rate);
+}
+
 /** A rates menu drawn later (the profile on the new board) shows the rate chosen. */
 export const markAnimationQuality = () => showQuality(quality());
 
@@ -333,12 +344,19 @@ export function mountAnimationQuality() {
         if (!button) {
             return;
         }
-        try {
-            localStorage.setItem(QUALITY_KEY, button.dataset.quality);
-        } catch {
-            // Private mode: this page only
+        choose(button.dataset.quality);
+    });
+    // The arrows move the choice along the ladder, as in any group of radio buttons
+    document.addEventListener('keydown', (event) => {
+        const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        const rate = event.target.closest?.('.anim-quality [data-quality]');
+        if (by && rate) {
+            event.preventDefault();
+            const rates = [...rate.closest('.anim-quality').querySelectorAll('[data-quality]')];
+            const next = rates[(rates.indexOf(rate) + by + rates.length) % rates.length];
+            choose(next.dataset.quality);
+            next.focus();
         }
-        showQuality(button.dataset.quality);
     });
     showQuality(quality());
 }

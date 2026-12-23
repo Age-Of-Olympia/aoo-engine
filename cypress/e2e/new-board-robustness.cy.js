@@ -1,0 +1,156 @@
+/**
+ * The new board (board.php) when things do not go one after the other: a
+ * key pressed at the wrong time, an answer that comes late or never. Every
+ * change to the game is answered by an intercept.
+ */
+
+describe('Nouveau plateau, quand tout ne va pas droit', () => {
+  const ACCOUNT = { name: Cypress.env('PLAYER_NAME') || 'Cradek', password: Cypress.env('PLAYER_PASSWORD') || 'test' };
+  const step = (status, more = {}) => ({ status, message: '', biomeNotices: [], notices: [], deathReports: [], paid: false, ...more });
+  const drawn = () => cy.get('#svg-view image').should('exist');
+  const boardSlides = (svg) => [...svg.children].some((child) => child.tagName === 'g' && child.getAnimations().length > 0);
+
+  beforeEach(() => {
+    cy.login(ACCOUNT.name, ACCOUNT.password);
+  });
+
+  it('leaves the arrows to the field one writes in', () => {
+    cy.intercept('POST', '**/api/board/move.php', cy.spy().as('step'));
+    cy.visit('/board.php');
+    drawn();
+    cy.get('#hud-mdj-input').type('Bonjour{leftarrow}{leftarrow}', { force: true });
+    cy.get('body').trigger('keydown', { key: 'ArrowLeft', altKey: true });
+    cy.wait(400);
+    cy.get('@step').should('not.have.been.called');
+  });
+
+  it('still steps after an arrow pressed while the page loads', () => {
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.on('response', (response) => response.setDelay(1200)));
+    cy.intercept('POST', '**/api/board/move.php', step('refused', { message: 'Test : pas cette fois.' })).as('step');
+    cy.visit('/board.php');
+    cy.get('.board-skeleton').should('exist');
+    cy.get('body').type('{rightarrow}');
+    drawn();
+    cy.get('body').type('{rightarrow}');
+    cy.wait('@step');
+    cy.get('#board-status').should('contain', 'pas cette fois');
+  });
+
+  it('gives back the choice made, a word as well as a number', () => {
+    cy.visit('/board.php');
+    drawn();
+    const choices = [{ value: 'self', label: 'À moi' }, { value: 'faction', label: 'À ma faction' }];
+    cy.window().then((page) => page.eval("import('/js/board/dialog.js')")).then((dialog) => {
+      const asked = dialog.ask({ text: 'À qui sera ce coffre ?', choices });
+      cy.contains('dialog[open] button', 'À ma faction').click();
+      cy.wrap(asked).should('equal', 'faction');
+    });
+  });
+
+  it('shows the last cell clicked, even when the one before answers later', () => {
+    cy.visit('/board.php');
+    drawn();
+    cy.get('#ajax-data .hud-sel').should('exist');
+    let first = true;
+    cy.intercept('GET', '**/api/board/observe.php*', (request) => {
+      if (first) {
+        first = false;
+        request.alias = 'late';
+        request.on('response', (response) => response.setDelay(1000));
+      }
+    });
+    cy.get('#svg-view').then(([svg]) => {
+      const { width, height } = svg.getBoundingClientRect();
+      cy.get('#svg-view').click(width * 0.7, height / 2);
+      cy.get('#svg-view').click(width * 0.3, height / 2);
+    });
+    cy.wait('@late').then(({ request }) => {
+      const { searchParams } = new URL(request.url);
+      cy.wait(300);
+      cy.get('#ajax-data').should('not.contain', `x${searchParams.get('x')},y${searchParams.get('y')}`);
+    });
+  });
+
+  it('never puts the character back with a board read before the step', () => {
+    let at = null;
+    let reads = 0;
+    cy.intercept('GET', '**/api/map/board_stale.php*', { stale: true, live: '' });
+    cy.intercept('GET', '**/api/board/view.php*', (request) => {
+      reads += 1;
+      const late = reads === 2;
+      request.on('response', (response) => {
+        response.body.blocked = [];
+        // The first two boards were read before the step, the others after it
+        if (reads > 2 && !late) {
+          response.body.sight.x += 1;
+          response.body.sight.minX += 1;
+          response.body.sight.maxX += 1;
+        } else {
+          at = response.body.sight.x;
+        }
+        response.setDelay(late ? 1500 : 0);
+      });
+    });
+    cy.intercept('POST', '**/api/board/move.php', step('moved'));
+    cy.visit('/board.php');
+    drawn();
+    // The page comes back to the front: it asks what changed, and that answer is slow
+    cy.document().trigger('visibilitychange');
+    cy.wrap(null).should(() => expect(reads).to.equal(2));
+    cy.get('body').type('{rightarrow}');
+    cy.wait(2500);
+    cy.get('#svg-view').should(([svg]) => {
+      expect(boardSlides(svg)).to.equal(false);
+      const [left, , width] = svg.getAttribute('viewBox').split(' ').map(Number);
+      expect(left + width / 2).to.be.closeTo((at + 1) * 50 + 25, 1);
+    });
+  });
+
+  it('says so when a step or an action gets no answer', () => {
+    cy.intercept('POST', '**/api/board/move.php', { statusCode: 500, body: '' });
+    cy.intercept('POST', '**/api/board/act.php', { forceNetworkError: true });
+    cy.visit('/board.php');
+    drawn();
+    cy.get('body').type('{rightarrow}');
+    cy.get('#board-status').should('contain', 'erreur 500');
+    cy.get('#svg-view').should(([svg]) => expect(boardSlides(svg)).to.equal(false));
+    cy.get('#svg-view').click('center');
+    cy.get('#hud-actions .card-actions button.action:not(:disabled)').first().click();
+    cy.get('body').then(($body) => {
+      if ($body.find('dialog[open]').length) {
+        cy.get('dialog[open] button').last().click();
+      }
+    });
+    cy.get('#hud-action-modal').should('contain', 'ne répond pas');
+  });
+
+  it('keeps the tilted board whole when a display option changes', function () {
+    cy.visit('/board.php');
+    drawn();
+    cy.get('body').then(($body) => {
+      if (!$body.find('#hud-projection').length) {
+        this.skip();
+      }
+    });
+    cy.get('#hud-projection-quick').click();
+    cy.get('.level-plane-wrap > #svg-view .level-plane-tag').should('exist');
+    cy.document().then((page) => page.dispatchEvent(new page.defaultView.CustomEvent('board:option', { detail: { option: 'hideGrid', on: true } })));
+    cy.wait(400);
+    cy.get('.level-plane-wrap > #svg-view .level-plane-tag').should('have.length', 1);
+    cy.get('#hud-projection-quick').click();
+  });
+
+  it('answers the keyboard: Escape closes the panel, the arrows choose the animations\' rate', () => {
+    cy.visit('/board.php');
+    drawn();
+    cy.get('#show-inventory').click();
+    cy.get('.hud-panel').should('have.class', 'hud-panel--open');
+    cy.get('body').type('{esc}');
+    cy.get('.hud-panel').should('not.have.class', 'hud-panel--open');
+    cy.get('#hud-layers-btn').click();
+    cy.get('#hud-layers-pop [data-quality][aria-checked="true"]').then(([rate]) => {
+      cy.wrap(rate).focus().trigger('keydown', { key: 'ArrowRight' });
+      cy.get('#hud-layers-pop [data-quality][aria-checked="true"]').should(([chosen]) => expect(chosen.dataset.quality).not.to.equal(rate.dataset.quality));
+    });
+  });
+});

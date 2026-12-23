@@ -18,10 +18,14 @@ function restore() {
     }
 }
 
+let before = null; // what had the focus, given back when the sheet closes
+
 function hide() {
     restore();
     sheet.hidden = true;
     sheet.style.display = 'none';
+    before?.isConnected && before.focus({ preventScroll: true });
+    before = null;
     // A result that changed more than the panels show (a consecration)
     if (sheet.querySelector('.hud-reload-on-close')) {
         location.reload();
@@ -33,12 +37,15 @@ function open() {
         sheet = element('div');
         sheet.id = 'hud-action-modal';
         sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.hidden = true;
         const close = Object.assign(element('button', 'hud-action-modal-close', '×'), { title: 'Fermer' });
         close.setAttribute('aria-label', 'Fermer');
         const replayButton = Object.assign(element('button', 'hud-action-modal-again', 'Refaire la même action'), { type: 'button', hidden: true });
         const foot = element('div', 'hud-action-modal-foot');
         foot.append(replayButton);
-        const paper = element('div', 'hud-action-modal-sheet');
+        const paper = Object.assign(element('div', 'hud-action-modal-sheet'), { tabIndex: -1 });
+        paper.style.outline = 'none';
         paper.append(close, element('div', 'hud-action-modal-body'), foot);
         sheet.append(paper);
         (document.getElementById('hud') ?? document.body).append(sheet);
@@ -60,8 +67,13 @@ function open() {
         });
     }
     restore();
+    if (sheet.hidden) {
+        before = document.activeElement;
+    }
     sheet.hidden = false;
     sheet.style.display = '';
+    // Off the button behind it: Enter would do the action again
+    sheet.firstElementChild.focus({ preventScroll: true });
     return sheet.querySelector('.hud-action-modal-body');
 }
 

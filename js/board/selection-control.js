@@ -7,6 +7,7 @@
 
 import { fetchCell } from './api.js';
 import { element } from './dom.js';
+import { latest } from './latest.js';
 import { renderActions, renderIdleSelection, renderSelection } from './selection.js';
 import { showNodes } from './sheet.js';
 
@@ -23,11 +24,16 @@ const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-
  */
 export function createSelection(panels, handlers, weather) {
     let looked = null;
+    const asked = latest();
 
-    // Gives back the card shown, if any
+    // Gives back the card shown, if any; a cell looked at meanwhile wins
     async function look(x, y, entity = 0) {
         looked = [x, y];
+        const isLast = asked();
         const { cell, error } = await fetchCell(x, y, entity);
+        if (!isLast()) {
+            return null;
+        }
         if (!cell) {
             const note = element('div', 'case-infos');
             note.append(element('div', 'text', error));
@@ -43,6 +49,8 @@ export function createSelection(panels, handlers, weather) {
     }
 
     function rest() {
+        // A look still on its way would fill the strip again
+        asked();
         store()?.remove('hudSelCoords');
         const place = (document.getElementById('hud-location')?.textContent ?? '').split('—')[0].trim();
         renderIdleSelection(panels.strip, place, weather());

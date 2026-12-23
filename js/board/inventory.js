@@ -7,6 +7,7 @@
  * game's HTML (load_inventory.php?assets, through legacy-bridge.js).
  */
 
+import { getJson, postDrop } from './api.js';
 import { ask, askCount, confirm, tell } from './dialog.js';
 import { element } from './dom.js';
 import { mountItemFilter } from './item-filter.js';
@@ -221,11 +222,7 @@ class InventoryGestures {
         if (n === null) {
             return;
         }
-        const response = await fetch('api/board/drop.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ itemId: row.id, instanceId: row.instanceId, n }),
-        });
-        const { refusal } = await response.json();
+        const { refusal } = await postDrop({ itemId: row.id, instanceId: row.instanceId, n });
         if (refusal) {
             tell(refusal);
         }
@@ -261,11 +258,7 @@ function clicked(event, row, preview, gestures) {
  * on oneself, its result in the sheet) and build (a cell picked first).
  */
 export async function showInventory(content, panel) {
-    const response = await fetch('api/board/inventory.php');
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    const data = await response.json();
+    const data = await getJson('api/board/inventory.php');
     const { table, rows, filterBar, preview } = inventoryFrame(data);
     const gestures = new InventoryGestures(data, panel);
     const lines = [];

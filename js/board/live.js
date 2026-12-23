@@ -19,17 +19,28 @@ const idle = () => !document.hidden
  */
 export function keepLive({ refresh, refreshCounters }) {
     let live = document.getElementById('hud-topbar')?.dataset.live ?? '';
-    setInterval(async () => {
-        if (!idle()) {
+    let asking = false;
+    const poll = async () => {
+        if (asking || !idle()) {
             return;
         }
-        const response = await fetch('api/map/board_stale.php');
-        const { stale, live: now } = response.ok ? await response.json() : {};
-        if (stale) {
-            await refresh();
-        } else if (now !== undefined && now !== live) {
-            await refreshCounters();
+        asking = true;
+        try {
+            const response = await fetch('api/map/board_stale.php');
+            const { stale, live: now } = response.ok ? await response.json() : {};
+            if (stale) {
+                await refresh();
+            } else if (now !== undefined && now !== live) {
+                await refreshCounters();
+            }
+            live = now ?? live;
+        } catch {
+            // Offline for a moment: the next poll asks again
+        } finally {
+            asking = false;
         }
-        live = now ?? live;
-    }, POLL_MS);
+    };
+    setInterval(poll, POLL_MS);
+    // Back on the page: what happened meanwhile, at once
+    document.addEventListener('visibilitychange', poll);
 }

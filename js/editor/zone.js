@@ -14,6 +14,7 @@ export class Zone {
         this.canvas = canvas;
         this.palette = palette;
         this.drag = null;
+        this.applying = false;
         this.dragged = false;
         canvas.addLayer(() => this.highlight());
         canvas.svg.addEventListener('mousedown', (event) => this.start(event));
@@ -41,22 +42,28 @@ export class Zone {
     }
 
     move(event) {
-        if (this.drag && this.canvas.svg.contains(event.target)) {
+        if (this.drag && !this.applying && this.canvas.svg.contains(event.target)) {
             this.drag[1] = cellAt(this.canvas.svg, event);
             this.canvas.drawLayers();
         }
     }
 
     async end() {
-        if (!this.drag) {
+        // The zone stays lit while the question is asked; the click that answers it ends no drag
+        if (!this.drag || this.applying) {
             return;
         }
         this.begin(this.drag[0]);
         this.finish(this.drag[1]);
         this.dragged = true;
-        await this.apply();
-        this.drag = null;
-        this.canvas.drawLayers();
+        this.applying = true;
+        try {
+            await this.apply();
+        } finally {
+            this.applying = false;
+            this.drag = null;
+            this.canvas.drawLayers();
+        }
     }
 
     /** Whether the click just made ends a drag: it paints nothing on its own. */

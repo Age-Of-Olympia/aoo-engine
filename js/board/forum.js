@@ -6,15 +6,10 @@
  * by their links (panels.js).
  */
 
-import { element } from './dom.js';
+import { getJson } from './api.js';
+import { cell, element } from './dom.js';
 import { refreshLegacyMailBadges } from './legacy-bridge.js';
 
-const cell = (row, tag, attributes = {}, ...children) => {
-    const node = Object.assign(element(tag), attributes);
-    node.append(...children);
-    row.append(node);
-    return node;
-};
 const link = (href, ...children) => {
     const a = Object.assign(element('a'), { href });
     a.append(...children);
@@ -29,11 +24,7 @@ const buttonLink = (href, text, icon = '') => {
 const unread = (n) => (n > 0 ? [' ', element('span', 'cartouche bulle-mini forum-unread-mini tx-bg-unread', String(n))] : []);
 
 async function fetchForum(query = '') {
-    const response = await fetch(`api/board/forum.php${query}`);
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    return response.json();
+    return getJson(`api/board/forum.php${query}`);
 }
 
 /* The home: a heading row per category, a row per forum; a click on a

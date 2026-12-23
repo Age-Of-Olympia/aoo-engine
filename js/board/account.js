@@ -8,8 +8,9 @@
  * the game's screens.
  */
 
+import { getJson } from './api.js';
 import { askText, tell } from './dialog.js';
-import { element } from './dom.js';
+import { element, make as node } from './dom.js';
 import { openLegacyConsole } from './legacy-bridge.js';
 import { applyBoardOption } from './map-controls.js';
 import { markAnimationQuality } from './motion.js';
@@ -17,11 +18,6 @@ import { drawTree } from './tree.js';
 
 const THEMES = [['oldschool', 'Old-school'], ['light', 'Nouvelle interface (clair)'], ['dark', 'Nouvelle interface (sombre)'], ['grey', 'Nouvelle interface (gris)']];
 
-const node = (tag, attributes = {}, ...children) => {
-    const made = Object.assign(element(tag), attributes);
-    made.append(...children);
-    return made;
-};
 const linkButton = (href, ...label) => node('a', { href }, node('button', {}, ...label));
 const post = (url, fields) => fetch(url, { method: 'POST', body: new URLSearchParams(fields) });
 // What account.php answers in its #data block, as text
@@ -177,11 +173,7 @@ function animationRow(row, animation) {
  * sub-pages in the panel (panels.js).
  */
 export async function showAccount(content) {
-    const response = await fetch('api/board/account.php');
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    const data = await response.json();
+    const data = await getJson('api/board/account.php');
     const renameButton = node('button', {}, 'Changer Nom');
     renameButton.dataset.change = 'name';
     renameButton.addEventListener('click', () => rename(data));

@@ -9,7 +9,14 @@ import { showMinimap } from './minimap.js';
 
 /** Each pill as TopBarView::pill draws it: a pool shows the part already spent as a gauge. */
 export async function showCounters() {
-    const { counters, place, minimap } = await fetchCharacter();
+    let character;
+    try {
+        character = await fetchCharacter();
+    } catch {
+        // The pills keep what they show; the next step or poll asks again
+        return;
+    }
+    const { counters, place, minimap } = character;
     showPlace(place);
     showMinimap(minimap);
     for (const counter of counters) {

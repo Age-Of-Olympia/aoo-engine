@@ -39,7 +39,7 @@ function openDialog(text, buttons, initial = undefined) {
 export async function ask(question) {
     const choices = question.choices.length ? question.choices : [{ value: 1, label: 'Oui' }, { value: 0, label: 'Non' }];
     const answer = await openDialog(question.text, choices.map((choice) => [String(choice.value), choice.label]));
-    const value = answer === null ? null : Number(answer.button);
+    const value = choices.find((choice) => String(choice.value) === answer?.button)?.value ?? null;
     return question.choices.length || value === 1 ? value : null;
 }
 

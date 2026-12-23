@@ -11,3 +11,17 @@ export function element(tag, className = '', text = undefined) {
     }
     return node;
 }
+
+/** An element with its properties and what it holds. */
+export function make(tag, properties = {}, ...children) {
+    const made = Object.assign(element(tag), properties);
+    made.append(...children);
+    return made;
+}
+
+/** A cell made at the end of a table's row. */
+export function cell(row, tag, properties = {}, ...children) {
+    const made = make(tag, properties, ...children);
+    row.append(made);
+    return made;
+}

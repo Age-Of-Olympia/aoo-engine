@@ -10,7 +10,7 @@
  */
 
 import { showAdminCoords } from './admin-coords.js';
-import { fetchBoard, postAction, postStep } from './api.js';
+import { failure, fetchBoard, postAction, postStep } from './api.js';
 import { LEVEL_SCALE } from './below.js';
 import { BuildPicker } from './build-picker.js';
 import { showCounters } from './counters.js';
@@ -24,7 +24,12 @@ import { motionOff } from './motion.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
 import { TILE, cellAt, cellLeft, cellTop, imageSize, node } from './svg.js';
+import { latest } from './latest.js';
 import { addTutorialHooks, tutorialActed, tutorialFollows, tutorialMoved } from './tutorial-hooks.js';
+
+/* Where the arrows already have a use, or while something covers the board */
+const ARROWS_TAKEN = 'input, textarea, select, [contenteditable], [role="radiogroup"]';
+const covered = () => document.querySelector('dialog[open], #hud-action-modal:not([hidden])') !== null;
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -47,6 +52,10 @@ class BoardPlay {
         this.board = null;
         this.options = new Set();
         this.moving = false;
+        // A redraw asked while the character moves waits for the step's end
+        this.missed = false;
+        this.asked = latest();
+        this.painted = Promise.resolve();
         this.aimed = null;
         this.lineOfFire = mountLineOfFire(svg);
         this.selection = createSelection(panels, {
@@ -58,20 +67,62 @@ class BoardPlay {
         }, () => this.board?.weather?.label ?? '');
     }
 
+    /* The board read again and drawn. A board read before a step would put
+     * the character back: during one, it is read again once the step is over */
+    async redraw() {
+        if (this.moving) {
+            this.missed = true;
+            return;
+        }
+        const isLast = this.asked();
+        showCounters();
+        let next;
+        try {
+            next = await fetchBoard();
+        } catch (error) {
+            // The page says so when there is no board at all (page.js)
+            if (!this.board) {
+                throw error;
+            }
+            this.tell({ message: failure(error) });
+            return;
+        }
+        if (this.moving) {
+            this.missed = true;
+        } else if (isLast()) {
+            await this.show(next);
+        }
+    }
+
     // slid: when the slide of a step ends, the new board drawn no sooner
-    async redraw(slid = null) {
+    async redrawAfterStep(slid) {
+        this.asked();
+        this.missed = false;
         showCounters();
         const [next] = await Promise.all([fetchBoard(), slid]);
+        await this.show(next);
+    }
+
+    async show(next) {
         if (!this.board) {
             await picturesOf(next);
         }
         this.lineOfFire.clear();
-        this.hooks.projection?.beforeRedraw();
         this.board = next;
         this.options = new Set(next.options);
-        await this.draw();
-        this.svg.setAttribute('viewBox', viewBoxOf(next.sight, this.options).join(' '));
-        this.hooks.projection?.afterRedraw(next);
+        await this.paint();
+    }
+
+    /* The board as it is known, drawn flat then tilted again if it was; one
+     * drawing after the other, as each waits for its images' sizes */
+    paint() {
+        this.painted = this.painted.catch(() => {}).then(async () => {
+            this.hooks.projection?.beforeRedraw();
+            await this.draw();
+            this.svg.setAttribute('viewBox', viewBoxOf(this.board.sight, this.options).join(' '));
+            this.hooks.projection?.afterRedraw(this.board);
+        });
+        return this.painted;
     }
 
     // The character's own entity: the one of a character type on the cell in the middle
@@ -121,13 +172,13 @@ class BoardPlay {
      * the character has not moved */
     async step(dx, dy) {
         // The projection is only a view: no step from it
-        if (this.moving || this.hooks.projection?.tilted()) {
+        if (!this.board || this.moving || this.hooks.projection?.tilted()) {
             return;
         }
         this.moving = true;
-        this.aim(null);
-        this.tell();
         try {
+            this.aim(null);
+            this.tell();
             const request = { x: this.board.sight.x + dx, y: this.board.sight.y + dy };
             let { result, slid } = await this.attempt(request, this.blocked(request) ? null : [dx, dy]);
             while (result.status === 'asks') {
@@ -139,8 +190,16 @@ class BoardPlay {
                 ({ result, slid } = await this.attempt(request, [dx, dy]));
             }
             await this.stepped(result, slid);
+        } catch (error) {
+            this.tell({ message: failure(error) });
+            // Slid or not, the board goes back to what the server knows
+            this.missed = true;
         } finally {
             this.moving = false;
+            if (this.missed) {
+                this.missed = false;
+                this.redraw();
+            }
         }
     }
 
@@ -197,7 +256,7 @@ class BoardPlay {
         }
         this.tell(result);
         if (result.status === 'moved' || result.paid) {
-            await this.redraw(slid);
+            await this.redrawAfterStep(slid);
             if (result.status === 'moved') {
                 tutorialMoved(this.board.sight);
             }
@@ -233,13 +292,19 @@ class BoardPlay {
     async perform(body, replay) {
         let ran = false;
         let trace = null;
+        const refused = (message) => ({ nodes: [element('div', 'action-blocked', message)], rolls: false });
         const nodes = await withDice(async () => {
-            const result = await postAction(body);
+            let result;
+            try {
+                result = await postAction(body);
+            } catch (error) {
+                return refused(failure(error));
+            }
             ran = result.status === 'ran';
             trace = ran ? traceOf(result.report) : null;
             return ran
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
-                : { nodes: [element('div', 'action-blocked', result.message)], rolls: false };
+                : refused(result.message);
         });
         showResult(nodes, ran ? replay : null);
         if (ran) {
@@ -255,14 +320,22 @@ class BoardPlay {
     }
 
     async pick(fields) {
-        const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
-        this.tell({ message: await response.text() });
+        try {
+            const response = await fetch('pickup.php', { method: 'POST', body: new URLSearchParams(fields) });
+            this.tell({ message: await response.text() });
+        } catch (error) {
+            this.tell({ message: failure(error) });
+            return;
+        }
         await this.redraw();
         await this.selection.lookAgain(0);
     }
 
     // The step arrow over a cell around the character, or hidden
     aim(cell) {
+        if (!this.board) {
+            return;
+        }
         this.aimed = cell;
         const square = this.svg.querySelector('#board-step-square');
         const arrow = this.svg.querySelector('#board-step-arrow');
@@ -294,6 +367,9 @@ class BoardPlay {
     // A right click selects the cell and traces the line of fire to it: what one traces is what one hits
     async traceTo(event) {
         event.preventDefault();
+        if (!this.board) {
+            return;
+        }
         const cell = cellAt(this.svg, event);
         // An admin also gets the cell's coordinates and a way to teleport there
         if (this.board.admin) {
@@ -309,6 +385,9 @@ class BoardPlay {
     }
 
     click(event) {
+        if (!this.board) {
+            return;
+        }
         const cell = cellAt(this.svg, event);
         if (this.picker) {
             this.picker.click(cell);
@@ -329,8 +408,9 @@ class BoardPlay {
     // A display option switched (map-controls.js): drawn again at once
     async switchOption({ option, on }) {
         on ? this.options.add(option) : this.options.delete(option);
-        await this.draw();
-        this.svg.setAttribute('viewBox', viewBoxOf(this.board.sight, this.options).join(' '));
+        if (this.board) {
+            await this.paint();
+        }
     }
 }
 
@@ -348,7 +428,14 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
             play.click(event);
         }
     });
-    svg.addEventListener('contextmenu', (event) => play.traceTo(event));
+    svg.addEventListener('contextmenu', (event) => {
+        // On Android a long press also opens the menu: the press has traced already
+        if (Date.now() < pressedUntil) {
+            event.preventDefault();
+            return;
+        }
+        play.traceTo(event);
+    });
     svg.addEventListener('pointermove', (event) => play.picker?.hover(cellAt(svg, event)));
     // On a touch screen, a long press (half a second without moving) traces it
     let pressTimer = null;
@@ -367,7 +454,8 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     }
     document.addEventListener('keydown', (event) => {
         const delta = STEP_KEYS[event.key];
-        if (delta) {
+        const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+        if (delta && !modified && !event.defaultPrevented && !event.target.closest?.(ARROWS_TAKEN) && !covered()) {
             event.preventDefault();
             play.step(...delta);
         }

@@ -6,20 +6,15 @@
  * loaded when the player unfolds it (load_upgrades.php?tree=).
  */
 
+import { getJson, postJson } from './api.js';
 import { confirm } from './dialog.js';
-import { element } from './dom.js';
+import { cell, element } from './dom.js';
 import { injectLegacyFragment } from './legacy-bridge.js';
 import { drawTree } from './tree.js';
 
 const COLUMNS = 11;
 const NOTE_STYLE = 'text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;';
 
-const cell = (row, tag, attributes = {}, ...children) => {
-    const node = Object.assign(element(tag), attributes);
-    node.append(...children);
-    row.append(node);
-    return node;
-};
 const image = (src) => Object.assign(element('img'), { src, width: 50 });
 // A table and its body, where the rows go: the browser makes one when it parses the game's HTML
 function table() {
@@ -174,11 +169,7 @@ function trees(data) {
  * (the board: forgetting changes the actions one may do).
  */
 export async function showSpells(content, panel) {
-    const response = await fetch('api/board/spells.php');
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    const data = await response.json();
+    const data = await getJson('api/board/spells.php');
     // One forgetting at a time: every button waits for the answer
     const forget = async (kind, row) => {
         const buttons = [...content.querySelectorAll('.forget')];
@@ -187,11 +178,13 @@ export async function showSpells(content, panel) {
             buttons.forEach((button) => { button.disabled = false; });
             return;
         }
-        await fetch('api/board/spells.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, name: row.name }),
-        });
-        panel.reload();
-        panel.refresh();
+        try {
+            await postJson('api/board/spells.php', { kind, name: row.name });
+        } finally {
+            // What the server knows now, the buttons live again
+            panel.reload();
+            panel.refresh();
+        }
     };
     const stylesheet = Object.assign(element('link'), { rel: 'stylesheet', href: data.stylesheet });
     content.replaceChildren(

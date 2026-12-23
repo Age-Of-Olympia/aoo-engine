@@ -6,6 +6,7 @@
  * next rank with Pi.
  */
 
+import { getJson, postJson } from './api.js';
 import { confirm, tell } from './dialog.js';
 import { element } from './dom.js';
 
@@ -58,11 +59,7 @@ function line(row, buy) {
  * refresh (the board, its counters).
  */
 export async function showUpgrades(content, panel) {
-    const response = await fetch('api/board/upgrades.php');
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    const data = await response.json();
+    const data = await getJson('api/board/upgrades.php');
     const table = Object.assign(element('table', 'box-shadow marbre'), { border: '1', align: 'center' });
     table.style.cssText = 'position:relative; margin-top: 60px;';
     const body = element('tbody');
@@ -78,15 +75,16 @@ export async function showUpgrades(content, panel) {
             buttons.forEach((button, i) => { button.disabled = !data.rows[i].usable; });
             return;
         }
-        const answer = await fetch('api/board/upgrades.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ carac: row.key }),
-        });
-        const { refusal } = answer.ok ? await answer.json() : { refusal: 'Erreur lors de l\'amélioration.' };
-        if (refusal) {
-            await tell(refusal);
+        try {
+            const { refusal } = await postJson('api/board/upgrades.php', { carac: row.key });
+            if (refusal) {
+                await tell(refusal);
+            }
+        } finally {
+            // What the server knows now, the buttons live again
+            panel.reload();
+            panel.refresh();
         }
-        panel.reload();
-        panel.refresh();
     };
     body.append(...data.rows.map((row) => line(row, buy)));
     table.append(body);

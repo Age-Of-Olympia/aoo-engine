@@ -7,17 +7,13 @@
  * on an item's picture shows its sheet.
  */
 
+import { getJson } from './api.js';
 import { itemSheet } from './card.js';
-import { element } from './dom.js';
+import { element, make as node } from './dom.js';
 import { inventoryFrame, inventoryLine } from './inventory.js';
 import { mountItemFilter } from './item-filter.js';
 import { showSheet } from './sheet.js';
 
-const node = (tag, attributes = {}, ...children) => {
-    const made = Object.assign(element(tag), attributes);
-    made.append(...children);
-    return made;
-};
 
 // The text a picture's tooltip shows: name, characteristics, description (Item::sheetAttributes)
 const plain = (tree) => tree.map((piece) => (typeof piece === 'string' ? piece : plain(piece.children ?? []))).join('');
@@ -43,7 +39,7 @@ const notes = ({ batch, workshop }) => [
 
 // The items one carries that a recipe uses; a click opens what one makes with it
 async function showIngredients(content, panel) {
-    const data = await (await fetch('api/board/craft.php')).json();
+    const data = await getJson('api/board/craft.php');
     const intro = ['Voici les objets dans votre inventaire susceptibles d\'être utilisés dans l\'Artisanat.', element('br'),
         'Cliquez sur l\'un d\'eux pour voir les recettes associées.', element('br'), data.notice];
     const { table, rows, filterBar } = inventoryFrame(data, intro);
@@ -95,7 +91,7 @@ function recipeRow(recipe, make) {
 
 // What an item makes: its picture, its own recipe, then the recipes it goes into, filtered by name and type
 async function showRecipes(content, itemId, panel) {
-    const data = await (await fetch(`api/board/craft.php?item=${encodeURIComponent(itemId)}`)).json();
+    const data = await getJson(`api/board/craft.php?item=${encodeURIComponent(itemId)}`);
     const wrapper = node('div', { id: 'craft-wrapper' });
     const source = node('a', { href: `item.php?itemId=${data.item.id}`, className: 'source-link' }, ' ', picture(data.item, data.item.img, false), ' ');
     wrapper.append(node('h1', {}, `Artisanat: ${data.item.name}`), element('br'), ' ', source, ' ');

@@ -7,8 +7,9 @@
  * reward picker are still the game's HTML, through legacy-bridge.js.
  */
 
+import { getJson, postJson } from './api.js';
 import { askText, confirm, tell } from './dialog.js';
-import { element } from './dom.js';
+import { element, make as node } from './dom.js';
 import { injectLegacyFragment } from './legacy-bridge.js';
 import { drawTree } from './tree.js';
 
@@ -17,17 +18,7 @@ const MODERATION_ASKS = {
     hide: 'Masquer ce message ? Il disparaît pour les joueurs, sans trace. Restaurable.',
 };
 
-const node = (tag, attributes = {}, ...children) => {
-    const made = Object.assign(element(tag), attributes);
-    made.append(...children);
-    return made;
-};
 const link = (href, ...children) => node('a', { href }, ...children);
-
-async function postJson(url, payload) {
-    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    return response.ok ? response.json() : { error: 'Erreur lors de la requête.' };
-}
 
 // The author's block: portrait, name and number, race and standing, faction and role, and the post's number and date
 function authorRow(post, topic, greyed) {
@@ -189,11 +180,7 @@ class TopicGestures {
 export async function showTopic(content, url, panel) {
     const [query, anchor] = url.split('#');
     const asked = new URLSearchParams(query.split('?')[1] ?? '');
-    const response = await fetch(`api/board/topic.php?topic=${encodeURIComponent(asked.get('topic'))}${asked.get('page') ? `&page=${encodeURIComponent(asked.get('page'))}` : ''}`);
-    if (!response.ok) {
-        throw new Error(String(response.status));
-    }
-    const topic = await response.json();
+    const topic = await getJson(`api/board/topic.php?topic=${encodeURIComponent(asked.get('topic'))}${asked.get('page') ? `&page=${encodeURIComponent(asked.get('page'))}` : ''}`);
     const gestures = new TopicGestures(topic, () => panel.reload());
     const title = node('h2', { className: 'hud-panel-topic-title' }, topic.title);
     if (topic.rename) {

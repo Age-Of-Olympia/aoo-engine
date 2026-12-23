@@ -129,22 +129,39 @@ class PanelRouter {
         this.history = [];
     }
 
+    /* A new element for each page: what a page asked for before is slow to
+     * draw, it draws out of sight */
+    freshContent() {
+        const content = element('div', 'hud-panel-content', 'Chargement…');
+        this.content.replaceWith(content);
+        this.content = content;
+        return content;
+    }
+
     async load(url) {
-        this.content.textContent = 'Chargement…';
+        const content = this.freshContent();
         const screen = this.screens.find(([pattern]) => pattern.test(url))?.[1];
         try {
             if (screen) {
-                await screen(this.content, url);
+                await screen(content, url);
             } else {
                 const response = await fetch(url);
                 if (!response.ok) {
                     throw new Error(String(response.status));
                 }
-                injectLegacyFragment(this.content, await response.text(), url);
-                tidy(this.content, url, this.current?.title ?? '');
+                const html = await response.text();
+                // Its scripts look for the page: not run for one already left
+                if (content !== this.content) {
+                    return;
+                }
+                injectLegacyFragment(content, html, url);
+                tidy(content, url, this.current?.title ?? '');
+            }
+            if (content !== this.content) {
+                return;
             }
             // The screen may name itself: a structure's sheet comes by the same URL as a character's, a missive as a topic
-            const named = this.content.querySelector('[data-panel-title]')?.dataset.panelTitle;
+            const named = content.querySelector('[data-panel-title]')?.dataset.panelTitle;
             if (named && this.current) {
                 this.current.title = named;
                 this.sync();
@@ -155,7 +172,7 @@ class PanelRouter {
                 refreshForumBadge();
             }
         } catch {
-            this.content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible de charger cette page.'));
+            content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible de charger cette page.'));
         }
     }
 
@@ -270,11 +287,15 @@ class PanelRouter {
             return;
         }
         event.preventDefault();
+        const { content } = this;
         try {
             const response = await fetch(fragment, { method: 'POST', body: new URLSearchParams(new FormData(form)) });
-            injectLegacyFragment(this.content, await response.text());
+            const html = await response.text();
+            if (content === this.content) {
+                injectLegacyFragment(content, html);
+            }
         } catch {
-            this.content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible d\'envoyer le formulaire.'));
+            content.replaceChildren(element('p', 'hud-feed-empty', 'Impossible d\'envoyer le formulaire.'));
         }
     }
 
@@ -302,6 +323,13 @@ export function mountPanels(hud, screens = []) {
     });
     document.addEventListener('click', (event) => router.followLink(event));
     document.addEventListener('submit', (event) => router.sendForm(event));
+    // Escape closes what covers the panel first (a dialog, the result's sheet), or leaves a message being edited
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && router.current && !event.defaultPrevented
+            && !document.querySelector('dialog[open], #hud-action-modal:not([hidden]), .hud-mdj-form--editing')) {
+            router.close();
+        }
+    });
     // Characteristics opens the upgrades straight away; inert during the tutorial
     document.getElementById('show-caracs')?.addEventListener('click', (event) => {
         event.preventDefault();

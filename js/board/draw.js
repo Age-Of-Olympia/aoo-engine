@@ -23,6 +23,8 @@ const GROUND_PATTERN = 'ground-pattern';
 /** The board's content into `svg`; `options`: the display options on. */
 export async function drawBoard(svg, board, options) {
     const area = sightBox(board.sight);
+    // First, as it waits for its image: the moving layers look for the page one frame after they are made
+    const sky = board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : [];
     const defs = node('defs');
     const content = [defs];
     if (board.background) {
@@ -49,8 +51,7 @@ export async function drawBoard(svg, board, options) {
         // The map editor's triggers and dialogs, never drawn in play: nothing may hide them
         ...(board.editor ? [drawPlaced(placedIn(['trigger', 'dialog']), defs, 'board-editor')] : []),
         ...(options.has('hideGrid') ? [] : [drawGrid(board, defs)]),
-        ...(board.weather && !options.has('noMask') ? [await drawWeather(board.weather, area)] : []),
-
+        ...sky,
         ...(options.has('showBlockedTiles') ? [drawBlocked(board.blocked)] : []),
         drawRulers(board.sight, options),
         ...drawArrow(),

@@ -165,7 +165,11 @@ export function mountSidePanel({ onMessage = () => {} } = {}) {
         refresh();
         onMessage();
     });
-    loadFeed('events');
-    selectTab(store()?.get('hudFeedTab') === 'events' ? 'events' : 'mdj');
+    const tab = store()?.get('hudFeedTab') === 'events' ? 'events' : 'mdj';
+    selectTab(tab);
+    if (tab !== 'events') {
+        // For its badge
+        loadFeed('events');
+    }
     return { refresh };
 }

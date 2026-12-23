@@ -4,6 +4,7 @@
  * them together.
  */
 
+import { failure } from './api.js';
 import { showAccount } from './account.js';
 import { loadBoard } from './board.js';
 import { showCounters } from './counters.js';
@@ -73,6 +74,8 @@ export async function mountPage() {
     panels = mountPanels(hud, dataScreens(() => panels, () => board));
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
     const status = document.getElementById('board-status');
+    // The last net under every gesture: one that fails says so
+    window.addEventListener('unhandledrejection', ({ reason }) => { status.textContent = failure(reason); });
     try {
         board = await loadBoard(svg, status, {
             strip: document.getElementById('ajax-data'),
