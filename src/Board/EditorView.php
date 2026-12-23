@@ -40,6 +40,23 @@ final class EditorView
         return $here;
     }
 
+    /** Moves the camera to a cell; null brings it back to the character. */
+    public static function moveCamera(?string $plan, int $x = 0, int $y = 0, int $z = 0): void
+    {
+        if ($plan === null) {
+            unset($_SESSION['tiled_view']);
+            return;
+        }
+        $_SESSION['tiled_view'] = ['plan' => $plan, 'x' => $x, 'y' => $y, 'z' => $z];
+    }
+
+    public static function undo(): TiledUndoService
+    {
+        $_SESSION['tiled_undo'] ??= [];
+
+        return new TiledUndoService($_SESSION['tiled_undo']);
+    }
+
     public static function range(int $perception): int
     {
         return max(self::MIN_RANGE, $perception);

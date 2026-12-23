@@ -6,15 +6,13 @@
 
 import { confirm, tell } from '../board/dialog.js';
 import { TILE, node, pointAt } from '../board/svg.js';
-import { send } from './server.js';
 
 const byId = (id) => document.getElementById(`biome-outline-${id}`);
 const onBoard = ([x, y]) => [x * TILE, (1 - y) * TILE];
 
 export class Outline {
-    constructor(canvas, onSaved) {
+    constructor(canvas) {
         this.canvas = canvas;
-        this.onSaved = onSaved;
         this.chosen = false;
         this.corners = [];
         this.picked = null;
@@ -134,12 +132,12 @@ export class Outline {
         if (!await confirm(question)) {
             return;
         }
-        try {
-            const answer = await send({ type: 'biome_outline', biome: this.target.value, zone: this.corners.join(' '), biome_type: byId('type').value, name });
+        const saved = await this.canvas.change('biome_outline', { biome: this.target.value, zone: this.corners.join(' '), biomeType: byId('type').value, name });
+        if (saved && isNew) {
+            // It joins the page's list
+            location.reload();
+        } else if (saved) {
             this.set([]);
-            await this.onSaved(answer, isNew);
-        } catch (refusal) {
-            await tell(refusal.message || 'Enregistrement impossible.');
         }
     }
 }

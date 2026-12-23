@@ -8,12 +8,14 @@
 import { fetchEditorBoard } from '../board/api.js';
 import { drawBoard } from '../board/draw.js';
 import { node, sightBox } from '../board/svg.js';
+import { Refusal, request } from './server.js';
 
 export class EditorCanvas {
-    /** `onData` is told of the board's data each time the server sends it. */
-    constructor(svg, onData) {
+    /** `onData` is told of the board's data each time the server sends it, `say` of what the server answers a change. */
+    constructor(svg, { onData, say }) {
         this.svg = svg;
         this.onData = onData;
+        this.say = say;
         this.data = null;
         this.layers = [];
         // The editor numbers the cells in its own tool: no border
@@ -35,6 +37,21 @@ export class EditorCanvas {
             await this.draw();
             this.onData(data);
         }
+    }
+
+    /** Asks for a change, says what the server answers and draws the board again; false when all of it was refused. */
+    async change(name, body) {
+        try {
+            this.say(await request(name, body));
+        } catch (refusal) {
+            if (!(refusal instanceof Refusal)) {
+                throw refusal;
+            }
+            this.say({ refusals: [refusal.message] });
+            return false;
+        }
+        await this.refresh();
+        return true;
     }
 
     async draw() {

@@ -11,17 +11,15 @@ function teleport(coords){
 
 function doTeleport(coords){
 
+    var cell = coords.split(',');
+
     $.ajax({
         type: "POST",
-        url: 'tiled.php',
-        data: {
-            'coords': coords,
-            'type': 'tp',
-            'src': 1,
-            // Crosses the biomes as a step would
-            'events': 1
-        },
-        success: function(data) {
+        url: 'api/editor/teleport.php',
+        contentType: 'application/json',
+        // Crosses the biomes as a step would
+        data: JSON.stringify({ x: cell[0], y: cell[1], crossBiomes: true }),
+        success: function() {
             document.location.reload();
         }
     });

@@ -10,7 +10,6 @@ use App\Board\EditorView;
 use App\Board\Sight;
 use App\Factory\EntityManagerFactory;
 use App\Service\AdminAuthorizationService;
-use App\Service\Map\TiledUndoService;
 use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
@@ -32,7 +31,6 @@ $sight = Sight::around((string) $here->plan, (int) $here->x, (int) $here->y, (in
 // As the editor's page: no viewer, so every character shows, and no level below
 $board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, null, editor: true);
 
-$_SESSION['tiled_undo'] ??= [];
-$overlays = EditorView::overlays($here, $range, new TiledUndoService($_SESSION['tiled_undo']));
+$overlays = EditorView::overlays($here, $range, EditorView::undo());
 
 EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['editor' => $overlays]));

@@ -206,6 +206,8 @@ body {
 }
 
 #ajax-data.has-content { display: block; }
+#ajax-data p { margin: 4px 0; }
+#ajax-data .refusal { color: #c0392b; font-weight: bold; }
 
 #ajax-data-close {
     position: absolute;

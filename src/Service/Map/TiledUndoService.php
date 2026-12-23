@@ -78,6 +78,12 @@ final class TiledUndoService
         $this->stack = array_slice($this->stack, -self::DEPTH);
     }
 
+    /** Drops the last action recorded: nothing changed after all. */
+    public function forget(): void
+    {
+        array_pop($this->stack);
+    }
+
     /** The action an undo would take back, null when there is none */
     public function next(): ?string
     {

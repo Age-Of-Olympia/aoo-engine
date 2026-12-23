@@ -7,7 +7,6 @@
 import { askText, tell } from '../board/dialog.js';
 import { element } from '../board/dom.js';
 import { TILE, cellLeft, cellPath, cellTop, node } from '../board/svg.js';
-import { send } from './server.js';
 
 const BORDER_WIDTH = 3;
 const INSET = BORDER_WIDTH / 2 + 1;
@@ -117,11 +116,6 @@ export class Biomes {
             await tell('Un niveau z est un nombre entier.');
             return;
         }
-        const refusal = await send({ biome_levels: biome.id, z_min: min, z_max: max });
-        if (refusal) {
-            await tell(refusal);
-            return;
-        }
-        await this.canvas.refresh();
+        await this.canvas.change('biome_levels', { biome: biome.id, zMin: min, zMax: max });
     }
 }

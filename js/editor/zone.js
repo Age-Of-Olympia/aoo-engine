@@ -5,7 +5,6 @@
 
 import { confirm, tell } from '../board/dialog.js';
 import { cellAt, cellPath, node } from '../board/svg.js';
-import { send } from './server.js';
 
 const FIELDS = { beginX: 'zone-params-begin-x', beginY: 'zone-params-begin-y', endX: 'zone-params-end-x', endY: 'zone-params-end-y' };
 const field = (name) => document.getElementById(FIELDS[name]);
@@ -89,15 +88,14 @@ export class Zone {
             await tell('Indiquez les quatre coordonnées en nombres entiers.');
             return;
         }
-        const request = this.palette.request();
+        const stroke = this.palette.stroke();
         const cells = (Math.abs(zone.endX - zone.beginX) + 1) * (Math.abs(zone.endY - zone.beginY) + 1);
         // Many cells change at once: their number first, a warning for the eraser
-        const question = request.type === 'eraser'
+        const question = stroke.type === 'eraser'
             ? `Vider entièrement ${cells} case(s) (sol, éléments, matières, plantes, routes…) ?`
-            : `Appliquer « ${request.src} » à ${cells} case(s) ?`;
+            : `Appliquer « ${stroke.src} » à ${cells} case(s) ?`;
         if (await confirm(question)) {
-            await send({ ...request, zone });
-            await this.canvas.refresh();
+            await this.canvas.change('paint', { ...stroke, from: [zone.beginX, zone.beginY], to: [zone.endX, zone.endY] });
         }
     }
 }

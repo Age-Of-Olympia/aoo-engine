@@ -51,8 +51,8 @@ export class Palette {
         return this.tool?.dataset.type ?? null;
     }
 
-    /** What the server is sent to apply the tool. */
-    request() {
+    /** The tool as the server takes it. */
+    stroke() {
         const { type, name, element: code, params } = this.tool.dataset;
         const field = params === undefined ? null : paramsField(type);
         return {

@@ -61,7 +61,7 @@ Check these files when looking for JS/CSS includes:
 
 ## Example Workflow
 1. Modify `js/hud.js`
-2. Find where it's loaded: `tiled.php` line 182
+2. Find where it is loaded: `src/View/Hud/HudLayoutView.php`
 3. Update: `<script src="js/hud.js?v=20251111"></script>` → `<script src="js/hud.js?v=20251112"></script>`
 4. Test in browser (hard refresh with Ctrl+F5 if needed)
 

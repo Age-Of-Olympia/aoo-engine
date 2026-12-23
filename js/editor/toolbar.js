@@ -5,7 +5,7 @@
 
 import { tell } from '../board/dialog.js';
 import { legacyZoomGestures } from '../board/legacy-bridge.js';
-import { send } from './server.js';
+import { Refusal, request } from './server.js';
 
 const ZOOM_STEP = 1.25;
 const ZOOM_MAX = 4;
@@ -25,7 +25,7 @@ export function showPlace({ sight, editor }) {
 }
 
 /** Moves the camera, not the character, to a cell of the level on screen. */
-export const moveCamera = ([x, y]) => send({ type: 'goto', plan: byId('goto-plan').value, z: byId('goto-z').value, x, y });
+export const moveCamera = ([x, y]) => request('camera', { plan: byId('goto-plan').value, z: byId('goto-z').value, x, y });
 
 /* Another plan or level: the whole page again, the palette depends on them */
 function mountGoto() {
@@ -39,7 +39,7 @@ function mountGoto() {
             await moveCamera(cell);
             location.reload();
         } catch (refusal) {
-            await tell(refusal.message || 'Déplacement impossible.');
+            await tell(refusal instanceof Refusal ? refusal.message : 'Déplacement impossible.');
         }
     };
     const step = (delta) => {
@@ -51,7 +51,7 @@ function mountGoto() {
     onClick('goto-z-down', () => step(-1));
     onClick('goto-z-up', () => step(1));
     onClick('goto-self', async () => {
-        await send({ type: 'goto_self' });
+        await request('camera');
         location.reload();
     });
     for (const id of ['goto-z', 'goto-xy']) {
@@ -59,13 +59,8 @@ function mountGoto() {
     }
 }
 
-function mountUndo(canvas, showMessage) {
-    const undo = async () => {
-        if (!byId('tiled-undo').disabled) {
-            showMessage(await send({ type: 'undo' }));
-            await canvas.refresh();
-        }
-    };
+function mountUndo(canvas) {
+    const undo = () => byId('tiled-undo').disabled || canvas.change('undo');
     onClick('tiled-undo', undo);
     document.addEventListener('keydown', (event) => {
         if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !event.target.closest('input, textarea, select')) {
@@ -105,9 +100,9 @@ function mountZoom(svg) {
 }
 
 /** Returns what sizes the board again once drawn. */
-export function mountToolbar(canvas, showMessage) {
+export function mountToolbar(canvas) {
     mountGoto();
-    mountUndo(canvas, showMessage);
+    mountUndo(canvas);
     onClick('toggle-blocked-tiles', async (event) => {
         const button = event.currentTarget;
         button.classList.toggle('active', await canvas.toggleBlocked());

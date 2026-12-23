@@ -3,8 +3,6 @@ use App\Factory\PlayerFactory;
 use Classes\Ui;
 use Classes\View;
 use App\Service\AdminAuthorizationService;
-use App\Service\Map\BiomeAdminService;
-use App\Service\Map\SceneryObjectService;
 require_once('config.php');
 
 $player = PlayerFactory::legacy($_SESSION['playerId']);
@@ -14,159 +12,6 @@ AdminAuthorizationService::DoAdminCheck();
 
 // The editor's camera: the board is centred on it
 $here = \App\Board\EditorView::camera($player->coords);
-
-/* Undo: the cells each change touches are copied first, in this session */
-$_SESSION['tiled_undo'] ??= [];
-$undo = new \App\Service\Map\TiledUndoService($_SESSION['tiled_undo']);
-$undoType = static fn (): string => ($_POST['type'] ?? '') === 'foregrounds' && ($_POST['src'] ?? '') === 'ombre' ? 'shade' : (string) ($_POST['type'] ?? '');
-if(($_POST['type'] ?? '') === 'undo'){
-    exit($undo->undo());
-}
-
-/* « Aller » in the toolbar moves the camera, never the character; the page
-   then reloads around it. « Mon personnage » brings the camera back */
-if(($_POST['type'] ?? '') === 'goto'){
-    $plan = trim((string) ($_POST['plan'] ?? ''));
-    if(!plans()->exists($plan)){
-        http_response_code(400);
-        exit('Plan inconnu : ' . $plan);
-    }
-    $_SESSION['tiled_view'] = ['plan' => $plan, 'x' => (int) ($_POST['x'] ?? 0), 'y' => (int) ($_POST['y'] ?? 0), 'z' => (int) ($_POST['z'] ?? 0)];
-    exit('ok');
-}
-if(($_POST['type'] ?? '') === 'goto_self'){
-    unset($_SESSION['tiled_view']);
-    exit('ok');
-}
-
-/* An outline drawn on the board, for a biome of the plan on screen or a new one */
-if(($_POST['type'] ?? '') === 'biome_outline' && \App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)){
-    try {
-        $saved = (new BiomeAdminService())->saveOutline(
-            (string) $here->plan,
-            (int) ($_POST['biome'] ?? 0),
-            (string) ($_POST['zone'] ?? ''),
-            (int) ($_POST['biome_type'] ?? 0),
-            (string) ($_POST['name'] ?? '')
-        );
-    } catch (InvalidArgumentException $e) {
-        http_response_code(400);
-        exit($e->getMessage());
-    }
-    exit('Contour enregistré : le biome couvre ' . $saved['cells'] . ' case(s).');
-}
-
-/* The biome legend's « Niveaux » button; an empty answer: saved */
-if(!empty($_POST['biome_levels'])){
-    try {
-        (new BiomeAdminService())->saveBiomeLevels(
-            (int) $_POST['biome_levels'],
-            BiomeAdminService::level($_POST['z_min'] ?? null),
-            BiomeAdminService::level($_POST['z_max'] ?? null)
-        );
-    } catch (InvalidArgumentException $e) {
-        echo $e->getMessage();
-    }
-    exit();
-}
-
-if(!empty($_POST['delete'])){
-    $coordsId = $_POST['coord-id'];
-    $type = $_POST['type'];
-    $undo->record(in_array($type, \App\Service\Map\TiledUndoService::TABLES, true) ? 'delete' : 'delete_entity', [(int) $coordsId]);
-    include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_case.php';
-    exit();
-}
-
-if(!empty($_POST['zone']) && !empty($_POST['type']) && !empty($_POST['src'])){
-
-    $zoneData = [
-        'beginX' => intval($_POST['zone']['beginX']),
-        'beginY' => intval($_POST['zone']['beginY']),
-        'endX' => intval($_POST['zone']['endX']),
-        'endY' => intval($_POST['zone']['endY'])
-    ];
-    
-    $allCoords = [];
-    
-    for ($x = min($zoneData['beginX'], $zoneData['endX']); $x <= max($zoneData['beginX'], $zoneData['endX']); $x++) {
-        for ($y = min($zoneData['beginY'], $zoneData['endY']); $y <= max($zoneData['beginY'], $zoneData['endY']); $y++) {
-
-            $coords = clone $here;
-
-            $coords->x = $x;
-            $coords->y = $y;
-    
-            $coordsId = View::get_coords_id($coords);
-    
-            // keep all coords ids
-            $allCoords[] =  $coordsId;
-        }
-    }
-    
-    
-    $undo->record($undoType(), array_map('intval', $allCoords));
-
-    // Create or erase tile for each in the coords zone
-    foreach ($allCoords as $coordsId) {
-       include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_or_create_tile.php';
-    }
-
-
-
-
-  exit();
-}
-
-if(!empty($_POST['coords']) && !empty($_POST['type']) && !empty($_POST['src'])){
-
-
-    // A copy: go() needs the player's coords to still be the cell left.
-    $coords = clone $here;
-
-    $coords->x = explode(',', $_POST['coords'])[0];
-    $coords->y = explode(',', $_POST['coords'])[1];
-
-    $coordsId = View::get_coords_id($coords);
-
-
-    if($_POST['type'] == 'tp'){
-        
-        $coords->coordsId = $coordsId;
-        // Moving around the editor: no biome entry or exit for the admin's own character.
-        // From the game board, a quick move to debug crosses the biomes as a step would
-        $player->go($coords, ($_POST['events'] ?? '') === '1' ? \App\Service\Map\BiomeEvents::Cross : \App\Service\Map\BiomeEvents::None);
-        unset($_SESSION['tiled_view']);
-        exit('tp');
-    }
-
-    if($_POST['type'] == 'info'){
-        include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/tile_info.php';
-        exit('infos');
-    }
-
-    /* Les deux gestes de l'éditeur d'objet : compléter une figure tronquée,
-       ou la retirer en entier. Ils travaillent sur l'OBJET, pas sur la case —
-       c'est ce qui manquait pour reprendre les 38 exemplaires incomplets. */
-    if ($_POST['type'] === 'object_complete') {
-        $undo->record('object_complete', [(int) $coordsId]);
-        $placed = (new SceneryObjectService())->complete($coordsId, (string) $_POST['src']);
-        \App\Service\Map\BoardChanges::cellId((int) $coordsId);
-
-        exit($placed > 0 ? $placed . ' morceau(x) reposé(s)' : 'figure déjà complète');
-    }
-    
-    if($_POST['type'] == 'harvest_mode'){
-        $undo->record('harvest_mode', [(int) $coordsId]);
-        include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/tile_harvest_mode.php';
-        exit('harvest');
-    }
-
-    $undo->record($undoType(), [(int) $coordsId]);
-    include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/erase_or_create_tile.php';
-
-    exit();
-}
 
 $ui = new Ui(title:"Éditeur de carte");
 
@@ -187,7 +32,7 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 <link rel="stylesheet" href="css/board-dialog.css?v=20261222" />
 
-<link rel="stylesheet" href="css/editor.css?v=20261223" />
+<link rel="stylesheet" href="css/editor.css?v=20261223b" />
 
 <div class="editor-bar">
         <span class="editor-group"><a href="index.php"><button>← Retour</button></a></span>

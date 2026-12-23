@@ -2,9 +2,11 @@
  * The admins' coordinate tool on the board, as js/view.js offers it: a
  * right click shows, where it was made, the cell's full coordinates
  * (x,y,z,plan, as the console takes them; a click copies them) and a
- * button to teleport there (tiled.php, crossing the biomes as a step).
+ * button to teleport there (api/editor/teleport.php, crossing the biomes
+ * as a step).
  */
 
+import { postTeleport } from './api.js';
 import { ask } from './dialog.js';
 import { element } from './dom.js';
 
@@ -14,11 +16,11 @@ function close() {
     box?.replaceChildren();
 }
 
-async function teleport([x, y], onMoved, crossBiomes) {
+async function teleport([x, y], { z, plan }, onMoved, crossBiomes) {
     if (await ask({ text: `Téléporter vers ${x},${y} ?`, choices: [] }) === null) {
         return;
     }
-    await fetch('tiled.php', { method: 'POST', body: new URLSearchParams({ coords: `${x},${y}`, type: 'tp', src: '1', events: crossBiomes ? '1' : '0' }) });
+    await postTeleport({ x, y, z, plan, crossBiomes });
     close();
     await onMoved();
 }
@@ -42,7 +44,7 @@ export function showAdminCoords(cell, sight, event, onMoved, { crossBiomes = tru
         copy.textContent = 'Copié!';
     });
     const tp = element('button', '', 'TP');
-    tp.addEventListener('click', () => teleport(cell, onMoved, crossBiomes));
+    tp.addEventListener('click', () => teleport(cell, sight, onMoved, crossBiomes));
     const coords = element('div');
     coords.id = 'case-coords';
     coords.append(copy, element('br'), tp, ...(buttons.length ? [element('br'), ...buttons] : []));

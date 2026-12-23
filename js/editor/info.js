@@ -7,9 +7,9 @@
 import { confirm } from '../board/dialog.js';
 import { element } from '../board/dom.js';
 import { cellPath, node } from '../board/svg.js';
-import { parsed, plainText, send } from './server.js';
+import { request } from './server.js';
 
-const cellsPath = (cells) => cells.map((cell) => cellPath(...cell.split(',').map(Number))).join('');
+const cellsPath = (cells) => cells.map((cell) => cellPath(...cell)).join('');
 
 export class CellInfo {
     constructor(canvas) {
@@ -28,21 +28,20 @@ export class CellInfo {
         this.panel.style.display = 'none';
     }
 
-    async show(cell) {
-        const answer = parsed(await send({ coords: cell.join(','), type: 'info', src: 1 }));
-        const things = JSON.parse(answer.querySelector('#tile-info').textContent);
+    async show([x, y]) {
+        const { things } = await request('cell', { x, y });
         const object = things.find((thing) => thing.type === 'objet');
         this.object = object ? { ...object, data: this.canvas.data } : null;
         this.canvas.drawLayers();
-        document.getElementById('info-display').replaceChildren(...things.map((thing) => (thing === object ? this.objectRow(thing, cell) : this.row(thing))));
+        document.getElementById('info-display').replaceChildren(...things.map((thing) => (thing === object ? this.objectRow(thing, { x, y }) : this.row(thing, { x, y }))));
         this.panel.style.display = 'flex';
     }
 
-    row(thing) {
+    row(thing, cell) {
         const row = element('div', 'info-row');
         // A shade goes one level at a time, as it was put
         const remove = element('button', 'delete-btn', thing.type === 'ombre' ? 'Éclaircir' : 'Supprimer');
-        remove.addEventListener('click', () => this.remove(thing));
+        remove.addEventListener('click', () => this.remove({ ...cell, type: thing.type }));
         row.append(element('span', '', `Type: ${thing.type}, Name: ${thing.name}, Params: ${thing.params || 'N/A'}`), remove);
         return row;
     }
@@ -52,13 +51,12 @@ export class CellInfo {
         const text = element('span');
         text.append(element('strong', '', 'Objet :'), ` ${object.name}`, element('br'), element('em', '', object.params || 'N/A'));
         row.append(text);
-        if (object.objectMissing.length) {
-            const complete = element('button', 'object-complete-btn', `Compléter (${object.objectMissing.length})`);
+        if (object.missing.length) {
+            const complete = element('button', 'object-complete-btn', `Compléter (${object.missing.length})`);
             complete.addEventListener('click', async () => {
                 complete.disabled = true;
-                const answer = await send({ coords: cell.join(','), type: 'object_complete', src: object.objectPiece });
-                complete.replaceWith(element('span', '', plainText(answer)));
-                await this.canvas.refresh();
+                await this.canvas.change('complete', { ...cell, piece: object.piece });
+                this.close();
             });
             row.append(complete);
         }
@@ -66,12 +64,11 @@ export class CellInfo {
     }
 
     /* A refused erase says why (a protected building…); confirmed, it is asked again with force */
-    async remove(thing) {
-        const request = { delete: 1, 'coord-id': thing.coords_id, type: thing.type };
-        const notice = parsed(await send(request)).querySelector('.erase-notice')?.textContent;
+    async remove(layer) {
+        const { refusals } = await request('erase', layer);
         this.close();
-        if (notice && await confirm(`${notice} — supprimer quand même ?`)) {
-            await send({ ...request, force: 1 });
+        if (refusals.length && await confirm(`${refusals.join('\n')} — supprimer quand même ?`)) {
+            await request('erase', { ...layer, force: true });
         }
         await this.canvas.refresh();
     }
@@ -82,8 +79,8 @@ export class CellInfo {
             return [];
         }
         return [
-            node('path', { class: 'scenery-outline', d: cellsPath(this.object.objectCells) }),
-            node('path', { class: 'scenery-hole', d: cellsPath(this.object.objectMissing) }),
+            node('path', { class: 'scenery-outline', d: cellsPath(this.object.cells) }),
+            node('path', { class: 'scenery-hole', d: cellsPath(this.object.missing) }),
         ];
     }
 }

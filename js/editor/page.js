@@ -12,22 +12,15 @@ import { EditorCanvas } from './canvas.js';
 import { CellInfo } from './info.js';
 import { Outline } from './outline.js';
 import { Palette } from './palette.js';
-import { plainText, send } from './server.js';
 import { mountToolbar, moveCamera, showPlace } from './toolbar.js';
 import { Zone } from './zone.js';
 
-// What the server says of a plain paint: the layer's name, not worth a message
-const PLAIN_ANSWER = /^(tiles|elements|marks|triggers|dialogs|matière|route|ombre|foregrounds \(\d+ morceaux\)|((plante|ressource|bâtiment|dieu) #\d+\s*)+)$/;
-
-function showMessage(answer) {
-    const text = plainText(answer);
-    if (text === '' || PLAIN_ANSWER.test(text)) {
-        return;
-    }
+/* What the server answered a change: its notes, and in red what it refused; nothing to say closes the box */
+function say({ notes = [], refusals = [] }) {
     const box = document.getElementById('ajax-data');
-    box.querySelector('.tiled-message')?.remove();
-    box.append(element('div', 'tiled-message', text));
-    box.classList.add('has-content');
+    box.querySelectorAll('p').forEach((line) => line.remove());
+    box.append(...refusals.map((text) => element('p', 'refusal', text)), ...notes.map((text) => element('p', '', text)));
+    box.classList.toggle('has-content', notes.length + refusals.length > 0);
 }
 
 function zoneButton(icon, title, action) {
@@ -41,28 +34,24 @@ function zoneButton(icon, title, action) {
 export async function mountEditor() {
     const svg = document.getElementById('svg-view');
     let sizeBoard = () => {};
-    const canvas = new EditorCanvas(svg, (data) => {
-        showPlace(data);
-        sizeBoard();
+    const canvas = new EditorCanvas(svg, {
+        onData: (data) => {
+            showPlace(data);
+            sizeBoard();
+        },
+        say,
     });
-    sizeBoard = mountToolbar(canvas, showMessage);
+    sizeBoard = mountToolbar(canvas);
     new Biomes(canvas);
     const info = new CellInfo(canvas);
-    const outline = new Outline(canvas, async (answer, isNew) => {
-        showMessage(answer);
-        // A new biome joins the page's list
-        await (isNew ? location.reload() : canvas.refresh());
-    });
+    const outline = new Outline(canvas);
     const palette = new Palette(document.getElementById('map-view-container'), (type) => {
         document.getElementById('dialogs-params-row').hidden = type !== 'dialogs';
         outline.choose(type === 'biome_outline');
     });
     const zone = new Zone(canvas, palette);
 
-    const paint = async (cell) => {
-        showMessage(await send({ ...palette.request(), coords: cell.join(',') }));
-        await canvas.refresh();
-    };
+    const paint = (cell) => canvas.change('paint', { ...palette.stroke(), from: cell, to: cell });
     const tools = {
         infos: (cell) => info.show(cell),
         biome_outline: (cell, event) => outline.click(event),
@@ -97,10 +86,6 @@ export async function mountEditor() {
             ],
         });
     });
-    document.getElementById('ajax-data-close').addEventListener('click', () => {
-        const box = document.getElementById('ajax-data');
-        box.querySelector('.tiled-message')?.remove();
-        box.classList.remove('has-content');
-    });
+    document.getElementById('ajax-data-close').addEventListener('click', () => say({}));
     await canvas.refresh();
 }
