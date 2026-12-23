@@ -17,7 +17,7 @@ OLD=(Classes/View.php src/View/LowerLevelView.php src/View/AnimatedLayersView.ph
      go.php action.php observe.php scripts/map/triggers src/View/Observe src/View/Hud
      js/view.js js/hud.js js/observe.js js/blocked-tiles.js js/level-projection.js js/zoom-gestures.js)
 # The new board, and the services both boards now share
-NEW=(src/Board api/board plateau.php js/board src/Service/Map/Step src/Service/Observe
+NEW=(src/Board api/board board.php js/board src/Service/Map/Step src/Service/Observe
      src/Service/Action/ActionRunService.php src/Service/Action/ActionRunResult.php
      src/Service/Player/CharacterCounters.php src/View/Hud/HudRailView.php)
 

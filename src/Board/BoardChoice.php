@@ -11,13 +11,13 @@ use Classes\Player;
 /**
  * Which board the player plays on, while both exist: the top bar's toggle
  * keeps the choice (a player option of the logged-in character), and the
- * game's page (index.php) leads to the new board's (plateau.php) while it
+ * game's page (index.php) leads to the new board's (board.php) while it
  * is chosen and the module is on where the character stands.
  */
 final class BoardChoice
 {
     public const OPTION = 'newBoard';
-    /** The toggle's parameter: ?board=new on plateau.php, ?board=old on index.php */
+    /** The toggle's parameter: ?board=new on board.php, ?board=old on index.php */
     public const PARAMETER = 'board';
 
     /** Keeps the choice asked by the toggle, if any; true when one was asked. */

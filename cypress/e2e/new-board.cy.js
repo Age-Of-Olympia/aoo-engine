@@ -1,5 +1,5 @@
 /**
- * The new board's page (plateau.php, module board_v2), in a browser.
+ * The new board's page (board.php, module board_v2), in a browser.
  *
  * PHPUnit reads the board's data, but nothing else runs the page: its
  * modules, the endpoints it calls, the HUD it brings to life. A step and an
@@ -30,7 +30,7 @@ describe('Nouveau plateau', () => {
   });
 
   it('draws the board and shows the cell clicked', () => {
-    cy.visit('/plateau.php');
+    cy.visit('/board.php');
     cy.get('#svg-view image').should('exist');
     // The view is centred on the character: the middle of the board is its own cell
     cy.get('#svg-view').click('center');
@@ -42,7 +42,7 @@ describe('Nouveau plateau', () => {
     cy.intercept('POST', '**/api/board/move.php', {
       status: 'refused', message: 'Test : pas cette fois.', biomeNotices: [], notices: [], deathReport: '', paid: false
     }).as('step');
-    cy.visit('/plateau.php');
+    cy.visit('/board.php');
     cy.get('#svg-view image').should('exist');
     cy.get('body').type('{rightarrow}');
     cy.wait('@step');
@@ -54,7 +54,7 @@ describe('Nouveau plateau', () => {
       status: 'ran', message: '', deathReports: [], targetPvPct: null, redraw: false,
       report: { outcome: 'success', headline: 'Réussite !', shown: [{ parts: ['Résultat de test'], alert: false, reloadsOnClose: false, lineOfFire: null }], details: [], xp: { actor: 0, target: 0 } }
     }).as('act');
-    cy.visit('/plateau.php');
+    cy.visit('/board.php');
     cy.get('#svg-view').click('center');
     cy.get('#hud-actions .card-actions button.action').first().click();
     // An action asking for a text opens a dialog first
@@ -68,7 +68,7 @@ describe('Nouveau plateau', () => {
   });
 
   it('opens a game screen in the side panel', () => {
-    cy.visit('/plateau.php');
+    cy.visit('/board.php');
     cy.get('#show-inventory').click();
     cy.get('.hud-panel').should('have.class', 'hud-panel--open');
     cy.get('.hud-panel-content').should('not.contain', 'Chargement').and('not.contain', 'Impossible de charger');

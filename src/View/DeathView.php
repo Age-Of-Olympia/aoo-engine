@@ -36,7 +36,7 @@ class DeathView
      * POST-then-redirect dismissal, called from the game's page BEFORE
      * any output: the Ui header would make the redirect impossible, and
      * the redirect is what keeps a refresh from dismissing a later death.
-     * `$page`: the board's page to come back to (index.php, plateau.php).
+     * `$page`: the board's page to come back to (index.php, board.php).
      */
     public static function handleDismissRequest(string $page = 'index.php'): void
     {

@@ -1,4 +1,4 @@
-// Compares the current board (index.php) with the new one (plateau.php), both #svg-view:
+// Compares the current board (index.php) with the new one (board.php), both #svg-view:
 // screenshots both at one SVG unit per pixel, diffs them and lists the cells that differ most.
 //   node board-compare.cjs <AOO_LOCAL cookie> <output prefix> [base URL, default http://localhost:8126]
 const puppeteer = require('puppeteer');
@@ -43,7 +43,7 @@ async function shoot(browser, url, sel, margin = 0) {
 (async () => {
     const b = await puppeteer.launch({ args: ['--no-sandbox', '--disable-gpu'] });
     const oldB = await shoot(b, 'index.php', '#svg-view', 16);
-    const newB = await shoot(b, 'plateau.php', '#svg-view', 16);
+    const newB = await shoot(b, 'board.php', '#svg-view', 16);
     fs.writeFileSync(out + '-old.png', oldB.png);
     fs.writeFileSync(out + '-new.png', newB.png);
     const p = await b.newPage();

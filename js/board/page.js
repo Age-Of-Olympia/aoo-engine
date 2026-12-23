@@ -1,5 +1,5 @@
 /*
- * The new board's page (plateau.php): the HUD the server drew, brought to
+ * The new board's page (board.php): the HUD the server drew, brought to
  * life around the board. Each part is its own module; this one only wires
  * them together.
  */

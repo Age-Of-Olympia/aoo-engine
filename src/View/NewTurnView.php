@@ -13,7 +13,7 @@ use Classes\Player;
  */
 class NewTurnView
 {
-    /** @param string $page the board's page « Jouer » leads back to (index.php, plateau.php) */
+    /** @param string $page the board's page « Jouer » leads back to (index.php, board.php) */
     public static function renderNewTurn(Player $player, string $page = 'index.php'): void
     {
         $recap = (new TurnProcessingService())->processIfDue($player);

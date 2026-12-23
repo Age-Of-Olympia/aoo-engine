@@ -22,7 +22,7 @@ use Classes\Str;
  */
 final class TopBarView
 {
-    /** @param bool $newBoard on the new board's page (plateau.php): its toggle leads back to the current board */
+    /** @param bool $newBoard on the new board's page (board.php): its toggle leads back to the current board */
     public static function render(Player $player, bool $newBoard = false): void
     {
         $player->get_data(false);
@@ -111,7 +111,7 @@ final class TopBarView
             // A switch: lit while the new board is on
             $shortcuts[] = $newBoard
                 ? ['kind' => 'link', 'href' => 'index.php?board=old', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau activé : revenir à l\'ancien', 'on' => true]
-                : ['kind' => 'link', 'href' => 'plateau.php?board=new', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau désactivé : l\'essayer', 'on' => false];
+                : ['kind' => 'link', 'href' => 'board.php?board=new', 'icon' => 'ra-chessboard', 'label' => 'Nouveau plateau', 'title' => 'Nouveau plateau désactivé : l\'essayer', 'on' => false];
         }
         // Impersonation stop: a full identity switch moves mainPlayerId too and shows nothing
         $mainId = (int) ($_SESSION['mainPlayerId'] ?? 0);

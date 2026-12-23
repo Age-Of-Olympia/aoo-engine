@@ -53,7 +53,7 @@ if (BoardChoice::keepAsked()) {
     exit();
 }
 if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()) {
-    header('Location: plateau.php');
+    header('Location: board.php');
     exit();
 }
 

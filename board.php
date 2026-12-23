@@ -19,7 +19,7 @@ require_once('config.php');
 
 // Chosen with the top bar's toggle (?board=new): kept, then the plain page
 if (BoardChoice::keepAsked()) {
-    header('Location: plateau.php');
+    header('Location: board.php');
     exit();
 }
 
@@ -32,14 +32,14 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords
 
 $imports = \App\Board\BoardModules::imports('board');
 // Death screen dismissal: POST + redirect, before any output (as index.php)
-DeathView::handleDismissRequest('plateau.php');
+DeathView::handleDismissRequest('board.php');
 
 $ui = new Ui('Nouveau plateau');
 
 // As on the game's page: the death screen, then the turn the player's coming starts
-DeathView::renderDeathScreen($player, 'plateau.php');
+DeathView::renderDeathScreen($player, 'board.php');
 echo '<div id="new-turn">';
-NewTurnView::renderNewTurn($player, 'plateau.php');
+NewTurnView::renderNewTurn($player, 'board.php');
 echo '</div>';
 ?>
 <?php /* Fetched at once, not one import at a time: the modules, and the board's data they will ask for */ ?>
