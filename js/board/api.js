@@ -48,12 +48,23 @@ function spread(board) {
     return board;
 }
 
-export const fetchBoard = async () => spread(await getJson('api/board/view.php'));
+/** `projection`: the projection view is on, the levels around come too. */
+export const fetchBoard = async (projection = false) => spread(await getJson(`api/board/view.php${projection ? '?projection=1' : ''}`));
 export const fetchEditorBoard = async () => spread(await getJson('api/board/editor.php'));
 export const fetchCharacter = () => getJson('api/board/character.php');
-export const postStep = (body) => postJson('api/board/move.php', body);
+
+/* A step's or an action's result, and once something changed its `scene`:
+ * the board, the character, the cell and whether the events feed has news */
+const played = (url) => async (body) => {
+    const result = await postJson(url, body);
+    if (result.scene) {
+        spread(result.scene.board);
+    }
+    return result;
+};
+export const postStep = played('api/board/move.php');
 export const postTeleport = (body) => postJson('api/editor/teleport.php', body);
-export const postAction = (body) => postJson('api/board/act.php', body);
+export const postAction = played('api/board/act.php');
 export const postDrop = (body) => postJson('api/board/drop.php', body);
 
 /** A look at a cell, at an entity there when asked: null and the reason when out of sight. */

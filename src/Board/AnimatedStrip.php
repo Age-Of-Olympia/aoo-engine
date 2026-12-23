@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View;
+namespace App\Board;
 
 /**
  * An image that animates itself (GIF, animated WebP) cut into a strip of

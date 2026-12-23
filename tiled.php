@@ -32,7 +32,7 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 <link rel="stylesheet" href="css/board-dialog.css?v=20261222" />
 
-<link rel="stylesheet" href="css/editor.css?v=20261223b" />
+<link rel="stylesheet" href="css/editor.css?v=20261224" />
 
 <div class="editor-bar">
         <span class="editor-group"><a href="index.php"><button>← Retour</button></a></span>
@@ -70,7 +70,7 @@ echo '</div>
 // Drawn by js/editor/ from api/board/editor.php
 echo '<div id="view"><div id="svg-container" style="display:block;">'
     . '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"'
-    . ' style="background: ' . View::BOARD_BACKGROUND . '"></svg></div></div>';
+    . ' style="background: ' . \App\Board\Board::BACKGROUND . '"></svg></div></div>';
 
 echo '
     </div>

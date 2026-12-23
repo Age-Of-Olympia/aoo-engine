@@ -48,7 +48,6 @@ export async function mountEditor() {
     const info = new CellInfo(canvas);
     const outline = new Outline(canvas);
     const palette = new Palette(document.getElementById('map-view-container'), (type) => {
-        document.getElementById('dialogs-params-row').hidden = type !== 'dialogs';
         outline.choose(type === 'biome_outline');
     });
     const zone = new Zone(canvas, palette);

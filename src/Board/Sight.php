@@ -12,6 +12,12 @@ use Classes\Player;
  */
 final readonly class Sight
 {
+    /** Each level down is drawn this much smaller, about the board's centre */
+    public const LEVEL_SCALE = 0.9;
+
+    /** The cells in sight, on a query's `coords c`, with params() */
+    public const SQL = 'c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?';
+
     public function __construct(
         public string $plan,
         public int $x,
@@ -44,6 +50,38 @@ final readonly class Sight
             $footprint?->width() ?? 1,
             $footprint?->height() ?? 1,
         );
+    }
+
+    /** The same sight with one more cell on every side. */
+    public function wider(): self
+    {
+        return new self($this->plan, $this->x, $this->y, $this->z, $this->minX - 1, $this->maxX + 1, $this->minY - 1, $this->maxY + 1);
+    }
+
+    /** The same box on another level. */
+    public function onLevel(int $z): self
+    {
+        return new self($this->plan, $this->x, $this->y, $z, $this->minX, $this->maxX, $this->minY, $this->maxY);
+    }
+
+    /** Level z seen from above: drawn smaller about the viewer, so a wider box fills the view. */
+    public function ofLevelBelow(int $z): self
+    {
+        $scale = self::LEVEL_SCALE ** ($this->z - $z);
+        $grow = (int) ceil(max($this->maxX - $this->minX + 1, $this->maxY - $this->minY + 1) / 2 * (1 / $scale - 1));
+
+        return new self($this->plan, $this->x, $this->y, $z, $this->minX - $grow, $this->maxX + $grow, $this->minY - $grow, $this->maxY + $grow);
+    }
+
+    public function has(int $x, int $y): bool
+    {
+        return $x >= $this->minX && $x <= $this->maxX && $y >= $this->minY && $y <= $this->maxY;
+    }
+
+    /** @return list<int|string> what SQL asks for */
+    public function params(): array
+    {
+        return [$this->plan, $this->z, $this->minX, $this->maxX, $this->minY, $this->maxY];
     }
 
     /**

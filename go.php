@@ -12,14 +12,12 @@ require_once('config.php');
 
 
 /* A refused step: the alert, then the arrow js/view.js swapped for its
- * gear is given back — no reload. paid: the attempt spent something (a
- * failed dig), the pills and panels refresh in place (aooReload). */
-function refuseStep(string $message, bool $paid = false): never
+ * gear is given back — no reload. */
+function refuseStep(string $message): never
 {
     echo '<script>aooAlert(' . json_encode($message, JSON_UNESCAPED_UNICODE) . ');'
         . '$("#go-img").attr("href", "img/ui/view/arrow.webp");'
         . 'if (typeof window.bindMapView === "function") { window.bindMapView(false, true); }'
-        . ($paid ? 'aooReload();' : '')
         . '</script>';
     exit();
 }
@@ -82,7 +80,7 @@ echo \App\View\DeathReportView::render($step->deathReports, $player);
 
 match ($step->status) {
     StepStatus::Invalid => exit($step->message),
-    StepStatus::Refused => refuseStep($step->message, $step->paid),
+    StepStatus::Refused => refuseStep($step->message),
     StepStatus::Asks => askStep($step->question),
     // The death page is armed: a reload shows it, no alert in between
     StepStatus::Died => exit('<script>document.location.reload();</script>'),

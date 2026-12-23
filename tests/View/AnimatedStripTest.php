@@ -2,7 +2,7 @@
 
 namespace Tests\View;
 
-use App\View\AnimatedStrip;
+use App\Board\AnimatedStrip;
 use PHPUnit\Framework\TestCase;
 
 /** An animated image cut into a strip of still frames, with its loop's duration. */

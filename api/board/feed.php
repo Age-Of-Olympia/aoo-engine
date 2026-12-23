@@ -6,31 +6,19 @@
  * (FeedRenderer).
  */
 
-use App\Module\Module;
-use App\Module\Modules;
-use App\Tutorial\TutorialHelper;
+use App\Board\BoardRequest;
+use App\Board\RequestRefused;
 use App\View\Hud\FeedRenderer;
-use Classes\Player;
 
-// Reads the session only: its lock is released at once (config.php)
 define('SESSION_READ_ONLY', true);
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
-chdir($_SERVER['DOCUMENT_ROOT']);
 
-header('Content-Type: application/json; charset=utf-8');
+BoardRequest::answer(static function (BoardRequest $request): array {
+    $request->player->get_data(false);
 
-$player = new Player(TutorialHelper::getActivePlayerId());
-$player->get_data(false);
-if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
-    http_response_code(404);
-    ExitError('Module désactivé');
-}
-
-echo json_encode(match ($_GET['feed'] ?? '') {
-    'mdj' => FeedRenderer::mdjData($player),
-    'events' => FeedRenderer::eventsData($player),
-    default => (function (): never {
-        http_response_code(400);
-        ExitError('Invalid request');
-    })(),
-}, JSON_UNESCAPED_UNICODE);
+    return match ($request->get('feed')) {
+        'mdj' => FeedRenderer::mdjData($request->player),
+        'events' => FeedRenderer::eventsData($request->player),
+        default => throw RequestRefused::invalid(),
+    };
+});

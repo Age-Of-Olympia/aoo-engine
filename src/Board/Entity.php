@@ -25,4 +25,10 @@ final readonly class Entity
         public bool $structure = false,
     ) {
     }
+
+    /** As seen from another level: its picture, not who or what it is. */
+    public function seenFromAfar(): self
+    {
+        return new self(0, $this->type, $this->x, $this->y, '', '', $this->avatar, $this->width, $this->height);
+    }
 }

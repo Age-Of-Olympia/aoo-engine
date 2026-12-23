@@ -73,6 +73,50 @@ final class FallService
     }
 
     /**
+     * The empty cells around that one, where a step is a jump, and how many
+     * levels down it lands: isEmpty() and landing() for the eight at once.
+     *
+     * @return list<array{int, int, int}> x, y, depth
+     */
+    public function landingsAround(object $here): array
+    {
+        [$plan, $x, $y, $z] = [(string) $here->plan, (int) $here->x, (int) $here->y, (int) $here->z];
+        if ($z <= 0 || !Modules::on(Module::LevelFalls, null, $plan)) {
+            return [];
+        }
+        $floors = array_flip($this->db->fetchFirstColumn(
+            "SELECT DISTINCT CONCAT_WS(',', c.x, c.y, c.z) FROM coords c JOIN map_tiles t ON t.coords_id = c.id
+             WHERE c.plan = ? AND c.z BETWEEN 0 AND ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?",
+            [$plan, $z, $x - 1, $x + 1, $y - 1, $y + 1]
+        ));
+        $materials = new MaterialService($this->db);
+        $full = [];
+        for ($level = 0; $level <= $z; $level++) {
+            // From the surface up, a full cell is a painted one (SolidGroundService)
+            foreach ($materials->paintedIn($plan, $level, ['xMin' => $x - 1, 'xMax' => $x + 1, 'yMin' => $y - 1, 'yMax' => $y + 1]) as $cell => $code) {
+                $full[$cell . ',' . $level] = true;
+            }
+        }
+        $landings = [];
+        foreach ([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as [$dx, $dy]) {
+            $cell = ($x + $dx) . ',' . ($y + $dy);
+            if (isset($floors["$cell,$z"]) || isset($full["$cell,$z"])) {
+                continue;
+            }
+            $level = $z - 1;
+            while ($level > 0 && !isset($floors["$cell,$level"]) && !isset($full["$cell,$level"])) {
+                $level--;
+            }
+            // Stopped by a full cell: nowhere to land
+            if (!isset($full["$cell,$level"])) {
+                $landings[] = [$x + $dx, $y + $dy, $z - $level];
+            }
+        }
+
+        return $landings;
+    }
+
+    /**
      * The character stands on an empty cell: it falls. Its log and the one
      * landed on keep what happened; it may die of it.
      *

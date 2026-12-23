@@ -26,8 +26,6 @@ final class LowerLevelView
 {
     /** Per level down: the contrast kept and the blur, in px; deeper levels take the last */
     private const FOG = [1 => [0.65, 0.6], 2 => [0.35, 1.6], 3 => [0.18, 2.6]];
-    /** Each level down is drawn this much smaller, about the board's centre */
-    public const SCALE = 0.9;
     /** The solid colour under the ground of a level below, so nothing further down shows through it */
     private const GROUND_BASE = '#6f7f90';
     /** The halo of what glows on a level below (lava, fire), in px */
@@ -118,7 +116,7 @@ final class LowerLevelView
         $cy = ($p + 0.5) * $px;
         for ($below = 0; $below < $z; $below++) {
             // Shrunk about the viewer, a level needs a wider box to fill the board
-            $scale = round(self::SCALE ** ($z - $below), 4);
+            $scale = round(\App\Board\Sight::LEVEL_SCALE ** ($z - $below), 4);
             $grow = (int) ceil(max($width, $height) / 2 * (1 / $scale - 1));
             $wide = [$box[0] - $grow, $box[1] + $grow, $box[2] - $grow, $box[3] + $grow];
             $shrink = ' transform="translate(' . $cx . ' ' . $cy . ') scale(' . $scale . ') translate(' . -$cx . ' ' . -$cy . ')"';
@@ -201,7 +199,7 @@ final class LowerLevelView
         }
 
         // At z 0, the plan's background under everything
-        $background = $below === 0 ? self::background($plan) : null;
+        $background = $below === 0 ? \App\Board\BoardImages::background($plan) : null;
         if ($background !== null) {
             $defs .= self::pattern($prefix . '-bg', $background);
             $base = str_replace('#fff', 'url(#' . $prefix . '-bg)', $shape);
@@ -424,7 +422,7 @@ final class LowerLevelView
         $elements = new \App\Service\MapElementService();
         foreach (['tiles' => 'map_tiles', \App\Service\Map\MaterialService::LAYER => 'map_materials', 'elements' => 'map_elements'] as $layer => $table) {
             foreach ($this->db->fetchAllAssociative('SELECT t.name, c.x, c.y FROM ' . $table . ' t JOIN coords c ON c.id = t.coords_id WHERE ' . $inBox, $params) as $row) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], AnimatedLayersView::still(View::layerImage($layer, (string) $row['name'])), $layer === 'elements' && $elements->glows((string) $row['name'])];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], \App\Board\AnimatedImage::still(\App\Board\BoardImages::layerImage($layer, (string) $row['name'])), $layer === 'elements' && $elements->glows((string) $row['name'])];
             }
         }
         // ponytail: one image per character, on its anchor cell; sprites by pieces and footprints stay on the viewer's own level
@@ -435,23 +433,10 @@ final class LowerLevelView
             [...$params, (int) $viewerId]
         ) as $row) {
             if (is_file((string) $row['avatar'])) {
-                $drawn[] = [(int) $row['x'], (int) $row['y'], AnimatedLayersView::still((string) $row['avatar']), false];
+                $drawn[] = [(int) $row['x'], (int) $row['y'], \App\Board\AnimatedImage::still((string) $row['avatar']), false];
             }
         }
 
         return $drawn;
-    }
-
-    /** The plan's ground image, as the board draws it at z 0, still */
-    public static function background(string $plan): ?string
-    {
-        $config = plans()->read($plan);
-        foreach ([is_object($config) && !empty($config->bg) ? (string) $config->bg : '', 'img/tiles/' . $plan . '.webp', 'img/tiles/' . $plan . '.png'] as $image) {
-            if ($image !== '' && is_file($image)) {
-                return AnimatedLayersView::still($image);
-            }
-        }
-
-        return null;
     }
 }

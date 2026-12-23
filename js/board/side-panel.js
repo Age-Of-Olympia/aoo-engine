@@ -43,6 +43,9 @@ function markSeen() {
     }
 }
 
+/** The last event the feed shows, 0 while it shows none: the server says whether there is more recent. */
+const lastEvent = () => Number(byId(FEEDS.events.pane).querySelector('[data-log-id]')?.dataset.logId) || 0;
+
 async function loadFeed(name) {
     const pane = byId(FEEDS[name].pane);
     try {
@@ -136,7 +139,8 @@ class MessageForm {
 /**
  * Brings the side panel to life: the two feeds, their tabs, the message of
  * the day. `onMessage` runs after one's message changed (it shows on one's
- * card). Returns refresh(), both feeds read again.
+ * card). Returns refresh(), both feeds read again, refreshEvents() and
+ * lastEvent().
  */
 export function mountSidePanel({ onMessage = () => {} } = {}) {
     const message = new MessageForm(() => {
@@ -171,5 +175,5 @@ export function mountSidePanel({ onMessage = () => {} } = {}) {
         // For its badge
         loadFeed('events');
     }
-    return { refresh };
+    return { refresh, refreshEvents: () => loadFeed('events'), lastEvent };
 }

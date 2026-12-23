@@ -31,9 +31,11 @@ export function createSelection(panels, handlers, weather) {
         looked = [x, y];
         const isLast = asked();
         const { cell, error } = await fetchCell(x, y, entity);
-        if (!isLast()) {
-            return null;
-        }
+        return isLast() ? show(x, y, cell, error) : null;
+    }
+
+    function show(x, y, cell, error = null) {
+        looked = [x, y];
         if (!cell) {
             const note = element('div', 'case-infos');
             note.append(element('div', 'text', error));
@@ -69,10 +71,10 @@ export function createSelection(panels, handlers, weather) {
         lookAgain(entity = Number(store()?.get('hudSelEntity')) || 0) {
             return looked && panels.strip.querySelector('.hud-sel') ? look(...looked, entity) : null;
         },
-        // After a step: one's own cell, the old selection being stale
-        lookAtOwnCell(sight) {
-            store()?.remove('hudSelCoords');
-            return look(sight.x, sight.y);
+        // After a step: one's own cell, come with it, the old selection being stale
+        showOwnCell(cell) {
+            asked();
+            show(cell.x, cell.y, cell);
         },
         // At load: the selection left open before the reload, else one's own cell (not on phones: the drawer would open)
         reopen(sight) {

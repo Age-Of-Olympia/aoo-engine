@@ -8,15 +8,6 @@ echo '
 
 echo '
 <img
-    class="map dialog select-name"
-    data-type="dialogs"
-    data-params="dialog"
-    data-name="question"
-    title="Dialogue" alt="Dialogue"
-    src="img/dialogs/question.png"
-    />
-    
-<img
     class="map eraser select-name"
     data-type="eraser"
     data-params="eraser"
@@ -49,4 +40,3 @@ echo '
 </div>
 ';
 
-echo '<div id="dialogs-params-row" hidden><label>Dialogue <input type="text" id="dialogs-params" placeholder="nom du dialogue" /></label></div>';

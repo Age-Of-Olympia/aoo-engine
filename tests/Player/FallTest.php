@@ -81,6 +81,28 @@ class FallTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($this->falls->landing($this->at(3, 0, 2)), 'rock with no floor on top: nowhere to land');
     }
 
+    /** The board asks for the eight cells around at once: the answer must be the step's rule for each. */
+    public function testTheEightCellsAroundLandWhereEachWouldAlone(): void
+    {
+        (new MaterialService($this->link))->save('test_roche', 'La roche', true, null, '', null);
+        (new MaterialService($this->link))->paint('test_roche', $this->coordsIdOn(self::PLAN, 3, 0, 1));
+        (new MaterialService($this->link))->paint('test_roche', $this->coordsIdOn(self::PLAN, 3, 1, 2));
+        $here = $this->at(2, 0, 2);
+        $alone = [];
+        foreach ([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as [$dx, $dy]) {
+            $cell = $this->at(2 + $dx, $dy, 2);
+            $landing = $this->falls->isEmpty($cell) ? $this->falls->landing($cell) : null;
+            if ($landing !== null) {
+                $alone[] = [2 + $dx, $dy, 2 - $landing->z];
+            }
+        }
+
+        $this->assertSame($alone, $this->falls->landingsAround($here));
+        $this->assertContains([1, 0, 1], $alone, 'the floor at z 1');
+        $this->assertNotContains(3, array_column(array_filter($alone, static fn (array $cell): bool => $cell[1] >= 0), 0), 'no jump on rock, nor into it');
+        $this->assertSame([], $this->falls->landingsAround($this->at(2, 0, 0)), 'none at the surface');
+    }
+
     public function testTheHeightHurtsLessAgilityAndEnduranceAndLandingOnSomeoneHurtsItToo(): void
     {
         $faller = $this->standOn('GmChute', 2, 0, 1);

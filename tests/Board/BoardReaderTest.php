@@ -4,6 +4,7 @@ namespace Tests\Board;
 
 use App\Board\BoardReader;
 use App\Board\Entity;
+use App\Board\EntityReader;
 use App\Board\Layer;
 use App\Board\Placed;
 use App\Board\Sight;
@@ -34,11 +35,13 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        // Kept: the parent lets go of its own
+        $link = $this->link;
         Modules::reset();
         $this->link->executeStatement("DELETE FROM players_options WHERE name = 'invisibleMode' AND player_id IN (SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id WHERE c.plan = ?)", [self::PLAN]);
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
-        $this->purgePlan($this->link, self::PLAN);
+        $this->purgePlan($link, self::PLAN);
     }
 
     private function reader(): BoardReader
@@ -112,6 +115,35 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         sort($seen);
 
         $this->assertSame([$viewer->id, $other->id], $seen, 'an invisible viewer still sees themselves');
+    }
+
+    /** One sees where another level is, not what is on it nor who stands there: the page must not receive it either. */
+    public function testAnotherLevelTellsNeitherWhoNorWhatIsBeyondItsEdge(): void
+    {
+        $viewer = $this->createRealPlayer('GmBoardBelow');
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, 0, 0, 1), $viewer->id]);
+        // Above, a floor of five by five; below, the surface
+        for ($x = -2; $x <= 2; $x++) {
+            for ($y = -2; $y <= 2; $y++) {
+                $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y, 2)]);
+            }
+        }
+        foreach ([[0, 0, 2], [2, 2, 2], [1, 0, 0]] as $i => [$x, $y, $z]) {
+            $who = $this->createRealPlayer('GmBoardElsewhere' . 'ABC'[$i]);
+            $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, $x, $y, $z), $who->id]);
+        }
+
+        $board = $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 3), (int) $viewer->id, levelsBelow: true, levelsAbove: true);
+
+        $this->assertCount(1, $board->above);
+        $this->assertCount(16, $board->above[0]->placed, 'the edge of the floor');
+        $this->assertCount(9, $board->above[0]->mist, 'the rest: only where it is');
+        $this->assertSame([[2, 2]], array_map(static fn (Entity $e): array => [$e->x, $e->y], $board->above[0]->entities), 'the one on the edge, not the one in the middle');
+        foreach ([...$board->above[0]->entities, ...$board->below[0]->entities] as $entity) {
+            $this->assertSame([0, '', ''], [$entity->id, $entity->name, $entity->race]);
+        }
+        $this->assertCount(1, $board->below[0]->entities);
+        $this->assertStringNotContainsString('GmBoardElsewhere', (string) json_encode($board));
     }
 
     public function testACellTheServerWouldRefuseComesBlocked(): void
@@ -238,7 +270,7 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         foreach ($placed as $p) {
             $this->assertSame($elements->glows($p->name), $p->glows);
             $this->assertSame($elements->isFluid($p->name), $p->fluid);
-            $phase = View::cellPhase(View::textureFlowAxis($p->image), 0, 1, 0) * View::TILE_PX;
+            $phase = \App\Board\FluidShape::cellPhase(\App\Board\FluidShape::textureFlowAxis($p->image), 0, 1, 0) * View::TILE_PX;
             $this->assertSame($p->fluid ? [0.0, (float) $phase] : [0.0, 0.0], $p->shift, 'half the cells shifted along the flow, as the old board');
         }
     }
@@ -305,22 +337,23 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($byId[(int) $plant->id]['color'], 'no border on a plant');
     }
 
-    public function testTheProjectionGetsTheLevelsAboveOneCellWiderButNotUnderground(): void
+    public function testTheProjectionGetsTheLevelsAboveButNotUnderground(): void
     {
-        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0, 1)]);
-        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, 3)]);
+        foreach ([[2, 0, 1], [3, 0, 1], [3, 0, 2], [0, 0, 3]] as $cell) {
+            $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, ...$cell)]);
+        }
 
         $above = $this->reader()->read($this->sight(), null, levelsAbove: true)->above;
 
-        $this->assertSame([1], array_map(static fn ($level): int => $level->sight->z, $above), 'z 1 has ground in reach; z 2 has none; z 3 is too high');
-        $this->assertSame([-3, 3], [$above[0]->sight->minX, $above[0]->sight->maxX], 'one cell wider: (3,0) tells whether (2,0) is an edge');
+        $this->assertSame([1], array_map(static fn ($level): int => $level->sight->z, $above), 'z 1 has ground in sight; z 2 beyond it; z 3 is too high');
+        $this->assertSame([[2, 0]], array_map(static fn (Placed $p): array => [$p->x, $p->y], $above[0]->placed), 'nothing past the sight');
         $this->assertSame([], $this->reader()->read(Sight::around(self::PLAN, 0, 0, -1, 2), null, levelsAbove: true)->above, 'what is above stays unknown underground');
         $this->assertSame([], $this->reader()->read($this->sight(), null)->above, 'only on request');
     }
 
     public function testAPlantKeepsItsLayerPictureEvenMissing(): void
     {
-        $this->assertSame('img/plants/test_nowhere.png', BoardReader::entityImage('plant', 'test_nowhere', 'Nulle part', ''), 'as the old board: a broken picture, not a structure frame');
+        $this->assertSame('img/plants/test_nowhere.png', EntityReader::entityImage('plant', 'test_nowhere', 'Nulle part', ''), 'as the old board: a broken picture, not a structure frame');
     }
 
     public function testTheSightBoxIsTheOldBoardBoxFootprintIncluded(): void

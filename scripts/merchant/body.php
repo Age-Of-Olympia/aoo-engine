@@ -133,7 +133,7 @@ switch($tab){
              * cadre » que la fiche (un type sans visuel résout à ''). */
             $bg = \App\Service\BuildingService::resolveAvatar((string) ($target->data->race ?? ''));
             if ($bg === '') {
-                $bg = \Classes\View::structureInitialsAvatar((string) $target->data->name);
+                $bg = \App\Board\BoardImages::structureInitialsAvatar((string) $target->data->name);
             }
         }
 

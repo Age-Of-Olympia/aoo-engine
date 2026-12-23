@@ -45,11 +45,11 @@ class AnimatedLayersViewTest extends TestCase
     public function testDetectsAnimatedFiles(): void
     {
         $frame = "\x21\xF9\x04";
-        $this->assertTrue(AnimatedLayersView::animates($this->file('a.gif', 'GIF89a' . $frame . 'x' . $frame . 'y')));
-        $this->assertFalse(AnimatedLayersView::animates($this->file('b.gif', 'GIF89a' . $frame . 'x')));
-        $this->assertTrue(AnimatedLayersView::animates($this->file('c.webp', 'RIFF....WEBPVP8XANIMANMF')));
-        $this->assertFalse(AnimatedLayersView::animates($this->file('d.webp', 'RIFF....WEBPVP8 ')));
-        $this->assertTrue(AnimatedLayersView::animates($this->composed('e.svg', 'drift_v')));
+        $this->assertTrue(\App\Board\AnimatedImage::animates($this->file('a.gif', 'GIF89a' . $frame . 'x' . $frame . 'y')));
+        $this->assertFalse(\App\Board\AnimatedImage::animates($this->file('b.gif', 'GIF89a' . $frame . 'x')));
+        $this->assertTrue(\App\Board\AnimatedImage::animates($this->file('c.webp', 'RIFF....WEBPVP8XANIMANMF')));
+        $this->assertFalse(\App\Board\AnimatedImage::animates($this->file('d.webp', 'RIFF....WEBPVP8 ')));
+        $this->assertTrue(\App\Board\AnimatedImage::animates($this->composed('e.svg', 'drift_v')));
     }
 
     public function testStillVersionIsTheSiblingThatDoesNotAnimate(): void
@@ -62,18 +62,18 @@ class AnimatedLayersViewTest extends TestCase
         $water = $this->file('water.webp', 'RIFF....WEBPVP8XANIMANMF');
         $grass = $this->file('grass.png', 'PNG');
 
-        $this->assertSame($lavaPng, AnimatedLayersView::still($lava));
-        $this->assertSame($fire, AnimatedLayersView::still($fire), 'an animated sibling is no still version');
-        $this->assertSame($water, AnimatedLayersView::still($water), 'no sibling: the image itself');
-        $this->assertSame($grass, AnimatedLayersView::still($grass));
-        $this->assertSame('', AnimatedLayersView::still(''), 'no picture at all');
+        $this->assertSame($lavaPng, \App\Board\AnimatedImage::still($lava));
+        $this->assertSame($fire, \App\Board\AnimatedImage::still($fire), 'an animated sibling is no still version');
+        $this->assertSame($water, \App\Board\AnimatedImage::still($water), 'no sibling: the image itself');
+        $this->assertSame($grass, \App\Board\AnimatedImage::still($grass));
+        $this->assertSame('', \App\Board\AnimatedImage::still(''), 'no picture at all');
     }
 
     public function testMotionTellsAClientHowAnImageMoves(): void
     {
         $frame = "\x21\xF9\x04";
         $lava = $this->composed('lava.svg', 'drift_v');
-        $motion = AnimatedLayersView::motion($lava);
+        $motion = \App\Board\AnimatedImage::motion($lava);
 
         $this->assertStringStartsWith('texture.php?img=' . rawurlencode($lava) . '&v=', $motion['texture'] ?? '', 'the frozen texture, raw URL for JSON');
         $this->assertStringStartsWith('data:image/svg+xml,', $motion['shape'] ?? '', 'its own shape masks each cell');
@@ -81,8 +81,8 @@ class AnimatedLayersViewTest extends TestCase
         $fire = $this->file('fire.gif', 'GIF89a' . $frame . 'x' . $frame . 'y');
         // Its bytes are no image to imagick: where it is loaded, AnimatedStrip logs that it cannot cut it
         $this->expectOutputRegex('/^(|.*Bande animée impossible.*)$/s');
-        $this->assertSame($fire, AnimatedLayersView::motion($fire)['animated'] ?? null, 'it animates itself');
-        $this->assertNull(AnimatedLayersView::motion($this->file('grass.png', 'PNG')));
+        $this->assertSame($fire, \App\Board\AnimatedImage::motion($fire)['animated'] ?? null, 'it animates itself');
+        $this->assertNull(\App\Board\AnimatedImage::motion($this->file('grass.png', 'PNG')));
     }
 
     public function testSlidingTileIsFrozenAndMovedByCss(): void
@@ -93,10 +93,10 @@ class AnimatedLayersViewTest extends TestCase
         $html = $layers->render();
 
         $this->assertStringContainsString("url('texture.php?img=" . rawurlencode($lava) . '&amp;v=', $html, 'served frozen, by URL');
-        $texture = (string) AnimatedLayersView::frozenTexture($lava);
+        $texture = (string) \App\Board\AnimatedImage::frozenTexture($lava);
         $this->assertStringNotContainsString('<animateTransform', $texture, 'the texture is frozen');
         $this->assertStringNotContainsString('<g mask="url(#m)"', $texture, 'its shape moves to the layer mask');
-        $this->assertNull(AnimatedLayersView::frozenTexture($this->file('still.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')));
+        $this->assertNull(\App\Board\AnimatedImage::frozenTexture($this->file('still.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')));
         $this->assertStringContainsString('transform:rotate(90deg)', $html);
         $this->assertStringContainsString('0px 25px/50px 50px', $html, 'phase shift as background position');
         $this->assertStringContainsString('@keyframes layer-elements-0-0{0%{transform:translate(0px,0px)}100%{transform:translate(0px,50px)}}', $html);

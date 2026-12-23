@@ -17,7 +17,7 @@ use Doctrine\DBAL\Connection;
 final class EditorBrushService
 {
     /** Layers laid as plain rows of their `map_*` table */
-    private const ROWS = ['tiles', 'marks', 'triggers', 'dialogs', 'foregrounds'];
+    private const ROWS = ['tiles', 'marks', 'triggers', 'foregrounds'];
 
     private Connection $db;
 
@@ -237,7 +237,7 @@ final class EditorBrushService
         }
         $this->db->insert($table, ['name' => $stroke->src, 'coords_id' => $coordsId] + match ($stroke->type) {
             'tiles' => ['rotation' => $stroke->rotation],
-            'triggers', 'dialogs' => ['params' => $stroke->params],
+            'triggers' => ['params' => $stroke->params],
             default => [],
         });
 

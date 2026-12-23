@@ -342,7 +342,7 @@ ob_start();
 
         /* A type without pieces shows its board sprite, stretched over the
          * box and sliced per cell by the editor — the very image the board
-         * spans (View::structureSprite / the race's first avatar). */
+         * spans (\App\Board\BoardImages::structureSprite / the race's first avatar). */
         $sheet = $pieces === [] ? BuildingService::resolveAvatar($name) : '';
 
         $editorJson = (string) json_encode([

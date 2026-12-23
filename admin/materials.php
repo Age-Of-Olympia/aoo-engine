@@ -128,11 +128,11 @@ $create = '<form method="post" enctype="multipart/form-data" class="mb-0">' . $c
 $rows = [];
 $deletes = [];
 foreach ($service->all() as $code => $material) {
-    $image = __DIR__ . '/../' . ltrim(View::layerImage(MaterialService::LAYER, $code), '/');
+    $image = __DIR__ . '/../' . ltrim(\App\Board\BoardImages::layerImage(MaterialService::LAYER, $code), '/');
     $used = $usage[$code] ?? null;
     $rows[] = '<tr><td>'
         . (is_file($image)
-            ? '<img src="/' . e(View::layerImage(MaterialService::LAYER, $code)) . '" width="50" height="50" alt="">'
+            ? '<img src="/' . e(\App\Board\BoardImages::layerImage(MaterialService::LAYER, $code)) . '" width="50" height="50" alt="">'
             : '<span class="badge badge-warning">sans image</span>')
         . '<br><code>' . e($code) . '</code></td>'
         . '<td>' . $fields($material) . '</td>'

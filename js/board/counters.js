@@ -8,15 +8,7 @@ import { element } from './dom.js';
 import { showMinimap } from './minimap.js';
 
 /** Each pill as TopBarView::pill draws it: a pool shows the part already spent as a gauge. */
-export async function showCounters() {
-    let character;
-    try {
-        character = await fetchCharacter();
-    } catch {
-        // The pills keep what they show; the next step or poll asks again
-        return;
-    }
-    const { counters, place, minimap } = character;
+export function showCharacter({ counters, place, minimap }) {
     showPlace(place);
     showMinimap(minimap);
     for (const counter of counters) {
@@ -31,6 +23,15 @@ export async function showCounters() {
             pill.style.setProperty('--hud-missing', `${counter.missingPct}%`);
         }
         pill.querySelector('.hud-pill-value').textContent = counter.value;
+    }
+}
+
+/** The same, asked for: someone else changed them. */
+export async function refreshCounters() {
+    try {
+        showCharacter(await fetchCharacter());
+    } catch {
+        // The pills keep what they show; the next step or poll asks again
     }
 }
 

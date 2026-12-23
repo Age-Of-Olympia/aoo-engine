@@ -69,7 +69,7 @@ final class InventoryRows
         $equipped = !empty($row->equiped);
         $useKind = (string) InventoryService::useKind($item);
         // The item's face: its art, else the exemplar chain (walls sprite, initials frame)
-        $sprite = View::exemplarSprite((string) $item->row->name, $label);
+        $sprite = \App\Board\BoardImages::exemplarSprite((string) $item->row->name, $label);
         $mini = 'img/items/' . $row->name . '_mini.webp';
         $state = ItemInstanceService::state($row);
 
@@ -100,7 +100,7 @@ final class InventoryRows
             'build' => $type === Item::TYPE_CONSTRUCTIBLE ? [
                 'action' => 'construire',
                 'footprint' => self::footprint((string) $item->row->name),
-                'ghost' => View::structureSprite((string) $item->row->name, $label),
+                'ghost' => \App\Board\BoardImages::structureSprite((string) $item->row->name, $label),
             ] : null,
             'use' => self::useButton($equipped, $type, $useKind, $left),
             // Dropping works on both a stack and an exemplar not worn; crafting only on a stack

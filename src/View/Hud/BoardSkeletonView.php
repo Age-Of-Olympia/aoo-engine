@@ -2,6 +2,7 @@
 
 namespace App\View\Hud;
 
+use App\Board\Board;
 use App\Board\Sight;
 
 /**
@@ -11,8 +12,7 @@ use App\Board\Sight;
  */
 final class BoardSkeletonView
 {
-    /** A cell and the coordinates' band, in the board's units (js/board/svg.js TILE, js/board/overlays.js RULER_BAND). */
-    private const TILE = 50;
+    /** The coordinates' band around the board (js/board/overlays.js RULER_BAND) */
     private const BAND = 16;
     private const ACTIONS = 5;
     private const FEED_LINES = 4;
@@ -20,20 +20,20 @@ final class BoardSkeletonView
     /** The board's <svg>, drawn empty at the size of what the character sees. */
     public static function board(Sight $sight, bool $withCoordinates): string
     {
-        $width = ($sight->maxX - $sight->minX + 1) * self::TILE;
-        $height = ($sight->maxY - $sight->minY + 1) * self::TILE;
+        $width = ($sight->maxX - $sight->minX + 1) * Board::TILE;
+        $height = ($sight->maxY - $sight->minY + 1) * Board::TILE;
         $band = $withCoordinates ? self::BAND : 0;
         $box = [-$band, -$band, $width + 2 * $band, $height + 2 * $band];
         $lines = '';
-        for ($x = self::TILE; $x < $width; $x += self::TILE) {
+        for ($x = Board::TILE; $x < $width; $x += Board::TILE) {
             $lines .= "M{$x} 0v{$height}";
         }
-        for ($y = self::TILE; $y < $height; $y += self::TILE) {
+        for ($y = Board::TILE; $y < $height; $y += Board::TILE) {
             $lines .= "M0 {$y}h{$width}";
         }
 
         return '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="' . implode(' ', $box) . '"'
-            . ' style="overflow: hidden; background: ' . \Classes\View::BOARD_BACKGROUND . '"><g class="board-skeleton">'
+            . ' style="overflow: hidden; background: ' . Board::BACKGROUND . '"><g class="board-skeleton">'
             . vsprintf('<rect class="hud-svg-coord-band" x="%d" y="%d" width="%d" height="%d"/>', $box)
             . "<rect class=\"board-skeleton-ground\" width=\"{$width}\" height=\"{$height}\"/><path d=\"{$lines}\"/>"
             . '</g></svg>';

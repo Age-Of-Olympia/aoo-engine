@@ -27,9 +27,11 @@ class ActionRunServiceTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        // Kept: the parent lets go of its own
+        $link = $this->link;
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
-        $this->purgePlan($this->link, self::PLAN);
+        $this->purgePlan($link, self::PLAN);
     }
 
     private function placed(string $name, int $x, int $y): Player

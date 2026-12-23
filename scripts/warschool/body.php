@@ -110,7 +110,7 @@ else {
          * cadre » que la fiche (un type sans visuel résout à ''). */
         $bg = \App\Service\BuildingService::resolveAvatar((string) ($trainer->data->race ?? ''));
         if ($bg === '') {
-            $bg = \Classes\View::structureInitialsAvatar((string) $trainer->data->name);
+            $bg = \App\Board\BoardImages::structureInitialsAvatar((string) $trainer->data->name);
         }
     }
 

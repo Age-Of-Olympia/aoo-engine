@@ -62,6 +62,23 @@ class RaceService
         return $avatar === false ? null : (string) $avatar;
     }
 
+    /**
+     * Reads these races at once, for getRaceByName() to answer from.
+     *
+     * @param array<string> $names
+     */
+    public function preload(array $names): void
+    {
+        $missing = array_diff(array_unique(array_map('strtolower', $names)), array_keys(self::$cache));
+        if ($missing === []) {
+            return;
+        }
+        self::$cache += array_fill_keys($missing, null);
+        foreach ($this->entityManager->getRepository(Race::class)->findBy(['name' => array_values($missing)]) as $race) {
+            self::$cache[strtolower((string) $race->getName())] = $race;
+        }
+    }
+
     public function getRaceByName(string $name): ?Race
     {
         $name = strtolower($name);

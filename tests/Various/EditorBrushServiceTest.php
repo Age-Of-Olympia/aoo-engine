@@ -25,8 +25,10 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        // Kept: the parent lets go of its own
+        $link = $this->link;
         parent::tearDown();
-        $this->purgePlan($this->link, self::PLAN);
+        $this->purgePlan($link, self::PLAN);
     }
 
     /** @return list<string> "type name params" of each thing on the cell */

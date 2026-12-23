@@ -26,10 +26,12 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        // Kept: the parent lets go of its own
+        $link = $this->link;
         $this->link->executeStatement("DELETE FROM players_options WHERE name = 'invisibleMode' AND player_id IN (SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id WHERE c.plan = ?)", [self::PLAN]);
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
-        $this->purgePlan($this->link, self::PLAN);
+        $this->purgePlan($link, self::PLAN);
     }
 
     private function placed(string $name, int $x, int $y): Player

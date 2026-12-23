@@ -124,8 +124,8 @@ final class CellContents
             }
             $contents = $service->contentsOf($id);
             $entries = [
-                ...array_map(static fn (array $row): array => ['image' => View::exemplarSprite((string) $row['name'], (string) $row['name']), 'label' => ContainerService::stackLabel($row)], $contents['stacks']),
-                ...array_map(static fn (array $row): array => ['image' => View::exemplarSprite((string) $row['name'], (string) $row['name']), 'label' => ContainerService::exemplarEntryLabel($row)], $contents['exemplars']),
+                ...array_map(static fn (array $row): array => ['image' => \App\Board\BoardImages::exemplarSprite((string) $row['name'], (string) $row['name']), 'label' => ContainerService::stackLabel($row)], $contents['stacks']),
+                ...array_map(static fn (array $row): array => ['image' => \App\Board\BoardImages::exemplarSprite((string) $row['name'], (string) $row['name']), 'label' => ContainerService::exemplarEntryLabel($row)], $contents['exemplars']),
             ];
             if ($entries !== []) {
                 $containers[] = ['name' => (string) $entity['name'], 'entries' => $entries];
@@ -138,6 +138,6 @@ final class CellContents
     /** An item's thumbnail: the preferred picture when it exists, else the exemplar chain (items art, walls sprite, initials). */
     private static function mini(string $name, string $preferred): string
     {
-        return $preferred !== '' && is_file($preferred) ? $preferred : View::exemplarSprite($name, $name);
+        return $preferred !== '' && is_file($preferred) ? $preferred : \App\Board\BoardImages::exemplarSprite($name, $name);
     }
 }

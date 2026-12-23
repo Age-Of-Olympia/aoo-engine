@@ -24,7 +24,7 @@ class BuildingService
     /**
      * Valeur d'avatar/portrait d'un type sans visuel dédié : vide — le
      * rendu (View.php damier, StructureSheetView) dessine alors le repli
-     * « initiales dans un cadre » (View::structureInitialsAvatar).
+     * « initiales dans un cadre » (\App\Board\BoardImages::structureInitialsAvatar).
      */
     public const NO_IMAGE = '';
 

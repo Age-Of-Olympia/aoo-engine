@@ -60,28 +60,19 @@ function belowPlane(level, viewer) {
 }
 
 /**
- * A level above: the cells on the edge of its ground (beside a cell
- * without ground, diagonals included) drawn plainly, the rest under an
- * opaque mist — one sees where it is, not what is on it. Null when nothing
- * is built there in sight.
+ * A level above: the edge of its ground drawn plainly, the rest under an
+ * opaque mist. The server tells no more than that (BoardReader::above):
+ * one sees where the level is, not what is on it.
  */
 function abovePlane(level, viewer) {
-    const ground = new Set(level.placed.filter((cell) => cell.layer === 'ground' || cell.layer === 'material').map((cell) => `${cell.x},${cell.y}`));
-    const inSight = ([x, y]) => x >= viewer.minX && x <= viewer.maxX && y >= viewer.minY && y <= viewer.maxY;
-    const cells = [...ground].map((key) => key.split(',').map(Number)).filter(inSight);
-    if (!cells.length) {
-        return null;
-    }
-    const bare = (x, y) => !ground.has(`${x},${y}`);
-    const edge = new Set(cells.filter(([x, y]) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => bare(x + dx, y + dy)))).map(([x, y]) => `${x},${y}`));
-    const onEdge = (thing) => edge.has(`${thing.x},${thing.y}`);
-    const shape = (keep) => cells.filter(keep).map(([x, y]) => cellPath(x, y)).join('');
+    const edge = new Set(level.placed.filter((cell) => cell.layer === 'ground' || cell.layer === 'material').map((cell) => `${cell.x},${cell.y}`));
+    const shape = (cells) => cells.map(([x, y]) => cellPath(x, y)).join('');
     const { svg, defs } = planeSvg(viewer, viewer.z - level.sight.z);
     svg.append(
-        node('path', { d: shape(([x, y]) => !edge.has(`${x},${y}`)), fill: ABOVE_MIST }),
-        node('path', { d: shape(([x, y]) => edge.has(`${x},${y}`)), fill: GROUND_BASE }),
-        drawPlaced(level.placed.filter(onEdge), defs, `proj-above-${level.sight.z}`),
-        drawEntities(level.entities.filter(onEdge)),
+        node('path', { d: shape(level.mist), fill: ABOVE_MIST }),
+        node('path', { d: shape([...edge].map((key) => key.split(','))), fill: GROUND_BASE }),
+        drawPlaced(level.placed, defs, `proj-above-${level.sight.z}`),
+        drawEntities(level.entities),
         frame(sightBox(viewer), level.sight.z),
     );
     return svg;
@@ -144,7 +135,7 @@ function facingCorner(rot) {
 function levelPlanes(board) {
     const viewer = board.sight;
     const below = [...board.below].sort((a, b) => a.sight.z - b.sight.z);
-    const above = board.above.map((level) => abovePlane(level, viewer)).filter(Boolean)
+    const above = board.above.map((level) => abovePlane(level, viewer))
         .map((plane) => wrap(plane, -Number(plane.dataset.depth)));
     return {
         below: below.map((level) => wrap(belowPlane(level, viewer), -(viewer.z - level.sight.z))),
@@ -392,9 +383,11 @@ class Projection {
         this.showControls();
     }
 
-    // The switch in the display options: on (tilts) or off (folds back)
-    toggle() {
-        if (this.folding) {
+    /* The switch in the display options: on (tilts) or off (folds back).
+     * The levels around come with the board only while the view is on: the
+     * first tilt asks for them (`reload`) */
+    async toggle() {
+        if (this.folding || this.opening) {
             return;
         }
         this.state.on = !this.built;
@@ -403,11 +396,20 @@ class Projection {
             this.fold();
             return;
         }
-        this.apply(false);
+        if (this.board) {
+            this.apply(false);
+        } else {
+            this.opening = true;
+            try {
+                await this.reload();
+            } finally {
+                this.opening = false;
+            }
+        }
         if (this.built) {
             document.dispatchEvent(new CustomEvent('board:tilted'));
         } else {
-            (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible sur ce plateau : faites un pas, puis réessayez.');
+            (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible ici.');
             this.state.on = false;
             this.save();
         }
@@ -435,11 +437,12 @@ function quickSwitch(onClick) {
 /**
  * Mounts the projection's switches (the display options' entry, its gap and
  * turn sliders, a quick button) around `svg` in `frame` (#game-map);
- * `zoom()` is the board's zoom. Returns the hooks the board calls around a
+ * `zoom()` is the board's zoom, `reload()` reads the board again. Returns the hooks the board calls around a
  * redraw.
  */
-export function mountProjection(svg, frame, zoom) {
+export function mountProjection(svg, frame, zoom, reload) {
     const projection = new Projection(svg, frame, zoom);
+    projection.reload = reload;
     const button = document.getElementById('hud-projection');
     if (button) {
         const gap = document.getElementById('hud-projection-gap');
@@ -466,10 +469,12 @@ export function mountProjection(svg, frame, zoom) {
         beforeRedraw() {
             projection.leave();
         },
-        // The new board is in: tilted again at once
+        // On, or being switched on: the board is asked for with the levels around
+        wanted: () => projection.state.on,
+        // The new board is in: tilted again at once, or for the first time, from flat
         afterRedraw(board) {
             projection.board = board.projection ? board : null;
-            projection.apply(true);
+            projection.apply(!projection.opening);
         },
     };
 }

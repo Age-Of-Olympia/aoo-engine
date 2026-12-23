@@ -192,7 +192,8 @@ final class StepService
                 }
             }
 
-            return StepResult::refused($reason, paid: true, deathReports: $deathReports);
+            // Refused, the step undoes all it did, the dig with it
+            return StepResult::refused($reason);
         }
 
         return [$deathReports, $bareHanded];

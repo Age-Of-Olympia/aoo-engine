@@ -36,11 +36,13 @@ class StepServiceTest extends LegacyPlayerFixtureTestCase
 
     protected function tearDown(): void
     {
+        // Kept: the parent lets go of its own
+        $link = $this->link;
         Modules::reset();
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
         foreach ([self::PLAN, self::OTHER_PLAN] as $plan) {
-            $this->purgePlan($this->link, $plan);
+            $this->purgePlan($link, $plan);
         }
     }
 

@@ -23,11 +23,14 @@ final readonly class ActRequest
     ) {
     }
 
-    /** The request, or null when the body is not one. */
-    public static function fromJson(string $json): ?self
+    /**
+     * The request, or null when the body is not one.
+     *
+     * @param array<string, mixed> $body
+     */
+    public static function from(array $body): ?self
     {
-        $body = json_decode($json, true);
-        if (!is_array($body) || !is_string($body['action'] ?? null)) {
+        if (!is_string($body['action'] ?? null)) {
             return null;
         }
         if (!array_key_exists('targetId', $body) && !array_key_exists('seenAt', $body)) {

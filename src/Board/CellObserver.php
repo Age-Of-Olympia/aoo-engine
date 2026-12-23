@@ -159,7 +159,7 @@ final readonly class CellObserver
             $elements[] = [
                 'name' => $name,
                 'label' => $types->labelOf($name),
-                'image' => AnimatedLayersView::still($types->imagePath($name)),
+                'image' => \App\Board\AnimatedImage::still($types->imagePath($name)),
                 'rotation' => (int) $row['rotation'],
                 'effectIcon' => $effect === null ? null : $effects->getIcon($effect),
             ];
@@ -200,14 +200,14 @@ final readonly class CellObserver
             $type = (string) $row['player_type'];
             // Scenery shows whole, as the board draws it, rather than its first piece
             $image = ($type === 'scenery' ? $figures->forEntity((int) $row['id'])['image'] ?? null : null)
-                ?? BoardReader::entityImage($type, (string) $row['race'], (string) $row['name'], (string) $row['avatar']);
+                ?? EntityReader::entityImage($type, (string) $row['race'], (string) $row['name'], (string) $row['avatar']);
 
             return [
                 'id' => (int) $row['id'],
                 'name' => (string) $row['name'],
                 'type' => $type,
                 'race' => (string) $row['race'],
-                'image' => AnimatedLayersView::still($image),
+                'image' => \App\Board\AnimatedImage::still($image),
                 'matricule' => MatriculeView::forIds((int) $row['id'], (int) ($row['display_id'] ?: $row['id'])),
             ];
         }, $rows);

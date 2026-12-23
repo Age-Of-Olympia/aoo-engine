@@ -6,7 +6,7 @@ enum StepStatus: string
 {
     /** The request makes no sense: not two numbers, or not next to the character. */
     case Invalid = 'invalid';
-    /** The game says no; nothing changed unless `paid` says so. */
+    /** The game says no; nothing changed. */
     case Refused = 'refused';
     /** A question to answer before the step goes on; nothing changed. */
     case Asks = 'asks';

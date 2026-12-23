@@ -145,7 +145,6 @@ body {
 
 .palette-search { flex: 1 1 130px; min-width: 0; padding: 6px 8px; box-sizing: border-box; }
 .palette-search-empty { font-size: .85em; opacity: .7; }
-#dialogs-params-row { flex-basis: 100%; }
 
 .tool-sidebar .map { cursor: pointer; }
 

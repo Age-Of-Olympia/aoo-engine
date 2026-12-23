@@ -74,7 +74,7 @@ class PlacedExemplarService
          * first (a chest fills its tile), then item art. The initials
          * frame is drawn at render time, never stored — the column
          * carries a path or nothing. */
-        $avatar = View::boardExemplarSprite((string) $row['catalog_name'], $name);
+        $avatar = \App\Board\BoardImages::boardExemplarSprite((string) $row['catalog_name'], $name);
         if (!str_starts_with($avatar, 'img/')) {
             $avatar = BuildingService::NO_IMAGE;
         }

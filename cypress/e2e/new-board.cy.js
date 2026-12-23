@@ -71,7 +71,7 @@ describe('Nouveau plateau', () => {
 
   it('tells what the server answered to a step', () => {
     cy.intercept('POST', '**/api/board/move.php', {
-      status: 'refused', message: 'Test : pas cette fois.', biomeNotices: [], notices: [], deathReport: '', paid: false
+      status: 'refused', message: 'Test : pas cette fois.', biomeNotices: [], notices: [], deathReport: ''
     }).as('step');
     cy.visit('/board.php');
     cy.get('#svg-view image').should('exist');
@@ -85,10 +85,22 @@ describe('Nouveau plateau', () => {
     const group = [...svg.children].find((child) => child.tagName === 'g' && child.getAnimations().length);
     return group ? new DOMMatrix(getComputedStyle(group).transform).e : null;
   };
-  // The step's answer comes after a second: a slow server
-  const answerStep = (status) => cy.intercept('POST', '**/api/board/move.php', {
-    delay: 1000, body: { status, message: '', biomeNotices: [], notices: [], deathReports: [], paid: false }
-  }).as('step');
+  // The step's answer comes after a second: a slow server. Moved, it brings all that the page shows (Scene::after)
+  const answerStep = (status) => {
+    const answer = { status, message: '', biomeNotices: [], notices: [], deathReports: [], scene: null };
+    const reply = () => cy.intercept('POST', '**/api/board/move.php', { delay: 1000, body: answer }).as('step');
+    if (status !== 'moved') {
+      return reply();
+    }
+    return cy.request('/api/board/view.php').then(({ body: board }) => {
+      cy.request('/api/board/character.php').then(({ body: character }) => {
+        cy.request(`/api/board/observe.php?x=${board.sight.x}&y=${board.sight.y}`).then(({ body: cell }) => {
+          answer.scene = { board, character, cell, feedChanged: false };
+          reply();
+        });
+      });
+    });
+  };
   // The board as if nothing blocked the way, so every step slides
   const openBoard = () => {
     cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue((response) => {
@@ -132,19 +144,22 @@ describe('Nouveau plateau', () => {
     });
   });
 
-  it('draws the new board in place once the step is taken', () => {
+  it('draws the new board in place once the step is taken, from its one answer', () => {
     answerStep('moved');
     openBoard();
-    cy.wait('@board');
+    cy.get('#ajax-data .hud-sel').should('exist');
+    const asked = [];
+    cy.intercept('**/api/board/**', (request) => { asked.push(new URL(request.url).pathname.split('/').pop()); });
     cy.get('body').type('{leftarrow}');
     cy.get('#svg-view', { timeout: 900 }).should(([svg]) => expect(slidBy(svg)).to.equal(50));
-    cy.wait('@board');
+    cy.wait('@step');
     cy.get('#svg-view').should(([svg]) => expect(slidBy(svg)).to.equal(null));
+    cy.wait(300).then(() => expect(asked).to.deep.equal(['move.php']));
   });
 
   it('shows an action\'s result in the sheet', () => {
     cy.intercept('POST', '**/api/board/act.php', {
-      status: 'ran', message: '', deathReports: [], targetPvPct: null, redraw: false,
+      status: 'ran', message: '', deathReports: [], targetPvPct: null, scene: null,
       report: { outcome: 'success', headline: 'Réussite !', shown: [{ parts: ['Résultat de test'], alert: false, reloadsOnClose: false, lineOfFire: null }], details: [], xp: { actor: 0, target: 0 } }
     }).as('act');
     cy.visit('/board.php');

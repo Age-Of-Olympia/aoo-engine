@@ -7,46 +7,39 @@
  * account.php; moving the next turn to api/player/set_next_turn.php.
  */
 
+use App\Board\BoardRequest;
 use App\Factory\PlayerFactory;
-use App\Module\Module;
-use App\Module\Modules;
 use App\Service\AdminAuthorizationService;
 use App\View\AccountView;
-use App\View\Hud\AnimationQualityView;
-use App\View\HtmlTree;
 use App\View\AnimatedLayersView;
+use App\View\HtmlTree;
+use App\View\Hud\AnimationQualityView;
 use Classes\Ui;
 
-// Reads the session only: its lock is released at once (config.php)
 define('SESSION_READ_ONLY', true);
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
-chdir($_SERVER['DOCUMENT_ROOT']);
 
-header('Content-Type: application/json; charset=utf-8');
+BoardRequest::answer(static function (BoardRequest $request): array {
+    $player = $request->player;
+    $player->get_data();
 
-$player = PlayerFactory::legacy($_SESSION['playerId']);
-$player->get_data();
-if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
-    http_response_code(404);
-    ExitError('Module désactivé');
-}
-
-echo json_encode([
-    'name' => (string) $player->data->name,
-    // The name changes once; an admin allows another
-    'renamed' => (bool) $player->have_option('alreadyChanged'),
-    'theme' => Ui::theme(),
-    'rows' => array_map(
-        static fn (array $row): array => ['label' => HtmlTree::ofPost($row['label'])] + $row,
-        AccountView::rows($player, AccountView::buildOptions($player), hudPanel: true)
-    ),
-    'console' => AdminAuthorizationService::canElevate(),
-    'animation' => [
-        'default' => (string) AnimatedLayersView::STEPS_PER_SECOND,
-        'rates' => array_map(
-            static fn ($quality, array $rate): array => ['quality' => (string) $quality, 'label' => $rate[0], 'hint' => $rate[1]],
-            array_keys(AnimationQualityView::QUALITIES),
-            AnimationQualityView::QUALITIES
+    return [
+        'name' => (string) $player->data->name,
+        // The name changes once; an admin allows another
+        'renamed' => (bool) $player->have_option('alreadyChanged'),
+        'theme' => Ui::theme(),
+        'rows' => array_map(
+            static fn (array $row): array => ['label' => HtmlTree::ofPost($row['label'])] + $row,
+            AccountView::rows($player, AccountView::buildOptions($player), hudPanel: true)
         ),
-    ],
-], JSON_UNESCAPED_UNICODE);
+        'console' => AdminAuthorizationService::canElevate(),
+        'animation' => [
+            'default' => (string) AnimatedLayersView::STEPS_PER_SECOND,
+            'rates' => array_map(
+                static fn ($quality, array $rate): array => ['quality' => (string) $quality, 'label' => $rate[0], 'hint' => $rate[1]],
+                array_keys(AnimationQualityView::QUALITIES),
+                AnimationQualityView::QUALITIES
+            ),
+        ],
+    ];
+}, PlayerFactory::legacy($_SESSION['playerId']));

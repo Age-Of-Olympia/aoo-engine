@@ -10,6 +10,11 @@ namespace App\Board;
  */
 final readonly class Board implements \JsonSerializable
 {
+    /** Side of one cell, in the board's units (js/board/svg.js TILE) */
+    public const TILE = 50;
+    /** The grey the maps were drawn on: it shows through see-through ground (the sky) and tiles, in every theme */
+    public const BACKGROUND = '#b5b5b5';
+
     /**
      * @param ?string $background the image under every cell, null for none
      * @param list<Placed> $placed bottom to top, layer by layer
@@ -20,6 +25,7 @@ final readonly class Board implements \JsonSerializable
      * @param ?array{label: string, image: string, direction: string, seconds: float} $weather laid over the whole view, null for none
      * @param list<array{int, int}> $floorAround the cells with ground just outside the view, when levels below show: they shade the holes at its edge
      * @param list<array{int, int, int}> $landings the empty cells around the viewer and how many levels down a jump from them lands, x, y and depth, when levels below show
+     * @param list<array{int, int}> $mist on a level above, the cells of its ground one sees is there, but not what is on them
      * @param ?array{color: string, cells: list<array{int, int, float}>} $shade the cells darkened by hand (CellShadeService), x, y and opacity, over what stands there
      */
     public function __construct(
@@ -34,6 +40,7 @@ final readonly class Board implements \JsonSerializable
         public array $above = [],
         public array $landings = [],
         public ?array $shade = null,
+        public array $mist = [],
     ) {
     }
 

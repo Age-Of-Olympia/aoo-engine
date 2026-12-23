@@ -7,7 +7,7 @@
 import { failure } from './api.js';
 import { showAccount } from './account.js';
 import { loadBoard } from './board.js';
-import { showCounters } from './counters.js';
+import { refreshCounters } from './counters.js';
 import { showCraft } from './craft.js';
 import { showForum } from './forum.js';
 import { showInventory } from './inventory.js';
@@ -67,12 +67,12 @@ export async function mountPage() {
     const frame = document.getElementById('game-map');
     const controls = mountMapControls(svg, frame, hud);
     mountPhone(hud, controls.zoom);
-    const projection = mountProjection(svg, frame, controls.zoom.get);
     let board = null;
+    const projection = mountProjection(svg, frame, controls.zoom.get, () => board?.redraw());
     const side = mountSidePanel({ onMessage: () => board?.refreshSelection() });
     let panels = null;
     panels = mountPanels(hud, dataScreens(() => panels, () => board));
-    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
+    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters, showResult });
     const status = document.getElementById('board-status');
     // The last net under every gesture: one that fails says so
     window.addEventListener('unhandledrejection', ({ reason }) => { status.textContent = failure(reason); });
@@ -80,14 +80,15 @@ export async function mountPage() {
         board = await loadBoard(svg, status, {
             strip: document.getElementById('ajax-data'),
             actions: document.getElementById('hud-actions'),
-        }, { onMoved: controls.recenter, onChanged: side.refresh, projection });
+        }, { onMoved: controls.recenter, onChanged: side.refresh, onEvents: side.refreshEvents, lastEvent: side.lastEvent, projection });
     } catch (error) {
         // The skeleton stops promising a board that is not coming
         hud.classList.add('hud--broken');
         status.textContent = `Le plateau ne charge pas : ${error.message}`;
-        throw error;
+        console.error(error);
+        return;
     }
     controls.refit();
     mountAnimationQuality();
-    keepLive({ refresh: () => board.refresh(), refreshCounters: showCounters });
+    keepLive({ refresh: () => board.refresh(), refreshCounters });
 }

@@ -8,47 +8,30 @@
  */
 
 use App\Board\ActRequest;
-use App\Module\Module;
-use App\Module\Modules;
+use App\Board\BoardRequest;
+use App\Board\RequestRefused;
+use App\Board\Scene;
 use App\Service\Action\ActionRunResult;
 use App\Service\Action\ActionRunService;
-use App\Tutorial\TutorialHelper;
 use App\View\ActionResultsView;
-use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
-// The game's paths are relative to the site root (img/…), and PHP runs a script from its own folder
-chdir($_SERVER['DOCUMENT_ROOT']);
 
-header('Content-Type: application/json; charset=utf-8');
+BoardRequest::answer(static function (BoardRequest $request): array {
+    $request->mustPost();
+    $player = $request->player;
+    $plan = (string) $player->getCoords()->plan;
+    $act = ActRequest::from($request->body) ?? throw RequestRefused::invalid();
+    $run = (new ActionRunService())->run($player, $act->action, $act->targetId, $act->seenAt($plan), $act->input($plan));
+    $ran = $run->status === ActionRunResult::RAN;
+    $maxPv = (int) ($run->target?->caracs->pv ?? 0);
 
-// JSON only: a cross-site form cannot post it without a preflight
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !str_starts_with((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) {
-    http_response_code(400);
-    ExitError('Invalid request');
-}
-
-$player = new Player(TutorialHelper::getActivePlayerId());
-$plan = (string) $player->getCoords()->plan;
-if (!Modules::on(Module::BoardV2, (int) $player->id, $plan)) {
-    http_response_code(404);
-    ExitError('Module désactivé');
-}
-
-$request = ActRequest::fromJson((string) file_get_contents('php://input'));
-if ($request === null) {
-    http_response_code(400);
-    ExitError('Invalid request');
-}
-$run = (new ActionRunService())->run($player, $request->action, $request->targetId, $request->seenAt($plan), $request->input($plan));
-
-$maxPv = (int) ($run->target?->caracs->pv ?? 0);
-
-echo json_encode([
-    'status' => $run->status,
-    'message' => $run->message,
-    'report' => $run->status === ActionRunResult::RAN ? (new ActionResultsView($run->results))->data() : null,
-    'deathReports' => $run->status === ActionRunResult::RAN ? $run->deathReports : [],
-    'targetPvPct' => $maxPv > 0 ? (int) floor($run->targetPvAfter / $maxPv * 100) : null,
-    'redraw' => $run->redraw,
-], JSON_UNESCAPED_UNICODE);
+    return [
+        'status' => $run->status,
+        'message' => $run->message,
+        'report' => $ran ? (new ActionResultsView($run->results))->data() : null,
+        'deathReports' => $ran ? $run->deathReports : [],
+        'targetPvPct' => $maxPv > 0 ? (int) floor($run->targetPvAfter / $maxPv * 100) : null,
+        'scene' => $ran ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,
+    ];
+});

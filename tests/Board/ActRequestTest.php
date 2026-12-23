@@ -10,7 +10,7 @@ class ActRequestTest extends TestCase
 {
     public function testAWellFormedBodyGivesTheTargetsCellAndTheActionsInput(): void
     {
-        $request = ActRequest::fromJson('{"action":"melee","targetId":7,"seenAt":{"x":1,"y":-2,"z":0},"text":"Hop"}');
+        $request = ActRequest::from((array) json_decode('{"action":"melee","targetId":7,"seenAt":{"x":1,"y":-2,"z":0},"text":"Hop"}', true));
 
         $this->assertNotNull($request);
         $this->assertSame(['melee', 7], [$request->action, $request->targetId]);
@@ -22,7 +22,7 @@ class ActRequestTest extends TestCase
 
     public function testWithoutTargetNorCellTheActionIsOnOneself(): void
     {
-        $request = ActRequest::fromJson('{"action":"equiper","itemId":8,"instanceId":322}');
+        $request = ActRequest::from((array) json_decode('{"action":"equiper","itemId":8,"instanceId":322}', true));
 
         $this->assertNotNull($request);
         $this->assertNull($request->targetId);
@@ -40,7 +40,7 @@ class ActRequestTest extends TestCase
             '{"action":"melee","targetId":7}',
             '{"action":"melee","targetId":7,"seenAt":{"x":1,"y":"2","z":0}}',
         ] as $json) {
-            $this->assertNull(ActRequest::fromJson($json), $json);
+            $this->assertNull(ActRequest::from((array) json_decode($json, true)), $json);
         }
     }
 }

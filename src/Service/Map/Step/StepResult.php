@@ -17,7 +17,6 @@ final readonly class StepResult
         public StepStatus $status,
         public string $message = '',
         public ?StepQuestion $question = null,
-        public bool $paid = false,
         public array $notices = [],
         public array $biomeNotices = [],
         public array $deathReports = [],
@@ -30,13 +29,9 @@ final readonly class StepResult
         return new self(StepStatus::Invalid, $message);
     }
 
-    /**
-     * @param bool              $paid         the attempt cost something (a dig that failed)
-     * @param list<DeathReport> $deathReports
-     */
-    public static function refused(string $message, bool $paid = false, array $deathReports = []): self
+    public static function refused(string $message): self
     {
-        return new self(StepStatus::Refused, $message, paid: $paid, deathReports: $deathReports);
+        return new self(StepStatus::Refused, $message);
     }
 
     public static function asks(StepQuestion $question): self

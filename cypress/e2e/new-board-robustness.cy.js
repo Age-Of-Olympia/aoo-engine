@@ -6,7 +6,7 @@
 
 describe('Nouveau plateau, quand tout ne va pas droit', () => {
   const ACCOUNT = { name: Cypress.env('PLAYER_NAME') || 'Cradek', password: Cypress.env('PLAYER_PASSWORD') || 'test' };
-  const step = (status, more = {}) => ({ status, message: '', biomeNotices: [], notices: [], deathReports: [], paid: false, ...more });
+  const step = (status, more = {}) => ({ status, message: '', biomeNotices: [], notices: [], deathReports: [], ...more });
   const drawn = () => cy.get('#svg-view image').should('exist');
   const boardSlides = (svg) => [...svg.children].some((child) => child.tagName === 'g' && child.getAnimations().length > 0);
 
@@ -72,37 +72,35 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
   });
 
   it('never puts the character back with a board read before the step', () => {
-    let at = null;
     let reads = 0;
-    cy.intercept('GET', '**/api/map/board_stale.php*', { stale: true, live: '' });
-    cy.intercept('GET', '**/api/board/view.php*', (request) => {
-      reads += 1;
-      const late = reads === 2;
-      request.on('response', (response) => {
-        response.body.blocked = [];
-        // The first two boards were read before the step, the others after it
-        if (reads > 2 && !late) {
-          response.body.sight.x += 1;
-          response.body.sight.minX += 1;
-          response.body.sight.maxX += 1;
-        } else {
-          at = response.body.sight.x;
-        }
-        response.setDelay(late ? 1500 : 0);
+    cy.request('/api/board/view.php').then(({ body: board }) => {
+      cy.request('/api/board/character.php').then(({ body: character }) => {
+        const at = board.sight.x;
+        Object.assign(board.sight, { x: at + 1, minX: board.sight.minX + 1, maxX: board.sight.maxX + 1 });
+        cy.intercept('GET', '**/api/map/board_stale.php*', { stale: true, live: '' });
+        cy.intercept('GET', '**/api/board/view.php*', (request) => {
+          reads += 1;
+          const late = reads > 1;
+          request.on('response', (response) => {
+            response.body.blocked = [];
+            response.setDelay(late ? 1500 : 0);
+          });
+        });
+        cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: { board, character, cell: null, feedChanged: false } })).as('step');
+        cy.visit('/board.php');
+        drawn();
+        // The page comes back to the front: it asks what changed, and that answer is slow
+        cy.document().trigger('visibilitychange');
+        cy.wrap(null).should(() => expect(reads).to.equal(2));
+        cy.get('body').type('{rightarrow}');
+        cy.wait('@step');
+        cy.wait(1800);
+        cy.get('#svg-view').should(([svg]) => {
+          expect(boardSlides(svg)).to.equal(false);
+          const [left, , width] = svg.getAttribute('viewBox').split(' ').map(Number);
+          expect(left + width / 2).to.be.closeTo((at + 1) * 50 + 25, 1);
+        });
       });
-    });
-    cy.intercept('POST', '**/api/board/move.php', step('moved'));
-    cy.visit('/board.php');
-    drawn();
-    // The page comes back to the front: it asks what changed, and that answer is slow
-    cy.document().trigger('visibilitychange');
-    cy.wrap(null).should(() => expect(reads).to.equal(2));
-    cy.get('body').type('{rightarrow}');
-    cy.wait(2500);
-    cy.get('#svg-view').should(([svg]) => {
-      expect(boardSlides(svg)).to.equal(false);
-      const [left, , width] = svg.getAttribute('viewBox').split(' ').map(Number);
-      expect(left + width / 2).to.be.closeTo((at + 1) * 50 + 25, 1);
     });
   });
 

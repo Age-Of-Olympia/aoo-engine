@@ -23,7 +23,7 @@ final readonly class Placed
         public bool $fluid = false,
         // a fluid texture shifted by half a period on half the cells, so it does not repeat like a stamp: x, y in units
         public array $shift = [0.0, 0.0],
-        // how it moves on the viewer's level (AnimatedLayersView::motion), null when still
+        // how it moves on the viewer's level (\App\Board\AnimatedImage::motion), null when still
         public ?array $motion = null,
         // the second half of a fluid's bend, faded across the mitre (Classes\View::elementHalfDefs): its mask id
         public string $clip = '',

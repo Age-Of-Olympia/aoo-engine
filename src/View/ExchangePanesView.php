@@ -19,7 +19,7 @@ final class ExchangePanesView
     /** La vignette 22px d'une ligne — la règle du coup d'œil. */
     public static function rowSprite(string $itemName): string
     {
-        $sprite = \Classes\View::exemplarSprite($itemName, $itemName);
+        $sprite = \App\Board\BoardImages::exemplarSprite($itemName, $itemName);
 
         return '<img src="' . htmlspecialchars($sprite, ENT_QUOTES, 'UTF-8')
             . '" style="max-height:22px;vertical-align:middle;margin-right:6px;" alt="" /> ';

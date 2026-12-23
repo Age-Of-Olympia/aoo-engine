@@ -104,12 +104,12 @@ final class EntityProfile
 
         // An object shows its item art, never its board sprite (stored as its portrait).
         if ($this->playerType() === 'item') {
-            return \Classes\View::exemplarSprite((string) $this->target->data->race, $this->name());
+            return \App\Board\BoardImages::exemplarSprite((string) $this->target->data->race, $this->name());
         }
 
         $url = (string) ($this->target->data->portrait ?? '');
         if ($this->isStructure && ($url === '' || !file_exists($url))) {
-            return \Classes\View::structureSprite((string) $this->target->data->race, $this->name());
+            return \App\Board\BoardImages::structureSprite((string) $this->target->data->race, $this->name());
         }
 
         return $url;

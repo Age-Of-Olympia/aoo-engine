@@ -13,7 +13,7 @@ import { showAdminCoords } from './admin-coords.js';
 import { failure, fetchBoard, postAction, postStep } from './api.js';
 import { LEVEL_SCALE } from './below.js';
 import { BuildPicker } from './build-picker.js';
-import { showCounters } from './counters.js';
+import { refreshCounters, showCharacter } from './counters.js';
 import { ask, askText } from './dialog.js';
 import { element } from './dom.js';
 import { CHARACTERS, drawBoard, slideBoard } from './draw.js';
@@ -75,10 +75,13 @@ class BoardPlay {
             return;
         }
         const isLast = this.asked();
-        showCounters();
+        // The page comes with the character's values: asked for from the second board on
+        if (this.board) {
+            refreshCounters();
+        }
         let next;
         try {
-            next = await fetchBoard();
+            next = await fetchBoard(this.asks().projection);
         } catch (error) {
             // The page says so when there is no board at all (page.js)
             if (!this.board) {
@@ -94,13 +97,24 @@ class BoardPlay {
         }
     }
 
-    // slid: when the slide of a step ends, the new board drawn no sooner
-    async redrawAfterStep(slid) {
+    // What a request tells the server of the page: the levels it shows, the last event its feed has
+    asks() {
+        return { projection: this.hooks.projection?.wanted() ?? false, feedLogId: this.hooks.lastEvent() };
+    }
+
+    /* All that a step or an action changed, come with its result. Older
+     * boards still on their way are dropped */
+    async showScene({ board, character, cell, feedChanged }) {
         this.asked();
         this.missed = false;
-        showCounters();
-        const [next] = await Promise.all([fetchBoard(), slid]);
-        await this.show(next);
+        await this.show(board);
+        showCharacter(character);
+        if (feedChanged) {
+            this.hooks.onEvents();
+        }
+        if (cell) {
+            this.selection.showOwnCell(cell);
+        }
     }
 
     async show(next) {
@@ -213,7 +227,7 @@ class BoardPlay {
         tutorialFollows(slide?.finished);
         let moved = false;
         try {
-            const result = await this.waiting(postStep(request));
+            const result = await this.waiting(postStep({ ...request, ...this.asks() }));
             moved = result.status === 'moved';
             return { result, slid: slide?.finished };
         } finally {
@@ -255,16 +269,14 @@ class BoardPlay {
             return;
         }
         this.tell(result);
-        if (result.status === 'moved' || result.paid) {
-            await this.redrawAfterStep(slid);
+        if (result.scene) {
+            // The new board, no sooner than the slide's end
+            await slid;
+            await this.showScene(result.scene);
             if (result.status === 'moved') {
                 tutorialMoved(this.board.sight);
             }
             this.hooks.onMoved();
-            this.hooks.onChanged();
-            if (!this.board.tutorial) {
-                this.selection.lookAtOwnCell(this.board.sight);
-            }
         }
     }
 
@@ -292,15 +304,17 @@ class BoardPlay {
     async perform(body, replay) {
         let ran = false;
         let trace = null;
+        let scene = null;
         const refused = (message) => ({ nodes: [element('div', 'action-blocked', message)], rolls: false });
         const nodes = await withDice(async () => {
             let result;
             try {
-                result = await postAction(body);
+                result = await postAction({ ...body, ...this.asks() });
             } catch (error) {
                 return refused(failure(error));
             }
             ran = result.status === 'ran';
+            scene = result.scene;
             trace = ran ? traceOf(result.report) : null;
             return ran
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
@@ -309,8 +323,8 @@ class BoardPlay {
         showResult(nodes, ran ? replay : null);
         if (ran) {
             tutorialActed(body.action);
-            this.hooks.onChanged();
-            await this.redraw();
+            // During a step, the board is read again once it is over
+            await (this.moving || !scene ? this.redraw() : this.showScene(scene));
             // A shot's line of fire, once the board is drawn again
             if (trace) {
                 this.lineOfFire.show(trace);
@@ -418,10 +432,13 @@ class BoardPlay {
  * Draws the board in `svg` and plays it; the selection lives in
  * `panels.strip` and `panels.actions`, `status` tells what the server
  * answered. Hooks: onMoved after a step, onChanged after anything that
- * changes the feeds, `projection` around a redraw.
+ * changes the feeds, onEvents when the events feed has news since
+ * lastEvent(), `projection` around a redraw.
  */
-export async function loadBoard(svg, status, panels, { onMoved = () => {}, onChanged = () => {}, projection = null } = {}) {
-    const play = new BoardPlay(svg, status, panels, { onMoved, onChanged, projection });
+export async function loadBoard(svg, status, panels, {
+    onMoved = () => {}, onChanged = () => {}, onEvents = onChanged, lastEvent = () => 0, projection = null,
+} = {}) {
+    const play = new BoardPlay(svg, status, panels, { onMoved, onChanged, onEvents, lastEvent, projection });
     svg.addEventListener('click', (event) => {
         // The click a long press ends with is not one
         if (Date.now() > pressedUntil) {
@@ -473,6 +490,7 @@ export async function loadBoard(svg, status, panels, { onMoved = () => {}, onCha
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
         refreshSelection: () => play.selection.lookAgain(),
+        redraw: () => play.redraw(),
         // A build from the inventory: its cell chosen on the board
         pickBuildCell: (pending) => play.pickBuildCell(pending),
         // An action on oneself from a screen in the panel (equipping…): its result in the sheet, the card looked at again
