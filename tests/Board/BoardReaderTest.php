@@ -7,6 +7,8 @@ use App\Board\Entity;
 use App\Board\Layer;
 use App\Board\Placed;
 use App\Board\Sight;
+use App\Module\Module;
+use App\Module\Modules;
 use App\Service\Map\WeatherService;
 use App\Service\MapElementService;
 use Classes\View;
@@ -27,10 +29,12 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         parent::setUp();
         $this->purgePlan($this->link, self::PLAN);
         $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
+        Modules::force(Module::Materials, true);
     }
 
     protected function tearDown(): void
     {
+        Modules::reset();
         $this->link->executeStatement("DELETE FROM players_options WHERE name = 'invisibleMode' AND player_id IN (SELECT p.id FROM players p JOIN coords c ON c.id = p.coords_id WHERE c.plan = ?)", [self::PLAN]);
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
