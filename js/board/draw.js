@@ -80,8 +80,8 @@ export function slideBoard(svg, step, viewerId) {
     content[0].before(moving);
     moving.append(...content);
     widen(moving.querySelector(`:scope > rect[fill="url(#${GROUND_PATTERN})"]`));
-    const avatar = moving.querySelector(`image[data-id="${viewerId}"]`);
-    const stay = [avatar, avatar?.previousElementSibling].filter((sprite) => sprite?.tagName === 'image');
+    // The avatar, its shadow and its race hint
+    const stay = [...moving.querySelectorAll(`image[data-id="${viewerId}"], [data-of="${viewerId}"]`)];
     const slides = [[moving, x, y], ...stay.map((sprite) => [sprite, -x, -y])].map(([element, dx, dy]) => element.animate(
         [{ transform: 'translate(0px,0px)' }, { transform: `translate(${dx}px,${dy}px)` }],
         { duration: motionOff() ? 0 : SLIDE_MS, easing: 'ease-out', fill: 'forwards' },

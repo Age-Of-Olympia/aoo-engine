@@ -234,7 +234,8 @@ function fluidShores(fluid, defs, idPrefix) {
 /**
  * The entities, each an image spanning its box (a figure, a wide type),
  * with its race hint under it when the player shows them (optional on
- * structures) and its grey shadow; what stands in an element sinks.
+ * structures) and its grey shadow, both marked as its own (data-of);
+ * what stands in an element sinks.
  */
 export function drawEntities(entities, { sunkAt = new Set(), options = new Set() } = {}) {
     const layer = node('g', { class: 'board-entities' });
@@ -247,13 +248,13 @@ export function drawEntities(entities, { sunkAt = new Set(), options = new Set()
         const spanned = entity.width !== 1 || entity.height !== 1 ? { preserveAspectRatio: 'none' } : {};
         if (entity.raceColor && options.has('raceHint') && !(entity.structure && options.has('hideStructureBorders'))) {
             layer.append(node('rect', {
-                ...box, 'pointer-events': 'none',
+                ...box, 'data-of': entity.id, 'pointer-events': 'none',
                 style: options.has('raceHintMax') ? `fill: ${entity.raceColor}` : `fill: transparent; stroke-width: 5; stroke: ${entity.raceColor}`,
             }));
         }
         if (!NO_SHADOW.includes(entity.type)) {
             layer.append(node('image', {
-                ...box, width: SHADOW_WIDTH, href: entity.avatar, opacity: 0.5,
+                ...box, 'data-of': entity.id, width: SHADOW_WIDTH, href: entity.avatar, opacity: 0.5,
                 style: 'filter: contrast(0) brightness(.5)', 'pointer-events': 'none', ...spanned, ...sinks,
             }));
         }

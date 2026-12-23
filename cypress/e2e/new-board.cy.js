@@ -76,6 +76,31 @@ describe('Nouveau plateau', () => {
     cy.get('#svg-view').should(([svg]) => expect(slidBy(svg)).to.equal(null));
   });
 
+  it('keeps the character, its shadow and its race hint in place while the board slides', () => {
+    answerStep('refused');
+    // The viewer's race hint shown, whatever its options
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue(({ body }) => {
+      body.blocked = [];
+      body.options = ['raceHint'];
+      body.entities.forEach((entity) => { entity.raceColor = '#ff0000'; });
+    }));
+    cy.visit('/board.php');
+    cy.get('#svg-view rect[data-of]').should('exist');
+    cy.get('#svg-view').then(([svg]) => {
+      const { x, y, width, height } = svg.getBoundingClientRect();
+      const middle = svg.ownerDocument.elementsFromPoint(x + width / 2, y + height / 2).find((node) => node.dataset.id);
+      const own = () => [...svg.querySelectorAll(`[data-id="${middle.dataset.id}"], [data-of="${middle.dataset.id}"]`)];
+      const places = () => own().map((node) => Math.round(node.getBoundingClientRect().x));
+      const before = places();
+      expect(own().map((node) => node.tagName)).to.deep.equal(['rect', 'image', 'image']);
+      cy.get('body').type('{rightarrow}');
+      cy.wrap(svg, { timeout: 900 }).should(() => {
+        expect(slidBy(svg)).to.equal(-50);
+        expect(places()).to.deep.equal(before);
+      });
+    });
+  });
+
   it('draws the new board in place once the step is taken', () => {
     answerStep('moved');
     openBoard();
