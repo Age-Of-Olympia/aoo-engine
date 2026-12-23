@@ -211,15 +211,15 @@ class TileOccupancyServiceTest extends LegacyPlayerFixtureTestCase
         );
     }
 
-    /** Hidden mode also removes someone from the way. */
+    /** Hidden mode also removes someone from the way, its option recorded twice too (nothing makes it unique). */
     public function testAnInvisibleCharacterDoesNotBlock(): void
     {
         $other = $this->createRealPlayer('GmDiscret');
         $id = $this->coordsIdOn(self::PLAN, 7, 0);
         $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$id, $other->id]);
         $this->link->executeStatement(
-            "INSERT INTO players_options (player_id, name) VALUES (?, 'invisibleMode')",
-            [$other->id]
+            "INSERT INTO players_options (player_id, name) VALUES (?, 'invisibleMode'), (?, 'invisibleMode')",
+            [$other->id, $other->id]
         );
 
         $this->assertNull($this->service->stepRefusal($id, 1, true));

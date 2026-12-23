@@ -28,10 +28,16 @@ export class EditorCanvas {
         this.layers.push(layer);
     }
 
-    /** The board after a change; of two asked at once, only the last is drawn. */
+    /** The board after a change; of two asked at once, only the last is drawn. Not loaded, it says why and stays as it was. */
     async refresh() {
         const asked = ++this.asked;
-        const data = await fetchEditorBoard();
+        let data;
+        try {
+            data = await fetchEditorBoard();
+        } catch (error) {
+            this.say({ refusals: [`Le plateau ne charge pas : ${error.message}`] });
+            return;
+        }
         if (asked === this.asked) {
             this.data = data;
             await this.draw();

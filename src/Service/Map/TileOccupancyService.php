@@ -181,7 +181,7 @@ final class TileOccupancyService
         $rows = $this->conn->fetchAllAssociative(
             "SELECT p.id, occupied.coords_id, occupied.role, p.name, p.race, p.player_type, p.is_open,
                     (SELECT 1 FROM players_options o
-                      WHERE o.player_id = p.id AND o.name = 'invisibleMode') AS invisible
+                      WHERE o.player_id = p.id AND o.name = 'invisibleMode' LIMIT 1) AS invisible
                FROM (" . self::heldSql($in) . ") AS occupied
                JOIN players p ON p.id = occupied.player_id"
         );
