@@ -71,8 +71,11 @@ final class HudLayoutView
              * them on the game's page: the discussions, then the selection
              * with its actions. On the desktop both are display:contents. */
             echo '<div id="hud-carousel">';
-            SidePanelView::render();
-            echo '<div id="hud-sel-pane"><div id="ajax-data"></div><div id="hud-actions"></div></div></div>';
+            SidePanelView::render(BoardSkeletonView::feed());
+            // A tutorial opens no selection by itself: nothing is on its way
+            $selecting = empty($_SESSION['in_tutorial']);
+            echo '<div id="hud-sel-pane"><div id="ajax-data">' . ($selecting ? BoardSkeletonView::card() : '') . '</div>'
+                . '<div id="hud-actions">' . ($selecting ? BoardSkeletonView::actions() : '') . '</div></div></div>';
         } else {
             SidePanelView::render();
 

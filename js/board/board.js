@@ -23,10 +23,20 @@ import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './m
 import { motionOff } from './motion.js';
 import { createSelection } from './selection-control.js';
 import { showResult, withDice } from './sheet.js';
-import { TILE, cellAt, cellLeft, cellTop, node } from './svg.js';
+import { TILE, cellAt, cellLeft, cellTop, imageSize, node } from './svg.js';
 import { addTutorialHooks, tutorialActed, tutorialFollows, tutorialMoved } from './tutorial-hooks.js';
 
 const STEP_KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+// The page's skeleton gives way to a board already whole, or as far as this lets it come
+const FIRST_PICTURES_MS = 1500;
+const picturesOf = ({ background, placed, entities }) => {
+    const pictures = new Set([background, ...placed.map((cell) => cell.image), ...entities.map((entity) => entity.avatar)].filter(Boolean));
+    return Promise.race([
+        Promise.all([...pictures].map(imageSize)),
+        new Promise((resolve) => setTimeout(resolve, FIRST_PICTURES_MS)),
+    ]);
+};
 
 /** The board in play: its data, its drawing, steps, actions, the step arrow. */
 class BoardPlay {
@@ -52,6 +62,9 @@ class BoardPlay {
     async redraw(slid = null) {
         showCounters();
         const [next] = await Promise.all([fetchBoard(), slid]);
+        if (!this.board) {
+            await picturesOf(next);
+        }
         this.lineOfFire.clear();
         this.hooks.projection?.beforeRedraw();
         this.board = next;

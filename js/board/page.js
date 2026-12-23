@@ -72,10 +72,18 @@ export async function mountPage() {
     let panels = null;
     panels = mountPanels(hud, dataScreens(() => panels, () => board));
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters: showCounters, showResult });
-    board = await loadBoard(svg, document.getElementById('board-status'), {
-        strip: document.getElementById('ajax-data'),
-        actions: document.getElementById('hud-actions'),
-    }, { onMoved: controls.recenter, onChanged: side.refresh, projection });
+    const status = document.getElementById('board-status');
+    try {
+        board = await loadBoard(svg, status, {
+            strip: document.getElementById('ajax-data'),
+            actions: document.getElementById('hud-actions'),
+        }, { onMoved: controls.recenter, onChanged: side.refresh, projection });
+    } catch (error) {
+        // The skeleton stops promising a board that is not coming
+        hud.classList.add('hud--broken');
+        status.textContent = `Le plateau ne charge pas : ${error.message}`;
+        throw error;
+    }
     controls.refit();
     mountAnimationQuality();
     keepLive({ refresh: () => board.refresh(), refreshCounters: showCounters });

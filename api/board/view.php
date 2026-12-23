@@ -10,7 +10,6 @@ use App\Board\Sight;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
-use App\Service\Map\EntityTypeFootprintService;
 use App\Tutorial\TutorialHelper;
 use App\View\Hud\HudLayoutView;
 use Classes\Player;
@@ -28,16 +27,7 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $coords->plan)) {
     ExitError('Module désactivé');
 }
 
-$footprint = (new EntityTypeFootprintService())->catalogue()[(string) $player->data->race] ?? null;
-$sight = Sight::around(
-    (string) $coords->plan,
-    (int) $coords->x,
-    (int) $coords->y,
-    (int) $coords->z,
-    (int) $player->get_caracsJson()->p,
-    $footprint?->width() ?? 1,
-    $footprint?->height() ?? 1,
-);
+$sight = Sight::of($player);
 
 // The levels below show on the board (« vue des niveaux inférieurs ») and in the projection view, each by its module
 $lowerView = Modules::on(Module::LevelLowerView, (int) $player->id, (string) $coords->plan);

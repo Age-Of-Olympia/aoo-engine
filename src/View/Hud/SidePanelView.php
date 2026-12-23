@@ -15,7 +15,8 @@ use Classes\Str;
  */
 final class SidePanelView
 {
-    public static function render(): void
+    /** @param string $loading what the feeds show until they arrive */
+    public static function render(string $loading = 'Chargement…'): void
     {
         ob_start();
 
@@ -27,8 +28,8 @@ final class SidePanelView
             . '<button id="hud-feed-refresh" title="Rafraîchir"><span class="ra ra-cycle"></span></button>'
             . '<a id="hud-feed-full" href="logs.php?light" title="Page complète des évènements (perception, messages du jour, quêtes)"><button><span class="ra ra-book"></span></button></a>'
             . '</div>'
-            . '<div id="hud-feed-mdj" class="hud-feed">Chargement…</div>'
-            . '<div id="hud-feed-events" class="hud-feed" style="display:none;">Chargement…</div>'
+            . '<div id="hud-feed-mdj" class="hud-feed">' . $loading . '</div>'
+            . '<div id="hud-feed-events" class="hud-feed" style="display:none;">' . $loading . '</div>'
             . '<form id="hud-mdj-form" autocomplete="off">'
             . '<textarea id="hud-mdj-input" maxlength="255" rows="1" placeholder="Votre message du jour…"></textarea>'
             . '<button type="submit" title="Publier"><span class="ra ra-quill-ink"></span></button>'

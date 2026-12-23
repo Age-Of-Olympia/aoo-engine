@@ -38,6 +38,35 @@ describe('Nouveau plateau', () => {
     cy.get('#ui-card').should('exist');
   });
 
+  it('shows a skeleton the size of the board until it is there, each module fetched once', () => {
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.on('response', (response) => response.setDelay(1500))).as('board');
+    cy.visit('/board.php');
+    cy.get('#svg-view .board-skeleton').should('exist');
+    cy.get('#ajax-data .skeleton-card').should('exist');
+    cy.get('#svg-view').then(([svg]) => {
+      const { x, width } = svg.getBoundingClientRect();
+      cy.wait('@board');
+      cy.get('#svg-view image').should('exist');
+      cy.get('.board-skeleton, .skeleton-card').should('not.exist');
+      cy.get('#svg-view').should(([drawn]) => {
+        expect(drawn.getBoundingClientRect().width).to.be.closeTo(width, 1);
+        expect(drawn.getBoundingClientRect().x).to.be.closeTo(x, 1);
+      });
+    });
+    // Without its version, a module is fetched again, and may be an old one from the cache
+    cy.window().then((page) => {
+      const modules = page.performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('/js/board/'));
+      expect(modules.filter((name) => !name.includes('?v='))).to.deep.equal([]);
+    });
+  });
+
+  it('says so when the board does not load', () => {
+    cy.on('uncaught:exception', () => false);
+    cy.intercept('GET', '**/api/board/view.php*', { statusCode: 500, body: '' });
+    cy.visit('/board.php');
+    cy.get('#board-status').should('contain', 'Le plateau ne charge pas');
+  });
+
   it('tells what the server answered to a step', () => {
     cy.intercept('POST', '**/api/board/move.php', {
       status: 'refused', message: 'Test : pas cette fois.', biomeNotices: [], notices: [], deathReport: '', paid: false

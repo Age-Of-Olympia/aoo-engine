@@ -1,0 +1,35 @@
+/* The new board's page while it loads (BoardSkeletonView): shapes in place of what is on its way */
+
+/* The size the page gives the board once its script runs (js/board/map-controls.js fit): the largest square in its frame */
+#hud #game-map:has(.board-skeleton) { container-type: size; }
+#hud #svg-view:has(> .board-skeleton) { width: calc(min(100cqw, 100cqh) - 2px); height: auto; }
+/* Among the zoom buttons the script adds: it would move when they come */
+#hud:has(.board-skeleton) #hud-layers { visibility: hidden; }
+
+.board-skeleton-ground { fill: #b5b5b5; }
+.board-skeleton path { fill: none; stroke: rgba(255, 255, 255, .3); }
+
+.skeleton { border-radius: 4px; background: color-mix(in srgb, var(--hud-bronze) 22%, transparent); }
+.skeleton, .board-skeleton-ground { animation: skeleton-pulse 1.4s ease-in-out infinite alternate; }
+/* Over the border's dark band, the board fades less */
+.board-skeleton-ground { --faded: .88; }
+@keyframes skeleton-pulse { to { opacity: var(--faded, .5); } }
+
+.skeleton-card { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; width: 100%; height: 100%; }
+.skeleton-lines { display: grid; align-content: start; gap: 12px; padding: 4px; }
+.skeleton-title { width: 40%; height: 24px; }
+.skeleton-line { height: 12px; }
+.skeleton-line:nth-child(even) { width: 85%; }
+.skeleton-line:last-child { width: 60%; }
+.skeleton-action { aspect-ratio: 1; }
+
+/* The parchment comes whole, not painted from top to bottom (board.php) */
+.paper-loading, .paper-loading body { --paper-tex: none !important; }
+
+@media (max-width: 1023px) {
+    .skeleton-card { grid-template-columns: 90px minmax(0, 1fr); }
+}
+
+/* Nothing pulses when motion is not wanted, nor once the board failed to load */
+@media (prefers-reduced-motion: reduce) { .skeleton, .board-skeleton-ground { animation: none; } }
+.hud--broken .skeleton, .hud--broken .board-skeleton-ground { animation: none; }
