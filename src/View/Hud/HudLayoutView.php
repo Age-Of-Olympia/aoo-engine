@@ -48,14 +48,7 @@ final class HudLayoutView
     public static function render(Player $player, ?callable $main = null, bool $newBoard = false): void
     {
         if (!$newBoard) {
-            echo self::stylesheet();
-        }
-
-        /* Papier filigrané « aootest » hors prod (cf. aoo_paper_background) : seule la texture (--paper-tex, css/theme.css)
-         * change, cadrage et calques du CSS conservés. */
-        $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
-        if ($paperBg !== '/img/ui/paper/paper.jpg') {
-            echo Ui::themedPaperCss($paperBg);
+            echo self::stylesheet() . Ui::paperCss();
         }
 
         echo '<div id="hud">';

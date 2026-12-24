@@ -179,7 +179,8 @@ final class TopBarView
      */
     public static function shortcutScripts(): string
     {
-        return '<script>
+        // A module: it runs after the scripts the page defers (jQuery on the new board)
+        return '<script type="module">
                 $(document).off("click.stopImpersonation", ".hud-stop-impersonation")
                     .on("click.stopImpersonation", ".hud-stop-impersonation", function(){
                         aooGestureFetch("api/faction/drive.php", { action: "release" }, function(){

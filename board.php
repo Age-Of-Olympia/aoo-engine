@@ -56,7 +56,7 @@ ob_start();
     #board-status:empty { display: none; }
 </style>
 <?php
-$ui = new Ui('Nouveau plateau', head: (string) ob_get_clean());
+$ui = new Ui('Nouveau plateau', head: (string) ob_get_clean(), newBoard: true);
 
 // As on the game's page: the death screen, then the turn the player's coming starts
 DeathView::renderDeathScreen($player, 'board.php');

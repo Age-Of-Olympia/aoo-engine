@@ -3,23 +3,28 @@ namespace Classes;
 
 class Ui{
 
-    /** @param string $head the page's own markup for its <head>: no browser shows the page before the stylesheets there */
-    public function __construct($title='', $loadJQueryUi=false, string $head=''){
+    /**
+     * @param string $head the page's own markup for its <head>: no browser shows the page before the stylesheets there
+     * @param bool $newBoard the new board's page: the shared scripts do not hold it back, the tutorial's come only while one runs
+     */
+    public function __construct($title='', $loadJQueryUi=false, string $head='', bool $newBoard=false){
 
         /*
          * construct html page with a title
          */
-        echo $this->get_header($title, $loadJQueryUi, $head);
+        echo $this->get_header($title, $loadJQueryUi, $head, $newBoard);
     }
 
 
-    public function get_header($title, $loadJQueryUi, string $head=''){
+    public function get_header($title, $loadJQueryUi, string $head='', bool $newBoard=false){
 
         /*
          * return header and extra files timestamped
          */
 
         $theme = self::theme();
+        // Run once the page is there, in this order, before its modules
+        $defer = $newBoard ? ' defer' : '';
 
         ob_start();
 
@@ -37,10 +42,10 @@ class Ui{
 
                 <title>Age of Olympia - ' . $title . '</title>
                 <link rel="icon" type="image/x-icon" href="/img/ui/favicons/favicon.png">
-                <script src="js/jquery.js"></script>
-                <script src="js/main.js?v=20261215"></script>
-                <script src="js/console.js?v=20260614"></script>
-                ' . self::characterStoreTag() . '
+                <script src="js/jquery.js"' . $defer . '></script>
+                <script src="js/main.js?v=20261215"' . $defer . '></script>
+                <script src="js/console.js?v=20260614"' . $defer . '></script>
+                ' . self::characterStoreTag($defer) . '
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
                 <link href="css/main.min.css?v=20261219" rel="stylesheet">
                 <link href="css/' . ($theme === 'oldschool' ? 'skin-oldschool' : 'skin-paper') . '.min.css?v=20261203b" rel="stylesheet">
@@ -56,11 +61,7 @@ class Ui{
                 echo '<style>body{background-image:url(\'' . $appBg . '\')}</style>';
             }
         } else {
-            // Non-prod envs get a watermarked paper texture.
-            $paperBg = function_exists('aoo_paper_background') ? aoo_paper_background() : '/img/ui/paper/paper.jpg';
-            if ($paperBg !== '/img/ui/paper/paper.jpg') {
-                echo self::themedPaperCss($paperBg);
-            }
+            echo self::paperCss();
         }
 
         if($loadJQueryUi){
@@ -69,26 +70,26 @@ class Ui{
                 ';
         }
 
-        // Tutorial System (feature-flagged for specific players)
-        $tutorialVersion = '20261217c';
         echo '
                 <!-- Modal System -->
                 <link href="css/modal.css?v=20261219" rel="stylesheet">
-                <script src="js/modal.js?v=20261219"></script>
+                <script src="js/modal.js?v=20261219"' . $defer . '></script>';
 
-                <!-- Tutorial System -->
-                <link href="css/tutorial/tutorial.css?v=' . $tutorialVersion . '" rel="stylesheet">
-                <script src="js/tutorial/TutorialPositionManager.js?v=' . $tutorialVersion . '"></script>
-                <script src="js/tutorial/TutorialUI.js?v=' . $tutorialVersion . '"></script>
-                <script src="js/tutorial/TutorialTooltip.js?v=' . $tutorialVersion . '"></script>
-                <script src="js/tutorial/TutorialHighlighter.js?v=' . $tutorialVersion . '"></script>
-                <script src="js/tutorial/TutorialGameIntegration.js?v=' . $tutorialVersion . '"></script>
-                <script src="js/tutorial/TutorialInit.js?v=' . $tutorialVersion . '"></script>
+        // Tutorial System (feature-flagged for specific players)
+        if (!$newBoard || !empty($_SESSION['in_tutorial'])) {
+            $tutorialVersion = '20261217c';
+            echo '<link href="css/tutorial/tutorial.css?v=' . $tutorialVersion . '" rel="stylesheet">';
+            foreach (['PositionManager', 'UI', 'Tooltip', 'Highlighter', 'GameIntegration', 'Init'] as $part) {
+                echo '<script src="js/tutorial/Tutorial' . $part . '.js?v=' . $tutorialVersion . '"' . $defer . '></script>';
+            }
+        }
 
-                <!-- Choix de case de construction (réutilise le spotlight tutoriel) -->
-                <script src="js/footprint_ghost.js?v=20260806"></script>
+        // Choosing the cell to build on, on the current board (it reuses the tutorial's spotlight)
+        if (!$newBoard) {
+            echo '<script src="js/footprint_ghost.js?v=20260806"></script>
                 <script src="js/build_picker.js?v=20261018"></script>
         ';
+        }
 
         echo $head . '    </head>
             <body' . (self::bodyClass($theme) !== '' ? ' class="' . self::bodyClass($theme) . '"' : '') . '>
@@ -160,7 +161,7 @@ class Ui{
      * Hors session (connexion, inscription) l'identifiant vaut 0 et
      * `js/aoo-store.js` retombe sur une étagère anonyme.
      */
-    private static function characterStoreTag(): string
+    private static function characterStoreTag(string $defer = ''): string
     {
         try {
             $characterId = \App\Tutorial\TutorialHelper::getActivePlayerId();
@@ -169,7 +170,7 @@ class Ui{
         }
 
         return '<script>window.aooCharacterId = ' . (int) $characterId . ';</script>'
-            . '<script src="js/aoo-store.js?v=20261102"></script>';
+            . '<script src="js/aoo-store.js?v=20261102"' . $defer . '></script>';
     }
 
     /**
@@ -188,12 +189,18 @@ class Ui{
         return self::paperVariant($paperBg, 'grey');
     }
 
-    /** CSS overriding --paper-tex for the dark and grey themes (non-prod watermarked paper). */
-    public static function themedPaperCss(string $paperBg): string
+    /** CSS overriding --paper-tex where the paper is not css/theme.css's: watermarked outside production, else ''. */
+    public static function paperCss(): string
     {
-        return '<style>:root{--paper-tex:url(\'' . $paperBg . '\')}'
-            . 'body.theme-dark{--paper-tex:url(\'' . self::darkPaperVariant($paperBg) . '\')}'
-            . 'body.theme-dark.theme-grey{--paper-tex:url(\'' . self::greyPaperVariant($paperBg) . '\')}</style>';
+        $default = '/img/ui/paper/paper.jpg';
+        $paper = function_exists('aoo_paper_background') ? aoo_paper_background() : $default;
+        if ($paper === $default) {
+            return '';
+        }
+
+        return '<style>:root{--paper-tex:url(\'' . $paper . '\')}'
+            . 'body.theme-dark{--paper-tex:url(\'' . self::darkPaperVariant($paper) . '\')}'
+            . 'body.theme-dark.theme-grey{--paper-tex:url(\'' . self::greyPaperVariant($paper) . '\')}</style>';
     }
 
     private static function paperVariant(string $paperBg, string $name): string

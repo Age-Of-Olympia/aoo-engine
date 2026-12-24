@@ -86,8 +86,8 @@ final class FallService
         }
         $floors = array_flip($this->db->fetchFirstColumn(
             "SELECT DISTINCT CONCAT_WS(',', c.x, c.y, c.z) FROM coords c JOIN map_tiles t ON t.coords_id = c.id
-             WHERE c.plan = ? AND c.z BETWEEN 0 AND ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?",
-            [$plan, $z, $x - 1, $x + 1, $y - 1, $y + 1]
+             WHERE c.plan = ? AND c.z IN (" . implode(',', range(0, $z)) . ") AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?",
+            [$plan, $x - 1, $x + 1, $y - 1, $y + 1]
         ));
         $materials = new MaterialService($this->db);
         $full = [];

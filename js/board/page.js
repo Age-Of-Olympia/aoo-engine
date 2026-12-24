@@ -62,6 +62,10 @@ function dataScreens(panels, board) {
 }
 
 export async function mountPage() {
+    // The server says whether a tutorial runs, and sends its scripts; a mark left by an old one would keep the panels shut
+    if (!window.initTutorial) {
+        sessionStorage.removeItem('tutorial_active');
+    }
     const hud = document.getElementById('hud');
     const svg = document.getElementById('svg-view');
     const frame = document.getElementById('game-map');
