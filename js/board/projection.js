@@ -87,7 +87,8 @@ function abovePlane(level, viewer) {
  */
 function weatherPlane(svg, box) {
     const object = svg.querySelector('.board-weather');
-    if (!object) {
+    // Drawn in plain SVG (motion.js plainWeather), it tilts with the board
+    if (object?.localName !== 'foreignObject') {
         return null;
     }
     const layer = object.firstElementChild;
@@ -302,7 +303,7 @@ class Projection {
         placeholder.before(view);
         this.frame.scrollLeft = 0;
         this.frame.scrollTop = 0;
-        this.built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll, weather };
+        this.built = { view, stage, placeholder, viewBox, added, deepest, highest, flat, entryScroll, weather, zoom: this.zoom() };
         if (!instant) {
             // The flat pose at once, transitions off, then on again: the tilt starts from it
             view.classList.add('level-projection--instant');
@@ -331,7 +332,23 @@ class Projection {
         placeholder.before(this.svg);
         placeholder.remove();
         view.remove();
-        [this.frame.scrollLeft, this.frame.scrollTop] = entryScroll;
+        const { frame } = this;
+        [frame.scrollLeft, frame.scrollTop] = entryScroll ?? [(frame.scrollWidth - frame.clientWidth) / 2, (frame.scrollHeight - frame.clientHeight) / 2];
+    }
+
+    // Zoomed while tilted: the flat board will be that size too, in the middle of the frame
+    zoomed() {
+        const { built, frame } = this;
+        if (!built || this.folding) {
+            return;
+        }
+        if (built.flat && built.zoom !== this.zoom()) {
+            const size = built.flat.size * this.zoom() / built.zoom;
+            built.flat = { x: (frame.clientWidth - size) / 2, y: (frame.clientHeight - size) / 2, size };
+            built.zoom = this.zoom();
+            built.entryScroll = null;
+        }
+        this.layout(true);
     }
 
     // Back to flat, then home once the transition is over
@@ -469,7 +486,7 @@ export function mountProjection(svg, frame, zoom, reload) {
         setting(gap, 'gap');
         setting(rot, 'rot');
         new ResizeObserver(() => projection.layout()).observe(frame);
-        document.addEventListener('board:zoomed', () => projection.layout(true));
+        document.addEventListener('board:zoomed', () => projection.zoomed());
     }
 
     return {
