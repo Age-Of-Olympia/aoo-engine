@@ -98,16 +98,16 @@ $toHitBonusForAction = static function (\App\Entity\Action $action): ?int {
 
     return (int) preg_replace('/\s+/', '', $matches[1]);
 };
-$formatEffectDuration = static function (int $duration): string {
+$formatEffectDuration = static function (int $duration, bool $degressive = false): string {
     if ($duration === 0) {
-        return 'Tour courant';
+        $formatted = 'Tour courant';
+    } elseif ($duration < 0) {
+        $formatted = 'Sans limite';
+    } else {
+        $formatted = $duration . ' activation' . ($duration === 1 ? '' : 's');
     }
 
-    if ($duration < 0) {
-        return 'Sans limite';
-    }
-
-    return $duration . ' activation' . ($duration === 1 ? '' : 's');
+    return $formatted . ($degressive ? ' (Dégressif)' : '');
 };
 foreach($ownedSpells as $e){
     $grantedBy = $grantedSpells[$e] ?? null;
@@ -206,7 +206,13 @@ foreach($ownedSpells as $e){
              * libellé — mieux que rien à survoler. */
             $label = $effectService->getLabel($effectName);
             $duration = (int) ($statusParams['duration'] ?? 1);
-            $effectDurations[$effectName][$duration] = $label;
+            $degressive = (bool) ($statusParams['degressive'] ?? false);
+            $durationKey = $effectName . ':' . $duration . ':' . (int) $degressive;
+            $effectDurations[$durationKey] = [
+                'label' => $label,
+                'duration' => $duration,
+                'degressive' => $degressive,
+            ];
 
             if (isset($seenEffects[$effectName])) {
                 continue;
@@ -249,21 +255,20 @@ foreach($ownedSpells as $e){
     }
 
     $uniqueDurations = [];
-    foreach ($effectDurations as $durations) {
-        foreach (array_keys($durations) as $duration) {
-            $uniqueDurations[(int) $duration] = true;
-        }
+    foreach ($effectDurations as $effectDuration) {
+        $key = $effectDuration['duration'] . ':' . (int) $effectDuration['degressive'];
+        $uniqueDurations[$key] = $effectDuration;
     }
 
     if (count($uniqueDurations) === 1) {
-        $durationCell = $formatEffectDuration((int) array_key_first($uniqueDurations));
+        foreach ($uniqueDurations as $effectDuration) {
+            $durationCell = $formatEffectDuration($effectDuration['duration'], $effectDuration['degressive']);
+        }
     } elseif (count($uniqueDurations) > 1) {
         $durationDetails = [];
-        foreach ($effectDurations as $durations) {
-            foreach ($durations as $duration => $label) {
-                $durationDetails[] = htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
-                    . ' : ' . $formatEffectDuration((int) $duration);
-            }
+        foreach ($effectDurations as $effectDuration) {
+            $durationDetails[] = htmlspecialchars($effectDuration['label'], ENT_QUOTES, 'UTF-8')
+                . ' : ' . $formatEffectDuration($effectDuration['duration'], $effectDuration['degressive']);
         }
         $durationCell = implode('<br />', $durationDetails);
     } else {

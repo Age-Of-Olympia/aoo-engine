@@ -125,20 +125,35 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         $rollTrait = intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2);
-        $roll = (new CombatResolver($this->dice))->roll($rollTrait);
-        $total = array_sum($roll);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
-        $characterMalus = $conditionObject->getCharacterMalus();
-        $threshold = RollReach::triangular($this->distance + 1) + $conditionObject->getLineOfFireMalus();
-        $thresholdDetails = [];
-        if ($obstacleMalus > 0) {
-            $thresholdDetails[] = '+' . $obstacleMalus . ' obstacle' . ($obstacleMalus > 1 ? 's' : '');
-        }
-        if ($characterMalus > 0) {
-            $thresholdDetails[] = '+' . $characterMalus . ' personnage' . ($characterMalus > 1 ? 's' : '');
-        }
-        $thresholdDetail = $thresholdDetails !== [] ? ' (' . implode(', ', $thresholdDetails) . ')' : '';
-        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . $thresholdDetail . '.';
+        $jumpRoll = (new CombatResolver($this->dice))->rollDetailed(
+            $rollTrait,
+            (bool) $conditionObject->getActorAdvantage(),
+            (bool) $conditionObject->getActorDisadvantage()
+        );
+        $rollSum = array_sum($jumpRoll->roll);
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $total = $rollSum
+            + $modifiers['bonus']
+            + $modifiers['positiveEffect']
+            - $modifiers['negativeEffect']
+            - $modifiers['distanceMalus']
+            - $modifiers['lineOfFireMalus'];
+        $threshold = RollReach::triangular($this->distance + 1);
+        $detail = new RollDetail(
+            name: $actor->data->name,
+            rollSum: $rollSum,
+            bonus: $modifiers['bonus'],
+            positiveEffect: $modifiers['positiveEffect'],
+            negativeEffect: $modifiers['negativeEffect'],
+            distanceMalus: $modifiers['distanceMalus'],
+            obstacleMalus: $conditionObject->getObstacleMalus(),
+            characterMalus: $conditionObject->getCharacterMalus(),
+            total: $total,
+            advantage: $jumpRoll,
+            isActor: true,
+            isPure: $this->pure,
+        );
+        $message = 'Seuil de réception : ' . $threshold . '.';
 
         if ($total < $threshold) {
             $damage = $threshold - $total;
@@ -151,8 +166,10 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $successMessages = $result->getConditionSuccessMessages() ?? [];
         $failureMessages = $result->getConditionFailureMessages() ?? [];
         if ($result->isSuccess()) {
+            $successMessages[] = $detail;
             $successMessages[] = $message;
         } else {
+            $failureMessages[] = $detail;
             $failureMessages[] = $message;
         }
 
@@ -242,24 +259,23 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             (bool) $conditionObject->getActorDisadvantage()
         );
         $rollSum = array_sum($actorRoll->roll);
-        $bonus = (int) $conditionObject->getActorRollBonus();
-        $mods = $this->pure
-            ? ['pos' => 0, 'neg' => 0]
-            : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
-        $distanceMalus = $this->reach->malus($this->distance, $actor);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
-        $characterMalus = $conditionObject->getCharacterMalus();
-        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $conditionObject->getLineOfFireMalus();
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $total = $rollSum
+            + $modifiers['bonus']
+            + $modifiers['positiveEffect']
+            - $modifiers['negativeEffect']
+            - $modifiers['distanceMalus']
+            - $modifiers['lineOfFireMalus'];
 
         $detail = new RollDetail(
             name: $actor->data->name,
             rollSum: $rollSum,
-            bonus: $bonus,
-            positiveEffect: $mods['pos'],
-            negativeEffect: $mods['neg'],
-            distanceMalus: $distanceMalus,
-            obstacleMalus: $obstacleMalus,
-            characterMalus: $characterMalus,
+            bonus: $modifiers['bonus'],
+            positiveEffect: $modifiers['positiveEffect'],
+            negativeEffect: $modifiers['negativeEffect'],
+            distanceMalus: $modifiers['distanceMalus'],
+            obstacleMalus: $conditionObject->getObstacleMalus(),
+            characterMalus: $conditionObject->getCharacterMalus(),
             total: $total,
             advantage: $actorRoll,
             isActor: true,
@@ -271,6 +287,28 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $conditionObject->setAttackEffects($actor->getEquipedItemsEffects());
 
         return [$actorRoll->roll, $total, $detail];
+    }
+
+    /**
+     * The same actor-side modifiers feed the attack total and the jump check.
+     * Distance remains a modifier to the roll; the jump threshold itself is
+     * computed separately from its triangular distance formula.
+     *
+     * @return array{bonus: int, positiveEffect: int, negativeEffect: int, distanceMalus: int, lineOfFireMalus: int}
+     */
+    private function actorRollModifiers(ActorInterface $actor, ConditionObject $conditionObject): array
+    {
+        $effects = $this->pure
+            ? ['pos' => 0, 'neg' => 0]
+            : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
+
+        return [
+            'bonus' => (int) $conditionObject->getActorRollBonus(),
+            'positiveEffect' => $effects['pos'],
+            'negativeEffect' => $effects['neg'],
+            'distanceMalus' => $this->reach->malus($this->distance, $actor),
+            'lineOfFireMalus' => $conditionObject->getLineOfFireMalus(),
+        ];
     }
 
     /** @return array{0: list<int>, 1: int, 2: RollDetail|string} */

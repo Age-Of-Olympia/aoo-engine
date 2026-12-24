@@ -386,7 +386,7 @@ $(document).ready(function(){
         (obstacles || []).forEach(function(tile){
             var center = tileCenter(tile);
             var key = tile[0] + ',' + tile[1];
-            if(center && passWall && !markedObstacleTiles[key]){
+            if(center && !markedObstacleTiles[key]){
                 events.push({point: projectOnLine(center), color: red, label: '-5'});
                 markedObstacleTiles[key] = true;
             }
@@ -395,7 +395,7 @@ $(document).ready(function(){
             var center = tileCenter(tile);
             var key = tile[0] + ',' + tile[1];
             if(center && !markedObstacleTiles[key]){
-                events.push({point: projectOnLine(center), color: red, label: passWall ? '-5' : ''});
+                events.push({point: projectOnLine(center), color: red, label: '-5'});
                 markedObstacleTiles[key] = true;
             }
         });
@@ -405,7 +405,7 @@ $(document).ready(function(){
             });
             var blockerKey = blocker[0] + ',' + blocker[1];
             if(!hasBlockerMarker && !markedObstacleTiles[blockerKey]){
-                events.push({point: projectOnLine(blockerCenter), color: red, label: passWall ? '-5' : ''});
+                events.push({point: projectOnLine(blockerCenter), color: red, label: '-5'});
             }
         }
         events.sort(function(left, right){
