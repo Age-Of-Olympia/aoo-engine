@@ -5,8 +5,10 @@ namespace App\Board;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\PlayerOptionsService;
+use App\Tutorial\TutorialGate;
 use App\Tutorial\TutorialHelper;
 use Classes\Player;
+use Classes\Ui;
 
 /**
  * Which board the player plays on, while both exist: the top bar's toggle
@@ -39,15 +41,26 @@ final class BoardChoice
         return true;
     }
 
-    /** The new board is chosen and on where the active character stands. */
+    /** The new board is chosen, and may be played on. */
     public static function onNewBoard(): bool
     {
         $playerId = TutorialHelper::getMainPlayerId();
-        if ($playerId === 0 || (new PlayerOptionsService())->hasOption($playerId, self::OPTION) === 0) {
-            return false;
-        }
-        $player = new Player(TutorialHelper::getActivePlayerId());
 
-        return Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan);
+        return $playerId !== 0
+            && (new PlayerOptionsService())->hasOption($playerId, self::OPTION) > 0
+            && self::allows(new Player(TutorialHelper::getActivePlayerId()));
+    }
+
+    /**
+     * Whether that character plays on the new board. The current page keeps
+     * who is banned, the old-school layout, and what the tutorial asks
+     * first; both pages ask here, so neither sends back to the other.
+     */
+    public static function allows(Player $player): bool
+    {
+        return empty($_SESSION['banned'])
+            && Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)
+            && Ui::theme() !== 'oldschool'
+            && !TutorialGate::of($player)->mustPassFrontDoor();
     }
 }

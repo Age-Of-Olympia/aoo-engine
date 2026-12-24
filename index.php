@@ -1,4 +1,5 @@
 <?php
+use App\View\ExchangePromptView;
 use Classes\Ui;
 use Classes\Str;
 use App\View\Hud\HudLayoutView;
@@ -9,8 +10,6 @@ use App\Board\BoardChoice;
 use App\View\DeathView;
 use App\View\NewTurnView;
 use App\Factory\PlayerFactory;
-use Classes\Exchange;
-use App\Tutorial\TutorialGate;
 use App\Tutorial\TutorialHelper;
 use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialSessionManager;
@@ -48,14 +47,13 @@ DeathView::handleDismissRequest();
 
 /* The board chosen with the top bar's toggle: back to this page when asked
  * (?board=old), else the plain page leads to the new board while it is
- * chosen, unless the tutorial has something to start or to ask first. A
- * poll never leaves (js/hud.js). */
+ * chosen and may be played on (BoardChoice). A poll never leaves
+ * (js/hud.js). */
 if (BoardChoice::keepAsked()) {
     header('Location: index.php');
     exit();
 }
-if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()
-    && !TutorialGate::of(PlayerFactory::legacy(TutorialHelper::getActivePlayerId()))->mustPassFrontDoor()) {
+if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()) {
     header('Location: board.php');
     exit();
 }
@@ -304,31 +302,7 @@ $mainPlayerId = TutorialHelper::getMainPlayerId();
 
 <?php
 if (!$inTutorial && !$isInvisible && !$isBrandNew && !$autoStarting && (int) $player->id === (int) $mainPlayerId) {
-    $seenExchangeIds = $_SESSION['playerExchangePromptSeen'] ?? [];
-    $seenExchangeIds = is_array($seenExchangeIds) ? array_map('intval', $seenExchangeIds) : [];
-    foreach (Exchange::get_open_exchanges((int) $player->id) as $pendingExchange) {
-        if ($pendingExchange->exchangeType !== 'player'
-            || (int) $pendingExchange->targetId !== (int) $player->id
-            || (int) $pendingExchange->targetOk === 1
-            || in_array((int) $pendingExchange->id, $seenExchangeIds, true)) {
-            continue;
-        }
-
-        $sender = PlayerFactory::legacy((int) $pendingExchange->playerId);
-        $sender->get_data();
-        $senderName = htmlspecialchars((string) $sender->data->name, ENT_QUOTES, 'UTF-8');
-        $exchangeUrl = 'give.php?targetId=' . (int) $sender->id . '&exchangeId=' . (int) $pendingExchange->id;
-        $seenExchangeIds[] = (int) $pendingExchange->id;
-        $_SESSION['playerExchangePromptSeen'] = array_slice($seenExchangeIds, -100);
-        echo '<div id="player-exchange-prompt" role="dialog" aria-modal="true" class="tx-overlay">'
-            . '<div class="tx-overlay-box">'
-            . '<p>' . $senderName . ' vous a proposé un échange.</p>'
-            . '<button type="button" id="player-exchange-prompt-dismiss">Plus tard</button> '
-            . '<button type="button" id="player-exchange-prompt-open">Voyons voir ça</button>'
-            . '</div></div>'
-            . '<script>(function(){var prompt=document.getElementById("player-exchange-prompt");document.getElementById("player-exchange-prompt-dismiss").addEventListener("click",function(){prompt.remove();});document.getElementById("player-exchange-prompt-open").addEventListener("click",function(){var url=' . json_encode($exchangeUrl) . ';prompt.remove();if(typeof window.hudNavigate==="function"){window.hudNavigate(url);}else{window.location.href=url;}});})();</script>';
-        break;
-    }
+    ExchangePromptView::render($player);
 }
 ?>
 

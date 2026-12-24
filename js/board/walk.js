@@ -32,6 +32,9 @@ export class Walk {
         stage.hold();
         try {
             await stage.settled();
+            if (stage.tilted()) {
+                return;
+            }
             stage.aim(null);
             this.tell();
             const [x, y] = [stage.here()[0] + dx, stage.here()[1] + dy];

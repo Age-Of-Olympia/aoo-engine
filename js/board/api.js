@@ -16,6 +16,9 @@ export function failure(error) {
         : 'Le serveur ne répond pas : vérifiez votre connexion, puis réessayez.';
 }
 
+/** Whether the server refused the request before doing anything. */
+export const refusedOutright = (error) => error instanceof HttpError && error.status < 500;
+
 class HttpError extends Error {
     constructor(status, url) {
         super(`${url}: ${status}`);

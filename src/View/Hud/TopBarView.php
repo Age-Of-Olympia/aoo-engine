@@ -5,7 +5,6 @@ namespace App\View\Hud;
 use App\ReadModel\CarriedEffects;
 use App\ReadModel\CharacterPlace;
 use App\Service\Player\CharacterCounters;
-use App\Service\PlayerEffectService;
 use App\Service\RaceService;
 use App\ReadModel\Matricule;
 use Classes\Player;

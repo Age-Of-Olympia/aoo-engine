@@ -35,6 +35,9 @@ final readonly class BoardRequest
         header('Content-Type: application/json; charset=utf-8');
         $player ??= new Player(TutorialHelper::getActivePlayerId());
         try {
+            if (!empty($_SESSION['banned'])) {
+                throw new RequestRefused(403, 'Accès refusé');
+            }
             if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
                 throw new RequestRefused(404, 'Module désactivé');
             }

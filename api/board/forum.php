@@ -20,10 +20,6 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
 BoardRequest::answer(static function (BoardRequest $request): array {
     $request->player->get_data(false);
-    if (!empty($_SESSION['banned'])) {
-        throw new RequestRefused(403, 'Accès refusé');
-    }
-
     if (empty($_GET['forum'])) {
         return ['categories' => ForumHome::of($request->player)];
     }

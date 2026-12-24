@@ -7,11 +7,10 @@
 
 use App\Board\BoardChoice;
 use App\Board\Sight;
-use App\Module\Module;
-use App\Module\Modules;
 use App\Tutorial\TutorialGate;
 use App\Tutorial\TutorialHelper;
 use App\View\DeathView;
+use App\View\ExchangePromptView;
 use App\View\Hud\BoardSkeletonView;
 use App\View\Hud\HudLayoutView;
 use App\View\NewTurnView;
@@ -28,16 +27,11 @@ if (BoardChoice::keepAsked()) {
 
 $player = new Player(TutorialHelper::getActivePlayerId());
 $player->get_data(false);
-if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords()->plan)) {
+if (!BoardChoice::allows($player)) {
     header('Location: index.php');
     exit();
 }
-
 $tutorial = TutorialGate::of($player);
-if ($tutorial->mustPassFrontDoor()) {
-    header('Location: index.php');
-    exit();
-}
 
 $imports = \App\Board\BoardModules::imports('board');
 // Death screen dismissal: POST + redirect, before any output (as index.php)
@@ -68,7 +62,7 @@ ob_start();
 <link rel="stylesheet" href="css/board-skeleton.css?v=20261224">
 <style>
     /* Over the panel and the result's sheet: what failed there is said here */
-    #board-status { position: fixed; z-index: 90; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
+    #board-status { position: fixed; z-index: 90; pointer-events: none; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
         padding: .4em .8em; background: rgba(0, 0, 0, .7); color: #fff; font: 15px sans-serif; border-radius: 4px; }
     #board-status:empty { display: none; }
 </style>
@@ -90,6 +84,9 @@ HudLayoutView::render($player, static function () use ($player): void {
         . BoardSkeletonView::board(Sight::of($player), !$player->have_option('hideBoardCoords'))
         . '</div></div></div>';
 }, newBoard: true);
+if (!TutorialHelper::isInTutorial() && (int) $player->id === TutorialHelper::getMainPlayerId()) {
+    ExchangePromptView::render($player);
+}
 ?>
 <p id="board-status" role="status"></p>
 <script>

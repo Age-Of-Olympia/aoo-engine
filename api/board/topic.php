@@ -25,7 +25,7 @@ BoardRequest::answer(static function (BoardRequest $request) use ($players): arr
     $name = (string) ($_GET['topic'] ?? '');
     $topJson = ctype_digit($name) ? json()->decode('forum', 'topics/' . $name) : null;
     $forumJson = $topJson ? json()->decode('forum', 'forums/' . $topJson->forum_id) : null;
-    if (!$topJson || !$forumJson || !empty($_SESSION['banned']) || !Forum::may_read_topic($player, $forumJson, $topJson)) {
+    if (!$topJson || !$forumJson || !Forum::may_read_topic($player, $forumJson, $topJson)) {
         throw new RequestRefused(403, 'Accès refusé');
     }
     $paging = TopicPosts::paging($topJson, $_GET['page'] ?? null);

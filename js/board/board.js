@@ -7,7 +7,7 @@
  */
 
 import { showAdminCoords } from './admin-coords.js';
-import { failure, postAction } from './api.js';
+import { failure, postAction, refusedOutright } from './api.js';
 import { BuildPicker } from './build-picker.js';
 import { refreshCounters, showCharacter } from './counters.js';
 import { askText } from './dialog.js';
@@ -127,9 +127,12 @@ class BoardPlay {
             try {
                 result = await postAction({ ...body, ...this.asks() });
             } catch (error) {
+                const said = failure(error);
+                if (refusedOutright(error)) {
+                    return refused(said);
+                }
                 // No answer does not mean nothing was done: the board and the counters say what it cost
                 unsure = true;
-                failure(error);
                 return refused('Pas de réponse du serveur. Votre action est peut-être passée : regardez vos compteurs et les évènements avant de recommencer.');
             }
             ran = result.status === 'ran';
