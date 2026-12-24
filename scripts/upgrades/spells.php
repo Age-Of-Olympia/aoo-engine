@@ -25,7 +25,7 @@ if (isset($_GET['forget_p']) && !empty($_POST['passive']) && SkillForgetting::fo
  * paragraphe, pas une ligne de tableau.
  */
 
-$data = \App\View\SpellsView::data($player);
+$data = \App\ReadModel\OwnedSpells::data($player);
 $trStyle = '';
 $buttonClass = '';
 

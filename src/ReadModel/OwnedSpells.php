@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View;
+namespace App\ReadModel;
 
 use App\Entity\Action;
 use App\Service\ActionService;
@@ -23,7 +23,7 @@ use Classes\Player;
  *     tone: ?string, bonus: string, toHit: string, durations: list<string>, effect: string, type: string, level: int, usable: bool, grantedBy: ?string, innate: bool}
  * @phpstan-type PassiveRow array{name: string, label: string, image: string, text: string, category: string, level: string, usable: bool}
  */
-final class SpellsView
+final class OwnedSpells
 {
     /**
      * What the screen shows: the skills learned against the cap, the spells
@@ -101,7 +101,7 @@ final class SpellsView
             'image' => self::image('img/spells/' . $name . '.jpeg'),
             'icon' => $this->icons->forAction($spell, 'span'),
             'cost' => $this->costs->forAction($spell),
-            'tone' => $this->icons->toneForAction($spell),
+            'tone' => ActionIcon::tone($spell),
             'bonus' => self::bonus($this->bonusValue($outcomes[0] ?? null)),
             'toHit' => self::toHit($spell),
             'durations' => $this->durations($applied),

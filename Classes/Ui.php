@@ -544,7 +544,7 @@ class Ui{
                     . $sectionTitle . '</td></tr>';
             }
 
-        foreach (\App\View\Inventory\InventoryRows::rows($sectionRows, $aeLeft, $aLeft, $acLeft) as $row) {
+        foreach (\App\ReadModel\InventoryRows::rows($sectionRows, $aeLeft, $aLeft, $acLeft) as $row) {
 
             $itemName = $row['customName'] !== null ? '« ' . $esc($row['customName']) . ' » (' . $row['name'] . ')' : $row['name'];
             $caracs = array_map(static function (array $carac) use ($esc): string {

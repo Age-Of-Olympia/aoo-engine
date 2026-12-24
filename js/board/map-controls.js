@@ -6,12 +6,12 @@
  * under the same keys as the game's page, so both pages share them.
  */
 
+import { settings as store } from './page-state.js';
 import { mountMinimap } from './minimap.js';
 
 const ZOOM_STEP = 1.25;
 const ZOOM_KEY = 'hudDamierZoom';
 const PAN_KEY = 'hudDamierPan';
-const store = () => window.aooStore;
 
 const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
 

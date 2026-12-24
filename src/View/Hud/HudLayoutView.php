@@ -2,6 +2,7 @@
 
 namespace App\View\Hud;
 
+use App\ReadModel\DisplayOptions;
 use App\View\MainView;
 use App\View\MenuView;
 use Classes\Player;
@@ -23,17 +24,6 @@ final class HudLayoutView
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
     public const VERSION = '20261223a';
 
-    /** The board's display options, by option name: the layers popover's entries */
-    public const BOARD_OPTIONS = [
-        'raceHint'         => 'Indice de race',
-        'raceHintMax'      => 'Indice de race maximale',
-        'showBlockedTiles' => 'Cases infranchissables',
-        'hideGrid'         => 'Masquer la grille',
-        'noMask'           => 'Désactiver les masques météo',
-        'hideBoardCoords'  => 'Masquer les coordonnées du bord',
-        'hideBuildingsLayer' => 'Masquer les bâtiments (cartes)',
-        'hideStructureBorders' => 'Masquer la bordure des décors',
-    ];
 
     public static function stylesheet(): string
     {
@@ -96,7 +86,7 @@ final class HudLayoutView
             . '<button id="hud-layers-btn" title="Options d\'affichage du plateau" aria-label="Options d\'affichage du plateau"></button>'
             . '<div id="hud-layers-pop" hidden>'
             . '<div class="hud-layers-title">Affichage</div>';
-        foreach (self::BOARD_OPTIONS as $option => $label) {
+        foreach (DisplayOptions::BOARD_OPTIONS as $option => $label) {
             $on = $player->have_option($option) ? ' hud-layer--on' : '';
             echo '<button class="hud-layer' . $on . '" data-option="' . $option . '">'
                 . '<span class="hud-layer-dot"></span>' . $label . '</button>';

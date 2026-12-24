@@ -2,14 +2,14 @@
 /**
  * The characteristics for the new board (module BoardV2), as the game's
  * panel shows them (load_upgrades.php): the XP progress, the Pi, and one
- * row per carac (UpgradesView::rows). A POST {carac} buys its next rank
+ * row per carac (Upgrades::rows). A POST {carac} buys its next rank
  * (PlayerCaracsService::buyRank) and answers {message} or {refusal}.
  */
 
+use App\ReadModel\Upgrades;
 use App\Board\BoardRequest;
 use App\Factory\PlayerFactory;
 use App\Service\PlayerCaracsService;
-use App\View\UpgradesView;
 use Classes\Str;
 
 // Reading writes nothing in the session
@@ -34,6 +34,6 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'progress' => Str::calculate_xp_percentage($player->data->xp, $player->data->rank),
         'rank' => (int) $player->data->rank,
         'pi' => (int) $player->row->pi,
-        'rows' => UpgradesView::rows($player),
+        'rows' => Upgrades::rows($player),
     ];
 }, PlayerFactory::legacy($_SESSION['playerId']));

@@ -55,7 +55,7 @@ final class ActionCreateService
         $action->setDisplayName(trim($displayName) !== '' ? trim($displayName) : $name);
         $action->setLevel($level);
         $action->setIcon($icon);
-        $action->setIconColor(\App\View\Action\ActionIconPalette::hex($iconColor) !== null ? $iconColor : null);
+        $action->setIconColor(\App\ReadModel\ActionIconPalette::hex($iconColor) !== null ? $iconColor : null);
         $action->setText('');
         if ($category !== null && trim($category) !== '') {
             $action->setCategory(trim($category));

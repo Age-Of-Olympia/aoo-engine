@@ -2,7 +2,7 @@
 /**
  * The spells, techniques and passives one has, for the new board (module
  * BoardV2), as the game's panel shows them (load_upgrades.php?spells,
- * SpellsView): the cell markup as HtmlTree, and the skill trees by name
+ * OwnedSpells): the cell markup as HtmlTree, and the skill trees by name
  * only, each loaded when unfolded (load_upgrades.php?tree=). A POST
  * {kind: spell|passive, name} forgets one (SkillForgetting).
  */
@@ -11,8 +11,8 @@ use App\Board\BoardRequest;
 use App\Board\RequestRefused;
 use App\Factory\PlayerFactory;
 use App\Service\WarSchool\SkillForgetting;
-use App\View\HtmlTree;
-use App\View\SpellsView;
+use App\ReadModel\HtmlTree;
+use App\ReadModel\OwnedSpells;
 use App\View\WarSchool\SkillTreeView;
 
 // Reading writes nothing in the session
@@ -35,7 +35,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         return ['forgotten' => SkillForgetting::forget($player, $kind, $request->text('name'))];
     }
 
-    $data = SpellsView::data($player);
+    $data = OwnedSpells::data($player);
     // The cells written as markup, as trees: the client builds their nodes without parsing HTML
     $trees = static fn (array $row, array $keys): array => array_merge($row, array_map(static fn (string $key): array => HtmlTree::of((string) $row[$key]), array_combine($keys, $keys)));
     return [

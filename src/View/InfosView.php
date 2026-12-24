@@ -2,6 +2,7 @@
 
 namespace App\View;
 
+use App\ReadModel\Matricule;
 use Classes\Player;
 use Classes\Str;
 use App\Service\PlayerService;
@@ -61,7 +62,7 @@ class InfosView
         <tr>
 
             <td align="left" class="player-info">
-                <a href="infos.php?targetId=' . $player->id . '">' . $player->data->name . '</a> (mat.' . MatriculeView::label($player) . ')<br />
+                <a href="infos.php?targetId=' . $player->id . '">' . $player->data->name . '</a> (mat.' . Matricule::label($player) . ')<br />
                 <!--sup>' . $raceJson->name . ' Rang ' . $player->data->rank . '</sup-->
                 <sup>Prochain tour à <a href="#" id="next-turn-timer" title="dans ' . $timeToNextTurn . '">' . date('H:i', $player->data->nextTurnTime) . "</a>" . $adminInfos . '</sup>
             </td>

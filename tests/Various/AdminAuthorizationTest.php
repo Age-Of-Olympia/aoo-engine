@@ -6,7 +6,7 @@ use App\Service\AccountService;
 use App\Interface\HasMatriculeInterface;
 use App\Service\AdminAuthorizationService;
 use App\Service\PlayerOptionsService;
-use App\View\MatriculeView;
+use App\ReadModel\Matricule;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
@@ -124,10 +124,10 @@ class AdminAuthorizationTest extends LegacyPlayerFixtureTestCase
             public function getId(): int { return -299; }
             public function getDisplayId(): int { return 42; }
         };
-        $this->assertSame('42', MatriculeView::label($pnj), 'no sudo: the matricule players see');
+        $this->assertSame('42', Matricule::label($pnj), 'no sudo: the matricule players see');
 
         AdminAuthorizationService::sudo(AdminAuthorizationService::SUDO_ADMIN);
-        $this->assertSame('42 · id -299', MatriculeView::label($pnj));
-        $this->assertSame('7', MatriculeView::forIds(7, 7), 'a real player has one number');
+        $this->assertSame('42 · id -299', Matricule::label($pnj));
+        $this->assertSame('7', Matricule::forIds(7, 7), 'a real player has one number');
     }
 }

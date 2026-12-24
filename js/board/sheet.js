@@ -8,6 +8,10 @@
 import { element } from './dom.js';
 
 let sheet = null;
+
+const shown = () => sheet !== null && !sheet.hidden;
+/** Whether the sheet or a dialog covers the page: the keys are theirs. */
+export const covered = () => shown() || document.querySelector('dialog[open]') !== null;
 let parked = null; // { nodes, home }
 let again = null;
 

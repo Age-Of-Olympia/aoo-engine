@@ -6,7 +6,7 @@ use App\Entity\Structure;
 use App\Service\BuildingService;
 use App\Service\RaceService;
 use App\View\Entity\EntityParts;
-use App\View\Entity\EntityProfile;
+use App\ReadModel\EntityProfile;
 use Classes\Player;
 use Classes\Ui;
 

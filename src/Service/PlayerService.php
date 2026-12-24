@@ -4,7 +4,7 @@ namespace App\Service;
 
 use App\Action\DeathReport;
 use App\Enum\EntityCategory;
-use App\View\MatriculeView;
+use App\ReadModel\Matricule;
 use Classes\Db;
 use Classes\Player;
 use Classes\Log;
@@ -63,7 +63,7 @@ class PlayerService
         // jQuery UI autocomplete items: label is shown, value (the id) tells homonyms apart.
         while($row = $res->fetch_object()){
             $list[] = [
-                'label' => $row->name . ' (' . $row->race . ', mat. ' . MatriculeView::forIds((int) $row->id, (int) $row->display_id ?: (int) $row->id) . ')',
+                'label' => $row->name . ' (' . $row->race . ', mat. ' . Matricule::forIds((int) $row->id, (int) $row->display_id ?: (int) $row->id) . ')',
                 'value' => (int) $row->id,
                 'name'  => $row->name,
             ];

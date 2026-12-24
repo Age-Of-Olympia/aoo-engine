@@ -15,6 +15,7 @@ import { installLegacyBridge } from './legacy-bridge.js';
 import { keepLive } from './live.js';
 import { mountMapControls } from './map-controls.js';
 import { mountAnimationQuality } from './motion.js';
+import { forgetEndedTutorial } from './page-state.js';
 import { mountPanels } from './panels.js';
 import { mountPhone } from './phone.js';
 import { mountProjection } from './projection.js';
@@ -62,10 +63,7 @@ function dataScreens(panels, board) {
 }
 
 export async function mountPage() {
-    // The server says whether a tutorial runs, and sends its scripts; a mark left by an old one would keep the panels shut
-    if (!window.initTutorial) {
-        sessionStorage.removeItem('tutorial_active');
-    }
+    forgetEndedTutorial();
     const hud = document.getElementById('hud');
     const svg = document.getElementById('svg-view');
     const frame = document.getElementById('game-map');

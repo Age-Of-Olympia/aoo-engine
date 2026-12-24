@@ -8,11 +8,11 @@
  * transparent to the grid.
  */
 
+import { settings as store } from './page-state.js';
 import { element } from './dom.js';
 import { legacyZoomGestures } from './legacy-bridge.js';
 
 const FOLD_KEY = 'hudSheetFolded';
-const store = () => window.aooStore;
 const narrow = () => matchMedia('(max-width: 1023px)').matches;
 const touch = () => matchMedia('(pointer: coarse)').matches;
 

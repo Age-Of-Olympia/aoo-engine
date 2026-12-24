@@ -2,17 +2,17 @@
 /**
  * The profile for the new board (module BoardV2), as the game's panel
  * shows it (load_account.php): the theme, then one row per option
- * (AccountView::rows), its label as HtmlTree, and the board's animation
+ * (AccountOptions::rows), its label as HtmlTree, and the board's animation
  * rates. Switching an option, the theme or the name still posts to
  * account.php; moving the next turn to api/player/set_next_turn.php.
  */
 
+use App\ReadModel\AccountOptions;
 use App\Board\BoardRequest;
 use App\Factory\PlayerFactory;
 use App\Service\AdminAuthorizationService;
-use App\View\AccountView;
 use App\View\AnimatedLayersView;
-use App\View\HtmlTree;
+use App\ReadModel\HtmlTree;
 use App\View\Hud\AnimationQualityView;
 use Classes\Ui;
 
@@ -30,7 +30,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'theme' => Ui::theme(),
         'rows' => array_map(
             static fn (array $row): array => ['label' => HtmlTree::ofPost($row['label'])] + $row,
-            AccountView::rows($player, AccountView::buildOptions($player), hudPanel: true)
+            AccountOptions::rows($player, AccountOptions::buildOptions($player), hudPanel: true)
         ),
         'console' => AdminAuthorizationService::canElevate(),
         'animation' => [

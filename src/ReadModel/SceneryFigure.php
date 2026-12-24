@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View;
+namespace App\ReadModel;
 
 /**
  * Laying a multi-piece figure out on a grid, for whoever draws it.

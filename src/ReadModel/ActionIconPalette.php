@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View\Action;
+namespace App\ReadModel;
 
 /**
  * The curated palette of action-icon colours — the single source mapping a stored

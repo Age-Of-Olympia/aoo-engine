@@ -2,6 +2,7 @@
 
 namespace App\View\WarSchool;
 
+use App\ReadModel\Upgrades;
 use App\View\UpgradesView;
 use Classes\Player;
 use Classes\Str;
@@ -11,7 +12,7 @@ use Classes\Str;
  * Pi it cost, against gold.
  *
  * The table is the upgrades one rendered in reassignment mode
- * (UpgradesView::MODE_REASSIGN); this view carries the heading only.
+ * (Upgrades::MODE_REASSIGN); this view carries the heading only.
  * The counter being talked to travels in the panel URL (targetId), which
  * api/warschool/reassign.php checks again: the school that teaches is
  * the school that buys back.
@@ -37,6 +38,6 @@ class ReassignationView
 
         echo Str::minify(ob_get_clean());
 
-        UpgradesView::render($player, false, UpgradesView::MODE_REASSIGN);
+        UpgradesView::render($player, false, Upgrades::MODE_REASSIGN);
     }
 }

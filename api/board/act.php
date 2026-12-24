@@ -11,9 +11,9 @@ use App\Board\ActRequest;
 use App\Board\BoardRequest;
 use App\Board\RequestRefused;
 use App\Board\Scene;
+use App\ReadModel\ActionReport;
 use App\Service\Action\ActionRunResult;
 use App\Service\Action\ActionRunService;
-use App\View\ActionResultsView;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
@@ -29,7 +29,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     return [
         'status' => $run->status,
         'message' => $run->message,
-        'report' => $ran ? (new ActionResultsView($run->results))->data() : null,
+        'report' => $ran ? (new ActionReport($run->results))->data() : null,
         'deathReports' => $ran ? $run->deathReports : [],
         'targetPvPct' => $maxPv > 0 ? (int) floor($run->targetPvAfter / $maxPv * 100) : null,
         'scene' => $ran ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,

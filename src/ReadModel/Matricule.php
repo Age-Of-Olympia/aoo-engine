@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View;
+namespace App\ReadModel;
 
 use App\Interface\HasMatriculeInterface;
 use App\Service\AdminAuthorizationService;
@@ -10,7 +10,7 @@ use App\Service\AdminAuthorizationService;
  * player can share one. The console takes the id, so an admin under sudo
  * gets both, to talk with players and to type commands.
  */
-final class MatriculeView
+final class Matricule
 {
     public static function label(HasMatriculeInterface $who): string
     {

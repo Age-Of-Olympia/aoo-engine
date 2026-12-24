@@ -2,6 +2,7 @@
 
 namespace App\View\Action;
 
+use App\ReadModel\ActionIconPalette;
 use App\Service\Action\IconCatalog;
 use App\Trait\EscapesHtmlTrait;
 

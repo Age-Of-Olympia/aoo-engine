@@ -1,9 +1,9 @@
 <?php
 
-namespace App\View\Observe;
+namespace App\ReadModel;
 
 use App\Factory\EntityManagerFactory;
-use App\View\SceneryFigure;
+use App\ReadModel\SceneryFigure;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -17,7 +17,7 @@ use Doctrine\DBAL\Connection;
  * Laying the pieces out here is the fallback, for a figure whose picture is
  * not composed yet.
  */
-final class SceneryPortraitView
+final class SceneryPortrait
 {
     private Connection $conn;
 

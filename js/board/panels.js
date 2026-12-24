@@ -14,6 +14,8 @@
  * home and topic lists) are drawn by their own module.
  */
 
+import { settings as store, tutorialRuns } from './page-state.js';
+import { covered } from './sheet.js';
 import { element } from './dom.js';
 import { injectLegacyFragment, refreshLegacyMailBadges } from './legacy-bridge.js';
 
@@ -70,8 +72,6 @@ function panelTitle(href) {
 }
 
 const HISTORY_MAX = 10;
-const store = () => window.aooStore;
-const tutorial = () => sessionStorage.getItem('tutorial_active') === 'true';
 
 /**
  * Brings the panel to life. Returns what the rest of the page (and the
@@ -282,7 +282,7 @@ class PanelRouter {
     // A form whose action has a fragment is sent to it, its answer in the panel; any other is sent as usual
     async sendForm(event) {
         const form = event.target.closest('.hud-panel-content form');
-        const fragment = form && !tutorial() ? panelUrl(form.getAttribute('action') ?? '') : null;
+        const fragment = form && !tutorialRuns() ? panelUrl(form.getAttribute('action') ?? '') : null;
         if (!fragment) {
             return;
         }
@@ -326,14 +326,14 @@ export function mountPanels(hud, screens = []) {
     // Escape closes what covers the panel first (a dialog, the result's sheet), or leaves a message being edited
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && router.current && !event.defaultPrevented
-            && !document.querySelector('dialog[open], #hud-action-modal:not([hidden]), .hud-mdj-form--editing')) {
+            && !covered() && !document.querySelector('.hud-mdj-form--editing')) {
             router.close();
         }
     });
     // Characteristics opens the upgrades straight away; inert during the tutorial
     document.getElementById('show-caracs')?.addEventListener('click', (event) => {
         event.preventDefault();
-        if (!tutorial()) {
+        if (!tutorialRuns()) {
             router.toggle('load_upgrades.php', 'Caractéristiques');
         }
     });
@@ -341,7 +341,7 @@ export function mountPanels(hud, screens = []) {
     router.panel.querySelector('.hud-panel-back').addEventListener('click', () => router.back());
     router.panel.querySelector('.hud-panel-fullpage').addEventListener('click', () => router.setWide(!hud.classList.contains('hud--panel-wide')));
     router.setWide(store()?.get('hudPanelWide') === '1');
-    if (!tutorial()) {
+    if (!tutorialRuns()) {
         router.restore();
     }
 

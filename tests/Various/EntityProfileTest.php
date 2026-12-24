@@ -3,7 +3,7 @@
 namespace Tests\Various;
 
 use App\View\Entity\EntityParts;
-use App\View\Entity\EntityProfile;
+use App\ReadModel\EntityProfile;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 

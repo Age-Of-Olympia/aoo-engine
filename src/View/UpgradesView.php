@@ -2,6 +2,7 @@
 
 namespace App\View;
 
+use App\ReadModel\Upgrades;
 use App\Service\PlayerCaracsService;
 use Classes\Player;
 use Classes\Str;
@@ -19,11 +20,7 @@ use Classes\Str;
  */
 final class UpgradesView
 {
-    /** Buy the next rank, with Pi. */
-    public const MODE_UPGRADE = 'upgrade';
 
-    /** Forget the last rank bought: the Pi come back, the gold goes. */
-    public const MODE_REASSIGN = 'reassign';
 
     /**
      * @param bool $hudPanel HUD panel rendering: the « Reste » column
@@ -31,55 +28,8 @@ final class UpgradesView
      *                       « Coût » merges with the +1 into an
      *                       « Améliorer (X Pi) » button. The legacy page
      *                       (upgrades.php) keeps the six columns.
-     * @param string $mode   self::MODE_UPGRADE or self::MODE_REASSIGN
+     * @param string $mode   Upgrades::MODE_UPGRADE or Upgrades::MODE_REASSIGN
      */
-    /**
-     * The table's rows as data, one per carac one may raise: its value
-     * bare and with the equipment, the effects that move it, and what its
-     * button does: the next rank's price in Pi (upgrade) or in gold
-     * (reassign), and whether it is affordable.
-     *
-     * @return list<array{key: string, label: string, tip: string, nude: int|float, value: int|float, tone: string,
-     *     effects: list<array{icon: string, name: string, kind: string}>, cost: int, usable: bool, turn: string, ranks: int}>
-     */
-    public static function rows(Player $player, string $mode = self::MODE_UPGRADE): array
-    {
-        $caracsService = new PlayerCaracsService();
-        $reassign = ($mode === self::MODE_REASSIGN);
-        // Reassignment is paid in gold: the purse decides which rows are playable, as the Pi do for upgrades
-        $purse = $reassign ? (int) $player->get_gold() : (int) $player->row->pi;
-        $rows = [];
-        foreach (CARACS as $k => $label) {
-            if (in_array($k, ['ae', 'ac', 'spd', 'sac'], true)) {
-                continue;
-            }
-            $value = $player->caracs->$k;
-            $nude = $player->nude->$k;
-            $effects = [];
-            foreach (['debuff' => $player->debuffs->$k ?? null, 'buff' => $player->buffs->$k ?? null] as $kind => $effect) {
-                if (!empty($effect)) {
-                    $effects[] = ['icon' => (string) $player->effectService->getIcon($effect), 'name' => (string) $effect, 'kind' => $kind];
-                }
-            }
-            $ranks = (int) ($player->upgrades->$k ?? 0);
-            $cost = $reassign ? $caracsService->reassignCost($k, $ranks) : $caracsService->returnCost($k, $player->upgrades->$k);
-            $rows[] = [
-                'key' => $k,
-                'label' => $label,
-                'tip' => CARACS_TXT_LONG[$k],
-                'nude' => $nude,
-                'value' => $value,
-                'tone' => $value > $nude ? 'bonus' : ($value < $nude ? 'fail' : ''),
-                'effects' => $effects,
-                'cost' => $cost,
-                'usable' => $cost <= $purse && (!$reassign || $ranks >= 1),
-                'turn' => isset($player->turn->$k) ? (string) $player->turn->$k : '',
-                'ranks' => $ranks,
-            ];
-        }
-
-        return $rows;
-    }
 
     /**
      * @param bool $hudPanel HUD panel rendering: the « Reste » column
@@ -87,11 +37,11 @@ final class UpgradesView
      *                       « Coût » merges with the +1 into an
      *                       « Améliorer (X Pi) » button. The legacy page
      *                       (upgrades.php) keeps the six columns.
-     * @param string $mode   self::MODE_UPGRADE or self::MODE_REASSIGN
+     * @param string $mode   Upgrades::MODE_UPGRADE or Upgrades::MODE_REASSIGN
      */
-    public static function render(Player $player, bool $hudPanel = false, string $mode = self::MODE_UPGRADE): void
+    public static function render(Player $player, bool $hudPanel = false, string $mode = Upgrades::MODE_UPGRADE): void
     {
-        $reassign = ($mode === self::MODE_REASSIGN);
+        $reassign = ($mode === Upgrades::MODE_REASSIGN);
 
         ob_start();
 
@@ -113,7 +63,7 @@ final class UpgradesView
             echo '<tr><th>Carac.</th><th>Valeur</th><th>Équipé</th><th>Reste</th><th>Coût</th><th><span class="ra ra-archery-target"></span></th></tr>';
         }
 
-        foreach (self::rows($player, $mode) as $row) {
+        foreach (Upgrades::rows($player, $mode) as $row) {
 
             $k = $row['key'];
             $e = $row['label'];

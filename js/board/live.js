@@ -7,11 +7,14 @@
  * action's result is open.
  */
 
+import { tutorialRuns } from './page-state.js';
+import { covered } from './sheet.js';
+
 const POLL_MS = 30000;
 
 const idle = () => !document.hidden
-    && sessionStorage.getItem('tutorial_active') !== 'true'
-    && (document.getElementById('hud-action-modal')?.hidden ?? true);
+    && !tutorialRuns()
+    && !covered();
 
 /**
  * Polls for changes: `refresh()` redraws the board and what follows it,

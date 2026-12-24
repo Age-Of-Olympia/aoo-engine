@@ -2,6 +2,7 @@
 
 namespace App\View;
 
+use App\ReadModel\Matricule;
 use App\Entity\Character;
 use App\Entity\RealPlayer;
 use App\Service\AccountService;
@@ -10,7 +11,7 @@ use App\Service\ProgressionService;
 use App\Service\RaceService;
 use App\Service\ReputationService;
 use App\View\Entity\EntityParts;
-use App\View\Entity\EntityProfile;
+use App\ReadModel\EntityProfile;
 use Classes\Item;
 use Classes\Player;
 use Classes\Str;
@@ -91,7 +92,7 @@ final class InfosSheetView
             && PlayerService::isInactiveSince((new AccountService())->lastLoginOf($targetEntity->getId()));
         $inactifText = ($targetEntity->getId() > 0 && $isInactive) ? ' (inactif)' : '';
 
-        echo '<div>' . $raceJson->name . $pnjText . $inactifText . ' - <a href="infos.php?targetId=' . $targetEntity->getId() . '&reputation">' . (new ReputationService())->title(ReputationService::fromStored($targetEntity->getPr())) . '</a> Rang ' . (new ProgressionService())->of([$targetEntity->getId()])[$targetEntity->getId()]['rank'] . ' <span style="opacity: 0.6; font-size: 88%; white-space: nowrap;">· mat. ' . MatriculeView::label($targetEntity) . '</span></div>';
+        echo '<div>' . $raceJson->name . $pnjText . $inactifText . ' - <a href="infos.php?targetId=' . $targetEntity->getId() . '&reputation">' . (new ReputationService())->title(ReputationService::fromStored($targetEntity->getPr())) . '</a> Rang ' . (new ProgressionService())->of([$targetEntity->getId()])[$targetEntity->getId()]['rank'] . ' <span style="opacity: 0.6; font-size: 88%; white-space: nowrap;">· mat. ' . Matricule::label($targetEntity) . '</span></div>';
 
 
         echo EntityParts::factionLinesHtml($profile);

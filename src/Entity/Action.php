@@ -19,7 +19,7 @@ class Action implements ActionInterface
     #[ORM\Column(type: "string", length: 50)]
     protected string $icon;
 
-    /** A colour token from {@see \App\View\Action\ActionIconPalette}; null = default. */
+    /** A colour token from {@see \App\ReadModel\ActionIconPalette}; null = default. */
     #[ORM\Column(type: "string", length: 20, name: "icon_color", nullable: true)]
     protected ?string $iconColor = null;
 

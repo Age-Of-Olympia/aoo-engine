@@ -2,6 +2,9 @@
 
 namespace App\Board;
 
+use App\ReadModel\Minimap;
+use App\ReadModel\DisplayOptions;
+use App\ReadModel\CharacterPlace;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
@@ -9,9 +12,6 @@ use App\Service\AdminAuthorizationService;
 use App\Service\Map\BoardChanges;
 use App\Service\Player\CharacterCounters;
 use App\Tutorial\TutorialHelper;
-use App\View\Hud\HudLayoutView;
-use App\View\Hud\MinimapView;
-use App\View\Hud\TopBarView;
 use Classes\Log;
 use Classes\Player;
 
@@ -42,7 +42,7 @@ final class Scene
             ->read($sight, (int) $player->id, $lowerView || $projection, $projection);
 
         return $board->jsonSerialize() + [
-            'options' => array_values(array_filter(array_keys(HudLayoutView::BOARD_OPTIONS), static fn (string $option): bool => (bool) $player->have_option($option))),
+            'options' => array_values(array_filter(array_keys(DisplayOptions::BOARD_OPTIONS), static fn (string $option): bool => (bool) $player->have_option($option))),
             'lowerView' => $lowerView,
             'projection' => $projection,
             'tutorial' => empty($_SESSION['in_tutorial']) ? null : ['enemies' => array_keys(TutorialHelper::getSessionEnemyIds())],
@@ -64,8 +64,8 @@ final class Scene
             'name' => (string) $player->data->name,
             'avatar' => (string) $player->data->avatar,
             'counters' => CharacterCounters::of($player),
-            'place' => TopBarView::place($player),
-            'minimap' => MinimapView::data($player),
+            'place' => CharacterPlace::of($player),
+            'minimap' => Minimap::of($player),
         ];
     }
 

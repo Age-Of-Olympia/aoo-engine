@@ -1,4 +1,5 @@
 <?php
+use App\ReadModel\AccountOptions;
 use App\Factory\PlayerFactory;
 use App\Service\AccountDeletionService;
 use App\View\AccountView;
@@ -63,14 +64,14 @@ if(isset($_POST['changeName'])){
 }
 
 // Reschedule window for the next turn (replaces the old "DLA glissante")
-$nextTurnWindow = AccountView::nextTurnWindow($player);
+$nextTurnWindow = AccountOptions::nextTurnWindow($player);
 
-/* Liste des options : SSOT dans AccountView::buildOptions(), partagée
+/* Liste des options : SSOT dans AccountOptions::buildOptions(), partagée
  * avec le rendu en panneau du HUD (load_account.php). Elle sert ici à
  * la fois d'affichage ET de liste blanche du handler POST ci-dessous —
  * une copie locale qui dérive rend donc des options intogglables.
  * C'est exactement ce qui est arrivé à hideBoardCoords. */
-$options = AccountView::buildOptions($player);
+$options = AccountOptions::buildOptions($player);
 
 define('OPTIONS', $options);
 

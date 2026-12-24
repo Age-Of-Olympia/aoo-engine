@@ -300,7 +300,7 @@ final class ActionSaveService
     {
         $action = EntityFinder::orFail($this->entityManager, Action::class, $actionId, 'Action');
 
-        $token = \App\View\Action\ActionIconPalette::hex($colorToken) !== null ? $colorToken : null;
+        $token = \App\ReadModel\ActionIconPalette::hex($colorToken) !== null ? $colorToken : null;
         if ($token === $action->getIconColor()) {
             return;
         }

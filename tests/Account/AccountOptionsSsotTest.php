@@ -2,6 +2,8 @@
 
 namespace Tests\Account;
 
+use App\ReadModel\DisplayOptions;
+use App\ReadModel\AccountOptions;
 use App\View\AccountView;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
@@ -32,7 +34,7 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
         $player = $this->createRealPlayer('SsotOpts');
         $player->get_data();
 
-        return AccountView::buildOptions($player);
+        return AccountOptions::buildOptions($player);
     }
 
     /**
@@ -41,20 +43,7 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
      */
     public function testEveryHudLayerOptionIsAcceptedByTheProfileWhitelist(): void
     {
-        $source = file_get_contents(__DIR__ . '/../../src/View/Hud/HudLayoutView.php');
-        $this->assertIsString($source);
-
-        $block = substr(
-            $source,
-            (int) strpos($source, '$mapLayers = ['),
-            (int) strpos($source, '];', (int) strpos($source, '$mapLayers = ['))
-                - (int) strpos($source, '$mapLayers = [')
-        );
-        preg_match_all("/'([A-Za-z]+)'\s*=>/", $block, $m);
-        $offered = $m[1];
-
-        $this->assertNotEmpty($offered, 'les calques du HUD doivent être détectables');
-
+        $offered = array_keys(DisplayOptions::BOARD_OPTIONS);
         $accepted = $this->canonicalOptions();
         foreach ($offered as $option) {
             $this->assertArrayHasKey(
@@ -101,7 +90,7 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
         $source = file_get_contents(__DIR__ . '/../../account.php');
         $this->assertIsString($source);
         $this->assertMatchesRegularExpression(
-            '/\$options\s*=\s*AccountView::buildOptions\(\$player\);/',
+            '/\$options\s*=\s*AccountOptions::buildOptions\(\$player\);/',
             $source,
             'la liste blanche du POST doit être la liste canonique, pas une copie'
         );
@@ -148,7 +137,7 @@ class AccountOptionsSsotTest extends LegacyPlayerFixtureTestCase
         $this->assertIsString($source);
 
         $this->assertStringContainsString(
-            'AccountView::buildOptions($player)',
+            'AccountOptions::buildOptions($player)',
             $source,
             'account.php doit consommer la liste canonique'
         );

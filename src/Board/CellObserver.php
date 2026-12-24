@@ -2,6 +2,9 @@
 
 namespace App\Board;
 
+use App\ReadModel\EntityFacts;
+use App\ReadModel\FamilyStatus;
+use App\ReadModel\EquipmentSlots;
 use App\Service\BuildingService;
 use App\Service\EffectService;
 use App\Service\EntityVisibility;
@@ -14,13 +17,11 @@ use App\Service\Observe\EntityButtons;
 use App\Entity\Action;
 use App\Service\ActionService;
 use App\Service\RaceService;
-use App\View\Action\ActionIconView;
-use App\View\Entity\EntityParts;
-use App\View\Entity\EntityProfile;
-use App\View\MatriculeView;
-use App\View\EquipmentSlotsView;
+use App\ReadModel\ActionIcon;
+use App\ReadModel\EntityProfile;
+use App\ReadModel\Matricule;
 use App\View\Observe\EntityCardView;
-use App\View\Observe\SceneryPortraitView;
+use App\ReadModel\SceneryPortrait;
 use App\View\AnimatedLayersView;
 use Classes\Player;
 use Classes\Ui;
@@ -101,14 +102,13 @@ final readonly class CellObserver
         $race = $races->getRaceData((string) $target->data->race);
 
         $at = $target->getCoords();
-        $icons = new ActionIconView();
         $actionService = new ActionService();
         // Each action's icon as data; giving turns into receiving when a proposal waits for the viewer
-        $actions = array_map(static function (array $button) use ($icons, $actionService): array {
+        $actions = array_map(static function (array $button) use ($actionService): array {
             $action = $actionService->getActionByName($button['name']);
             $button['incoming'] = $button['name'] === 'donner' && $button['label'] === 'Recevoir';
             $button['icon'] = $action instanceof Action && !$button['incoming']
-                ? $icons->of($action)
+                ? ActionIcon::of($action)
                 : ['glyph' => $button['icon'], 'color' => null, 'plate' => null];
             $button['passWall'] = $action instanceof Action && $action->canPassWalls();
 
@@ -120,19 +120,19 @@ final readonly class CellObserver
             // Where it stands (its anchor cell): what an action names as the target's cell
             'at' => ['x' => (int) $at->x, 'y' => (int) $at->y, 'z' => (int) $at->z],
             'name' => $profile->name(),
-            'effects' => EntityParts::effectIcons($profile),
+            'effects' => EntityFacts::effectIcons($profile),
             // An altar shows whose it is
             'god' => $profile->god === null ? null : ['id' => (int) $profile->god->id, 'name' => (string) $profile->god->data->name],
             'portrait' => $profile->portraitUrl(),
             // A multi-cell decor shows whole, not by the corner its portrait names
-            'figure' => (new SceneryPortraitView())->figure($entityId),
+            'figure' => (new SceneryPortrait())->figure($entityId),
             'typeLabel' => $profile->typeLabel(),
-            'factions' => EntityParts::factionCrests($profile),
+            'factions' => EntityFacts::factionCrests($profile),
             'text' => $profile->text(),
-            'status' => EntityParts::status($profile),
-            'familyStatus' => EntityCardView::familyStatus($viewer, $target, $plan, $x, $y),
+            'status' => EntityFacts::status($profile),
+            'familyStatus' => FamilyStatus::of($viewer, $target, $plan, $x, $y),
             // What it wears, in the HUD's selection (not in old-school)
-            'equipment' => Ui::theme() !== 'oldschool' && $profile->detailed ? EquipmentSlotsView::slots($entityId) : [],
+            'equipment' => Ui::theme() !== 'oldschool' && $profile->detailed ? EquipmentSlots::of($entityId) : [],
             'race' => (string) $target->data->race,
             'raceColors' => $race !== null && !empty($race->bgColor) ? ['bg' => (string) $race->bgColor, 'fg' => (string) ($race->color ?: '#eee')] : null,
             'woundColor' => $races->getRaceWoundColor((string) $target->data->race),
@@ -208,7 +208,7 @@ final readonly class CellObserver
                 'type' => $type,
                 'race' => (string) $row['race'],
                 'image' => \App\Board\AnimatedImage::still($image),
-                'matricule' => MatriculeView::forIds((int) $row['id'], (int) ($row['display_id'] ?: $row['id'])),
+                'matricule' => Matricule::forIds((int) $row['id'], (int) ($row['display_id'] ?: $row['id'])),
             ];
         }, $rows);
     }

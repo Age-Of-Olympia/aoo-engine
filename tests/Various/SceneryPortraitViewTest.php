@@ -5,7 +5,7 @@ namespace Tests\Various;
 use App\Service\Map\EntitySpriteService;
 use App\Service\Map\SceneryObjectService;
 use App\Service\RaceService;
-use App\View\Observe\SceneryPortraitView;
+use App\ReadModel\SceneryPortrait;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
@@ -89,7 +89,7 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
             $this->piece((int) $entity->id, $family . '-00', 0, 1, 0);
             $this->piece((int) $entity->id, $family . '-01', 0, 0, 1);
 
-            $html = (new SceneryPortraitView($this->link))->compose((int) $entity->id);
+            $html = (new SceneryPortrait($this->link))->compose((int) $entity->id);
 
             $this->assertNotNull($html);
             $this->assertStringContainsString('_composed/' . $family . '.png', $html);
@@ -109,7 +109,7 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
         $this->piece((int) $entity->id, 'gm_tour-00', 0, 1, 0);
         $this->piece((int) $entity->id, 'gm_tour-01', 0, 0, 1);
 
-        $html = (new SceneryPortraitView($this->link))->compose((int) $entity->id);
+        $html = (new SceneryPortrait($this->link))->compose((int) $entity->id);
 
         $this->assertNotNull($html);
         $this->assertStringContainsString('gm_tour-00.png', $html);
@@ -127,7 +127,7 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
         $this->piece((int) $entity->id, 'gm_odd_07', 0, 1, 7);
         $this->piece((int) $entity->id, 'gm_odd_08', 0, 0, 8);
 
-        $html = (new SceneryPortraitView($this->link))->compose((int) $entity->id);
+        $html = (new SceneryPortrait($this->link))->compose((int) $entity->id);
 
         $this->assertNotNull($html);
         $this->assertStringContainsString('gm_odd_07.png', $html);
@@ -142,7 +142,7 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
         $this->piece((int) $entity->id, 'gm_haut-00', 0, 1, 0);
         $this->piece((int) $entity->id, 'gm_haut-01', 0, 0, 1);
 
-        $html = (string) (new SceneryPortraitView($this->link))->compose((int) $entity->id);
+        $html = (string) (new SceneryPortrait($this->link))->compose((int) $entity->id);
 
         $top = static function (string $piece) use ($html): int {
             preg_match('/' . preg_quote($piece, '/') . '\.png"[^>]*top:([\d.]+)%/', $html, $m);
@@ -170,7 +170,7 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
             }
         }
 
-        $html = (string) (new SceneryPortraitView($this->link))->compose((int) $entity->id);
+        $html = (string) (new SceneryPortrait($this->link))->compose((int) $entity->id);
 
         $this->assertStringContainsString('aspect-ratio:4 / 4', $html);
         $this->assertStringContainsString('width:100%', $html, 'the figure fits whatever box it is given');
@@ -185,6 +185,6 @@ class SceneryPortraitViewTest extends LegacyPlayerFixtureTestCase
 
         $this->piece((int) $entity->id, 'gm_seul', 0, 0, 0);
 
-        $this->assertNull((new SceneryPortraitView($this->link))->compose((int) $entity->id));
+        $this->assertNull((new SceneryPortrait($this->link))->compose((int) $entity->id));
     }
 }

@@ -1,24 +1,19 @@
 <?php
 
-namespace App\View;
+namespace App\ReadModel;
 
 use App\Action\Combat\AdvantageRoll;
+use App\Action\Combat\RollDetail;
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
 use App\Enum\TextStyle;
-use App\Action\Combat\RollDetail;
 
 /**
  * A RollDetail as the action result shows it: a message whose underlined
  * values carry the detail in their tooltip.
  */
-final class RollDetailView
+final class RollMessage
 {
-    public function render(RollDetail $detail): string
-    {
-        return (new RuleMessageView())->render($this->message($detail));
-    }
-
     /**
      * The roll as a message, for any client: its total (an actor's) or
      * its dice and what else counted (a target's), the detail in the

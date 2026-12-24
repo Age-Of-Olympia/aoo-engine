@@ -5,13 +5,13 @@
  * outside the strips closes it, and the strip names the place again.
  */
 
+import { settings as store } from './page-state.js';
 import { fetchCell } from './api.js';
 import { element } from './dom.js';
 import { latest } from './latest.js';
 import { renderActions, renderIdleSelection, renderSelection } from './selection.js';
 import { showNodes } from './sheet.js';
 
-const store = () => window.aooStore;
 const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
 /* What a click may hit without closing the selection */
 const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-side, #hud-topbar, #svg-view, .aoo-dialog-bg,'

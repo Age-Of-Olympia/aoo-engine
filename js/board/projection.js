@@ -13,6 +13,7 @@
  */
 
 import { LEVEL_SCALE, drawLevel, levelFilters } from './below.js';
+import { tell } from './dialog.js';
 import { drawEntities, drawPlaced } from './layers.js';
 import { cellPath, node, sightBox } from './svg.js';
 
@@ -409,7 +410,7 @@ class Projection {
         if (this.built) {
             document.dispatchEvent(new CustomEvent('board:tilted'));
         } else {
-            (window.aooAlert ?? alert)('La vue en projection n\'est pas disponible ici.');
+            tell('La vue en projection n\'est pas disponible ici.');
             this.state.on = false;
             this.save();
         }

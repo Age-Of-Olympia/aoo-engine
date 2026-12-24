@@ -2,10 +2,11 @@
 
 namespace App\View\Hud;
 
+use App\ReadModel\CharacterPlace;
 use App\Service\Player\CharacterCounters;
 use App\Service\PlayerEffectService;
 use App\Service\RaceService;
-use App\View\MatriculeView;
+use App\ReadModel\Matricule;
 use Classes\Player;
 use Classes\Str;
 
@@ -30,7 +31,7 @@ final class TopBarView
         $raceJson = (new RaceService())->getRaceData($player->data->race);
         $raceName = is_object($raceJson) ? $raceJson->name : $player->data->race;
 
-        $place = self::place($player);
+        $place = CharacterPlace::of($player);
 
         ob_start();
 
@@ -46,7 +47,7 @@ final class TopBarView
             . '</div>'
             . '<div class="hud-chip-id">'
             . '<a id="hud-chip-name" href="infos.php?targetId=' . $player->id . '">' . $player->data->name . '</a>'
-            . '<sup>' . $raceName . ' · Rang ' . $player->data->rank . ' · mat.' . MatriculeView::label($player) . '</sup>'
+            . '<sup>' . $raceName . ' · Rang ' . $player->data->rank . ' · mat.' . Matricule::label($player) . '</sup>'
             . '</div>'
             . '</div>';
 
@@ -259,26 +260,6 @@ final class TopBarView
     }
 
     /** The top biome of the player's cell, after the coordinates; the cell panel lists them all. */
-    /**
-     * Where the character stands, as the top bar says it: the plan's name,
-     * the coordinates and the first biome of the cell, if any.
-     *
-     * @return array{plan: string, x: int, y: int, z: int, biome: ?string}
-     */
-    public static function place(Player $player): array
-    {
-        $coords = $player->getCoords();
-        $planJson = plans()->read($coords->plan);
-        $biomes = (new \App\Service\Map\BiomeCellService())->namesAt((string) $coords->plan, (int) $coords->x, (int) $coords->y, (int) $coords->z, (int) $player->id);
-
-        return [
-            'plan' => is_object($planJson) ? (string) $planJson->name : '?',
-            'x' => (int) $coords->x,
-            'y' => (int) $coords->y,
-            'z' => (int) $coords->z,
-            'biome' => $biomes[0] ?? null,
-        ];
-    }
 
     /**
      * @param int|null $missingPct part manquante en % (0-100) : teinte

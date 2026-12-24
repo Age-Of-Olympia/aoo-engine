@@ -4,7 +4,7 @@ namespace Tests\View\Inventory;
 
 use App\Service\InventoryService;
 use App\Service\ItemInstanceService;
-use App\View\Inventory\InventoryRows;
+use App\ReadModel\InventoryRows;
 use Classes\Item;
 use PHPUnit\Framework\TestCase;
 

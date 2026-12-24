@@ -4,18 +4,18 @@ namespace Tests\Action\View;
 
 use App\Action\Combat\AdvantageRoll;
 use App\Action\Combat\RollDetail;
-use App\View\RollDetailView;
+use App\ReadModel\RollMessage;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 #[Group('action-combat')]
 class RollDetailViewTest extends TestCase
 {
-    private RollDetailView $view;
+    private RollMessage $view;
 
     protected function setUp(): void
     {
-        $this->view = new RollDetailView();
+        $this->view = new RollMessage();
     }
 
     public function testRenderActorWithEffectsAndBonus(): void
@@ -24,7 +24,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Effets : 3 - 1 Bonus de compétence : 2 ">14</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -35,7 +35,7 @@ class RollDetailViewTest extends TestCase
         // Nothing to detail: no tooltip, rather than an empty bubble on hover
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;">10</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -45,7 +45,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip=" - 3 (Distance), ">7</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -55,7 +55,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = 6 + 4 (<span style="text-decoration: underline;" flow="up" tooltip="Effets : 3 - 1 Bonus de compétence : 2 ">Autre</span>) - 2 (Malus) = 8',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -63,7 +63,7 @@ class RollDetailViewTest extends TestCase
     {
         $detail = new RollDetail(name: 'Target', rollSum: 6, total: 6);
 
-        $this->assertSame('Jet Target = 6', $this->view->render($detail));
+        $this->assertSame('Jet Target = 6', (new \App\View\RuleMessageView())->render($this->view->message($detail)));
     }
 
     public function testRenderActorPutsAdvantageInTotalTooltip(): void
@@ -73,7 +73,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Avantage : jets 12 et 7, 12 retenu">12</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -84,7 +84,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Actor = <span style="text-decoration: underline;" flow="up" tooltip="Bonus de compétence : 2 Avantage : jets 10 et 4, 10 retenu">12</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -95,7 +95,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = <span style="text-decoration: underline;" flow="up" tooltip="Désavantage : jets 4 et 15, 4 retenu">4</span>',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -104,7 +104,7 @@ class RollDetailViewTest extends TestCase
         $unmodified = new AdvantageRoll([6], null, 6, null);
         $detail = new RollDetail(name: 'Target', rollSum: 6, total: 6, advantage: $unmodified);
 
-        $this->assertSame('Jet Target = 6', $this->view->render($detail));
+        $this->assertSame('Jet Target = 6', (new \App\View\RuleMessageView())->render($this->view->message($detail)));
     }
 
     public function testRenderTargetWithEsquiveAndMalus(): void
@@ -113,7 +113,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = 6 + 4 (<span style="text-decoration: underline;" flow="up" tooltip="Esquive : 4 ">Autre</span>) - 1 (Malus) = 9',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -123,7 +123,7 @@ class RollDetailViewTest extends TestCase
 
         $this->assertSame(
             'Jet Target = 21 + 3 (<span style="text-decoration: underline;" flow="up" tooltip="Bonus de compétence : 3 ">Autre</span>) = 24 (Jet pur)',
-            $this->view->render($detail)
+            (new \App\View\RuleMessageView())->render($this->view->message($detail))
         );
     }
 
@@ -131,7 +131,7 @@ class RollDetailViewTest extends TestCase
     {
         $detail = new RollDetail(name: 'Target', rollSum: 21, total: 21, isPure: true);
 
-        $this->assertSame('Jet Target = 21 (Jet pur)', $this->view->render($detail));
+        $this->assertSame('Jet Target = 21 (Jet pur)', (new \App\View\RuleMessageView())->render($this->view->message($detail)));
     }
 
     public function testReadAsTextARollGivesItsTotal(): void

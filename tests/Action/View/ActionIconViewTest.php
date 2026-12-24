@@ -3,7 +3,7 @@
 namespace Tests\Action\View;
 
 use App\Entity\Action;
-use App\View\Action\ActionIconPalette;
+use App\ReadModel\ActionIconPalette;
 use App\View\Action\ActionIconView;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;

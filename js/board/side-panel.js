@@ -7,6 +7,8 @@
  * kept under the same keys (window.aooStore).
  */
 
+import { tell } from './dialog.js';
+import { settings as store } from './page-state.js';
 import { element } from './dom.js';
 import { eventItems, mdjItems } from './feeds.js';
 
@@ -15,7 +17,6 @@ const FEEDS = {
     events: { pane: 'hud-feed-events', draw: eventItems },
 };
 const SEEN_KEY = 'hudEventsSeen';
-const store = () => window.aooStore;
 const byId = (id) => document.getElementById(id);
 
 const activeTab = () => document.querySelector('.hud-tab--active')?.dataset.tab ?? 'mdj';
@@ -111,7 +112,7 @@ class MessageForm {
             });
             const answer = await response.text();
             if (!response.ok || answer.includes('Changement de personnage') || answer.includes('Message introuvable')) {
-                (window.aooAlert ?? alert)('Erreur lors de la sauvegarde du message du jour, veuillez réessayer.');
+                tell('Erreur lors de la sauvegarde du message du jour, veuillez réessayer.');
                 return;
             }
             // Posted: the field emptied and let go, so a phone keyboard closes

@@ -1,4 +1,5 @@
 <?php
+use App\ReadModel\AccountOptions;
 use App\Factory\PlayerFactory;
 use App\View\AccountView;
 
@@ -47,4 +48,4 @@ if (isset($_GET['changePsw'])) {
     exit();
 }
 
-AccountView::render($player, AccountView::buildOptions($player), hudPanel: true);
+AccountView::render($player, AccountOptions::buildOptions($player), hudPanel: true);

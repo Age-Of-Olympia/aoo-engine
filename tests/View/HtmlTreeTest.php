@@ -2,7 +2,7 @@
 
 namespace Tests\View;
 
-use App\View\HtmlTree;
+use App\ReadModel\HtmlTree;
 use PHPUnit\Framework\TestCase;
 
 /** Stored game markup as a tree: what the views write comes through, nothing else. */

@@ -2,18 +2,18 @@
 /**
  * A forum topic or a missive for the new board (module BoardV2), as the
  * game's panel shows it (load_forum.php?topic=): one page of its posts
- * (TopicView::posts), the text as HtmlTree::ofPost, and what the reader
+ * (TopicPosts::posts), the text as HtmlTree::ofPost, and what the reader
  * may do. Reading the page marks its posts seen, as the game's page does.
  * A missive's recipients stay the game's screen (load_forum.php?recipients=).
  */
 
+use App\ReadModel\TopicPosts;
 use App\Board\BoardRequest;
 use App\Board\RequestRefused;
 use App\Service\AdminAuthorizationService;
 use App\Service\AdminMenuAccessService;
 use App\Service\PlayerService;
-use App\View\Forum\TopicView;
-use App\View\HtmlTree;
+use App\ReadModel\HtmlTree;
 use Classes\Forum;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
@@ -28,14 +28,14 @@ BoardRequest::answer(static function (BoardRequest $request) use ($players): arr
     if (!$topJson || !$forumJson || !empty($_SESSION['banned']) || !Forum::may_read_topic($player, $forumJson, $topJson)) {
         throw new RequestRefused(403, 'Accès refusé');
     }
-    $paging = TopicView::paging($topJson, $_GET['page'] ?? null);
+    $paging = TopicPosts::paging($topJson, $_GET['page'] ?? null);
     if ($paging === null) {
         throw new RequestRefused(400, 'error page');
     }
     [$page, $pages, $first] = $paging;
 
     $canModerate = (new AdminMenuAccessService())->viewerAllows('forum.moderate');
-    [$posts, $last] = TopicView::posts(array_slice($topJson->posts, $first, Forum::$PostsPerPage, true), $topJson, $forumJson, $player, $players, $canModerate);
+    [$posts, $last] = TopicPosts::posts(array_slice($topJson->posts, $first, Forum::$PostsPerPage, true), $topJson, $forumJson, $player, $players, $canModerate);
     Forum::put_view($topJson, $last);
     $closed = !empty($topJson->closed);
 

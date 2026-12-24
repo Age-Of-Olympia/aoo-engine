@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View;
+namespace App\ReadModel;
 
 /**
  * Markup the game wrote and stored (players_logs.text, hiddenText: the

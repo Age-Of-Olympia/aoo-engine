@@ -2,6 +2,7 @@
 
 namespace Tests\Board;
 
+use App\ReadModel\EntityFacts;
 use App\Board\CellObserver;
 use App\Service\Map\EntityCellService;
 use Classes\Player;
@@ -94,9 +95,9 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
 
         $cell = $this->look($viewer, 1, 0);
         $card = $cell->card;
-        $profile = \App\View\Entity\EntityProfile::of($this->loadedCharacter((int) $viewer->id), (int) $other->id);
+        $profile = \App\ReadModel\EntityProfile::of($this->loadedCharacter((int) $viewer->id), (int) $other->id);
 
-        $this->assertSame(\App\View\Entity\EntityParts::effectIcons($profile), $card['effects']);
+        $this->assertSame(EntityFacts::effectIcons($profile), $card['effects']);
         $this->assertSame(['rich' => ['Bonjour ', ['tag' => 'b', 'children' => ['toi']]]], $card['text'], 'what it says as a tree, no HTML');
         $this->assertNull($card['status'], 'a character has no door nor build state');
         $this->assertSame((new \App\Service\RaceService())->getRaceWoundColor('nain'), $card['woundColor']);

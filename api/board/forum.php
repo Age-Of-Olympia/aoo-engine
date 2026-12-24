@@ -2,17 +2,17 @@
 /**
  * The forum for the new board (module BoardV2), as the game's panel shows
  * it (load_forum.php): without a parameter its home, the forums by
- * category (ForumHomeView::data); with ?forum= a forum's topics
- * (ForumView::rows), the missives being the reader's own. Opening a topic
+ * category (ForumHome::of); with ?forum= a forum's topics
+ * (ForumTopics::rows), the missives being the reader's own. Opening a topic
  * and writing stay the game's screens for now.
  */
 
+use App\ReadModel\ForumTopics;
+use App\ReadModel\ForumHome;
 use App\Board\BoardRequest;
 use App\Board\RequestRefused;
 use App\Factory\PlayerFactory;
 use App\Service\PlayerService;
-use App\View\Forum\ForumHomeView;
-use App\View\Forum\ForumView;
 use Classes\Forum;
 
 define('SESSION_READ_ONLY', true);
@@ -25,7 +25,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     }
 
     if (empty($_GET['forum'])) {
-        return ['categories' => ForumHomeView::data($request->player)];
+        return ['categories' => ForumHome::of($request->player)];
     }
 
     $players = new PlayerService($_SESSION['playerId']);
@@ -41,6 +41,6 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     return [
         'name' => (string) $forumJson->name,
         'category' => (string) $forumJson->category_id,
-        'topics' => ForumView::rows($player, $forumJson, $players, isset($_GET['search']) ? (string) $_GET['search'] : null),
+        'topics' => ForumTopics::rows($player, $forumJson, $players, isset($_GET['search']) ? (string) $_GET['search'] : null),
     ];
 }, PlayerFactory::active());

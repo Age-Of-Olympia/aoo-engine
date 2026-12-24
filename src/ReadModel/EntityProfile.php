@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View\Entity;
+namespace App\ReadModel;
 
 use App\Entity\BuildingDetails;
 use App\Enum\EntityCategory;

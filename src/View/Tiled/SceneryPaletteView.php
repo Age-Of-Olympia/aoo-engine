@@ -3,7 +3,7 @@
 namespace App\View\Tiled;
 
 use App\Service\Map\Footprint;
-use App\View\SceneryFigure;
+use App\ReadModel\SceneryFigure;
 use App\Service\Map\SceneryFootprintDeriver;
 
 /**

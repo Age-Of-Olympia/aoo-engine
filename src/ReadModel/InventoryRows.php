@@ -1,6 +1,6 @@
 <?php
 
-namespace App\View\Inventory;
+namespace App\ReadModel;
 
 use App\Factory\PlayerFactory;
 use App\Service\EquipmentSlotService;
@@ -10,7 +10,6 @@ use App\Service\ItemInstanceService;
 use App\Service\ItemKeepingService;
 use App\Service\Map\EntityTypeFootprintService;
 use Classes\Item;
-use Classes\View;
 
 /**
  * An item list's rows as data: what the inventory shows of each line and
