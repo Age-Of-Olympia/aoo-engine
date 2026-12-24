@@ -401,10 +401,17 @@ class Projection {
             this.apply(false);
         } else {
             this.opening = true;
+            let read = false;
             try {
-                await this.reload();
+                read = await this.reload();
             } finally {
                 this.opening = false;
+            }
+            if (!read) {
+                // The page has said why
+                this.state.on = false;
+                this.save();
+                return;
             }
         }
         if (this.built) {
@@ -438,7 +445,8 @@ function quickSwitch(onClick) {
 /**
  * Mounts the projection's switches (the display options' entry, its gap and
  * turn sliders, a quick button) around `svg` in `frame` (#game-map);
- * `zoom()` is the board's zoom, `reload()` reads the board again. Returns the hooks the board calls around a
+ * `zoom()` is the board's zoom, `reload()` reads the board again and
+ * says whether it could. Returns the hooks the board calls around a
  * redraw.
  */
 export function mountProjection(svg, frame, zoom, reload) {

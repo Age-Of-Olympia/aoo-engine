@@ -5,18 +5,19 @@ class Ui{
 
     /**
      * @param string $head the page's own markup for its <head>: no browser shows the page before the stylesheets there
-     * @param bool $newBoard the new board's page: the shared scripts do not hold it back, the tutorial's come only while one runs
+     * @param bool $newBoard the new board's page: the shared scripts do not hold it back, and the current board's stay out
+     * @param bool $tutorial whether the page may have to run the tutorial
      */
-    public function __construct($title='', $loadJQueryUi=false, string $head='', bool $newBoard=false){
+    public function __construct($title='', $loadJQueryUi=false, string $head='', bool $newBoard=false, bool $tutorial=true){
 
         /*
          * construct html page with a title
          */
-        echo $this->get_header($title, $loadJQueryUi, $head, $newBoard);
+        echo $this->get_header($title, $loadJQueryUi, $head, $newBoard, $tutorial);
     }
 
 
-    public function get_header($title, $loadJQueryUi, string $head='', bool $newBoard=false){
+    public function get_header($title, $loadJQueryUi, string $head='', bool $newBoard=false, bool $tutorial=true){
 
         /*
          * return header and extra files timestamped
@@ -76,8 +77,8 @@ class Ui{
                 <script src="js/modal.js?v=20261219"' . $defer . '></script>';
 
         // Tutorial System (feature-flagged for specific players)
-        if (!$newBoard || !empty($_SESSION['in_tutorial'])) {
-            $tutorialVersion = '20261217c';
+        if ($tutorial) {
+            $tutorialVersion = '20261224';
             echo '<link href="css/tutorial/tutorial.css?v=' . $tutorialVersion . '" rel="stylesheet">';
             foreach (['PositionManager', 'UI', 'Tooltip', 'Highlighter', 'GameIntegration', 'Init'] as $part) {
                 echo '<script src="js/tutorial/Tutorial' . $part . '.js?v=' . $tutorialVersion . '"' . $defer . '></script>';

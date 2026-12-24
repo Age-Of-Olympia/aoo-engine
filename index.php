@@ -10,6 +10,7 @@ use App\View\DeathView;
 use App\View\NewTurnView;
 use App\Factory\PlayerFactory;
 use Classes\Exchange;
+use App\Tutorial\TutorialGate;
 use App\Tutorial\TutorialHelper;
 use App\Tutorial\TutorialFeatureFlag;
 use App\Tutorial\TutorialSessionManager;
@@ -47,12 +48,14 @@ DeathView::handleDismissRequest();
 
 /* The board chosen with the top bar's toggle: back to this page when asked
  * (?board=old), else the plain page leads to the new board while it is
- * chosen. A poll never leaves (js/hud.js). */
+ * chosen, unless the tutorial has something to start or to ask first. A
+ * poll never leaves (js/hud.js). */
 if (BoardChoice::keepAsked()) {
     header('Location: index.php');
     exit();
 }
-if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()) {
+if ($_GET === [] && empty($_SERVER['HTTP_X_AOO_POLL']) && BoardChoice::onNewBoard()
+    && !TutorialGate::of(PlayerFactory::legacy(TutorialHelper::getActivePlayerId()))->mustPassFrontDoor()) {
     header('Location: board.php');
     exit();
 }

@@ -130,11 +130,13 @@ final readonly class BoardReader
 
     /**
      * @param array<Entity> $entities
-     * @return list<Entity>
+     * @return list<Entity> bottom to top
      */
     private static function afar(array $entities): array
     {
-        return array_values(array_map(static fn (Entity $entity): Entity => $entity->seenFromAfar(), $entities));
+        usort($entities, static fn (Entity $a, Entity $b): int => $a->depth() <=> $b->depth());
+
+        return array_map(static fn (Entity $entity): Entity => $entity->seenFromAfar(), $entities);
     }
 
     /**

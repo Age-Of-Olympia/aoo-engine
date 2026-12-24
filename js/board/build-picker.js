@@ -49,8 +49,7 @@ class Spotlight {
         this.hole = node('rect', { rx: 6, ry: 6, fill: '#000' });
         mask.append(node('rect', { width: '100%', height: '100%', fill: '#fff' }), this.hole);
         this.veil.append(mask, node('rect', { width: '100%', height: '100%', fill: '#000', 'fill-opacity': 0.5, mask: 'url(#build-picker-mask)' }));
-        this.frame = element('div', 'tutorial-highlight pulsate');
-        this.frame.style.cssText = 'display:block;position:fixed';
+        this.frame = element('div', 'build-picker-frame');
         this.frame.id = 'build-picker-frame';
         this.box = null;
     }
@@ -97,15 +96,25 @@ export class BuildPicker {
         this.pending = pending;
         this.footprint = pending.footprint?.length ? pending.footprint : [[0, 0]];
         this.extent = Math.max(...this.footprint.flat().map(Math.abs));
-        this.board = board;
         this.layer = layer;
         this.onPick = onPick;
         this.onLeave = onLeave;
-        this.blocked = new Set(board.blocked.map(([x, y]) => key(x, y)));
+        this.know(board);
         this.ghost = node('g', { 'pointer-events': 'none' });
         this.banner = banner(pending, this.footprint, () => this.leave());
         this.spotlight = new Spotlight();
         this.escape = (event) => event.key === 'Escape' && this.leave();
+    }
+
+    know(board) {
+        this.board = board;
+        this.blocked = new Set(board.blocked.map(([x, y]) => key(x, y)));
+    }
+
+    /** The board drawn again under the choice, the character having walked or something having changed. */
+    moveTo(board) {
+        this.know(board);
+        this.draw();
     }
 
     start() {

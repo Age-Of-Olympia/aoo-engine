@@ -62,10 +62,13 @@ const travel = (frames) => frames.slice(1).reduce((sum, [x, y], i) => sum + Math
 function loop(element, keyframes, seconds, timing) {
     element.style.willChange = 'transform';
     const animation = element.animate(keyframes, { duration: seconds * 1000, iterations: Infinity, easing: timing });
-    // Counted from the page's start: a board drawn again goes on where the last one was
-    animation.startTime = 0;
     if (quality() === 'off' || reducedMotion()) {
+        // Always the same still picture
         animation.pause();
+        animation.currentTime = 0;
+    } else {
+        // Counted from the page's start: a board drawn again goes on where the last one was
+        animation.startTime = 0;
     }
 }
 

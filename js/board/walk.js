@@ -31,6 +31,7 @@ export class Walk {
         this.moving = true;
         stage.hold();
         try {
+            await stage.settled();
             stage.aim(null);
             this.tell();
             const [x, y] = [stage.here()[0] + dx, stage.here()[1] + dy];
@@ -45,7 +46,7 @@ export class Walk {
                 ({ result, slid } = await this.attempt(request, [dx, dy]));
             }
             this.tell(result);
-            if (result.scene || result.status === 'died') {
+            if (result.status === 'moved' || result.status === 'died') {
                 // The new board, no sooner than the slide's end
                 await slid;
                 await this.arrived(result);
@@ -65,6 +66,8 @@ export class Walk {
         const slide = delta && (delta[0] || delta[1]) ? this.stage.slide(delta) : null;
         tutorialFollows(slide?.finished);
         let moved = false;
+        // What was asked of the board until now, the step's answer brings
+        this.stage.missed = false;
         try {
             const result = await this.waiting(postStep({ ...request, ...this.asks() }));
             moved = result.status === 'moved';

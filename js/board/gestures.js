@@ -23,6 +23,8 @@ export function mountGestures(svg, play, covered) {
     });
     svg.addEventListener('contextmenu', (event) => {
         event.preventDefault();
+        // On some phones the menu's own delay is shorter: it traces, the press does not again
+        clearTimeout(pressTimer);
         if (Date.now() > pressedUntil) {
             play.trace(cellAt(svg, event), event);
         }

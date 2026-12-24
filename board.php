@@ -9,6 +9,7 @@ use App\Board\BoardChoice;
 use App\Board\Sight;
 use App\Module\Module;
 use App\Module\Modules;
+use App\Tutorial\TutorialGate;
 use App\Tutorial\TutorialHelper;
 use App\View\DeathView;
 use App\View\Hud\BoardSkeletonView;
@@ -32,6 +33,12 @@ if (!Modules::on(Module::BoardV2, (int) $player->id, (string) $player->getCoords
     exit();
 }
 
+$tutorial = TutorialGate::of($player);
+if ($tutorial->mustPassFrontDoor()) {
+    header('Location: index.php');
+    exit();
+}
+
 $imports = \App\Board\BoardModules::imports('board');
 // Death screen dismissal: POST + redirect, before any output (as index.php)
 DeathView::handleDismissRequest('board.php');
@@ -45,18 +52,31 @@ ob_start();
 <?php foreach ($imports as $url) : ?>
 <link rel="modulepreload" href="<?= $url ?>">
 <?php endforeach ?>
-<link rel="preload" href="api/board/view.php" as="fetch" crossorigin>
+<script>
+    /* The board, asked for as js/board/api.js fetchBoard() will: with the levels around when the projection is on (js/board/projection.js) */
+    (() => {
+        let projection = false;
+        try {
+            projection = JSON.parse(localStorage.getItem('aooLevelProjection') || '{}').on === true;
+        } catch { /* no saved state */ }
+        document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: 'api/board/view.php' + (projection ? '?projection=1' : '') }));
+    })();
+</script>
 <link rel="preload" href="css/fonts/rpgawesome-webfont.woff?v=0.1.0" as="font" type="font/woff" crossorigin>
 <?= HudLayoutView::stylesheet() ?>
-<link rel="stylesheet" href="css/board-dialog.css?v=20261222">
+<link rel="stylesheet" href="css/board-dialog.css?v=20261224">
 <link rel="stylesheet" href="css/board-skeleton.css?v=20261224">
 <style>
-    #board-status { position: fixed; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
+    /* Over the panel and the result's sheet: what failed there is said here */
+    #board-status { position: fixed; z-index: 90; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;
         padding: .4em .8em; background: rgba(0, 0, 0, .7); color: #fff; font: 15px sans-serif; border-radius: 4px; }
     #board-status:empty { display: none; }
 </style>
 <?php
-$ui = new Ui('Nouveau plateau', head: (string) ob_get_clean(), newBoard: true);
+$ui = new Ui('Nouveau plateau', head: (string) ob_get_clean(), newBoard: true, tutorial: $tutorial->concerns());
+if ($tutorial->concerns()) {
+    echo $tutorial->values();
+}
 
 // As on the game's page: the death screen, then the turn the player's coming starts
 DeathView::renderDeathScreen($player, 'board.php');

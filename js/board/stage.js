@@ -37,8 +37,9 @@ export class Stage {
         this.options = new Set();
         this.aimed = null;
         this.held = false;
-        // Asked to read the board again while held
+        // Asked to read the board again while held, and who waits for it
         this.missed = false;
+        this.waiting = [];
         this.asked = latest();
         this.painted = Promise.resolve();
         this.lineOfFire = mountLineOfFire(svg);
@@ -53,16 +54,18 @@ export class Stage {
 
     release() {
         this.held = false;
-        if (this.missed) {
-            this.refresh();
+        if (this.missed || this.waiting.length) {
+            this.missed = false;
+            const [read, waiting] = [this.refresh(), this.waiting.splice(0)];
+            waiting.forEach((settle) => settle(read));
         }
     }
 
-    /** The board read again and drawn; held, once released. */
+    /** The board read again and drawn; held, once released. Whether it could be read. */
     async refresh() {
-        this.missed = this.held;
         if (this.held) {
-            return;
+            this.missed = true;
+            return new Promise((resolve) => { this.waiting.push(resolve); });
         }
         const isLast = this.asked();
         let next;
@@ -74,19 +77,20 @@ export class Stage {
                 throw error;
             }
             this.onFailure(error);
-            return;
+            return false;
         }
         if (this.held) {
-            this.missed = true;
-        } else if (isLast()) {
+            return this.refresh();
+        }
+        if (isLast()) {
             await this.draw(next);
         }
+        return true;
     }
 
     /** A board come with what changed it, a step or an action: older ones still on their way are dropped. */
     async show(next) {
         this.asked();
-        this.missed = false;
         await this.draw(next);
     }
 
@@ -126,6 +130,11 @@ export class Stage {
     viewerId() {
         const { sight, entities } = this.board;
         return entities.find((entity) => entity.x === sight.x && entity.y === sight.y && CHARACTERS.includes(entity.type))?.id ?? 0;
+    }
+
+    /** Once the drawing under way, if any, is done: a slide moves what is on the page. */
+    async settled() {
+        await this.painted.catch(() => {});
     }
 
     /** Where the character stands, [x, y]. */

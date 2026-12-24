@@ -77,7 +77,12 @@ export async function mountPage() {
     installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters, showResult });
     const status = document.getElementById('board-status');
     // The last net under every gesture: one that fails says so
-    window.addEventListener('unhandledrejection', ({ reason }) => { status.textContent = failure(reason); });
+    window.addEventListener('unhandledrejection', ({ reason }) => {
+        // The browser's own refusals (a clipboard, a picture given up) are nobody's failure
+        if (reason instanceof Error && !(reason instanceof DOMException)) {
+            status.textContent = failure(reason);
+        }
+    });
     try {
         board = await loadBoard(svg, status, {
             strip: document.getElementById('ajax-data'),

@@ -125,16 +125,6 @@ class TutorialTooltip {
 
                 // Position tooltip (now with correct dimensions and applied CSS)
                 this.repositionTooltip();
-
-                // Debug: Log tooltip and target positions after repositioning
-                if (targetSelector) {
-                    const $target = $(targetSelector);
-                    if ($target.length > 0) {
-                        const targetRect = $target[0].getBoundingClientRect();
-                        const tooltipRect = this.$tooltip[0].getBoundingClientRect();
-                    }
-                }
-
                 // Now hide it properly before fading in
                 this.$tooltip.css({
                     display: 'none',

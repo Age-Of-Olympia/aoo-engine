@@ -62,6 +62,14 @@ describe('Nouveau plateau', () => {
     });
   });
 
+  it('takes the tutorial along only when it concerns the player', () => {
+    cy.visit('/board.php');
+    cy.window().then((page) => {
+      expect(Boolean(page.initTutorial)).to.equal(page.TUTORIAL_NO_SESSION !== undefined);
+      expect(page.document.querySelectorAll('script[src*="build_picker"]').length).to.equal(0);
+    });
+  });
+
   it('says so when the board does not load', () => {
     cy.on('uncaught:exception', () => false);
     cy.intercept('GET', '**/api/board/view.php*', { statusCode: 500, body: '' });

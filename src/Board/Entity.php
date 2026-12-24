@@ -26,6 +26,16 @@ final readonly class Entity
     ) {
     }
 
+    /** What is walked on lies under who walks, who stands under what is built: js/board/draw.js draws the viewer's level so. */
+    public function depth(): int
+    {
+        return match (true) {
+            in_array($this->type, ['plant', 'route'], true) => 0,
+            in_array($this->type, ['real', 'tutorial', 'npc', ''], true) => 1,
+            default => 2,
+        };
+    }
+
     /** As seen from another level: its picture, not who or what it is. */
     public function seenFromAfar(): self
     {

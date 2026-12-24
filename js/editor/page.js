@@ -34,7 +34,7 @@ function zoneButton(icon, title, action) {
 export async function mountEditor() {
     const svg = document.getElementById('svg-view');
     // The last net under every gesture: one that fails says so
-    window.addEventListener('unhandledrejection', ({ reason }) => say({ refusals: [reason.message] }));
+    window.addEventListener('unhandledrejection', ({ reason }) => reason instanceof Error && say({ refusals: [reason.message] }));
     let sizeBoard = () => {};
     const canvas = new EditorCanvas(svg, {
         onData: (data) => {

@@ -30,7 +30,7 @@ foreach ($gotoPlans as $slug => $label) {
 
 echo '
 <link rel="stylesheet" href="css/modal.css" />
-<link rel="stylesheet" href="css/board-dialog.css?v=20261222" />
+<link rel="stylesheet" href="css/board-dialog.css?v=20261224" />
 
 <link rel="stylesheet" href="css/editor.css?v=20261224" />
 

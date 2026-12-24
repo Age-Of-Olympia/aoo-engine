@@ -54,9 +54,9 @@ class BoardPlay {
     }
 
     /** The board and the character's values, read again: something changed elsewhere. */
-    async redraw() {
+    redraw() {
         refreshCounters();
-        await this.stage.refresh();
+        return this.stage.refresh();
     }
 
     // All that a step or an action changed, come with its result (Scene::after)
@@ -81,9 +81,19 @@ class BoardPlay {
             location.href = 'index.php';
             return;
         }
-        await this.showScene(result.scene);
-        tutorialMoved(this.stage.board.sight);
-        this.hooks.onMoved();
+        if (result.scene) {
+            await this.showScene(result.scene);
+            tutorialMoved(this.stage.board.sight);
+            this.hooks.onMoved();
+        } else {
+            // Moved, but the server could not tell the rest: asked for once the step is over
+            this.redraw().then(() => {
+                tutorialMoved(this.stage.board.sight);
+                this.hooks.onMoved();
+                this.hooks.onChanged();
+                this.selection.look(...this.stage.here());
+            });
+        }
     }
 
     /* An action from the card: its text first when it carries one; the
@@ -111,12 +121,16 @@ class BoardPlay {
         let ran = false;
         let trace = null;
         let scene = null;
+        let unsure = false;
         const nodes = await withDice(async () => {
             let result;
             try {
                 result = await postAction({ ...body, ...this.asks() });
             } catch (error) {
-                return refused(failure(error));
+                // No answer does not mean nothing was done: the board and the counters say what it cost
+                unsure = true;
+                failure(error);
+                return refused('Pas de réponse du serveur. Votre action est peut-être passée : regardez vos compteurs et les évènements avant de recommencer.');
             }
             ran = result.status === 'ran';
             scene = result.scene;
@@ -126,6 +140,10 @@ class BoardPlay {
                 : refused(result.message);
         });
         showResult(nodes, ran ? replay : null);
+        if (unsure) {
+            this.redraw();
+            this.hooks.onChanged();
+        }
         if (ran) {
             tutorialActed(body.action);
             // During a step, the board is read again once it is over
@@ -170,8 +188,7 @@ class BoardPlay {
         // Over each board drawn while the cell is being chosen
         stage.over = (board) => {
             stage.svg.append(layer);
-            this.picker.board = board;
-            this.picker.draw();
+            this.picker.moveTo(board);
         };
         this.picker.start();
     }

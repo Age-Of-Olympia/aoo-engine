@@ -113,13 +113,64 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     cy.get('#board-status').should('contain', 'erreur 500');
     cy.get('#svg-view').should(([svg]) => expect(boardSlides(svg)).to.equal(false));
     cy.get('#svg-view').click('center');
+    cy.intercept('GET', '**/api/board/character.php').as('reread');
     cy.get('#hud-actions .card-actions button.action:not(:disabled)').first().click();
     cy.get('body').then(($body) => {
       if ($body.find('dialog[open]').length) {
         cy.get('dialog[open] button').last().click();
       }
     });
-    cy.get('#hud-action-modal').should('contain', 'ne répond pas');
+    // It may have gone through: the board and the counters are read again, and nothing invites to do it twice
+    cy.get('#hud-action-modal').should('contain', 'peut-être passée');
+    cy.get('.hud-action-modal-again').should('not.be.visible');
+    cy.wait('@reread');
+  });
+
+  it('reads the board again when the step is taken but its answer lacks the rest', () => {
+    cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: null })).as('step');
+    cy.visit('/board.php');
+    drawn();
+    cy.intercept('GET', '**/api/board/view.php*').as('board');
+    cy.get('body').type('{rightarrow}');
+    cy.wait('@step');
+    cy.wait('@board');
+    cy.get('#svg-view').should(([svg]) => expect(boardSlides(svg)).to.equal(false));
+  });
+
+  it('shows the counters, effects and next turn that come with a step, new ones included', () => {
+    cy.request('/api/board/view.php').then(({ body: board }) => {
+      cy.request('/api/board/character.php').then(({ body: character }) => {
+        const pill = (key, value) => ({ key, label: key, value, title: key, tone: null, missingPct: null });
+        character.counters = [pill('mvt', '3/9'), { ...pill('malus', '7'), tone: 'warn' }];
+        character.effects = [{ icon: 'ra-fire', title: 'Brûlure' }];
+        character.nextTurn = { at: '23:59', in: '1 heure' };
+        cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: { board, character, cell: null, feedChanged: false } }));
+        cy.visit('/board.php');
+        drawn();
+        cy.get('body').type('{rightarrow}');
+        cy.get('#hud-pill-malus.hud-pill--warn').should('contain', '7');
+        cy.get('.hud-pills [id^="hud-pill-"]').should('have.length', 2);
+        cy.get('#hud-effects .hud-pill--effect').should('have.length', 1).and('have.attr', 'title', 'Brûlure');
+        cy.get('#next-turn-timer').should('contain', '23:59');
+      });
+    });
+  });
+
+  it('tilts the board when asked during a step', function () {
+    cy.intercept('POST', '**/api/board/move.php', { delay: 1000, body: step('refused') }).as('step');
+    cy.visit('/board.php', { onBeforeLoad: (page) => page.localStorage.removeItem('aooLevelProjection') });
+    drawn();
+    cy.get('body').then(($body) => {
+      if (!$body.find('#hud-projection').length) {
+        this.skip();
+      }
+    });
+    cy.get('body').type('{rightarrow}');
+    cy.get('#hud-projection-quick').click();
+    cy.wait('@step');
+    cy.get('.level-plane-wrap > #svg-view').should('exist');
+    cy.get('dialog[open]').should('not.exist');
+    cy.get('#hud-projection-quick').click();
   });
 
   it('keeps the tilted board whole when a display option changes', function () {

@@ -2,6 +2,7 @@
 
 namespace App\View\Hud;
 
+use App\ReadModel\CarriedEffects;
 use App\ReadModel\CharacterPlace;
 use App\Service\Player\CharacterCounters;
 use App\Service\PlayerEffectService;
@@ -228,25 +229,10 @@ final class TopBarView
      */
     private static function effectChips(Player $player): string
     {
-        $chips = '';
-        $count = 0;
-        $effectService = new \App\Service\EffectService();
-
-        foreach ((new PlayerEffectService())->getEffectsByPlayerId($player->id) as $effect) {
-
-            if ($effectService->isHidden($effect->getName())) {
-                continue;
-            }
-
-            $title = $effectService->summary($effect->getName(), $effect->getValue())
-                . ' · ' . PlayerEffectService::describeRemaining($effect->getEndTime());
-            $icon = $effectService->getIcon($effect->getName());
-
-            $chips .= '<span class="hud-pill hud-pill--effect" title="' . htmlspecialchars($title, ENT_QUOTES) . '">'
-                . '<span class="ra ' . $icon . '"></span>'
-                . '</span>';
-            $count++;
-        }
+        $effects = CarriedEffects::of((int) $player->id);
+        $count = count($effects);
+        $chips = implode('', array_map(static fn (array $effect): string => '<span class="hud-pill hud-pill--effect" title="'
+            . htmlspecialchars($effect['title'], ENT_QUOTES) . '"><span class="ra ' . $effect['icon'] . '"></span></span>', $effects));
 
         /* Mobile only (CSS): one counted chip instead of the row, a
          * link to the sheet where the effects are listed. */

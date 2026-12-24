@@ -4,6 +4,7 @@ namespace App\Board;
 
 use App\ReadModel\Minimap;
 use App\ReadModel\DisplayOptions;
+use App\ReadModel\CarriedEffects;
 use App\ReadModel\CharacterPlace;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
@@ -14,6 +15,7 @@ use App\Service\Player\CharacterCounters;
 use App\Tutorial\TutorialHelper;
 use Classes\Log;
 use Classes\Player;
+use Classes\Str;
 
 /**
  * What the new board's page shows of a character's surroundings: the
@@ -51,7 +53,7 @@ final class Scene
     }
 
     /**
-     * The character's values in the top bar, its place, its spot on the minimap.
+     * The character's values and effects in the top bar, its next turn, its place, its spot on the minimap.
      *
      * @return array<string, mixed>
      */
@@ -64,6 +66,9 @@ final class Scene
             'name' => (string) $player->data->name,
             'avatar' => (string) $player->data->avatar,
             'counters' => CharacterCounters::of($player),
+            'effects' => CarriedEffects::of((int) $player->id),
+            // A turn may have started with the step
+            'nextTurn' => ['at' => date('H:i', (int) $player->data->nextTurnTime), 'in' => Str::convert_time($player->data->nextTurnTime - time())],
             'place' => CharacterPlace::of($player),
             'minimap' => Minimap::of($player),
         ];
@@ -78,22 +83,30 @@ final class Scene
     }
 
     /**
-     * All that a step or an action may have changed, read anew.
+     * All that a step or an action may have changed, read anew. Null when it
+     * cannot be read: what was done is done, and must not be told as
+     * failed; the page asks for the board on its own.
      *
      * @param int  $feedLogId the last event the page's feed shows, 0 when unknown
      * @param bool $ownCell   the cell under the character too, that the page looks at after a step
-     * @return array{board: array<string, mixed>, character: array<string, mixed>, cell: ?CellObservation, feedChanged: bool}
+     * @return ?array{board: array<string, mixed>, character: array<string, mixed>, cell: ?CellObservation, feedChanged: bool}
      */
-    public static function after(int $playerId, bool $projection, int $feedLogId, bool $ownCell): array
+    public static function after(int $playerId, bool $projection, int $feedLogId, bool $ownCell): ?array
     {
-        $player = new Player($playerId);
-        $at = $player->getCoords();
+        try {
+            $player = new Player($playerId);
+            $at = $player->getCoords();
 
-        return [
-            'board' => self::board($player, $projection),
-            'character' => self::character($player),
-            'cell' => $ownCell ? self::cell($player, (int) $at->x, (int) $at->y) : null,
-            'feedChanged' => $feedLogId === 0 || Log::hasFeedEventsAfter($feedLogId),
-        ];
+            return [
+                'board' => self::board($player, $projection),
+                'character' => self::character($player),
+                'cell' => $ownCell ? self::cell($player, (int) $at->x, (int) $at->y) : null,
+                'feedChanged' => $feedLogId === 0 || Log::hasFeedEventsAfter($feedLogId),
+            ];
+        } catch (\Throwable $e) {
+            error_log('Scene::after: ' . $e);
+
+            return null;
+        }
     }
 }
