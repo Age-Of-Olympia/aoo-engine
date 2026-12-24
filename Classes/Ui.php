@@ -78,7 +78,7 @@ class Ui{
 
         // Tutorial System (feature-flagged for specific players)
         if ($tutorial) {
-            $tutorialVersion = '20261224';
+            $tutorialVersion = '20261224b';
             echo '<link href="css/tutorial/tutorial.css?v=' . $tutorialVersion . '" rel="stylesheet">';
             foreach (['PositionManager', 'UI', 'Tooltip', 'Highlighter', 'GameIntegration', 'Init'] as $part) {
                 echo '<script src="js/tutorial/Tutorial' . $part . '.js?v=' . $tutorialVersion . '"' . $defer . '></script>';

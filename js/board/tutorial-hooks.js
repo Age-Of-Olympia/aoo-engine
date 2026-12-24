@@ -57,6 +57,17 @@ export function tutorialFollows(slid) {
     follow();
 }
 
+/** Whether the tutorial's current step leaves no walking, saying so: it holds the clicks itself, not the keys. */
+export function tutorialHolds() {
+    const mode = document.getElementById('tutorial-overlay')?.classList;
+    const held = tutorial() && (mode?.contains('blocking')
+        || (mode?.contains('semi-blocking') && !tutorial().allowedSelectors?.some((selector) => selector.includes('#go-rect'))));
+    if (held) {
+        tutorial().showBlockedInteractionWarning('Suivez les instructions du tutoriel.');
+    }
+    return Boolean(held);
+}
+
 /** A step taken: the tutorial checks it against its step. */
 export const tutorialMoved = (sight) => tutorial()?.onMoved(`${sight.x},${sight.y}`);
 

@@ -13,7 +13,7 @@ const ARROW_IMAGE = 'img/ui/view/arrow.webp';
 /* The step arrow floats above its cell, as on the current board (js/view.js) */
 export const ARROW_LIFT = 20;
 /* The border's band, in units (js/hud.js RULER_BAND) */
-const RULER_BAND = 16;
+export const RULER_BAND = 16;
 
 const rulerBand = (options) => (options.has('hideBoardCoords') ? 0 : RULER_BAND);
 
@@ -73,22 +73,29 @@ export function drawRulers(sight, options) {
     if (!band) {
         return rulers;
     }
-    const [left, top, width, height] = sightBox(sight);
+    const middles = (from, to, middle) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, middle(from + i) + TILE / 2]);
+    rulers.append(...rulerParts(sightBox(sight), band, middles(sight.minX, sight.maxX, cellLeft), middles(sight.minY, sight.maxY, cellTop)));
+    return rulers;
+}
+
+/** The bands around a box and their numbers: `columns` and `rows` are [label, middle]. Shared with the maps' border. */
+export function rulerParts([left, top, width, height], band, columns, rows) {
+    const rulers = [];
     for (const [x, y, w, h] of [[left - band, top - band, width + 2 * band, band], [left - band, top + height, width + 2 * band, band], [left - band, top, band, height], [left + width, top, band, height]]) {
-        rulers.append(node('rect', { x, y, width: w, height: h, class: 'hud-svg-coord-band' }));
+        rulers.push(node('rect', { x, y, width: w, height: h, class: 'hud-svg-coord-band' }));
     }
     const label = (x, y, text) => {
         const coordinate = node('text', { x, y, 'text-anchor': 'middle', class: 'hud-svg-coord' });
         coordinate.textContent = text;
-        rulers.append(coordinate);
+        rulers.push(coordinate);
     };
-    for (let x = sight.minX; x <= sight.maxX; x++) {
-        label(cellLeft(x) + TILE / 2, top - band / 2 + 4.5, x);
-        label(cellLeft(x) + TILE / 2, top + height + band / 2 + 4.5, x);
+    for (const [x, middle] of columns) {
+        label(middle, top - band / 2 + 4.5, x);
+        label(middle, top + height + band / 2 + 4.5, x);
     }
-    for (let y = sight.minY; y <= sight.maxY; y++) {
-        label(left - band / 2, cellTop(y) + TILE / 2 + 4.5, y);
-        label(left + width + band / 2, cellTop(y) + TILE / 2 + 4.5, y);
+    for (const [y, middle] of rows) {
+        label(left - band / 2, middle + 4.5, y);
+        label(left + width + band / 2, middle + 4.5, y);
     }
     return rulers;
 }

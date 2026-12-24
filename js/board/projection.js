@@ -469,6 +469,7 @@ export function mountProjection(svg, frame, zoom, reload) {
         setting(gap, 'gap');
         setting(rot, 'rot');
         new ResizeObserver(() => projection.layout()).observe(frame);
+        document.addEventListener('board:zoomed', () => projection.layout(true));
     }
 
     return {

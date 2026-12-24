@@ -7,6 +7,10 @@
  * globals: a screen rebuilt on data takes its part out of here.
  */
 
+import { make } from './dom.js';
+import { RULER_BAND, rulerParts } from './overlays.js';
+import { node } from './svg.js';
+
 /**
  * A screen's HTML into `element`, through jQuery as on the game's page so
  * its scripts run in order. They read their parameters (targetId…) from
@@ -28,6 +32,41 @@ function legacyNodes(html) {
     return [...template.content.childNodes];
 }
 
+/* An item pictured by a legacy screen (Item::sheetAttributes,
+ * EquipmentSlotsView) opens in the sheet; the capture keeps the screen's
+ * own script out */
+function openItemSheets(showSheet) {
+    document.addEventListener('click', (event) => {
+        const image = event.target.closest('#hud .infos-item[data-name], #hud .item-sheet-link[data-name]');
+        if (!image) {
+            return;
+        }
+        event.stopPropagation();
+        event.preventDefault();
+        const { name, text = '', img, caracs = '' } = image.dataset;
+        const part = (tag, className, html) => make(tag, { className }, ...legacyNodes(html));
+        showSheet(make('div', { className: 'hud-item-sheet' },
+            make('img', { className: 'hud-item-sheet-img', alt: '', src: img || image.src }),
+            make('div', { className: 'hud-item-sheet-main' },
+                part('h1', '', name), part('p', 'hud-item-sheet-text', text), part('p', 'hud-item-sheet-caracs', caracs),
+                // The slot's title says the hand and the wear
+                make('p', { className: 'hud-item-sheet-meta' }, image.classList.contains('infos-item') ? image.title : ''))));
+    }, true);
+}
+
+/* Screen pixels per board unit: the maps' border takes the board's size */
+function boardScale() {
+    const svg = document.getElementById('svg-view');
+    const { width } = svg.viewBox.baseVal;
+    return width > 0 ? svg.getBoundingClientRect().width / width : 0;
+}
+
+function mapRulers(box, band, columns, rows) {
+    const rulers = node('g');
+    rulers.append(...rulerParts(box, band, Object.entries(columns), Object.entries(rows)));
+    return rulers;
+}
+
 /** The admin console (js/console.js), its command line ready. */
 export function openLegacyConsole() {
     window.create_console?.();
@@ -43,7 +82,8 @@ export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
  * changed, and show an action's result in the HUD's sheet, « Refaire »
  * sending window.hudLastAction again.
  */
-export function installLegacyBridge({ panels, refresh, refreshCounters, showResult }) {
+export function installLegacyBridge({ panels, refresh, refreshCounters, showResult, showSheet }) {
+    openItemSheets(showSheet);
     let again = null;
     const showActionResult = (html, final) => {
         if (final) {
@@ -61,7 +101,7 @@ export function installLegacyBridge({ panels, refresh, refreshCounters, showResu
     };
     Object.assign(window, {
         hudOpenPanel: panels.open,
-        hudReloadPanels: panels.reload,
+        hudReloadPanels: () => panels.reload(),
         hudNavigate: panels.navigate,
         hudForgetPanel: panels.forget,
         hudRefreshForumBadge: panels.refreshForumBadge,
@@ -69,5 +109,9 @@ export function installLegacyBridge({ panels, refresh, refreshCounters, showResu
         hudRefreshAfterMove: refresh,
         hudRefreshTopBar: refreshCounters,
         hudShowActionResult: showActionResult,
+        // The border of the maps (load_map.php)
+        hudDrawRulers: mapRulers,
+        hudBoardScale: boardScale,
+        hudRulerBand: RULER_BAND,
     });
 }

@@ -10,13 +10,15 @@ import { settings as store } from './page-state.js';
 import { fetchCell } from './api.js';
 import { element } from './dom.js';
 import { latest } from './latest.js';
+import { showSelectionPane } from './phone.js';
 import { renderActions, renderIdleSelection, renderSelection } from './selection.js';
 import { showNodes } from './sheet.js';
 
 const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
 /* What a click may hit without closing the selection */
 const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-side, #hud-topbar, #svg-view, .aoo-dialog-bg,'
-    + ' #hud-action-modal, .hud-panel, #hud-rail, #hud-dots, #hud-carousel, #hud-backdrop, .board-dialog';
+    + ' #hud-action-modal, .hud-panel, #hud-rail, #hud-dots, #hud-carousel, #hud-backdrop, .board-dialog,'
+    + ' .tutorial-tooltip, #tutorial-overlay, #tutorial-controls, .tutorial-modal-overlay';
 
 /**
  * The selection in `panels.strip` and `panels.actions`. `handlers` answer
@@ -68,7 +70,11 @@ export function createSelection(panels, handlers, weather) {
     });
 
     return {
-        look,
+        // A cell the player asks for: on a narrow screen, its pane comes back
+        look(...cell) {
+            showSelectionPane();
+            return look(...cell);
+        },
         // The cell in the strip again, at the entity it shows
         lookAgain(entity = Number(store()?.get('hudSelEntity')) || 0) {
             return looked && panels.strip.querySelector('.hud-sel') ? look(...looked, entity) : null;

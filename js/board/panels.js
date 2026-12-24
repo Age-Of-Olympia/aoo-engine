@@ -347,7 +347,8 @@ export function mountPanels(hud, screens = []) {
 
     return {
         open: (url, title) => router.open(url, title),
-        reload: () => router.current && router.load(router.current.url),
+        // The open panel read again, when `which` matches it
+        reload: (which = /^/) => router.current && which.test(router.current.url) && router.load(router.current.url),
         navigate: (url) => {
             const fragment = panelUrl(url);
             fragment ? router.open(fragment, panelTitle(url)) : (document.location = url);

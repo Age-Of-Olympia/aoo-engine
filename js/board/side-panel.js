@@ -140,10 +140,10 @@ class MessageForm {
 /**
  * Brings the side panel to life: the two feeds, their tabs, the message of
  * the day. `onMessage` runs after one's message changed (it shows on one's
- * card). Returns refresh(), both feeds read again, refreshEvents() and
+ * card), `onRefresh` when the player asks for fresh feeds. Returns refresh(), both feeds read again, refreshEvents() and
  * lastEvent().
  */
-export function mountSidePanel({ onMessage = () => {} } = {}) {
+export function mountSidePanel({ onMessage = () => {}, onRefresh = () => {} } = {}) {
     const message = new MessageForm(() => {
         loadFeed('mdj');
         onMessage();
@@ -168,7 +168,7 @@ export function mountSidePanel({ onMessage = () => {} } = {}) {
     // Both feeds: the button belongs to both tabs
     byId('hud-feed-refresh').addEventListener('click', () => {
         refresh();
-        onMessage();
+        onRefresh();
     });
     const tab = store()?.get('hudFeedTab') === 'events' ? 'events' : 'mdj';
     selectTab(tab);

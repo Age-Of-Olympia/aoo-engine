@@ -20,6 +20,13 @@ function scrollCarouselTo(carousel, index, smooth) {
     carousel.scrollTo({ left: index * carousel.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
 }
 
+/** The selection's pane in front, on a narrow screen. */
+export function showSelectionPane() {
+    if (narrow()) {
+        scrollCarouselTo(document.getElementById('hud-carousel'), 1, true);
+    }
+}
+
 /* One named segment per pane, synced to the scroll; the discussions'
  * segment echoes the unread events count (side-panel.js) */
 function segments(carousel, dots) {

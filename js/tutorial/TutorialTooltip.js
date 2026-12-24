@@ -105,6 +105,9 @@ class TutorialTooltip {
                 // Wait for target element to be ready if specified
                 if (targetSelector) {
                     await this.waitForElementReady(targetSelector);
+                    if (this.$tooltip !== $shown) {
+                        return;
+                    }
                 }
 
                 // Clear all positioning CSS from previous step (especially transforms!)
@@ -122,6 +125,9 @@ class TutorialTooltip {
 
                 // Wait for CSS to apply and browser to render
                 await new Promise(resolve => requestAnimationFrame(resolve));
+                if (this.$tooltip !== $shown) {
+                    return;
+                }
 
                 // Position tooltip (now with correct dimensions and applied CSS)
                 this.repositionTooltip();
@@ -144,14 +150,17 @@ class TutorialTooltip {
                 }
             };
 
-            // Check if tooltip is currently visible
+            // Hidden for good while waiting, it is not updated
+            const $shown = this.$tooltip;
             if (this.$tooltip.is(':visible')) {
                 // Tooltip is visible - fade out first, then update
                 await new Promise(resolve => {
                     // Stop any pending animations (fixes queue conflicts with hide() method)
                     this.$tooltip.stop(true, false).fadeOut(150, resolve);
                 });
-            } else {
+                if (this.$tooltip !== $shown) {
+                    return;
+                }
             }
 
             // Now update the tooltip (it's hidden at this point)

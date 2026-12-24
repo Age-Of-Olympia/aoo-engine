@@ -71,6 +71,8 @@ class BoardFrame {
         store()?.set(ZOOM_KEY, String(this.zoom));
         this.fit();
         this.center();
+        // The tilted view follows the same zoom (projection.js)
+        document.dispatchEvent(new CustomEvent('board:zoomed'));
         this.zoomOut.disabled = this.zoom <= 1;
         this.zoomIn.disabled = this.zoom >= this.maxZoom();
     }
@@ -136,6 +138,11 @@ export function mountMapControls(svg, frame, hud) {
         panTimer = setTimeout(() => board.savePan(), 150);
     });
     new ResizeObserver(() => board.fit()).observe(frame);
+    // The window resized or turned: the character in the middle again
+    window.addEventListener('resize', () => requestAnimationFrame(() => {
+        board.fit();
+        board.center();
+    }));
     mountMinimap();
     mountLayers();
     if (store()?.get('hudTheater') === '1') {

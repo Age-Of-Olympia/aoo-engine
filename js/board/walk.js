@@ -10,7 +10,7 @@ import { failure, postStep } from './api.js';
 import { ask } from './dialog.js';
 import { motionOff } from './motion.js';
 import { cellLeft, cellTop, node } from './svg.js';
-import { tutorialFollows } from './tutorial-hooks.js';
+import { tutorialFollows, tutorialHolds } from './tutorial-hooks.js';
 
 export class Walk {
     /**
@@ -25,7 +25,7 @@ export class Walk {
     /** A step by [dx, dy]; [0, 0] takes the passage under one's feet. */
     async step(dx, dy) {
         const { stage } = this;
-        if (!stage.board || this.moving || stage.tilted()) {
+        if (!stage.board || this.moving || stage.tilted() || tutorialHolds()) {
             return;
         }
         this.moving = true;

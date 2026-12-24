@@ -13,6 +13,7 @@ import { refreshCounters, showCharacter } from './counters.js';
 import { askText } from './dialog.js';
 import { element } from './dom.js';
 import { mountGestures } from './gestures.js';
+import { tutorialRuns } from './page-state.js';
 import { biomeShown, groundNews } from './ground-news.js';
 import { actionReport, deathReports, rollsDice, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
@@ -114,6 +115,10 @@ class BoardPlay {
         }
         if (await this.perform(body, () => this.act(card, action, body))) {
             await this.selection.lookAgain(card.id);
+            // The card, drawn again, says it again
+            if (tutorialRuns()) {
+                showResult(this.said);
+            }
         }
     }
 
@@ -146,6 +151,7 @@ class BoardPlay {
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
                 : refused(result.message);
         });
+        this.said = nodes;
         showResult(nodes, ran ? replay : null);
         if (unsure) {
             this.redraw();
@@ -213,6 +219,7 @@ class BoardPlay {
             this.picker.click(cell);
             return;
         }
+        stage.lineOfFire.clear();
         const [dx, dy] = [cell[0] - stage.here()[0], cell[1] - stage.here()[1]];
         if (stage.aimed && String(stage.aimed) === String(cell)) {
             stage.aim(null);

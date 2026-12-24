@@ -19,7 +19,7 @@ import { forgetEndedTutorial } from './page-state.js';
 import { mountPanels } from './panels.js';
 import { mountPhone } from './phone.js';
 import { mountProjection } from './projection.js';
-import { showResult } from './sheet.js';
+import { showResult, showSheet } from './sheet.js';
 import { mountSidePanel } from './side-panel.js';
 import { showSpells } from './spells.js';
 import { showTopic } from './topic.js';
@@ -71,10 +71,20 @@ export async function mountPage() {
     mountPhone(hud, controls.zoom);
     let board = null;
     const projection = mountProjection(svg, frame, controls.zoom.get, () => board?.redraw());
-    const side = mountSidePanel({ onMessage: () => board?.refreshSelection() });
     let panels = null;
+    const side = mountSidePanel({
+        onMessage: () => {
+            board?.refreshSelection();
+            // Where one's message of the day shows
+            panels.reload(/^load_(infos|account)\.php/);
+        },
+        onRefresh: () => {
+            board?.refreshSelection();
+            panels.reload();
+        },
+    });
     panels = mountPanels(hud, dataScreens(() => panels, () => board));
-    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters, showResult });
+    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters, showResult, showSheet });
     const status = document.getElementById('board-status');
     // The last net under every gesture: one that fails says so
     window.addEventListener('unhandledrejection', ({ reason }) => {

@@ -6,6 +6,7 @@
  */
 
 import { element } from './dom.js';
+import { tutorialRuns } from './page-state.js';
 
 let sheet = null;
 
@@ -83,9 +84,15 @@ function open() {
 
 /**
  * Shows an action's result (message.js). A final result offers to do the
- * same again (`replay`), unless the action was refused.
+ * same again (`replay`), unless the action was refused. In a tutorial the
+ * card says it: the sheet would cover what the next step shows, and the
+ * tutorial blocks its ×.
  */
 export function showResult(nodes, replay = null) {
+    if (tutorialRuns()) {
+        (document.querySelector('#ajax-data .card-text') ?? document.getElementById('board-status')).replaceChildren(...nodes);
+        return;
+    }
     const body = open();
     body.replaceChildren(...nodes);
     again = replay;
@@ -130,7 +137,7 @@ export async function withDice(request) {
     const started = Date.now();
     showResult([diceRoll(false)]);
     const { nodes, rolls } = await request();
-    if (rolls) {
+    if (rolls && !tutorialRuns()) {
         showResult([diceRoll(true)]);
         await new Promise((resolve) => setTimeout(resolve, Math.max(ROLL_FLOOR_MS, ROLL_MS - (Date.now() - started))));
     }

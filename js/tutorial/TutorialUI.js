@@ -866,7 +866,7 @@ class TutorialUI {
 
 
             // Always allow clicks on tutorial UI elements (including skip modal)
-            if ($(target).closest('#tutorial-controls, .tutorial-tooltip, #tutorial-next, #tutorial-skip-modal, .tutorial-modal-overlay').length > 0 ||
+            if ($(target).closest('#tutorial-controls, .tutorial-tooltip, #tutorial-next, #tutorial-skip-modal, .tutorial-modal-overlay, .board-dialog').length > 0 ||
                 $(target).is('#tutorial-next')) {
                 return; // Allow clicks on tutorial UI
             }

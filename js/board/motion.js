@@ -171,10 +171,14 @@ async function playAsFilm(texture) {
 /** A div sliding through `frames` ([x, y] evenly spaced) once per `seconds`, looping. */
 function slider(frames, seconds) {
     const move = html('div', { inset: '0' });
+    slideThrough(move, frames, seconds);
+    return move;
+}
+
+function slideThrough(move, frames, seconds) {
     const segments = frames.length - 1;
     Object.assign(move.dataset, { seconds, segments, pixels: travel(frames) });
     loop(move, frames.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), seconds, easing(quality(), seconds, segments, travel(frames)));
-    return move;
 }
 
 /* The texture block overhangs its frame by a tile on every side, so no
@@ -294,6 +298,9 @@ function texture(motion, still, shift) {
 export function weatherLayer(weather, [w, h], [left, top, width, height]) {
     const [dx, dy] = WEATHER_MOTIONS[weather.direction] ?? [0, 0];
     const moving = (dx || dy) && weather.seconds > 0;
+    if (WEBKIT) {
+        return plainWeather(weather.image, [w, h], [left, top, width, height], moving ? { by: [dx * w, dy * h], seconds: weather.seconds } : null);
+    }
     // Sliding, it starts one image back so no step uncovers its edge
     const texture = html('div', {
         left: `${dx > 0 ? -w : 0}px`, top: `${dy > 0 ? -h : 0}px`, width: `${width + (dx ? w : 0)}px`, height: `${height + (dy ? h : 0)}px`,
@@ -309,6 +316,25 @@ export function weatherLayer(weather, [w, h], [left, top, width, height]) {
     const object = node('foreignObject', { x: left, y: top, width, height, 'pointer-events': 'none', class: 'board-weather' });
     object.append(box);
     return object;
+}
+
+/* The weather in plain SVG, for WebKit, which shows no moving layer in a
+ * <foreignObject>: one shape filled with the image, sliding in a frame cut
+ * to the view */
+function plainWeather(href, [w, h], [left, top, width, height], slide) {
+    const frame = node('svg', { x: left, y: top, width, height, 'pointer-events': 'none', class: 'board-weather' });
+    const pattern = node('pattern', { id: 'board-weather-texture', patternUnits: 'userSpaceOnUse', width: w, height: h });
+    pattern.append(node('image', { href, width: w, height: h }));
+    const [dx, dy] = slide?.by ?? [0, 0];
+    // It starts one image back so no step uncovers its edge
+    const sky = node('rect', {
+        x: dx > 0 ? -w : 0, y: dy > 0 ? -h : 0, width: width + (dx ? w : 0), height: height + (dy ? h : 0), fill: 'url(#board-weather-texture)',
+    });
+    frame.append(pattern, sky);
+    if (slide) {
+        slideThrough(sky, [[0, 0], [dx, dy]], slide.seconds);
+    }
+    return frame;
 }
 
 /* Everything moving on the page at the chosen rate, the ladder's water

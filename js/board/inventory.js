@@ -115,6 +115,8 @@ export function inventoryLine(row, withActions = true) {
     tr.id = row.instanceId !== null ? `i${row.instanceId}` : String(row.id);
     tr.dataset.filterText = row.filterText;
     tr.dataset.itemType = row.type;
+    // The tutorial points at a line by it
+    tr.dataset.name = row.name;
     const mini = element('div');
     mini.append(Object.assign(element('img'), { src: row.mini, height: 50, loading: 'lazy' }));
     cellOf(tr, mini).width = '50';

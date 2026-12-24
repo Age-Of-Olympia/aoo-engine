@@ -270,4 +270,55 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     });
     cy.get('#svg-view foreignObject[mask]').should('not.exist');
   });
+
+  it('says a result on the card in a tutorial, where the sheet would cover the next step', () => {
+    cy.intercept('POST', '**/api/board/act.php', {
+      status: 'ran', message: '', deathReports: [], targetPvPct: null, scene: null,
+      report: { outcome: 'success', headline: 'Réussite !', shown: [], details: [], xp: { actor: 0, target: 0 } }
+    });
+    cy.visit('/board.php');
+    drawn();
+    cy.intercept('**/api/board/observe.php*').as('cell');
+    cy.get('#svg-view').click('center');
+    cy.wait('@cell');
+    cy.window().then((page) => page.sessionStorage.setItem('tutorial_active', 'true'));
+    cy.get('#hud-actions button.action[data-action]:not(:disabled)').first().click();
+    cy.get('#hud-actions .hud-action--armed').click();
+    cy.get('body').then(($body) => {
+      if ($body.find('dialog[open]').length) {
+        cy.get('dialog[open] button').first().click();
+      }
+    });
+    cy.wait('@cell');
+    cy.get('#ajax-data .card-text').should('contain', 'Réussite !');
+    cy.get('#hud-action-modal').should('not.exist');
+  });
+
+  it('takes no step with the keys while the tutorial asks for something else', () => {
+    cy.intercept('POST', '**/api/board/move.php', cy.spy().as('step'));
+    cy.visit('/board.php');
+    drawn();
+    cy.window().then((page) => {
+      const overlay = page.document.createElement('div');
+      overlay.id = 'tutorial-overlay';
+      overlay.className = 'semi-blocking';
+      page.document.body.append(overlay);
+      page.tutorialUI = { isActive: true, allowedSelectors: ['.case'], showBlockedInteractionWarning: cy.stub().as('warned') };
+    });
+    cy.get('body').type('{rightarrow}');
+    cy.get('@warned').should('have.been.calledOnce');
+    cy.get('@step').should('not.have.been.called');
+  });
+
+  it('gives the maps the board\'s graduated border', () => {
+    cy.visit('/board.php');
+    drawn();
+    // Called by load_map.php, whatever map the character stands on
+    cy.window().then((page) => {
+      expect(page.hudBoardScale()).to.be.greaterThan(0);
+      const rulers = page.hudDrawRulers([0, 0, 100, 50], page.hudRulerBand, { 3: 25, 4: 75 }, { 7: 25 });
+      expect(rulers.querySelectorAll('.hud-svg-coord-band')).to.have.length(4);
+      expect([...rulers.querySelectorAll('.hud-svg-coord')].map((label) => label.textContent).join()).to.equal('3,3,4,4,7,7');
+    });
+  });
 });
