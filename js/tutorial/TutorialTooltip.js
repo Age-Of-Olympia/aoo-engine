@@ -181,6 +181,8 @@ class TutorialTooltip {
             `);
 
             $('body').append(this.$tooltip);
+            // Hidden or replaced while waiting below, it is no longer this one's turn
+            const $shown = this.$tooltip;
 
             // Add direct click handler to the Next button (backup for delegated handler)
             this.$tooltip.find('#tutorial-next').on('click', function(e) {
@@ -197,6 +199,9 @@ class TutorialTooltip {
             // Wait for target element to be ready if specified
             if (targetSelector) {
                 await this.waitForElementReady(targetSelector);
+                if (this.$tooltip !== $shown) {
+                    return;
+                }
             }
 
             // Make tooltip visible but invisible (for dimension calculation)
@@ -209,6 +214,9 @@ class TutorialTooltip {
 
             // Wait for CSS to apply and browser to render
             await new Promise(resolve => requestAnimationFrame(resolve));
+            if (this.$tooltip !== $shown) {
+                return;
+            }
 
             // Position tooltip (now with correct dimensions and applied CSS)
             this.repositionTooltip();

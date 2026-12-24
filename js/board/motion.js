@@ -15,6 +15,13 @@
 
 import { TILE, cellLeft, cellTop, node } from './svg.js';
 
+/* Safari, and every browser on iOS, applies no SVG mask to a
+ * <foreignObject> and leaves its composited content out of the board's
+ * scaling: a moving layer would cover the whole board */
+const WEBKIT = /iP(hone|ad|od)/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || /^((?!chrome|chromium|crios|android|edg|fxios).)*safari/i.test(navigator.userAgent);
+
 const QUALITY_KEY = 'aoo-animation-quality';
 const XHTML = 'http://www.w3.org/1999/xhtml';
 
@@ -196,6 +203,10 @@ export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn 
     [box.width, box.height] = [Math.max(...xs) + TILE - box.left, Math.max(...ys) + TILE - box.top];
     defs.append(cellsMask(id, cells, box, motion.shape, turn));
 
+    if (WEBKIT) {
+        return plainLayer(defs, id, box, { motion, still, opacity, turn, shift });
+    }
+
     let inner = texture(motion, still, shift);
     // A sway is two moves, one per axis, nested so they add up
     for (const move of [...(motion.moves ?? [])].reverse()) {
@@ -210,6 +221,24 @@ export function movingLayer(defs, id, { cells, motion, still, opacity = 1, turn 
     const object = node('foreignObject', { x: box.left, y: box.top, width: box.width, height: box.height, mask: `url(#${id})`, 'pointer-events': 'none' });
     object.append(clip);
     return object;
+}
+
+/* The layer in plain SVG, for WebKit: one shape under the same mask, filled
+ * with the texture as a pattern turned like the frame (frameStyle). A
+ * sliding texture stands still; an image that animates itself plays */
+function plainLayer(defs, id, { left, top, width, height }, { motion, still, opacity, turn, shift }) {
+    const middle = (from, size) => from + TILE / 2 + TILE * Math.floor(size / (2 * TILE));
+    const pattern = node('pattern', {
+        id: `${id}-texture`, patternUnits: 'userSpaceOnUse', x: left + shift[0], y: top + shift[1], width: TILE, height: TILE,
+        ...(turn ? { patternTransform: `rotate(${turn} ${middle(left, width)} ${middle(top, height)})` } : {}),
+    });
+    const image = node('image', { href: motion.texture ?? (quality() === 'off' ? still : motion.animated), width: TILE, height: TILE });
+    if (motion.animated) {
+        Object.assign(image.dataset, { animated: motion.animated, still });
+    }
+    pattern.append(image);
+    defs.append(pattern);
+    return node('rect', { x: left, y: top, width, height, fill: `url(#${id}-texture)`, mask: `url(#${id})`, opacity, 'pointer-events': 'none' });
 }
 
 /* The layer's shape: its cells, each the texture's own shape when it has
@@ -300,7 +329,12 @@ function applyQuality(rate) {
         }
     }
     for (const texture of document.querySelectorAll('[data-animated]')) {
-        texture.style.backgroundImage = `url("${rate === 'off' ? texture.dataset.still : texture.dataset.animated}")`;
+        const image = rate === 'off' ? texture.dataset.still : texture.dataset.animated;
+        if (texture.localName === 'image') {
+            texture.setAttribute('href', image);
+            continue;
+        }
+        texture.style.backgroundImage = `url("${image}")`;
         if (rate !== 'off') {
             playAsFilm(texture);
         }

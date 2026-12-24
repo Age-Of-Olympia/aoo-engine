@@ -5,6 +5,7 @@
  * css/hud.css styles both alike. No HTML is parsed.
  */
 
+import { disarmActions } from './action-hint.js';
 import { actionIcon, entityCard, glyph, pickHint } from './card.js';
 import { element } from './dom.js';
 
@@ -210,6 +211,7 @@ function linkButton(link) {
 
 /** The actions grid (#hud-actions): Missive, the viewer's actions on the card, then its links. */
 export function renderActions(card, panel, act) {
+    disarmActions();
     if (!card) {
         panel.replaceChildren();
         return;
@@ -220,7 +222,7 @@ export function renderActions(card, panel, act) {
     }
     for (const action of card.actions) {
         const icon = actionIcon(action.icon, action.incoming);
-        // The cost shows on hovering the icon
+        // The cost shows in the button's hint (action-hint.js)
         const costed = action.costs.length ? element('span') : icon;
         if (action.costs.length) {
             costed.setAttribute('flow', 'up');

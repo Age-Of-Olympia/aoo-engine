@@ -5,6 +5,7 @@
  * outside the strips closes it, and the strip names the place again.
  */
 
+import { mountActionHints } from './action-hint.js';
 import { settings as store } from './page-state.js';
 import { fetchCell } from './api.js';
 import { element } from './dom.js';
@@ -25,6 +26,7 @@ const KEEPS_SELECTION = '#ajax-data, #hud-actions, #hud-zoom, #hud-layers, #hud-
 export function createSelection(panels, handlers, weather) {
     let looked = null;
     const asked = latest();
+    mountActionHints(panels.actions);
 
     // Gives back the card shown, if any; a cell looked at meanwhile wins
     async function look(x, y, entity = 0) {
@@ -40,7 +42,7 @@ export function createSelection(panels, handlers, weather) {
             const note = element('div', 'case-infos');
             note.append(element('div', 'text', error));
             panels.strip.replaceChildren(note);
-            panels.actions.replaceChildren();
+            renderActions(null, panels.actions);
             return null;
         }
         store()?.set('hudSelCoords', `${x},${y}`);
@@ -56,7 +58,7 @@ export function createSelection(panels, handlers, weather) {
         store()?.remove('hudSelCoords');
         const place = (document.getElementById('hud-location')?.textContent ?? '').split('—')[0].trim();
         renderIdleSelection(panels.strip, place, weather());
-        panels.actions.replaceChildren();
+        renderActions(null, panels.actions);
     }
 
     document.addEventListener('click', (event) => {

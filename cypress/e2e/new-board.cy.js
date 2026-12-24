@@ -171,8 +171,13 @@ describe('Nouveau plateau', () => {
       report: { outcome: 'success', headline: 'Réussite !', shown: [{ parts: ['Résultat de test'], alert: false, reloadsOnClose: false, lineOfFire: null }], details: [], xp: { actor: 0, target: 0 } }
     }).as('act');
     cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+    cy.intercept('**/api/board/observe.php*').as('cell');
     cy.get('#svg-view').click('center');
+    cy.wait('@cell');
+    // The first click says what the button does, the second does it
     cy.get('#hud-actions .card-actions button.action').first().click();
+    cy.get('#hud-actions .hud-action--armed').click();
     // An action asking for a text opens a dialog first
     cy.get('body').then(($body) => {
       if ($body.find('dialog.board-dialog[open]').length) {

@@ -112,9 +112,12 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     cy.get('body').type('{rightarrow}');
     cy.get('#board-status').should('contain', 'erreur 500');
     cy.get('#svg-view').should(([svg]) => expect(boardSlides(svg)).to.equal(false));
+    cy.intercept('**/api/board/observe.php*').as('cell');
     cy.get('#svg-view').click('center');
+    cy.wait('@cell');
     cy.intercept('GET', '**/api/board/character.php').as('reread');
     cy.get('#hud-actions .card-actions button.action:not(:disabled)').first().click();
+    cy.get('#hud-actions .hud-action--armed').click();
     cy.get('body').then(($body) => {
       if ($body.find('dialog[open]').length) {
         cy.get('dialog[open] button').last().click();
@@ -201,5 +204,70 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
       cy.wrap(rate).focus().trigger('keydown', { key: 'ArrowRight' });
       cy.get('#hud-layers-pop [data-quality][aria-checked="true"]').should(([chosen]) => expect(chosen.dataset.quality).not.to.equal(rate.dataset.quality));
     });
+  });
+
+  it('asks for a second click before an action, and says its name first', () => {
+    cy.intercept('POST', '**/api/board/act.php', cy.spy().as('act'));
+    cy.visit('/board.php');
+    drawn();
+    cy.intercept('**/api/board/observe.php*').as('cell');
+    cy.get('#svg-view').click('center');
+    cy.wait('@cell');
+    const button = () => cy.get('#hud-actions button.action[data-action]:not(:disabled)').first();
+    button().click().should('have.class', 'hud-action--armed').invoke('attr', 'aria-label').then((name) => {
+      cy.get('#hud-action-hint').should('contain', name).and('contain', 'cliquez à nouveau');
+    });
+    cy.get('.hud-action-cancel').click();
+    cy.get('.hud-action--armed, #hud-action-hint').should('not.exist');
+    button().click();
+    cy.get('@act').should('not.have.been.called');
+  });
+
+  it('names the biome reached over the board, and opens a window for what the terrain did', () => {
+    const said = (text) => ({ parts: [text], alert: false, reloadsOnClose: false });
+    cy.visit('/board.php');
+    drawn();
+    cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: null, biomeNotices: [said('Il fait froid.')] }));
+    cy.get('body').type('{rightarrow}');
+    cy.get('.hud-biome-banner').should('contain', 'Il fait froid.');
+    cy.get('#board-step-pending').should('not.exist');
+    cy.wait(500);
+    cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: null, notices: [said('La lave brûle.')] }));
+    cy.get('body').type('{rightarrow}');
+    cy.get('dialog[open]').should('contain', 'La lave brûle.').find('button').click();
+    cy.get('dialog').should('not.exist');
+  });
+
+  it('reloads the page pulled down on a phone, but not from the board', () => {
+    cy.viewport(390, 800);
+    cy.visit('/board.php');
+    drawn();
+    const pull = (selector) => {
+      const touch = (y) => ({ touches: [{ clientX: 100, clientY: y }], force: true });
+      cy.get(selector).trigger('touchstart', touch(100)).trigger('touchmove', touch(220));
+    };
+    pull('#game-map');
+    cy.get('#hud-ptr').should('not.have.class', 'hud-ptr--visible');
+    cy.window().then((page) => { page.sameVisit = true; });
+    pull('#hud-topbar');
+    cy.get('#hud-ptr').should('have.class', 'hud-ptr--armed');
+    cy.get('#hud-topbar').trigger('touchend', { touches: [], force: true });
+    cy.window().should('not.have.property', 'sameVisit');
+  });
+
+  it('draws moving layers in plain SVG for Safari, which masks no foreignObject', () => {
+    cy.visit('/board.php', {
+      onBeforeLoad: (page) => Object.defineProperty(page.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' })
+    });
+    drawn();
+    cy.window().then(async (page) => {
+      const { movingLayer } = await page.eval('import(new URL("/js/board/motion.js", location.origin))');
+      const defs = page.document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      const layer = movingLayer(defs, 'test', { cells: [[0, 0]], motion: { animated: 'moving.webp' }, still: 'still.webp', turn: 90 });
+      expect(layer.localName).to.equal('rect');
+      expect(layer.getAttribute('mask')).to.equal('url(#test)');
+      expect(defs.querySelector('pattern').getAttribute('patternTransform')).to.contain('rotate(90');
+    });
+    cy.get('#svg-view foreignObject[mask]').should('not.exist');
   });
 });

@@ -102,9 +102,68 @@ function drawer(hud) {
     });
 }
 
+/* The HUD's page never scrolls, so the browser's own gesture never starts:
+ * pulling down from a part at rest reloads the page. Not from the board (a
+ * finger moves the map there) nor from a content already scrolled */
+const PULL_THRESHOLD = 80;
+const scrolled = (target) => {
+    for (let at = target; at && at !== document.body; at = at.parentElement) {
+        if (at.scrollTop > 0) {
+            return true;
+        }
+    }
+    return false;
+};
+
+function pullToRefresh(hud) {
+    const hint = element('div');
+    hint.id = 'hud-ptr';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.append(element('span', 'ra ra-cycle'));
+    hud.append(hint);
+    let start = null;
+    let armed = false;
+    const show = (visible, ready) => {
+        armed = ready;
+        hint.classList.toggle('hud-ptr--visible', visible);
+        hint.classList.toggle('hud-ptr--armed', ready);
+    };
+    const reset = () => {
+        start = null;
+        show(false, false);
+    };
+    document.addEventListener('touchstart', ({ touches, target }) => {
+        reset();
+        if (narrow() && touches.length === 1 && !target.closest('#game-map, dialog') && !scrolled(target)) {
+            start = touches[0];
+        }
+    }, { passive: true });
+    document.addEventListener('touchmove', ({ touches }) => {
+        if (!start) {
+            return;
+        }
+        if (touches.length !== 1) {
+            reset();
+            return;
+        }
+        const down = touches[0].clientY - start.clientY;
+        const pulling = down >= 10 && down >= Math.abs(touches[0].clientX - start.clientX);
+        show(pulling, pulling && down >= PULL_THRESHOLD);
+    }, { passive: true });
+    document.addEventListener('touchend', () => {
+        const reload = armed;
+        reset();
+        if (reload) {
+            location.reload();
+        }
+    });
+    // A gesture the system cuts short (a call…) reloads nothing
+    document.addEventListener('touchcancel', reset);
+}
+
 /**
  * The phone layout: the bottom band's two panes and their segments, the
- * band folding, the drawer, full screen, and two-finger zoom on the board
+ * band folding, the drawer, pull to refresh, full screen, and two-finger zoom on the board
  * through `zoom` (map-controls.js).
  */
 export function mountPhone(hud, zoom) {
@@ -121,6 +180,7 @@ export function mountPhone(hud, zoom) {
     }
     sync();
     drawer(hud);
+    pullToRefresh(hud);
     // Two fingers on the board zoom it alone, the page stays
     const frame = document.getElementById('game-map');
     if (frame) {

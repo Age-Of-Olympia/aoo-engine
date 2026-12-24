@@ -3,57 +3,60 @@
 namespace Tests\Board;
 
 use App\Board\BoardChoice;
-use App\Module\Module;
-use App\Module\Modules;
-use PHPUnit\Framework\Attributes\Group;
-use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
+use App\Service\PlayerOptionsService;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\LegacyBootstrapTrait;
 
-/** Who plays on the new board: both pages ask the same rule, so neither sends a player back to the other. */
-#[Group('database')]
-class BoardChoiceTest extends LegacyPlayerFixtureTestCase
+/** The toggle's choice of board, kept as an option of the logged-in character. */
+class BoardChoiceTest extends TestCase
 {
-    /** @var array<string, mixed> */
-    private array $session;
+    use LegacyBootstrapTrait;
+
+    private int $playerId = 0;
 
     protected function setUp(): void
     {
-        parent::setUp();
-        $this->session = $_SESSION ?? [];
-        Modules::force(Module::BoardV2, true);
-        Modules::force(Module::Tutorial, false);
+        // Keeping an option marks the board to redraw (BoardChanges)
+        $this->bootstrapLegacyOrSkip('board_views');
+        $this->playerId = $this->firstRealPlayerIdOrSkip();
+        $this->link->beginTransaction();
+        $_SESSION['playerId'] = $this->playerId;
+        (new PlayerOptionsService())->endOption($this->playerId, BoardChoice::OPTION);
     }
 
     protected function tearDown(): void
     {
-        $_SESSION = $this->session;
-        Modules::reset();
-        parent::tearDown();
+        unset($_SESSION['playerId'], $_GET[BoardChoice::PARAMETER]);
+        if ($this->link !== null && $this->link->isTransactionActive()) {
+            $this->link->rollBack();
+        }
+        $this->link = null;
     }
 
-    /** @param array<string, mixed> $session */
-    private function playsOnIt(array $session = []): bool
+    private function chosen(): int
     {
-        $id = (int) $this->createRealPlayer('GmBoardChoice')->id;
-        $_SESSION = ['playerId' => $id, 'originalPlayerId' => $id] + $session;
-
-        return BoardChoice::allows($this->loadedCharacter($id));
+        return (new PlayerOptionsService())->hasOption($this->playerId, BoardChoice::OPTION);
     }
 
-    public function testAPlayerDoesWhereTheModuleIsOn(): void
+    public function testTheToggleKeepsTheChoiceOnceAndTakesItBack(): void
     {
-        $this->assertTrue($this->playsOnIt());
+        $this->assertFalse(BoardChoice::keepAsked(), 'nothing asked');
+        $this->assertFalse(BoardChoice::onNewBoard(), 'not chosen: the game\'s page stays');
 
-        Modules::force(Module::BoardV2, false);
-        $this->assertFalse($this->playsOnIt());
+        $_GET[BoardChoice::PARAMETER] = 'new';
+        $this->assertTrue(BoardChoice::keepAsked());
+        $this->assertTrue(BoardChoice::keepAsked(), 'asked again');
+        $this->assertSame(1, $this->chosen(), 'kept once');
+
+        $_GET[BoardChoice::PARAMETER] = 'old';
+        $this->assertTrue(BoardChoice::keepAsked());
+        $this->assertSame(0, $this->chosen());
     }
 
-    public function testABannedPlayerDoesNot(): void
+    public function testAnythingElseIsNotAChoice(): void
     {
-        $this->assertFalse($this->playsOnIt(['banned' => 'Triche']));
-    }
-
-    public function testATutorialToStartComesFirst(): void
-    {
-        $this->assertFalse($this->playsOnIt(['auto_start_tutorial' => true]));
+        $_GET[BoardChoice::PARAMETER] = 'nouveau';
+        $this->assertFalse(BoardChoice::keepAsked());
+        $this->assertSame(0, $this->chosen());
     }
 }

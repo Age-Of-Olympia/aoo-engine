@@ -13,7 +13,8 @@ import { refreshCounters, showCharacter } from './counters.js';
 import { askText } from './dialog.js';
 import { element } from './dom.js';
 import { mountGestures } from './gestures.js';
-import { actionReport, deathReports, rollsDice, ruleMessage, traceOf } from './message.js';
+import { biomeShown, groundNews } from './ground-news.js';
+import { actionReport, deathReports, rollsDice, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
 import { covered, showResult, withDice } from './sheet.js';
 import { Stage } from './stage.js';
@@ -47,9 +48,9 @@ class BoardPlay {
         return { projection: this.hooks.projection?.wanted() ?? false, feedLogId: this.hooks.lastEvent() };
     }
 
-    // What the server said of a step: deaths, its message, then what the biomes and the ground did
-    tell({ deathReports: deaths = [], message = '', biomeNotices = [], notices = [] } = {}) {
-        const said = [...deathReports(deaths), ...(message ? [message] : []), ...[...biomeNotices, ...notices].map(ruleMessage)];
+    // What the server said of a step: deaths, its message; what the ground did comes with the arrival
+    tell({ deathReports: deaths = [], message = '' } = {}) {
+        const said = [...deathReports(deaths), ...(message ? [message] : [])];
         this.status.replaceChildren(...said.flatMap((line, i) => (i ? [element('br'), line] : [line])));
     }
 
@@ -81,11 +82,14 @@ class BoardPlay {
             location.href = 'index.php';
             return;
         }
+        const biomeBefore = biomeShown();
         if (result.scene) {
             await this.showScene(result.scene);
+            groundNews(biomeShown() === biomeBefore ? '' : biomeShown(), result);
             tutorialMoved(this.stage.board.sight);
             this.hooks.onMoved();
         } else {
+            groundNews('', result);
             // Moved, but the server could not tell the rest: asked for once the step is over
             this.redraw().then(() => {
                 tutorialMoved(this.stage.board.sight);

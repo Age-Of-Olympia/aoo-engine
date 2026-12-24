@@ -3,7 +3,7 @@
 import { element } from './dom.js';
 
 /**
- * A modal dialog with a text, its buttons [value, label] and, when
+ * A modal dialog with a text (or its nodes), its buttons [value, label] and, when
  * `initial` is given, a text field. Resolves to the button pressed and the
  * text, or null when dismissed.
  */
@@ -23,7 +23,9 @@ function openDialog(text, buttons, initial = undefined) {
         row.append(button);
     }
     form.append(row);
-    dialog.append(element('p', '', text), form);
+    const said = element('p');
+    said.append(...[text].flat());
+    dialog.append(said, form);
     document.body.append(dialog);
     dialog.showModal();
 
@@ -48,7 +50,7 @@ export async function confirm(text) {
     return (await openDialog(text, [['ok', 'Oui'], ['', 'Non']]))?.button === 'ok';
 }
 
-/** A message to read, closed by OK. */
+/** A message to read (a text, or its nodes), closed by OK. */
 export async function tell(text) {
     await openDialog(text, [['ok', 'OK']]);
 }
