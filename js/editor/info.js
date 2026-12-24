@@ -65,12 +65,11 @@ export class CellInfo {
 
     /* A refused erase says why (a protected building…); confirmed, it is asked again with force */
     async remove(layer) {
-        const { refusals } = await request('erase', layer);
+        const { refusals } = await this.canvas.send('erase', layer);
         this.close();
         if (refusals.length && await confirm(`${refusals.join('\n')} — supprimer quand même ?`)) {
-            await request('erase', { ...layer, force: true });
+            await this.canvas.send('erase', { ...layer, force: true });
         }
-        await this.canvas.refresh();
     }
 
     // Until the board changes: the object may no longer be the same

@@ -12,7 +12,7 @@ use App\Service\Map\TileEraserService;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static function (EditorRequest $request): array {
+EditorRequest::change(static function (EditorRequest $request): array {
     [$cell, $type] = [$request->cell(), $request->text('type')];
     $undo = EditorView::undo();
     $undo->record(in_array($type, TiledUndoService::TABLES, true) ? 'delete' : 'delete_entity', [$cell]);

@@ -7,6 +7,7 @@
 
 import { fetchEditorBoard } from '../board/api.js';
 import { drawBoard } from '../board/draw.js';
+import { latest } from '../board/latest.js';
 import { node, sightBox } from '../board/svg.js';
 import { Refusal, request } from './server.js';
 
@@ -21,16 +22,19 @@ export class EditorCanvas {
         // The editor numbers the cells in its own tool: no border
         this.options = new Set(['hideBoardCoords']);
         this.over = node('g', { id: 'editor-layers', 'pointer-events': 'none' });
-        this.asked = 0;
+        this.asked = latest();
+        // Asked of the server, not drawn yet
+        this.changes = [];
+        this.burst = false;
     }
 
     addLayer(layer) {
         this.layers.push(layer);
     }
 
-    /** The board after a change; of two asked at once, only the last is drawn. Not loaded, it says why and stays as it was. */
+    /** The board read again; of two asked at once, only the last is drawn. Not loaded, it says why and stays as it was. */
     async refresh() {
-        const asked = ++this.asked;
+        const isLast = this.asked();
         let data;
         try {
             data = await fetchEditorBoard();
@@ -38,17 +42,23 @@ export class EditorCanvas {
             this.say({ refusals: [`Le plateau ne charge pas : ${error.message}`] });
             return;
         }
-        if (asked === this.asked) {
-            this.data = data;
-            await this.draw();
-            this.onData(data);
+        if (isLast()) {
+            await this.show(data);
         }
     }
 
-    /** Asks for a change, says what the server answers and draws the board again; false when all of it was refused. */
-    async change(name, body) {
+    async show(data) {
+        this.data = data;
+        this.changes = this.changes.filter((change) => change.waiting);
+        await this.draw();
+        this.onData(data);
+    }
+
+    /** Asks for a change, says what the server answers and draws the board it brings; false when all of it was refused. */
+    async change(name, body, preview = []) {
         try {
-            this.say(await request(name, body));
+            this.say(await this.send(name, body, preview));
+            return true;
         } catch (refusal) {
             if (!(refusal instanceof Refusal)) {
                 throw refusal;
@@ -56,8 +66,35 @@ export class EditorCanvas {
             this.say({ refusals: [refusal.message] });
             return false;
         }
-        await this.refresh();
-        return true;
+    }
+
+    /**
+     * The same, its answer returned and its refusal thrown. `preview`, SVG
+     * nodes, shows at once what the change will do, until a board that has
+     * it is drawn. Of changes asked while others wait, any board may lack
+     * one: once all are answered, the board is read again.
+     */
+    async send(name, body, preview = []) {
+        const change = { preview, waiting: true };
+        this.burst = this.changes.some((other) => other.waiting);
+        this.changes.push(change);
+        // A board on its way does not have this change
+        this.asked();
+        this.drawLayers();
+        let board = null;
+        try {
+            const answer = await request(name, body);
+            board = answer.board;
+            return answer;
+        } catch (error) {
+            change.preview = [];
+            throw error;
+        } finally {
+            change.waiting = false;
+            if (!this.changes.some((other) => other.waiting)) {
+                await (board && !this.burst ? this.show(board) : this.refresh());
+            }
+        }
     }
 
     async draw() {
@@ -70,7 +107,7 @@ export class EditorCanvas {
     /** Only what the tools draw, the board under it untouched. */
     drawLayers() {
         if (this.data) {
-            this.over.replaceChildren(...this.layers.flatMap((layer) => layer(this.data)));
+            this.over.replaceChildren(...this.layers.flatMap((layer) => layer(this.data)), ...this.changes.flatMap((change) => change.preview));
         }
     }
 

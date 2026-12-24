@@ -125,8 +125,9 @@ export function drawLevelsBelow(board, defs) {
     const filters = levelFilters(defs, 'board-below');
     const covered = new Set(board.placed.filter((cell) => cell.layer === 'ground' || cell.layer === 'material').map((cell) => `${cell.x},${cell.y}`));
     const holes = [];
-    for (let x = sight.minX; x <= sight.maxX; x++) {
-        for (let y = sight.minY; y <= sight.maxY; y++) {
+    // One cell past the sight too, for a step to slide in
+    for (let x = sight.minX - 1; x <= sight.maxX + 1; x++) {
+        for (let y = sight.minY - 1; y <= sight.maxY + 1; y++) {
             if (!covered.has(`${x},${y}`)) {
                 holes.push([x, y]);
             }
@@ -143,7 +144,7 @@ export function drawLevelsBelow(board, defs) {
         levels.append(...drawLevel(level, depth, filters, `translate(${cx} ${cy}) scale(${LEVEL_SCALE ** depth}) translate(${-cx} ${-cy})`));
     }
 
-    const floor = shapeOf([...[...covered].map((key) => key.split(',').map(Number)), ...board.floorAround]);
+    const floor = shapeOf([...covered].map((key) => key.split(',').map(Number)));
     const shade = node('g', { filter: filters.shadow, opacity: SHADOW[2] });
     shade.append(node('path', { d: floor, fill: '#000' }));
     levels.append(shade);

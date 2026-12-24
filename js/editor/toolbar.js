@@ -9,6 +9,7 @@ import { Refusal, request } from './server.js';
 
 const ZOOM_STEP = 1.25;
 const ZOOM_MAX = 4;
+const LIMITS_AFTER_MS = 800;
 const byId = (id) => document.getElementById(id);
 const onClick = (id, action) => byId(id).addEventListener('click', action);
 
@@ -18,14 +19,23 @@ export function showPlace({ sight, editor }) {
     const undo = byId('tiled-undo');
     undo.disabled = !editor.undoNext;
     undo.title = editor.undoNext ? `Annuler : ${editor.undoNext} (Ctrl + Z)` : 'Rien à annuler';
-    const limits = byId('dig-warnings');
-    limits.hidden = editor.digWarnings.length === 0;
-    limits.textContent = `⚠ Limites de creusage dépassées (${editor.digWarnings.length})`;
-    limits.title = editor.digWarnings.join('\n');
+    clearTimeout(limitsAsked);
+    limitsAsked = setTimeout(showLimits, LIMITS_AFTER_MS);
 }
 
-/** Moves the camera, not the character, to a cell of the level on screen. */
-export const moveCamera = ([x, y]) => request('camera', { plan: byId('goto-plan').value, z: byId('goto-z').value, x, y });
+/* The digging limits passed: the server reads the whole level for them, so
+ * they are asked for once the edits pause */
+let limitsAsked;
+async function showLimits() {
+    const { warnings } = await request('limits');
+    const limits = byId('dig-warnings');
+    limits.hidden = warnings.length === 0;
+    limits.textContent = `⚠ Limites de creusage dépassées (${warnings.length})`;
+    limits.title = warnings.join('\n');
+}
+
+/** What moves the camera (api/editor/camera.php), not the character, to a cell of the level on screen. */
+export const cameraTo = ([x, y]) => ({ plan: byId('goto-plan').value, z: byId('goto-z').value, x, y });
 
 /* Another plan or level: the whole page again, the palette depends on them */
 function mountGoto() {
@@ -36,7 +46,7 @@ function mountGoto() {
             return;
         }
         try {
-            await moveCamera(cell);
+            await request('camera', cameraTo(cell));
             location.reload();
         } catch (refusal) {
             await tell(refusal instanceof Refusal ? refusal.message : 'Déplacement impossible.');

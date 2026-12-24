@@ -2,12 +2,13 @@
 
 namespace App\Board;
 
+use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\Map\BiomeAdminService;
 use App\Service\Map\BiomeCellService;
-use App\Service\Map\DigLimitService;
 use App\Service\Map\TiledUndoService;
+use Classes\Player;
 
 /**
  * What the map editor (tiled.php) shows: the board centred on its camera,
@@ -63,15 +64,30 @@ final class EditorView
     }
 
     /**
+     * The board around the camera and what the editor draws over it. As the
+     * editor's page: no viewer, so every character shows, and no level below.
+     *
+     * @return array<string, mixed>
+     */
+    public static function board(Player $player): array
+    {
+        $here = self::camera($player->getCoords());
+        $range = self::range((int) ($player->get_caracsJson()->p ?? 0));
+        $sight = Sight::around((string) $here->plan, (int) $here->x, (int) $here->y, (int) $here->z, $range);
+        $board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, null, editor: true);
+
+        return $board->jsonSerialize() + ['editor' => self::overlays($here, $range, self::undo())];
+    }
+
+    /**
      * What the editor draws over the board, sent with each view so it
-     * follows a refresh: the biomes of the area and their levels, where a
-     * level already passes a digging limit (warned, never refused), and the change
-     * undo would take back.
+     * follows a refresh: the biomes of the area and their levels, and the
+     * change undo would take back.
      *
      * @param object $here the camera: plan, x, y, z
-     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, digWarnings: list<string>, undoNext: ?string}
+     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, undoNext: ?string}
      */
-    public static function overlays(object $here, int $range, TiledUndoService $undo): array
+    private static function overlays(object $here, int $range, TiledUndoService $undo): array
     {
         [$plan, $x, $y, $z] = [(string) $here->plan, (int) $here->x, (int) $here->y, (int) $here->z];
         $reach = $range + self::BIOME_MARGIN;
@@ -79,7 +95,6 @@ final class EditorView
         return [
             'biomes' => (new BiomeCellService())->coverage($plan, $z, ['xMin' => $x - $reach, 'xMax' => $x + $reach, 'yMin' => $y - $reach, 'yMax' => $y + $reach]),
             'biomeLevels' => Modules::on(Module::Biomes, null, $plan) ? (new BiomeAdminService())->levelsOnPlan($plan) : [],
-            'digWarnings' => (new DigLimitService())->breaches($plan, $z),
             'undoNext' => $undo->next(),
         ];
     }

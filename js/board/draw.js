@@ -11,14 +11,13 @@ import { drawLevelsBelow } from './below.js';
 import { drawEntities, drawPlaced, sunkMask } from './layers.js';
 import { drawArrow, drawBlocked, drawGrid, drawRulers, drawShade, drawWeather } from './overlays.js';
 import { motionOff } from './motion.js';
-import { TILE, imageSize, node, pattern, sightBox } from './svg.js';
+import { TILE, imageSize, node, pattern, ringBox, sightBox } from './svg.js';
 
 const GROUND_LAYERS = ['ground', 'material', 'element'];
 const LYING_LAYERS = ['item', 'mark'];
 const WALKED_ON = ['plant', 'route'];
 export const CHARACTERS = ['real', 'tutorial', 'npc', ''];
 const SLIDE_MS = 200;
-const GROUND_PATTERN = 'ground-pattern';
 
 /** The board's content into `svg`; `options`: the display options on. */
 export async function drawBoard(svg, board, options) {
@@ -30,8 +29,8 @@ export async function drawBoard(svg, board, options) {
     if (board.background) {
         // The ground image keeps its own size: some are ten cells wide
         const [w, h] = await imageSize(board.background);
-        const [x, y, width, height] = area;
-        content.push(node('rect', { x, y, width, height, fill: pattern(defs, GROUND_PATTERN, board.background, w, h) }));
+        const [x, y, width, height] = ringBox(board.sight);
+        content.push(node('rect', { x, y, width, height, fill: pattern(defs, 'ground-pattern', board.background, w, h) }));
     }
     if (board.lowerView && board.below.length) {
         content.push(drawLevelsBelow(board, defs));
@@ -59,17 +58,17 @@ export async function drawBoard(svg, board, options) {
     svg.replaceChildren(...content);
 }
 
-// What stays put while the board slides: the border, the step's mark, a build's choice of cell
-const FIXED = ['hud-svg-coords', 'board-step-square', 'board-step-arrow', 'board-build-picker'];
-const sliding = (svg) => [...svg.childNodes].filter((child) => child.nodeName !== 'defs' && !FIXED.includes(child.id));
+// What stays put while the board slides: the weather, the border, the step's mark, a build's choice of cell
+const FIXED = '.board-weather, #hud-svg-coords, #board-step-square, #board-step-arrow, #board-build-picker';
+const sliding = (svg) => [...svg.children].filter((child) => child.nodeName !== 'defs' && !child.matches(FIXED));
 
 /**
  * The board slides by `step` ([dx, dy], one cell) as soon as the step is
  * asked, without waiting for the server, as the current board does
- * (js/hud.js hudSlideBoard): everything but the border moves, the
- * character's own sprites (`viewerId`) stay in the middle, and the strip
- * uncovered shows the ground image until the new board is drawn over it
- * all. With the animations off, it moves at once.
+ * (js/hud.js hudSlideBoard): the ground moves, the character's own
+ * sprites (`viewerId`) stay in the middle, and the strip uncovered shows
+ * the ground sent one cell past the sight; who and what stands there comes
+ * with the new board. With the animations off, it moves at once.
  *
  * `finished` is when the slide has ended; back() undoes it, the step
  * having been refused.
@@ -80,7 +79,6 @@ export function slideBoard(svg, step, viewerId) {
     const moving = node('g');
     content[0].before(moving);
     moving.append(...content);
-    widen(moving.querySelector(`:scope > rect[fill="url(#${GROUND_PATTERN})"]`));
     // The avatar, its shadow and its race hint
     const stay = [...moving.querySelectorAll(`image[data-id="${viewerId}"], [data-of="${viewerId}"]`)];
     const slides = [[moving, x, y], ...stay.map((sprite) => [sprite, -x, -y])].map(([element, dx, dy]) => element.animate(
@@ -100,11 +98,4 @@ export function slideBoard(svg, step, viewerId) {
             moving.replaceWith(...moving.childNodes);
         },
     };
-}
-
-// The ground image, a cell wider on every side: a slide uncovers one
-function widen(ground) {
-    for (const [name, by] of [['x', -TILE], ['y', -TILE], ['width', 2 * TILE], ['height', 2 * TILE]]) {
-        ground?.setAttribute(name, Number(ground.getAttribute(name)) + by);
-    }
 }

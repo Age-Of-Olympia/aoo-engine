@@ -57,7 +57,7 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
     public function testEachLayerInSightComesInWorldCoordinatesBottomToTop(): void
     {
         $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0), 'rotation' => 90]);
-        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0)]);
+        $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 4, 0)]);
         $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 0, 0, 1)]);
         $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $this->coordsIdOn(self::PLAN, 1, 1)]);
         $this->link->insert('map_elements', ['name' => 'test_eau', 'coords_id' => $this->coordsIdOn(self::PLAN, -1, -2), 'rotation' => 0, 'endTime' => 0]);
@@ -67,7 +67,7 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
             $this->reader()->read($this->sight(), null)->placed
         );
 
-        $this->assertSame(['ground:test_herbe@0,0/90', 'material:test_roche@1,1/0', 'element:test_eau@-1,-2/0'], $placed, 'out of the box (3,0) or on another level: not read');
+        $this->assertSame(['ground:test_herbe@0,0/90', 'material:test_roche@1,1/0', 'element:test_eau@-1,-2/0'], $placed, 'out of the box (4,0) or on another level: not read');
         $this->assertSame('img/tiles/test_herbe.png', $this->reader()->read($this->sight(), null)->placed[0]->image, 'the image file the client draws');
     }
 
@@ -76,16 +76,18 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $this->coordsIdOn(self::PLAN, 3, 0, 0)]);
         $plant = $this->createRealPlayer('GmBoardPlant');
         $this->link->executeStatement("UPDATE players SET coords_id = ?, player_type = 'plant' WHERE id = ?", [$this->coordsIdOn(self::PLAN, 1, 0, 0), $plant->id]);
+        $far = $this->createRealPlayer('GmBoardFarBelow');
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(self::PLAN, 4, 0, 0), $far->id]);
 
         $board = $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 2), null, levelsBelow: true);
 
         $this->assertCount(1, $board->below, 'one level under z 1');
         $below = $board->below[0];
         $this->assertSame(0, $below->sight->z);
-        // Drawn at 0.9 about the viewer, a 5-cell box needs one more cell on each side
-        $this->assertSame([-3, 3], [$below->sight->minX, $below->sight->maxX]);
+        // Drawn at 0.9 about the viewer, the sight and the ring around it need one more cell on each side
+        $this->assertSame([-4, 4], [$below->sight->minX, $below->sight->maxX]);
         $this->assertSame(['test_herbe'], array_map(static fn (Placed $p): string => $p->name, $below->placed), '(3,0) is out of the sight, in the wider box');
-        $this->assertSame([], $below->entities, 'plants stay out of the levels below');
+        $this->assertSame([], $below->entities, 'plants stay out of the levels below, and who stands under the ring');
         $this->assertSame([], $this->reader()->read(Sight::around(self::PLAN, 0, 0, 1, 2), null)->below, 'only on request');
     }
 
@@ -288,6 +290,34 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([0, 90], array_map(static fn (Placed $p): int => $p->rotation, $bend), 'each half turned to the run it joins');
     }
 
+    public function testTheGroundOneCellPastTheSightComesTooButNotWhoOrWhatLiesThere(): void
+    {
+        $at = fn (int $x): int => $this->coordsIdOn(self::PLAN, $x, 0);
+        foreach ([3, 4] as $x) {
+            $this->link->insert('map_tiles', ['name' => 'test_herbe', 'coords_id' => $at($x)]);
+            $this->link->insert('map_elements', ['name' => 'lave', 'coords_id' => $at($x), 'rotation' => 0, 'endTime' => 0]);
+        }
+        $this->link->insert('map_foregrounds', ['name' => 'test_piece-00', 'coords_id' => $at(3)]);
+        $this->link->insert('map_marks', ['name' => 'trace_pas', 'coords_id' => $at(3), 'endTime' => 0]);
+        $ids = [];
+        foreach (['building' => 'GmRingHouse', 'npc' => 'GmRingGuard', 'plant' => 'GmRingFlower'] as $type => $name) {
+            $ids[$name] = (int) $this->createRealPlayer($name)->id;
+            $this->link->update('players', ['player_type' => $type, 'coords_id' => $at(3)], ['id' => $ids[$name]]);
+        }
+        $this->link->insert('players_followers', ['player_id' => $ids['GmRingGuard'], 'name' => 'test_etal', 'coords_id' => $at(3)]);
+
+        $board = $this->reader()->read($this->sight(), null);
+
+        $this->assertSame(
+            ['ground:test_herbe@3', 'element:lave@3', 'foreground:test_piece-00@3'],
+            array_map(static fn (Placed $p): string => $p->layer->value . ':' . $p->name . '@' . $p->x, $board->placed),
+            'the public layers, one cell past the sight and no further'
+        );
+        $this->assertSame([$ids['GmRingHouse']], array_map(static fn (Entity $e): int => $e->id, $board->entities), 'no character, nor what can be picked');
+        $this->assertNull($board->entities[0]->raceColor, 'its race shows once in sight');
+        $this->assertSame([], $board->blocked);
+    }
+
     public function testWhenLevelsBelowShowTheFloorJustOutsideTheViewComesToo(): void
     {
         foreach ([[3, 0], [4, 0], [0, -3]] as [$x, $y]) {
@@ -296,11 +326,10 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         $this->link->insert('map_materials', ['name' => 'test_roche', 'coords_id' => $this->coordsIdOn(self::PLAN, -3, 2, 1)]);
         $sight = Sight::around(self::PLAN, 0, 0, 1, 2);
 
-        $around = $this->reader()->read($sight, null, levelsBelow: true)->floorAround;
+        $around = array_map(static fn (Placed $p): array => [$p->x, $p->y], $this->reader()->read($sight, null, levelsBelow: true)->placed);
         sort($around);
 
         $this->assertSame([[-3, 2], [0, -3], [3, 0]], $around, 'one ring of cells, tiles and materials; (4,0) is further out');
-        $this->assertSame([], $this->reader()->read($sight, null)->floorAround, 'only for the holes');
     }
 
     public function testTheWeatherMarkUnderTheViewerWinsAndNoneUnderground(): void

@@ -1,8 +1,11 @@
 /* The editor's requests (api/editor/): JSON both ways. */
 
+import { spread } from '../board/api.js';
+
 /** What the server refuses, its reason as the message. */
 export class Refusal extends Error {}
 
+/** A change's answer carries the board as it is now (EditorRequest::change). */
 export async function request(name, body = {}) {
     const response = await fetch(`api/editor/${name}.php`, {
         method: 'POST',
@@ -10,7 +13,11 @@ export async function request(name, body = {}) {
         body: JSON.stringify(body),
     });
     if (response.ok) {
-        return response.json();
+        const answer = await response.json();
+        if (answer.board) {
+            spread(answer.board);
+        }
+        return answer;
     }
     const { error } = await response.json().catch(() => ({}));
     throw new Refusal(error ?? `Erreur du serveur (${response.status}).`);

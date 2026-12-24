@@ -21,6 +21,18 @@ final readonly class EditorRequest
     {
     }
 
+    /**
+     * A change of the map: its answer carries the board as it is now, so
+     * the page asks once, not twice.
+     *
+     * @param callable(self): array<string, mixed> $answer
+     */
+    public static function change(callable $answer): void
+    {
+        // The change first, then the board read
+        self::handle(static fn (self $request): array => $answer($request) + ['board' => EditorView::board($request->player)]);
+    }
+
     /** @param callable(self): array<string, mixed> $answer */
     public static function handle(callable $answer): void
     {
@@ -38,7 +50,7 @@ final readonly class EditorRequest
         $body = json_decode((string) file_get_contents('php://input'), true);
         $player = new Player((int) $_SESSION['playerId']);
         try {
-            echo json_encode($answer(new self(is_array($body) ? $body : [], $player, EditorView::camera($player->getCoords()))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            EchoCompressedJson(json_encode($answer(new self(is_array($body) ? $body : [], $player, EditorView::camera($player->getCoords()))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         } catch (\InvalidArgumentException $refusal) {
             http_response_code(400);
             ExitError($refusal->getMessage());

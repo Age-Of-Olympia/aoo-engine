@@ -8,7 +8,7 @@ use App\Service\Map\SceneryObjectService;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static function (EditorRequest $request): array {
+EditorRequest::change(static function (EditorRequest $request): array {
     $cell = $request->cell();
     $placed = (new SceneryObjectService())->complete($cell, $request->text('piece'));
     if ($placed === 0) {

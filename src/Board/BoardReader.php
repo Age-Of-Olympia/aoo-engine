@@ -42,17 +42,16 @@ final readonly class BoardReader
     public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false, bool $editor = false): Board
     {
         $below = $levelsBelow ? $this->below($sight, $viewerId) : [];
-        $cells = $this->cells($sight);
+        $cells = $this->cells($sight->wider());
         $scenery = (new SceneryFiguresInSight($this->db))->forWindow(array_keys($cells));
 
         return new Board(
             $sight,
             self::background($sight),
             $this->placed->ofViewersLevel($sight, $editor ? Layer::cases() : Layer::play(), $scenery['covered'], $editor),
-            [...$this->entities->inSight($sight, $viewerId), ...EntityReader::figures($scenery['figures'])],
+            [...$this->entities->inSight($sight, $viewerId, ring: true), ...EntityReader::figures($scenery['figures'])],
             $below,
-            $this->blocked($sight, $cells, (int) $viewerId),
-            $below === [] ? [] : $this->floorAround($sight),
+            $this->blocked($sight, array_filter($cells, static fn (array $cell): bool => $sight->has(...$cell)), (int) $viewerId),
             $this->weather($sight, (int) $viewerId),
             $levelsAbove && $sight->z >= 0 ? $this->above($sight, $viewerId) : [],
             $below === [] ? [] : (new FallService($this->db))->landingsAround((object) ['plan' => $sight->plan, 'x' => $sight->x, 'y' => $sight->y, 'z' => $sight->z]),
@@ -69,9 +68,10 @@ final readonly class BoardReader
     {
         $below = [];
         for ($z = 0; $z < $sight->z; $z++) {
-            $level = $sight->ofLevelBelow($z);
+            // Its ground under the ring a step slides in too, not who stands there
+            $level = $sight->wider()->ofLevelBelow($z);
             $entities = array_filter(
-                $this->entities->inSight($level, $viewerId),
+                $this->entities->inSight($sight->ofLevelBelow($z), $viewerId),
                 static fn (Entity $entity): bool => !in_array($entity->type, self::HIDDEN_BELOW, true)
             );
             // Only the surface has a ground image: a level above it shows what is under it
@@ -190,28 +190,6 @@ final readonly class BoardReader
         ];
     }
 
-    /**
-     * The ring of cells around the view that have ground (a tile or a
-     * material): the current board reads one cell further on each side so
-     * a hole at the edge gets its shadow from the floor beyond (LowerLevelView).
-     *
-     * @return list<array{int, int}>
-     */
-    private function floorAround(Sight $sight): array
-    {
-        $floor = [];
-        foreach ($this->db->fetchAllNumeric(
-            'SELECT DISTINCT c.x, c.y FROM coords c
-             WHERE ' . Sight::SQL . ' AND NOT (c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?)
-             AND (EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id) OR EXISTS (SELECT 1 FROM map_materials m WHERE m.coords_id = c.id))',
-            [...$sight->wider()->params(), $sight->minX, $sight->maxX, $sight->minY, $sight->maxY]
-        ) as [$x, $y]) {
-            $floor[] = [(int) $x, (int) $y];
-        }
-
-        return $floor;
-    }
-
     /** The plan's ground at the surface, rock below it, sky above. */
     private static function background(Sight $sight): ?string
     {
@@ -222,7 +200,7 @@ final readonly class BoardReader
         };
     }
 
-    /** @return array<int, array{int, int}> coords id => x, y of every cell in sight */
+    /** @return array<int, array{int, int}> coords id => x, y of every cell of the box */
     private function cells(Sight $sight): array
     {
         $cells = [];

@@ -24,4 +24,39 @@ describe('Éditeur de carte', () => {
     cy.get('@painted').should('have.been.calledOnce');
     cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo off' } });
   });
+
+  it('shows what is placed at once, then the board its answer brings, asking nothing more', () => {
+    cy.login(Cypress.env('PLAYER_NAME') || 'Cradek', Cypress.env('PLAYER_PASSWORD') || 'test');
+    cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo admin -force' } });
+    const read = cy.spy().as('read');
+    cy.intercept('GET', '**/api/board/editor.php', () => { read(); });
+    cy.request('/api/board/editor.php').then(({ body: board }) => {
+      // The board as it is, plus what tells it was drawn: another undo
+      board.editor.undoNext = 'test';
+      cy.intercept('POST', '**/api/editor/paint.php', { delay: 1500, body: { notes: [], refusals: [], board } }).as('paint');
+    });
+    cy.visit('/tiled.php');
+    cy.get('#svg-view image').should('exist');
+    cy.get('.tool-sidebar img.map.tile').first().click();
+    cy.get('#svg-view').click(200, 200, { force: true });
+    cy.get('#editor-layers image', { timeout: 1000 }).should('have.length', 1);
+    cy.wait('@paint');
+    cy.get('#tiled-undo').should('have.attr', 'title').and('contain', 'test');
+    cy.get('#editor-layers image').should('not.exist');
+    cy.get('@read').should('have.been.calledOnce');
+    cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo off' } });
+  });
+
+  it('lets the tool go on a click in the empty space of the palette, not on a setting', () => {
+    cy.login(Cypress.env('PLAYER_NAME') || 'Cradek', Cypress.env('PLAYER_PASSWORD') || 'test');
+    cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo admin -force' } });
+    cy.visit('/tiled.php');
+    cy.get('#svg-view image').should('exist');
+    cy.get('.tool-sidebar img.map.tile').first().click().should('have.class', 'selected');
+    cy.get('#palette-search').click();
+    cy.get('.map.selected').should('exist');
+    cy.get('.tool-sidebar').click('bottomLeft', { force: true });
+    cy.get('.map.selected').should('not.exist');
+    cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo off' } });
+  });
 });

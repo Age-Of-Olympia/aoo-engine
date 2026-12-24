@@ -6,4 +6,4 @@ use App\Board\EditorView;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static fn (): array => ['notes' => [EditorView::undo()->undo()]]);
+EditorRequest::change(static fn (): array => ['notes' => [EditorView::undo()->undo()]]);

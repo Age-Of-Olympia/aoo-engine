@@ -63,7 +63,7 @@ class BiomeRulesTest extends LegacyPlayerFixtureTestCase
             static fn (Placed $placed): array => [$placed->x, $placed->name . ' ' . $placed->opacity],
             array_filter(
                 (new BoardReader($this->link))->read(Sight::around(self::PLAN, 1, 0, -1, 1), null, editor: $editor)->placed,
-                static fn (Placed $placed): bool => $placed->layer === Layer::Material && $placed->y === 0
+                static fn (Placed $placed): bool => $placed->layer === Layer::Material && $placed->y === 0 && $placed->x >= 0 && $placed->x <= 2
             )
         ), 1, 0);
 

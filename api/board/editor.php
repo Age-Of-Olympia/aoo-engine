@@ -5,10 +5,7 @@
  * materials, triggers, dialogs, weather marks) and what it draws over it.
  */
 
-use App\Board\BoardReader;
 use App\Board\EditorView;
-use App\Board\Sight;
-use App\Factory\EntityManagerFactory;
 use App\Service\AdminAuthorizationService;
 use Classes\Player;
 
@@ -23,14 +20,4 @@ if (!AdminAuthorizationService::isAdmin()) {
     ExitError('Action réservée aux admin');
 }
 
-$player = new Player((int) $_SESSION['playerId']);
-$here = EditorView::camera($player->getCoords());
-$range = EditorView::range((int) ($player->get_caracsJson()->p ?? 0));
-$sight = Sight::around((string) $here->plan, (int) $here->x, (int) $here->y, (int) $here->z, $range);
-
-// As the editor's page: no viewer, so every character shows, and no level below
-$board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, null, editor: true);
-
-$overlays = EditorView::overlays($here, $range, EditorView::undo());
-
-EchoCompressedJson((string) json_encode($board->jsonSerialize() + ['editor' => $overlays]));
+EchoCompressedJson((string) json_encode(EditorView::board(new Player((int) $_SESSION['playerId']))));

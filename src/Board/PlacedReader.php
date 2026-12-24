@@ -52,7 +52,10 @@ final class PlacedReader
     /**
      * The viewer's level: a full material (rock) hides the ground, elements
      * and items of its cell; a foreground piece of a figure drawn whole is
-     * not drawn; fluids bend, shift and move.
+     * not drawn; fluids bend, shift and move. The ground comes one cell
+     * further than the sight, as Classes\View sends it, so a step slides
+     * real ground in before the server answers; what lies there
+     * (items, marks) stays unsent until it is in sight.
      *
      * @param list<Layer>      $layers  bottom to top
      * @param array<int, true> $covered coords ids drawn by a figure
@@ -61,21 +64,22 @@ final class PlacedReader
      */
     public function ofViewersLevel(Sight $sight, array $layers, array $covered, bool $editor): array
     {
-        $materials = $this->materialRows($sight, $editor);
+        $ring = $sight->wider();
+        $materials = $this->materialRows($ring, $editor);
         $full = [];
         foreach ($materials as $row) {
             $full[$row['x'] . ',' . $row['y']] = true;
         }
         $hiddenUnder = $editor ? [Layer::Ground] : [Layer::Ground, Layer::Element, Layer::Item];
-        // The elements one cell further too: a bend at the edge joins the run beyond
-        $elements = $this->rows(Layer::Element, $sight->wider());
-        $bends = $this->bends($sight, $elements);
+        $elements = $this->rows(Layer::Element, $ring);
+        $bends = $this->bends($elements);
 
         $placed = [];
         foreach ($layers as $layer) {
             $rows = match ($layer) {
                 Layer::Material => $materials,
-                Layer::Element => array_filter($elements, static fn (array $row): bool => $sight->has((int) $row['x'], (int) $row['y'])),
+                Layer::Element => $elements,
+                Layer::Ground, Layer::Foreground => $this->rows($layer, $ring, followersIn: $sight),
                 default => $this->rows($layer, $sight, $editor),
             };
             foreach ($rows as $row) {
@@ -92,11 +96,11 @@ final class PlacedReader
     }
 
     /**
-     * One layer's rows in sight.
+     * One layer's rows in sight; `followersIn`: where the characters' followers show, when narrower.
      *
      * @return list<array<string, mixed>> name, coords_id, x, y, rotation
      */
-    private function rows(Layer $layer, Sight $sight, bool $editor = false): array
+    private function rows(Layer $layer, Sight $sight, bool $editor = false, ?Sight $followersIn = null): array
     {
         $params = $sight->params();
         $select = 'SELECT t.name, t.coords_id, c.x, c.y, ' . (in_array($layer, [Layer::Ground, Layer::Element], true) ? 't.rotation' : '0') . ' AS rotation'
@@ -111,9 +115,10 @@ final class PlacedReader
             Layer::Element => [$select . ' ORDER BY ' . $this->elements->depthSql('t.name') . ', t.id', $params],
             // A weather mark is never drawn in play: it sets the weather of the cell; the editor shows it
             Layer::Mark => [$select . ($editor ? '' : " AND t.name NOT LIKE '" . WeatherService::MARK_PREFIX . "%'"), $params],
-            // The followers by a character (a merchant's stall, an illusion's double) are drawn as pieces
+            // The followers by a character (a merchant's stall, an illusion's double) are drawn as pieces,
+            // but never past the sight: they would tell who is there
             Layer::Foreground => [$select . ' UNION ALL SELECT t.name, t.coords_id, c.x, c.y, 0 FROM players_followers t JOIN coords c ON c.id = t.coords_id WHERE '
-                . Sight::SQL, [...$params, ...$params]],
+                . Sight::SQL, [...$params, ...($followersIn ?? $sight)->params()]],
             default => [$select, $params],
         });
     }
@@ -196,12 +201,12 @@ final class PlacedReader
     }
 
     /**
-     * The bends of the fluid elements in sight: their two halves by "x,y".
+     * The bends of the fluid elements: their two halves by "x,y".
      *
-     * @param list<array<string, mixed>> $elements the elements in sight and one cell further
+     * @param list<array<string, mixed>> $elements
      * @return array<string, list<array{side: string, rotation: int, clip: string}>>
      */
-    private function bends(Sight $sight, array $elements): array
+    private function bends(array $elements): array
     {
         $elementAt = [];
         $rotationAt = [];
@@ -213,7 +218,7 @@ final class PlacedReader
         $bends = [];
         foreach ($elementAt as $key => $name) {
             [$x, $y] = array_map('intval', explode(',', $key));
-            if (!$sight->has($x, $y) || !$this->elements->isFluid($name)) {
+            if (!$this->elements->isFluid($name)) {
                 continue;
             }
             $family = FluidShape::elementFamily($name);

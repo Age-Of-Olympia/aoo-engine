@@ -6,7 +6,7 @@
  */
 
 import { weatherLayer } from './motion.js';
-import { TILE, cellLeft, cellPath, cellTop, imageSize, node, pattern, sightBox } from './svg.js';
+import { TILE, cellLeft, cellPath, cellTop, imageSize, node, pattern, ringBox, sightBox } from './svg.js';
 
 export const GRID_IMAGE = 'img/ui/view/grid.webp';
 const ARROW_IMAGE = 'img/ui/view/arrow.webp';
@@ -24,9 +24,9 @@ export function viewBoxOf(sight, options) {
     return [left - band, top - band, width + 2 * band, height + 2 * band];
 }
 
-/** The board's grid over the sight; with levels below, only on the viewer's floor (#board-floor). */
+/** The board's grid, over the ring a step slides in too; with levels below, only on the viewer's floor (#board-floor). */
 export function drawGrid(board, defs) {
-    const [x, y, width, height] = sightBox(board.sight);
+    const [x, y, width, height] = ringBox(board.sight);
     return node('rect', {
         x, y, width, height, fill: pattern(defs, 'board-grid', GRID_IMAGE), 'pointer-events': 'none',
         ...(board.lowerView && board.below.length ? { mask: 'url(#board-floor)' } : {}),

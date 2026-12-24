@@ -17,13 +17,12 @@ final readonly class Board implements \JsonSerializable
 
     /**
      * @param ?string $background the image under every cell, null for none
-     * @param list<Placed> $placed bottom to top, layer by layer
+     * @param list<Placed> $placed bottom to top, layer by layer; the ground comes one cell past the sight
      * @param list<Entity> $entities
      * @param list<Board> $below the levels under this one, deepest first, each wide enough to fill the view once shrunk
      * @param list<Board> $above for the projection view, the levels over this one, nearest first, one cell wider than the sight
      * @param list<array{int, int}> $blocked the cells in sight a step to would be refused, x and y
      * @param ?array{label: string, image: string, direction: string, seconds: float} $weather laid over the whole view, null for none
-     * @param list<array{int, int}> $floorAround the cells with ground just outside the view, when levels below show: they shade the holes at its edge
      * @param list<array{int, int, int}> $landings the empty cells around the viewer and how many levels down a jump from them lands, x, y and depth, when levels below show
      * @param list<array{int, int}> $mist on a level above, the cells of its ground one sees is there, but not what is on them
      * @param ?array{color: string, cells: list<array{int, int, float}>} $shade the cells darkened by hand (CellShadeService), x, y and opacity, over what stands there
@@ -35,7 +34,6 @@ final readonly class Board implements \JsonSerializable
         public array $entities,
         public array $below = [],
         public array $blocked = [],
-        public array $floorAround = [],
         public ?array $weather = null,
         public array $above = [],
         public array $landings = [],

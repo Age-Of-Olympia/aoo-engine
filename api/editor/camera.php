@@ -6,7 +6,7 @@ use App\Board\EditorView;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static function (EditorRequest $request): array {
+EditorRequest::change(static function (EditorRequest $request): array {
     $plan = $request->text('plan');
     if ($plan !== '' && !plans()->exists($plan)) {
         throw new InvalidArgumentException('Plan inconnu : ' . $plan);

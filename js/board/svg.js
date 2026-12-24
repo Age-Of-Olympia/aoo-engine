@@ -34,6 +34,12 @@ export function sightBox(sight) {
     return [cellLeft(sight.minX), cellTop(sight.maxY), (sight.maxX - sight.minX + 1) * TILE, (sight.maxY - sight.minY + 1) * TILE];
 }
 
+/** The same one cell wider on every side: what a step slides in. */
+export function ringBox(sight) {
+    const [left, top, width, height] = sightBox(sight);
+    return [left - TILE, top - TILE, width + 2 * TILE, height + 2 * TILE];
+}
+
 /** A pattern repeating `image` every width x height units, aligned on the grid, or shifted by [x, y]. */
 export function pattern(defs, id, image, width = TILE, height = TILE, [x, y] = [0, 0]) {
     const tile = node('pattern', { id, patternUnits: 'userSpaceOnUse', width, height, x, y });

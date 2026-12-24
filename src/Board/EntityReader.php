@@ -15,6 +15,9 @@ use Doctrine\DBAL\Connection;
 /** Who and what stands on a level: characters, buildings, plants, roads, scenery drawn whole. One per board. */
 final class EntityReader
 {
+    /** What shows one cell past the sight (Classes\View::RING_ENTITY_TYPES): never who, nor what can be picked */
+    private const RING = "'building', 'resource', 'route'";
+
     /** @var array<string, Footprint>|null the types' shapes, read once */
     private ?array $footprints = null;
 
@@ -34,18 +37,19 @@ final class EntityReader
      *
      * The cells come first (STRAIGHT_JOIN): the few in sight, never the whole players table.
      *
+     * @param bool $ring the viewer's level: its structures and roads one cell past the sight too, for a step to slide in
      * @return list<Entity>
      */
-    public function inSight(Sight $sight, ?int $viewerId): array
+    public function inSight(Sight $sight, ?int $viewerId, bool $ring = false): array
     {
         $rows = $this->db->fetchAllAssociative(
             "SELECT STRAIGHT_JOIN p.id, p.player_type, p.name, p.race, p.avatar, c.x, c.y, b.build_state
                FROM coords c
                JOIN players p ON p.coords_id = c.id
                LEFT JOIN buildings b ON b.player_id = p.id
-              WHERE " . Sight::SQL . " AND p.slot <> 'dropped' AND p.player_type <> 'scenery'
+              WHERE " . Sight::SQL . " AND (p.player_type IN (" . self::RING . ") OR c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?) AND p.slot <> 'dropped' AND p.player_type <> 'scenery'
                 AND (p.id = ? OR NOT EXISTS (SELECT 1 FROM players_options o WHERE o.player_id = p.id AND o.name = 'invisibleMode'))",
-            [...$sight->params(), (int) $viewerId]
+            [...($ring ? $sight->wider() : $sight)->params(), $sight->minX, $sight->maxX, $sight->minY, $sight->maxY, (int) $viewerId]
         );
         (new RaceService())->preload(array_column($rows, 'race'));
         $charactersVisible = TileOccupancyService::charactersVisibleOn(plans()->read($sight->plan) ?: null);
@@ -82,7 +86,7 @@ final class EntityReader
                 AnimatedImage::still($image),
                 $spans ? $footprint->width() : 1,
                 $spans ? $footprint->height() : 1,
-                in_array($type, ['plant', 'route', 'scenery'], true) ? null : RaceService::getRaceColor($race),
+                in_array($type, ['plant', 'route', 'scenery'], true) || !$sight->has((int) $row['x'], (int) $row['y']) ? null : RaceService::getRaceColor($race),
                 EntityCategory::fromPlayerType($type)->isStructure(),
             );
         }

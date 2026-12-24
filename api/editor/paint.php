@@ -12,7 +12,7 @@ use App\Service\Map\EditorBrushService;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static function (EditorRequest $request): array {
+EditorRequest::change(static function (EditorRequest $request): array {
     $stroke = new BrushStroke($request->text('type'), $request->text('src'), $request->text('params'), $request->int('rotation'));
     $cells = $request->cells();
     $undo = EditorView::undo();

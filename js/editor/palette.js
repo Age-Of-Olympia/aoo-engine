@@ -1,13 +1,18 @@
 /*
  * The palette: the tool chosen, what it sends for a cell, its angle, and
  * what is about to be placed following the pointer. A tool stays chosen
- * until Escape or a second click on it.
+ * until Escape, a second click on it or a click in the palette's empty
+ * space.
  */
 
 import { element } from '../board/dom.js';
-import { TILE } from '../board/svg.js';
+import { TILE, cellLeft, cellPath, cellTop, node } from '../board/svg.js';
 
 const TURNING = ['tiles', 'elements'];
+// Tools that place nothing of their own on the cell
+const PLACES_NOTHING = ['eraser', 'biome_brush', 'harvest_mode'];
+// In the palette, what a click is meant for
+const CLICKABLE = 'summary, img, input, select, textarea, button, label, a';
 
 const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -68,7 +73,21 @@ export class Palette {
         if (tool) {
             this.choose(tool === this.tool ? null : tool);
             this.follow(event);
+        } else if (event.target.closest('.tool-sidebar') && !event.target.closest(CLICKABLE)) {
+            this.choose(null);
         }
+    }
+
+    /** What the tool will do on a cell, shown while the server is asked: SVG nodes. */
+    preview([x, y]) {
+        if (PLACES_NOTHING.includes(this.type)) {
+            return [node('path', { class: 'zone-pick', d: cellPath(x, y) })];
+        }
+        const [left, top] = [cellLeft(x), cellTop(y)];
+        return figureOf(this.tool).pieces.filter((piece) => piece.src).map((piece) => node('image', {
+            href: piece.src, x: left + piece.x * TILE, y: top + piece.y * TILE, width: piece.w * TILE, height: piece.h * TILE,
+            preserveAspectRatio: 'none', transform: `rotate(${this.rotation} ${left + TILE / 2} ${top + TILE / 2})`,
+        }));
     }
 
     choose(tool) {

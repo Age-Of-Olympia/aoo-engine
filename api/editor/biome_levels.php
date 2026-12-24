@@ -6,7 +6,7 @@ use App\Service\Map\BiomeAdminService;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::handle(static function (EditorRequest $request): array {
+EditorRequest::change(static function (EditorRequest $request): array {
     (new BiomeAdminService())->saveBiomeLevels(
         $request->int('biome'),
         BiomeAdminService::level($request->text('zMin')),

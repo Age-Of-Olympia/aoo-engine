@@ -44,7 +44,7 @@ export const postJson = async (url, body) => json(await fetch(url, {
  * A board's placed things come by groups of one image (Placed::grouped):
  * spread back to one record per cell, in the same order, for the drawing.
  */
-function spread(board) {
+export function spread(board) {
     board.placed = board.placed.flatMap(({ cells, ...group }) => cells.map(([x, y, rotation = 0, shiftX = 0, shiftY = 0]) => ({ ...group, x, y, rotation, shift: [shiftX, shiftY] })));
     board.below.forEach(spread);
     board.above.forEach(spread);

@@ -12,7 +12,7 @@ import { EditorCanvas } from './canvas.js';
 import { CellInfo } from './info.js';
 import { Outline } from './outline.js';
 import { Palette } from './palette.js';
-import { mountToolbar, moveCamera, showPlace } from './toolbar.js';
+import { cameraTo, mountToolbar, showPlace } from './toolbar.js';
 import { Zone } from './zone.js';
 
 /* What the server answered a change: its notes, and in red what it refused; nothing to say closes the box */
@@ -52,7 +52,7 @@ export async function mountEditor() {
     });
     const zone = new Zone(canvas, palette);
 
-    const paint = (cell) => canvas.change('paint', { ...palette.stroke(), from: cell, to: cell });
+    const paint = (cell) => canvas.change('paint', { ...palette.stroke(), from: cell, to: cell }, palette.preview(cell));
     const tools = {
         infos: (cell) => info.show(cell),
         biome_outline: (cell, event) => outline.click(event),
@@ -72,8 +72,7 @@ export async function mountEditor() {
             await (tools[palette.type] ?? paint)(cell, event);
         } else {
             // No tool: the camera moves there, the character stays
-            await moveCamera(cell);
-            await canvas.refresh();
+            await canvas.send('camera', cameraTo(cell));
         }
     });
     svg.addEventListener('contextmenu', (event) => {
