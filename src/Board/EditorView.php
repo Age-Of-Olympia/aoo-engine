@@ -51,16 +51,30 @@ final class EditorView
         $_SESSION['tiled_view'] = ['plan' => $plan, 'x' => $x, 'y' => $y, 'z' => $z];
     }
 
-    public static function undo(): TiledUndoService
+    /**
+     * Moves the camera to a changed cell out of its view, so that what an undo did is seen.
+     *
+     * @param array{plan: string, z: int, x: int, y: int} $place
+     */
+    public static function bringInto(Player $player, array $place): void
     {
-        $_SESSION['tiled_undo'] ??= [];
-
-        return new TiledUndoService($_SESSION['tiled_undo']);
+        $here = self::camera($player->getCoords());
+        if ($place['plan'] !== (string) $here->plan || $place['z'] !== (int) $here->z
+            || max(abs($place['x'] - (int) $here->x), abs($place['y'] - (int) $here->y)) > self::rangeOf($player)) {
+            self::moveCamera($place['plan'], $place['x'], $place['y'], $place['z']);
+        }
     }
 
-    public static function range(int $perception): int
+    public static function undo(): TiledUndoService
     {
-        return max(self::MIN_RANGE, $perception);
+        $_SESSION['editor_undo'] ??= [];
+
+        return new TiledUndoService($_SESSION['editor_undo']);
+    }
+
+    private static function rangeOf(Player $player): int
+    {
+        return max(self::MIN_RANGE, (int) ($player->get_caracsJson()->p ?? 0));
     }
 
     /**
@@ -72,7 +86,7 @@ final class EditorView
     public static function board(Player $player): array
     {
         $here = self::camera($player->getCoords());
-        $range = self::range((int) ($player->get_caracsJson()->p ?? 0));
+        $range = self::rangeOf($player);
         $sight = Sight::around((string) $here->plan, (int) $here->x, (int) $here->y, (int) $here->z, $range);
         $board = (new BoardReader(EntityManagerFactory::getEntityManager()->getConnection()))->read($sight, null, editor: true);
 
@@ -85,7 +99,7 @@ final class EditorView
      * change undo would take back.
      *
      * @param object $here the camera: plan, x, y, z
-     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, undoNext: ?string}
+     * @return array{biomes: array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>}, biomeLevels: array<string, array{id: int, name: string, z_min: ?int, z_max: ?int}>, undoNext: array{label: string, undoable: bool}|null}
      */
     private static function overlays(object $here, int $range, TiledUndoService $undo): array
     {

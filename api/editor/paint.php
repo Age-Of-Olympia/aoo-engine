@@ -1,7 +1,8 @@
 <?php
 /**
- * The map editor's tool on the cells of a rectangle, one cell when both
- * corners are the same. Body {type, src, params, rotation, from, to};
+ * The map editor's tool on cells. Body {type, src, params, rotation} and
+ * either {cells}, a list of [x, y], or {from, to}, a rectangle's corners;
+ * {confirmed} once the user accepted what the eraser cannot give back;
  * answer {notes, refusals}.
  */
 
@@ -16,11 +17,19 @@ EditorRequest::change(static function (EditorRequest $request): array {
     $stroke = new BrushStroke($request->text('type'), $request->text('src'), $request->text('params'), $request->int('rotation'));
     $cells = $request->cells();
     $undo = EditorView::undo();
-    $undo->record($stroke->undoType(), $cells);
-    $answer = (new EditorBrushService())->apply($stroke, $cells, (int) $request->player->id);
+    if ($stroke->type === 'eraser' && $request->int('confirmed') !== 1) {
+        $question = $undo->eraserQuestion($cells);
+        if ($question !== null) {
+            return ['asks' => $question];
+        }
+    }
+    $brush = new EditorBrushService();
+    $undo->record($stroke->undoType(), $brush->reach($stroke, $cells));
+    $answer = $brush->apply($stroke, $cells, (int) $request->player->id);
     if ($answer['changed'] === 0) {
         $undo->forget();
     }
+    $undo->settle();
 
     return ['notes' => $answer['notes'], 'refusals' => $answer['refusals']];
 });

@@ -32,7 +32,7 @@ echo '<details>';
 echo '<summary><h3>Contour de biome</h3></summary>';
 echo '<div class="biome-outline-tool">
     <img class="map select-name" data-type="biome_outline" data-name="biome_outline" src="' . $outlineIcon . '" title="Tracer un contour de biome : un clic par coin" />
-    <p class="palette-note" title="Choisissez l\'outil, puis cliquez les coins du contour dans l\'ordre : chaque clic prend le coin de la case le plus proche. Pour tracer au-delà de la vue, déplacez-la avec « Aller ». Le contour vaut pour tous les niveaux du biome. Pour retoucher un biome : choisissez-le, cliquez « Reprendre ce contour », puis cliquez un coin du tracé pour le choisir ; le clic suivant le déplace.">Un clic par coin ; un clic sur un coin le choisit, le suivant le déplace.</p>
+    <p class="palette-note" title="Choisissez l\'outil, puis cliquez les coins du contour dans l\'ordre : chaque clic prend le coin de la case le plus proche. Pour tracer au-delà de la vue, déplacez-la avec les flèches du clavier. Ctrl + Z retire le dernier coin. Le contour vaut pour tous les niveaux du biome. Pour retoucher un biome : choisissez-le, cliquez « Reprendre ce contour », puis cliquez un coin du tracé pour le choisir ; le clic suivant le déplace.">Un clic par coin ; un clic sur un coin le choisit, le suivant le déplace.</p>
     <div id="biome-outline-controls" hidden>
     <p id="biome-outline-count" class="palette-note">Aucun coin.</p>
     <label>Biome <select id="biome-outline-target">' . $outlineTargets . '</select></label>

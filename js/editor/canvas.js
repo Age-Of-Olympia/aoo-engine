@@ -8,20 +8,28 @@
 import { fetchEditorBoard } from '../board/api.js';
 import { drawBoard } from '../board/draw.js';
 import { latest } from '../board/latest.js';
-import { node, sightBox } from '../board/svg.js';
+import { cellPath, node, sightBox } from '../board/svg.js';
 import { Refusal, request } from './server.js';
 
 export class EditorCanvas {
-    /** `onData` is told of the board's data each time the server sends it, `say` of what the server answers a change. */
-    constructor(svg, { onData, say }) {
+    /**
+     * `onData` is told of the board's data each time the server sends it,
+     * `say` of what the server answers a change, `onElsewhere` that the
+     * camera is on another plan or level: the page has to load again.
+     */
+    constructor(svg, { onData, say, onElsewhere }) {
         this.svg = svg;
         this.onData = onData;
         this.say = say;
+        this.onElsewhere = onElsewhere;
         this.data = null;
         this.layers = [];
         // The editor numbers the cells in its own tool: no border
         this.options = new Set(['hideBoardCoords']);
         this.over = node('g', { id: 'editor-layers', 'pointer-events': 'none' });
+        // The cell under the pointer, moved without drawing the rest
+        this.pointed = node('path', { class: 'pointed-cell', 'pointer-events': 'none' });
+        svg.addEventListener('mouseleave', () => this.pointed.removeAttribute('d'));
         this.asked = latest();
         // Asked of the server, not drawn yet
         this.changes = [];
@@ -48,23 +56,28 @@ export class EditorCanvas {
     }
 
     async show(data) {
+        if (this.data && (this.data.sight.plan !== data.sight.plan || this.data.sight.z !== data.sight.z)) {
+            this.onElsewhere();
+            return;
+        }
         this.data = data;
         this.changes = this.changes.filter((change) => change.waiting);
         await this.draw();
         this.onData(data);
     }
 
-    /** Asks for a change, says what the server answers and draws the board it brings; false when all of it was refused. */
+    /** Asks for a change, says what the server answers and draws the board it brings; its answer, null when all of it was refused. */
     async change(name, body, preview = []) {
         try {
-            this.say(await this.send(name, body, preview));
-            return true;
+            const answer = await this.send(name, body, preview);
+            this.say(answer);
+            return answer;
         } catch (refusal) {
             if (!(refusal instanceof Refusal)) {
                 throw refusal;
             }
             this.say({ refusals: [refusal.message] });
-            return false;
+            return null;
         }
     }
 
@@ -100,8 +113,12 @@ export class EditorCanvas {
     async draw() {
         await drawBoard(this.svg, this.data, this.options);
         this.svg.setAttribute('viewBox', sightBox(this.data.sight).join(' '));
-        this.svg.append(this.over);
+        this.svg.append(this.over, this.pointed);
         this.drawLayers();
+    }
+
+    point([x, y]) {
+        this.pointed.setAttribute('d', cellPath(x, y));
     }
 
     /** Only what the tools draw, the board under it untouched. */
@@ -117,7 +134,9 @@ export class EditorCanvas {
         if (shown) {
             this.options.add('showBlockedTiles');
         }
-        await this.draw();
+        if (this.data) {
+            await this.draw();
+        }
         return shown;
     }
 }

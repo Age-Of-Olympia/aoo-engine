@@ -17,5 +17,5 @@ EditorRequest::change(static function (EditorRequest $request): array {
     EditorView::undo()->record('object_complete', [$cell]);
     BoardChanges::cellId($cell);
 
-    return ['notes' => [$placed . ' morceau(x) reposé(s).']];
+    return ['notes' => [$placed > 1 ? $placed . ' morceaux reposés.' : 'Morceau reposé.']];
 });

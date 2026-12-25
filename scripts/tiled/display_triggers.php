@@ -19,28 +19,21 @@ foreach(TriggerPaletteService::playableNames() as $e){
 
 
 
-    $params = '';
-
-
-    if($e == 'tp'){
-
-        $params = 'x,y,z,plan';
-    }
-    elseif($e == 'need'){
-
-        $params = 'item:name:n,spell:spell_name';
-    }
-    elseif($e == 'grow'){
-
-        /* Growth spot: params is the plant the nightly cron sows here */
-        $params = 'adonis';
-    }
+    // Shown in the empty field, never placed: what the setting looks like
+    $hint = match($e){
+        'tp' => 'x,y,z,plan',
+        'need' => 'item:nom:nombre,spell:nom',
+        'grow' => 'nom de la plante, ex. adonis',
+        'elevate' => 'z,rang,jours',
+        'restore' => 'rang maximum (facultatif)',
+        default => null,
+    };
 
 
     echo '<img
         class="map trigger select-name"
         data-type="triggers"
-        data-params="'. $params .'"
+        '. ($hint === null ? '' : 'data-params="" data-hint="'. htmlspecialchars($hint) .'"') .'
         data-name="'. $e .'"
         src="img/triggers/'. $e .'.png"
         loading="lazy"
@@ -48,12 +41,12 @@ foreach(TriggerPaletteService::playableNames() as $e){
 }
 
 
-echo '<div><label>Paramètre <input type="text" id="triggers-params" /></label></div>';
+echo '<div><label>Paramètre <input type="text" id="triggers-params" data-own /></label></div>';
 
 /* The prefilled template shows one format only; the variants are listed
    next to the palette that asks for them. */
 echo '<details class="palette-note"><summary>Formats du paramètre</summary>'
-    . '<code>tp</code> : <code>x,y,z,plan</code> ; mettez <code>-</code> à la place d\'une valeur pour garder celle du joueur.'
+    . '<code>tp</code> : <code>x,y,z,plan</code> ; un <code>-</code> à la place d\'une valeur garde celle du joueur.'
     . ' En cinquième, une condition facultative :'
     . ' <code>x,y,z,plan,item:clef:1</code> ; si le personnage ne la remplit pas, le jeu refuse le passage.<br />'
     . '<code>need</code> : <code>item:nom:n,spell:nom</code> — le personnage doit remplir chacun d\'eux.<br />'

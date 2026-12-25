@@ -94,7 +94,7 @@ final class SceneryObjectService
      *
      * @return int entities removed
      */
-    public function removeEntitiesOn(array $coordsIds): int
+    public function removeEntitiesOn(array $coordsIds, ?string $family = null): int
     {
         if ($coordsIds === []) {
             return 0;
@@ -106,6 +106,8 @@ final class SceneryObjectService
             "SELECT DISTINCT p.id FROM players p
                JOIN entity_cells ec ON ec.player_id = p.id
               WHERE ec.coords_id IN ({$in}) AND p.player_type = 'scenery'"
+                . ($family === null ? '' : ' AND p.race = ?'),
+            $family === null ? [] : [$family]
         );
 
         /* SHELVE the entity, do not delete it. Dropping the `players` row

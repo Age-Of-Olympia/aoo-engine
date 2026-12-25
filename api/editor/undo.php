@@ -6,4 +6,11 @@ use App\Board\EditorView;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
-EditorRequest::change(static fn (): array => ['notes' => [EditorView::undo()->undo()]]);
+EditorRequest::change(static function (EditorRequest $request): array {
+    $undone = EditorView::undo()->undo();
+    if ($undone['place'] !== null) {
+        EditorView::bringInto($request->player, $undone['place']);
+    }
+
+    return ['notes' => $undone['notes'], 'refusals' => $undone['refusals']];
+});

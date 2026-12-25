@@ -128,7 +128,36 @@ final class BiomeBrushService
      */
     public function paintBiome(int $coordsId): array
     {
-        $biome = $this->db->fetchAssociative(
+        $biome = $this->topBiome($coordsId);
+
+        return $biome === null ? self::NOTHING_PAINTED : $this->paintTopCells($biome);
+    }
+
+    /**
+     * What a click on that cell would paint.
+     *
+     * @return array{name: string, coords: list<int>}|null the biome and its cells' coords ids, null without a biome
+     * @throws InvalidArgumentException when its type has no ground to paint
+     */
+    public function extent(int $coordsId): ?array
+    {
+        $biome = $this->topBiome($coordsId);
+        if ($biome === null) {
+            return null;
+        }
+        $this->settings((int) $biome['id'], (int) $biome['z']);
+        $cells = $this->topCells((int) $biome['id'], (int) $biome['z']);
+
+        return $cells === [] ? null : [
+            'name' => (string) $biome['name'],
+            'coords' => array_values($this->coordsIds((string) $biome['plan'], (int) $biome['z'], $cells)),
+        ];
+    }
+
+    /** @return array<string, mixed>|null the biome on top of a cell, on its level */
+    private function topBiome(int $coordsId): ?array
+    {
+        return $this->db->fetchAssociative(
             'SELECT b.id, b.name, b.plan_id, c.plan, c.z FROM coords c
              JOIN plans p ON p.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = p.id AND bc.x = c.x AND bc.y = c.y
@@ -136,9 +165,7 @@ final class BiomeBrushService
              WHERE c.id = ? AND ' . BiomeCellService::onLevelSql('b', 'c.z') . '
              ORDER BY b.stack_order DESC, b.id DESC LIMIT 1',
             [$coordsId]
-        );
-
-        return $biome === false ? self::NOTHING_PAINTED : $this->paintTopCells($biome);
+        ) ?: null;
     }
 
     /**

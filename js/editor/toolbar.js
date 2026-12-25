@@ -3,24 +3,39 @@
  * zoom, the blocked cells and the digging limits already passed.
  */
 
-import { tell } from '../board/dialog.js';
+import { confirm, tell } from '../board/dialog.js';
 import { legacyZoomGestures } from '../board/legacy-bridge.js';
-import { Refusal, request } from './server.js';
+import { TILE } from '../board/svg.js';
+import { request } from './server.js';
+import { TYPED_IN, covered } from './keys.js';
 
 const ZOOM_STEP = 1.25;
 const ZOOM_MAX = 4;
+// A finger needs a cell this wide, in pixels
+const TOUCHED_CELL = 36;
 const LIMITS_AFTER_MS = 800;
 const byId = (id) => document.getElementById(id);
 const onClick = (id, action) => byId(id).addEventListener('click', action);
 
 /** What the board's data says in the bar. */
 export function showPlace({ sight, editor }) {
+    byId('goto-plan').value = sight.plan;
+    byId('goto-z').value = sight.z;
     byId('goto-xy').value = `${sight.x},${sight.y}`;
     const undo = byId('tiled-undo');
-    undo.disabled = !editor.undoNext;
-    undo.title = editor.undoNext ? `Annuler : ${editor.undoNext} (Ctrl + Z)` : 'Rien à annuler';
+    const next = editor.undoNext;
+    undo.disabled = !next;
+    undo.classList.toggle('undo--refused', next?.undoable === false);
+    undo.title = undoTitle(next);
     clearTimeout(limitsAsked);
     limitsAsked = setTimeout(showLimits, LIMITS_AFTER_MS);
+}
+
+function undoTitle(next) {
+    if (!next) {
+        return 'Rien à annuler';
+    }
+    return next.undoable ? `Annuler : ${next.label} (Ctrl + Z)` : `Ne s'annule pas : ${next.label}. Un clic passe à l'action d'avant.`;
 }
 
 /* The digging limits passed: the server reads the whole level for them, so
@@ -34,23 +49,27 @@ async function showLimits() {
     limits.title = warnings.join('\n');
 }
 
-/** What moves the camera (api/editor/camera.php), not the character, to a cell of the level on screen. */
-export const cameraTo = ([x, y]) => ({ plan: byId('goto-plan').value, z: byId('goto-z').value, x, y });
+/** Moves the camera, not the character, to a cell of the level on screen. */
+export const moveTo = (canvas, [x, y]) => canvas.change('camera', { plan: canvas.data.sight.plan, z: canvas.data.sight.z, x, y });
 
-/* Another plan or level: the whole page again, the palette depends on them */
-function mountGoto() {
+/* Another plan or level loads the page again (EditorCanvas.show): the palette depends on them */
+function mountGoto(canvas, outline) {
+    const travel = async (body) => {
+        const leaves = body.plan !== undefined && body.plan !== canvas.data.sight.plan;
+        const stays = leaves && outline.drafted
+            && !await confirm('Le contour en cours n\'est pas enregistré : le perdre en changeant de plan ?', { lasting: true });
+        // Not gone, the bar says again where one is
+        if (stays || !await canvas.change('camera', body)) {
+            showPlace(canvas.data);
+        }
+    };
     const go = async () => {
         const cell = byId('goto-xy').value.split(',').map((value) => value.trim());
         if (cell.length !== 2 || ![...cell, byId('goto-z').value].every((value) => /^-?\d+$/.test(value))) {
             await tell('Indiquez la case en x,y et le niveau en nombres entiers, par exemple 4,-2.');
             return;
         }
-        try {
-            await request('camera', cameraTo(cell));
-            location.reload();
-        } catch (refusal) {
-            await tell(refusal instanceof Refusal ? refusal.message : 'Déplacement impossible.');
-        }
+        await travel({ plan: byId('goto-plan').value, z: byId('goto-z').value, x: cell[0], y: cell[1] });
     };
     const step = (delta) => {
         byId('goto-z').value = Number(byId('goto-z').value) + delta;
@@ -60,40 +79,48 @@ function mountGoto() {
     byId('goto-plan').addEventListener('change', go);
     onClick('goto-z-down', () => step(-1));
     onClick('goto-z-up', () => step(1));
-    onClick('goto-self', async () => {
-        await request('camera');
-        location.reload();
-    });
+    onClick('goto-self', () => travel({}));
     for (const id of ['goto-z', 'goto-xy']) {
         byId(id).addEventListener('keydown', (event) => event.key === 'Enter' && go());
     }
 }
 
-function mountUndo(canvas) {
+/* With the outline tool in hand, its last corner is what one takes back */
+function mountUndo(canvas, outline) {
     const undo = () => byId('tiled-undo').disabled || canvas.change('undo');
     onClick('tiled-undo', undo);
     document.addEventListener('keydown', (event) => {
-        if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !event.target.closest('input, textarea, select')) {
+        if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !event.target.closest(TYPED_IN)) {
             event.preventDefault();
-            undo();
+            if (!covered()) {
+                outline.chosen && outline.drafted ? outline.back() : undo();
+            }
         }
     });
 }
 
-/* Zoom 1 fits the view's width, at most the board's own size; beyond, the
- * board gets a size and its frame scrolls, the point at its centre staying
- * there. Returns what sizes the board again once drawn. */
+/* Zoom 1 shows the whole board in its frame, at most at its own size;
+ * beyond, the frame scrolls, the point at its centre staying there. A touch
+ * screen starts where a finger hits one cell. */
 function mountZoom(svg) {
     const frame = byId('map-view-container');
-    let zoom = 1;
+    let zoom = null;
     const size = () => {
         const { width, height } = svg.viewBox.baseVal;
-        const drawn = Math.min(byId('view').clientWidth, width) * zoom;
-        Object.assign(svg.style, zoom > 1
-            ? { width: `${drawn}px`, height: `${drawn * height / width}px`, maxWidth: 'none' }
-            : { width: '', height: '', maxWidth: `${width}px` });
+        // No board yet
+        if (!width) {
+            return;
+        }
+        const { paddingLeft, paddingTop } = getComputedStyle(frame);
+        const fits = Math.min(1, (frame.clientWidth - 2 * parseFloat(paddingLeft)) / width, (frame.clientHeight - 2 * parseFloat(paddingTop)) / height);
+        zoom ??= matchMedia('(pointer: coarse)').matches ? Math.min(ZOOM_MAX, Math.max(1, TOUCHED_CELL / (TILE * fits))) : 1;
+        Object.assign(svg.style, { width: `${width * fits * zoom}px`, height: `${height * fits * zoom}px`, maxWidth: 'none' });
         byId('tiled-zoom-in').disabled = zoom >= ZOOM_MAX;
         byId('tiled-zoom-out').disabled = zoom <= 1;
+    };
+    const centre = () => {
+        frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
+        frame.scrollTop = (frame.scrollHeight - frame.clientHeight) / 2;
     };
     const set = (asked) => {
         const x = (frame.scrollLeft + frame.clientWidth / 2) / frame.scrollWidth;
@@ -106,17 +133,34 @@ function mountZoom(svg) {
     onClick('tiled-zoom-in', () => set(zoom * ZOOM_STEP));
     onClick('tiled-zoom-out', () => set(zoom / ZOOM_STEP));
     legacyZoomGestures(frame, { get: () => zoom, set, step: ZOOM_STEP });
-    return size;
+    window.addEventListener('resize', size);
+    let seen = '';
+    return {
+        /** The board just drawn: sized, its middle in view when the camera moved. */
+        drawn({ x, y }) {
+            size();
+            if (seen !== `${x},${y}`) {
+                seen = `${x},${y}`;
+                centre();
+            }
+        },
+        state: () => zoom,
+        restore: (kept) => {
+            zoom = kept;
+        },
+    };
 }
 
-/** Returns what sizes the board again once drawn. */
-export function mountToolbar(canvas) {
-    mountGoto();
-    mountUndo(canvas);
-    onClick('toggle-blocked-tiles', async (event) => {
-        const button = event.currentTarget;
-        button.classList.toggle('active', await canvas.toggleBlocked());
-    });
+/** Returns the zoom, and the button of the blocked cells. */
+export function mountToolbar(canvas, outline) {
+    mountGoto(canvas, outline);
+    mountUndo(canvas, outline);
+    const blocked = byId('toggle-blocked-tiles');
+    const toggleBlocked = async () => blocked.classList.toggle('active', await canvas.toggleBlocked());
+    blocked.addEventListener('click', toggleBlocked);
     onClick('dig-warnings', () => tell(`Les galeries de ce niveau dépassent déjà les limites de creusage. Les joueurs ne pourront pas creuser à ces endroits.\n\n${byId('dig-warnings').title}`));
-    return mountZoom(canvas.svg);
+    return {
+        zoom: mountZoom(canvas.svg),
+        blocked: { state: () => blocked.classList.contains('active'), restore: (shown) => shown && toggleBlocked() },
+    };
 }

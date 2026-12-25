@@ -33,7 +33,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 0 10px;
+    padding: 0 6px;
     white-space: nowrap;
 }
 
@@ -42,6 +42,8 @@ body {
 }
 
 .editor-bar button {
+    min-width: 32px;
+    min-height: 32px;
     padding: 5px 9px;
     font-size: 13px;
 }
@@ -51,6 +53,7 @@ body {
 .editor-bar #goto-xy { width: 5.5em; }
 .zone-tools input { width: 34px; padding: 2px; }
 
+#tiled-undo.undo--refused { text-decoration: line-through; }
 #toggle-biomes.active { background: #3f6b4f; color: #fff; }
 #toggle-blocked-tiles.active { background: #c0392b; color: #fff; }
 
@@ -94,9 +97,11 @@ body {
 }
 
 /* The frame scrolls a zoomed board, not the inner #view */
-#map-view-container #view { overflow: visible; }
+#map-view-container #view { overflow: visible; padding: 0; }
+#map-view-container svg { display: block; }
 
 /* What the tools draw on the board */
+.pointed-cell { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; }
 .zone-pick { fill: rgba(255, 196, 0, 0.35); stroke: #d99a00; stroke-width: 2; }
 .scenery-outline, .scenery-hole { fill: none; stroke: rgba(60, 130, 220, 0.9); stroke-width: 2; }
 .scenery-hole { stroke: rgba(220, 70, 70, 0.95); stroke-dasharray: 6 4; }
@@ -106,6 +111,8 @@ body {
     position: absolute;
     pointer-events: none;
     z-index: 1000;
+    /* The first cell's middle, under the pointer */
+    transform-origin: 25px 25px;
 }
 
 .custom-cursor--object { opacity: 0.75; }
@@ -146,7 +153,24 @@ body {
 .palette-search { flex: 1 1 130px; min-width: 0; padding: 6px 8px; box-sizing: border-box; }
 .palette-search-empty { font-size: .85em; opacity: .7; }
 
+.palette-status {
+    flex: 1 0 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+}
+
+#pointed-cell { white-space: nowrap; }
+.palette-recent { flex: 1 0 100%; display: flex; gap: 4px; }
+.palette-recent:empty { display: none; }
+.palette-recent button { padding: 0; border: 1px solid rgba(0, 0, 0, 0.3); background: none; line-height: 0; cursor: pointer; }
+.palette-recent button.selected { outline: 3px solid #c0392b; }
+.palette-recent img { width: 36px; height: 36px; object-fit: contain; }
+
 .tool-sidebar .map { cursor: pointer; }
+.tool-sidebar .map:focus-visible, .palette-recent button:focus-visible, .editor-bar button:focus-visible { outline: 3px solid #1f6fb2; outline-offset: 1px; }
 
 .tool-sidebar .map.selected {
     outline: 3px solid #c0392b;
@@ -186,6 +210,16 @@ body {
 .scenery-palette .scenery-object--unknown {
     border-style: dashed;
     border-color: rgba(180, 140, 60, 0.7);
+}
+
+/* What lies on a cell */
+#info-display .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 5px 0;
+    text-align: left;
 }
 
 /* What the server answers */
@@ -237,6 +271,8 @@ body {
 @media (max-width: 768px) {
     .editor-bar { flex-wrap: nowrap; overflow-x: auto; }
     .editor-group { flex: none; }
+    /* Undo and the zoom at hand, the rest to swipe */
+    .editor-group--first { order: -1; }
     .editor-bar button { min-height: 38px; }
     #map-view-container { padding: 5px; }
     .tool-sidebar summary { padding: 11px 8px; }

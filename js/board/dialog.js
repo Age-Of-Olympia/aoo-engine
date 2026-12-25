@@ -4,10 +4,11 @@ import { element } from './dom.js';
 
 /**
  * A modal dialog with a text (or its nodes), its buttons [value, label] and, when
- * `initial` is given, a text field. Resolves to the button pressed and the
+ * `initial` is given, a text field. The button of value `focused` answers
+ * Enter, the first one otherwise. Resolves to the button pressed and the
  * text, or null when dismissed.
  */
-function openDialog(text, buttons, initial = undefined) {
+function openDialog(text, buttons, initial = undefined, focused = undefined) {
     const dialog = element('dialog', 'board-dialog');
     const form = element('form');
     form.method = 'dialog';
@@ -20,6 +21,7 @@ function openDialog(text, buttons, initial = undefined) {
     for (const [value, label] of buttons) {
         const button = element('button', '', label);
         button.value = value;
+        button.autofocus = value === focused;
         row.append(button);
     }
     form.append(row);
@@ -45,9 +47,9 @@ export async function ask(question) {
     return question.choices.length || value === 1 ? value : null;
 }
 
-/** Oui / Non: true when confirmed. */
-export async function confirm(text) {
-    return (await openDialog(text, [['ok', 'Oui'], ['', 'Non']]))?.button === 'ok';
+/** Oui / Non: true when confirmed. `lasting`, for what cannot be undone: Enter answers no. */
+export async function confirm(text, { lasting = false } = {}) {
+    return (await openDialog(text, [['ok', 'Oui'], ['', 'Non']], undefined, lasting ? '' : 'ok'))?.button === 'ok';
 }
 
 /** A message to read (a text, or its nodes), closed by OK. */

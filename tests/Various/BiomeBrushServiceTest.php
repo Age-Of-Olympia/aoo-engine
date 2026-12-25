@@ -5,7 +5,10 @@ namespace Tests\Various;
 use App\Factory\EntityManagerFactory;
 use App\Service\Map\BiomeAdminService;
 use App\Service\Map\BiomeBrushService;
+use App\Service\Map\BrushStroke;
+use App\Service\Map\EditorBrushService;
 use App\Service\Map\GroundNoise;
+use App\Service\Map\TiledUndoService;
 use Doctrine\DBAL\Connection;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -308,5 +311,26 @@ class BiomeBrushServiceTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         (new BiomeBrushService($this->db))->paint($this->biomeId, self::AREA);
+    }
+
+    public function testTheEditorUndoesABiomePaintedInOneClick(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 3, 3);
+        $this->db->insert('map_tiles', ['name' => 'test_brush_main', 'coords_id' => $cell]);
+        $tiles = fn (): array => $this->db->fetchFirstColumn('SELECT t.name FROM map_tiles t JOIN coords c ON c.id = t.coords_id WHERE c.plan = ?', [self::PLAN]);
+        $stack = [];
+        $undo = new TiledUndoService($stack, $this->db);
+        $brush = new EditorBrushService($this->db);
+        $stroke = new BrushStroke('biome_brush', 'biome_brush');
+
+        $cells = $brush->reach($stroke, [$cell]);
+        $undo->record('biome_brush', $cells);
+        $brush->apply($stroke, [$cell], 0);
+        $this->assertCount(400, $cells);
+        $this->assertCount(400, $tiles());
+        $this->assertNotContains('test_brush_main', $tiles());
+
+        $undo->undo();
+        $this->assertSame(['test_brush_main'], $tiles(), 'the ground laid by hand is back, alone');
     }
 }

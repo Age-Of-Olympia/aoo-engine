@@ -41,7 +41,7 @@ foreach(File::scan_dir('img/walls/', $without=".png") as $e){
     echo '<img
         class="map wall select-name"
         data-type="resources"
-        data-params="damages"
+        data-params=""
         data-name="'. $e .'"
         src="'. $url .'"
         loading="lazy"
@@ -74,17 +74,14 @@ foreach(StructureTypeService::names() as $name){
     echo '<img
         class="map wall select-name"
         data-type="resources"
-        data-params="damages"
+        data-params=""
         data-name="'. $name .'"
         src="'. $sprite .'"
         loading="lazy"
     />';
 }
-/* Le champ ne porte plus des « damages » : une ressource posée est debout,
-   et le seul réglage qui reste est de la poser déjà sèche (-2), pour qu'elle
-   repousse à son heure au lieu d'être récoltable tout de suite. */
-echo '<div><label><input type="checkbox" onchange="document.getElementById(\'resources-params\').value = this.checked ? \'-2\' : \'\'"> Poser épuisée (elle repoussera plus tard)</label>'
-    . '<input type="hidden" id="resources-params" value="" /></div>';
+// -2 places it exhausted: it grows back in its time
+echo '<div><label><input type="checkbox" id="resources-params" value="-2"> Poser épuisée (elle repoussera plus tard)</label></div>';
 
 
 

@@ -32,7 +32,7 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 <link rel="stylesheet" href="css/board-dialog.css?v=20261224" />
 
-<link rel="stylesheet" href="css/editor.css?v=20261224" />
+<link rel="stylesheet" href="css/editor.css?v=20261225" />
 
 <div class="editor-bar">
         <span class="editor-group"><a href="index.php"><button>← Retour</button></a></span>
@@ -41,14 +41,16 @@ echo '
             <button type="button" id="goto-z-down" title="Niveau du dessous">▼</button>
             <span class="tiled-goto-z">z <input type="number" id="goto-z" value="' . (int) $here->z . '" aria-label="Niveau z"></span>
             <button type="button" id="goto-z-up" title="Niveau du dessus">▲</button>
-            <input type="text" id="goto-xy" value="' . (int) $here->x . ',' . (int) $here->y . '" aria-label="Case x,y" title="Case au centre : x,y">
+            <input type="text" id="goto-xy" value="' . (int) $here->x . ',' . (int) $here->y . '" aria-label="Case x,y" title="Case au centre : x,y. Les flèches du clavier déplacent la vue de 5 cases, avec Maj d\'une seule">
             <button type="button" id="goto-apply">Aller</button>
             <button type="button" id="goto-self" title="Revenir sur la case de votre personnage">Mon personnage</button>
         </span>
-        <span class="editor-group"><button type="button" id="tiled-undo" disabled>↶ Annuler</button></span>
-        <span class="editor-group" title="Affichage">
+        <span class="editor-group editor-group--first"><button type="button" id="tiled-undo" disabled>↶ Annuler</button></span>
+        <span class="editor-group editor-group--first">
             <button id="tiled-zoom-in" type="button" title="Zoomer (Ctrl + molette)" aria-label="Zoomer">+</button>
-            <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>-</button>
+            <button id="tiled-zoom-out" type="button" title="Dézoomer (Ctrl + molette)" aria-label="Dézoomer" disabled>−</button>
+        </span>
+        <span class="editor-group" title="Affichage">
             <button id="toggle-blocked-tiles" type="button" title="Afficher les cases bloquantes (murs, joueurs, déclencheurs « interdit »)">⛔ Cases bloquantes</button>
             '. (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)
                 ? '<button id="toggle-biomes" type="button" title="Colorer chaque case selon le biome qui s\'y applique (celui du dessus là où plusieurs se chevauchent)">🗺️ Biomes</button>'
@@ -83,6 +85,8 @@ include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_tools.php';
 
 echo '
         <input type="search" id="palette-search" class="palette-search" placeholder="Chercher dans la palette (nom de l\'image)" autocomplete="off">
+        <p class="palette-status"><span id="palette-tool">Aucun outil : un clic centre la vue sur la case</span><span id="pointed-cell"></span></p>
+        <div id="palette-recent" class="palette-recent" aria-label="Derniers outils"></div>
         </div>
         <p id="palette-search-empty" class="palette-search-empty" hidden>Aucune image ne correspond.</p>';
 

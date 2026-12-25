@@ -76,17 +76,22 @@ final readonly class EditorRequest
     }
 
     /**
-     * The cells of the rectangle `from` - `to`, both [x, y] and included.
+     * The cells asked for: `cells`, a list of [x, y], or the rectangle
+     * `from` - `to`, both included.
      *
      * @return list<int> coords ids
      */
     public function cells(): array
     {
-        [$from, $to] = [$this->corner('from'), $this->corner('to')];
-        [$xs, $ys] = [[min($from[0], $to[0]), max($from[0], $to[0])], [min($from[1], $to[1]), max($from[1], $to[1])]];
-        if (($xs[1] - $xs[0] + 1) * ($ys[1] - $ys[0] + 1) > self::MAX_CELLS) {
-            throw new \InvalidArgumentException('Zone trop grande : ' . self::MAX_CELLS . ' cases au plus.');
+        $listed = $this->body['cells'] ?? null;
+        if (is_array($listed)) {
+            self::checkCount(count($listed));
+
+            return array_values(array_unique(array_map(fn (mixed $cell): int => $this->coordsId(...self::point($cell)), $listed)));
         }
+        [$from, $to] = [self::point($this->body['from'] ?? null), self::point($this->body['to'] ?? null)];
+        [$xs, $ys] = [[min($from[0], $to[0]), max($from[0], $to[0])], [min($from[1], $to[1]), max($from[1], $to[1])]];
+        self::checkCount(($xs[1] - $xs[0] + 1) * ($ys[1] - $ys[0] + 1));
         $cells = [];
         for ($x = $xs[0]; $x <= $xs[1]; $x++) {
             for ($y = $ys[0]; $y <= $ys[1]; $y++) {
@@ -97,15 +102,21 @@ final readonly class EditorRequest
         return $cells;
     }
 
-    /** @return array{int, int} */
-    private function corner(string $name): array
+    private static function checkCount(int $cells): void
     {
-        $corner = $this->body[$name] ?? null;
-        if (!is_array($corner) || !is_numeric($corner[0] ?? null) || !is_numeric($corner[1] ?? null)) {
+        if ($cells > self::MAX_CELLS) {
+            throw new \InvalidArgumentException('Zone trop grande : ' . self::MAX_CELLS . ' cases au plus.');
+        }
+    }
+
+    /** @return array{int, int} */
+    private static function point(mixed $point): array
+    {
+        if (!is_array($point) || !is_numeric($point[0] ?? null) || !is_numeric($point[1] ?? null)) {
             throw new \InvalidArgumentException('Case manquante.');
         }
 
-        return [(int) $corner[0], (int) $corner[1]];
+        return [(int) $point[0], (int) $point[1]];
     }
 
     private function coordsId(int $x, int $y): int

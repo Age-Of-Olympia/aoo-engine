@@ -33,7 +33,7 @@ export class Outline {
                 this.inserting = true;
                 this.show();
             },
-            back: () => this.set(this.corners.slice(0, -1)),
+            back: () => this.back(),
             clear: () => this.set([]),
             save: () => this.save(),
         };
@@ -53,6 +53,28 @@ export class Outline {
         this.chosen = chosen;
         if (this.target) {
             this.show();
+        }
+    }
+
+    /** Whether corners not saved yet are on the board. */
+    get drafted() {
+        return this.corners.length > 0;
+    }
+
+    back() {
+        this.set(this.corners.slice(0, -1));
+    }
+
+    /** The draft stays when the page loads again; it belongs to its plan. */
+    state() {
+        return { plan: this.canvas.data?.sight.plan, corners: this.corners, target: this.target?.value };
+    }
+
+    restore({ plan, corners, target }) {
+        if (this.target && plan === document.getElementById('goto-plan').value && corners.length) {
+            this.target.value = target;
+            this.target.dispatchEvent(new Event('change'));
+            this.set(corners);
         }
     }
 
@@ -96,7 +118,7 @@ export class Outline {
             return 'Aucun coin.';
         }
         if (this.picked === null) {
-            return `${this.corners.length} coin(s) : ${this.corners.join('  ')}`;
+            return `${this.corners.length} coin${this.corners.length > 1 ? 's' : ''} : ${this.corners.join('  ')}`;
         }
         const corner = this.corners[this.picked];
         return this.inserting
@@ -135,6 +157,7 @@ export class Outline {
         const saved = await this.canvas.change('biome_outline', { biome: this.target.value, zone: this.corners.join(' '), biomeType: byId('type').value, name });
         if (saved && isNew) {
             // It joins the page's list
+            this.set([]);
             location.reload();
         } else if (saved) {
             this.set([]);

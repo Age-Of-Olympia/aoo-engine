@@ -7,12 +7,16 @@ import { confirm, tell } from '../board/dialog.js';
 import { cellAt, cellPath, node } from '../board/svg.js';
 
 const FIELDS = { beginX: 'zone-params-begin-x', beginY: 'zone-params-begin-y', endX: 'zone-params-end-x', endY: 'zone-params-end-y' };
+// Up to there a zone is applied without a question: « Annuler » takes it back whole
+const UNASKED_CELLS = 50;
 const field = (name) => document.getElementById(FIELDS[name]);
 
 export class Zone {
-    constructor(canvas, palette) {
+    /** `paint` takes the rectangle's corners. */
+    constructor(canvas, palette, paint) {
         this.canvas = canvas;
         this.palette = palette;
+        this.paint = paint;
         this.drag = null;
         this.applying = false;
         this.dragged = false;
@@ -20,6 +24,8 @@ export class Zone {
         canvas.svg.addEventListener('mousedown', (event) => this.start(event));
         document.addEventListener('mousemove', (event) => this.move(event));
         document.addEventListener('mouseup', () => this.end());
+        // Before the palette's: the zone is dropped, the tool stays in hand
+        document.addEventListener('keydown', (event) => event.key === 'Escape' && this.drop(event), { capture: true });
         document.getElementById('zone-apply').addEventListener('click', () => this.apply());
     }
 
@@ -35,6 +41,7 @@ export class Zone {
         this.dragged = false;
         if (event.shiftKey && event.button === 0) {
             event.preventDefault();
+            document.activeElement?.blur();
             const cell = cellAt(this.canvas.svg, event);
             this.drag = [cell, cell];
             this.canvas.drawLayers();
@@ -62,6 +69,15 @@ export class Zone {
         } finally {
             this.applying = false;
             this.drag = null;
+            this.canvas.drawLayers();
+        }
+    }
+
+    drop(event) {
+        if (this.drag && !this.applying) {
+            event.stopImmediatePropagation();
+            this.drag = null;
+            this.dragged = true;
             this.canvas.drawLayers();
         }
     }
@@ -95,14 +111,11 @@ export class Zone {
             await tell('Indiquez les quatre coordonnées en nombres entiers.');
             return;
         }
-        const stroke = this.palette.stroke();
         const cells = (Math.abs(zone.endX - zone.beginX) + 1) * (Math.abs(zone.endY - zone.beginY) + 1);
-        // Many cells change at once: their number first, a warning for the eraser
-        const question = stroke.type === 'eraser'
-            ? `Vider entièrement ${cells} case(s) (sol, éléments, matières, plantes, routes…) ?`
-            : `Appliquer « ${stroke.src} » à ${cells} case(s) ?`;
-        if (await confirm(question)) {
-            await this.canvas.change('paint', { ...stroke, from: [zone.beginX, zone.beginY], to: [zone.endX, zone.endY] });
+        // The eraser's question comes from the server, which knows what it would take
+        const asked = this.palette.type === 'biome_brush' || (this.palette.type !== 'eraser' && cells > UNASKED_CELLS);
+        if (!asked || await confirm(`Appliquer « ${this.palette.tool.title} » à ${cells} case${cells > 1 ? 's' : ''} ?`)) {
+            await this.paint({ from: [zone.beginX, zone.beginY], to: [zone.endX, zone.endY] });
         }
     }
 }

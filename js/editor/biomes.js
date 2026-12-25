@@ -53,10 +53,25 @@ export class Biomes {
         // No button while the biomes are off
         if (button) {
             canvas.addLayer((data) => this.layer(data));
-            button.addEventListener('click', () => {
-                this.on = button.classList.toggle('active');
-                canvas.drawLayers();
-            });
+            this.button = button;
+            button.addEventListener('click', () => this.show(!this.on));
+        }
+    }
+
+    show(on) {
+        this.on = on;
+        this.button.classList.toggle('active', on);
+        this.button.ariaPressed = String(on);
+        this.canvas.drawLayers();
+    }
+
+    state() {
+        return this.on;
+    }
+
+    restore(on) {
+        if (this.button) {
+            this.show(on);
         }
     }
 

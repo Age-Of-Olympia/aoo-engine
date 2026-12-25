@@ -4,6 +4,7 @@ namespace App\Service\Map;
 
 use App\Factory\EntityManagerFactory;
 use App\Service\BuildingService;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -49,30 +50,32 @@ final class TileEraserService
 
     /**
      * @param bool $force also remove buildings held by a player, a faction or still being built
+     * @param ?int $only the one thing of the layer to remove (its row or its entity), null for all of them
      * @return list<string> notices for what was left on purpose
      * @throws \InvalidArgumentException on a layer this cell cannot be emptied of
      */
-    public function eraseLayer(int $coordsId, string $layer, bool $force = false): array
+    public function eraseLayer(int $coordsId, string $layer, bool $force = false, ?int $only = null): array
     {
         $resources = new ResourceObjectService($this->conn);
+        $chosen = static fn (array $ids): array => $only === null ? $ids : array_values(array_intersect($ids, [$only]));
 
         return match (true) {
-            in_array($layer, self::TABLE_LAYERS, true) => $this->deleteRows($layer, $coordsId),
-            $layer === 'map_foregrounds' => $this->eraseScenery($coordsId),
-            $layer === 'buildings' => $this->eraseBuildings($coordsId, $force),
-            $layer === self::PLACED_OBJECTS => $this->erasePlacedObjects($coordsId, $force),
-            $layer === 'ressource' => $this->removeEntities($resources->idsOn($coordsId)),
-            $layer === 'plante' => $this->removeEntities($this->plantsOn($coordsId)),
-            $layer === 'route' => $this->removeEntities((new GroundLayerService())->roadsOn($coordsId)),
+            in_array($layer, self::TABLE_LAYERS, true) => $this->deleteRows($layer, $coordsId, $only),
+            $layer === 'map_foregrounds' => $only === null ? $this->eraseScenery($coordsId) : $this->eraseFigure($coordsId, $only),
+            $layer === 'buildings' => $this->eraseBuildings($coordsId, $force, $only),
+            $layer === self::PLACED_OBJECTS => $this->erasePlacedObjects($coordsId, $force, $only),
+            $layer === 'ressource' => $this->removeEntities($chosen($resources->idsOn($coordsId))),
+            $layer === 'plante' => $this->removeEntities($chosen($this->plantsOn($coordsId))),
+            $layer === 'route' => $this->removeEntities($chosen((new GroundLayerService())->roadsOn($coordsId))),
             $layer === self::SHADE_STEP => $this->lightenShade($coordsId),
             default => throw new \InvalidArgumentException('Couche inconnue : ' . $layer),
         };
     }
 
     /** @return list<string> */
-    private function deleteRows(string $table, int $coordsId): array
+    private function deleteRows(string $table, int $coordsId, ?int $only): array
     {
-        $this->conn->executeStatement('DELETE FROM ' . $table . ' WHERE coords_id = ?', [$coordsId]);
+        $this->conn->delete($table, ['coords_id' => $coordsId] + ($only === null ? [] : ['id' => $only]));
 
         return [];
     }
@@ -106,12 +109,15 @@ final class TileEraserService
     }
 
     /** @return list<string> */
-    private function eraseBuildings(int $coordsId, bool $force): array
+    private function eraseBuildings(int $coordsId, bool $force, ?int $only): array
     {
         $buildings = new BuildingService();
         $notices = [];
 
         foreach ($buildings->holdingCell($coordsId) as $building) {
+            if ($only !== null && $building['player_id'] !== $only) {
+                continue;
+            }
             $held = $building['owner_id'] !== null || $building['faction'] !== '' || $building['build_state'] !== 'built';
 
             if ($held && !$force) {
@@ -127,12 +133,15 @@ final class TileEraserService
     }
 
     /** @return list<string> */
-    private function erasePlacedObjects(int $coordsId, bool $force): array
+    private function erasePlacedObjects(int $coordsId, bool $force, ?int $only): array
     {
         $buildings = new BuildingService();
         $notices = [];
 
         foreach ($buildings->placedObjectsOn($coordsId) as $object) {
+            if ($only !== null && $object['player_id'] !== $only) {
+                continue;
+            }
             // A placed chest always has an owner or a faction: only what it holds is worth protecting.
             if ($object['holds'] && !$force) {
                 $notices[] = 'objet #' . $object['player_id'] . ' protégé (contient des objets)';
@@ -164,6 +173,28 @@ final class TileEraserService
         $this->conn->executeStatement('DELETE FROM map_foregrounds WHERE coords_id IN (' . implode(',', $cells) . ')');
         $objects->removeEntitiesOn($cells);
         $this->conn->executeStatement('UPDATE coords SET shade = 0 WHERE id = ?', [$coordsId]);
+
+        return [];
+    }
+
+    /**
+     * One piece's figure, the others over the same cells left alone.
+     *
+     * @return list<string>
+     */
+    private function eraseFigure(int $coordsId, int $pieceId): array
+    {
+        $name = $this->conn->fetchOne('SELECT name FROM map_foregrounds WHERE id = ? AND coords_id = ?', [$pieceId, $coordsId]);
+        if ($name === false) {
+            return [];
+        }
+        $family = SceneryFootprintDeriver::splitPiece((string) $name)[0];
+        $objects = new SceneryObjectService();
+        $cells = $objects->objectCellsAt($coordsId, (string) $name);
+        $pieces = $this->conn->fetchAllKeyValue('SELECT id, name FROM map_foregrounds WHERE coords_id IN (?)', [$cells], [ArrayParameterType::INTEGER]);
+        $figure = array_keys(array_filter($pieces, static fn (string $piece): bool => SceneryFootprintDeriver::splitPiece($piece)[0] === $family));
+        $this->conn->executeStatement('DELETE FROM map_foregrounds WHERE id IN (?)', [$figure], [ArrayParameterType::INTEGER]);
+        $objects->removeEntitiesOn($cells, $family);
 
         return [];
     }

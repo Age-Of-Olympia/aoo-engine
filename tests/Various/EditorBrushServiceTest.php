@@ -5,6 +5,8 @@ namespace Tests\Various;
 use App\Service\Map\BrushStroke;
 use App\Service\Map\CellContentsService;
 use App\Service\Map\EditorBrushService;
+use App\Service\Map\TileEraserService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\PlanFixtureTrait;
@@ -63,9 +65,11 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
         foreach ([new BrushStroke('tiles', 'herbe'), new BrushStroke('tiles', 'herbe', '', 90), new BrushStroke('marks', 'trace_pas_n'), new BrushStroke('marks', 'trace_pas_n')] as $stroke) {
             $this->assertSame([], $brush->apply($stroke, [$cell], 0)['refusals']);
         }
-        $brush->apply(new BrushStroke('triggers', 'tp', '1,2,0,gaia'), [$cell], 0);
+        foreach (['1,2,0,-', '1,2,0,-', '3,2,0,-'] as $params) {
+            $brush->apply(new BrushStroke('triggers', 'tp', $params), [$cell], 0);
+        }
 
-        $this->assertSame(['map_tiles herbe rotation 90°', 'map_triggers tp 1,2,0,gaia', 'map_marks trace_pas_n'], $this->on($cell));
+        $this->assertSame(['map_tiles herbe rotation 90°', 'map_triggers tp 1,2,0,-', 'map_triggers tp 3,2,0,-', 'map_marks trace_pas_n'], $this->on($cell));
     }
 
     public function testTheShadeDarkensTheCellAndAnUnknownToolIsRefused(): void
@@ -78,5 +82,48 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('shade', $shade->undoType());
         $this->assertSame(2, (int) $this->link->fetchOne('SELECT shade FROM coords WHERE id = ?', [$cell]));
         $this->assertSame(0, $brush->apply(new BrushStroke('players', 'x'), [$cell], 0)['changed']);
+    }
+
+    #[DataProvider('triggers')]
+    public function testATriggerTheGameCannotReadIsRefused(string $name, string $params, bool $accepted): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+
+        $this->assertSame($accepted ? 1 : 0, (new EditorBrushService($this->link))->apply(new BrushStroke('triggers', $name, $params), [$cell], 0)['changed']);
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function triggers(): iterable
+    {
+        yield 'the example itself' => ['tp', 'x,y,z,plan', false];
+        yield 'an unknown plan' => ['tp', '1,2,0,test_no_such_plan', false];
+        yield 'the player\'s own plan and level' => ['tp', '1,-2,-,-', true];
+        yield 'a condition' => ['tp', '1,2,0,-,item:clef:1,rank:3', true];
+        yield 'an unreadable condition' => ['tp', '1,2,0,-,clef', false];
+        yield 'need, its example' => ['need', 'item:name:n,spell:spell_name', false];
+        yield 'need' => ['need', 'item:clef:1,spell:soin', true];
+        yield 'grow, a teleport\'s setting' => ['grow', 'x,y,z,plan', false];
+        yield 'grow' => ['grow', 'adonis', true];
+        yield 'elevate, nothing' => ['elevate', '', false];
+        yield 'forbidden' => ['forbidden', '', true];
+    }
+
+    public function testOneThingIsRemovedFromTheCellAndTheOthersStay(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+        foreach (['herbe', 'echelle'] as $tile) {
+            $this->link->insert('map_tiles', ['name' => $tile, 'coords_id' => $cell]);
+        }
+        foreach (['test_arbre-01', 'test_tonneau-01'] as $piece) {
+            $this->link->insert('map_foregrounds', ['name' => $piece, 'coords_id' => $cell]);
+        }
+        $things = array_column((new CellContentsService($this->link))->of($cell), null, 'name');
+        $eraser = new TileEraserService($this->link);
+
+        $eraser->eraseLayer($cell, 'map_tiles', only: (int) $things['echelle']['id']);
+        $eraser->eraseLayer($cell, 'map_foregrounds', only: (int) $things['test_arbre-01']['id']);
+
+        $left = array_filter($this->on($cell), static fn (string $thing): bool => !str_starts_with($thing, 'objet '));
+        $this->assertSame(['map_tiles herbe', 'map_foregrounds test_tonneau-01'], array_values($left));
     }
 }

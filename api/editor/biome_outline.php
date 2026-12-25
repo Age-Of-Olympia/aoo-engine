@@ -19,5 +19,5 @@ EditorRequest::change(static function (EditorRequest $request): array {
     }
     $saved = (new BiomeAdminService())->saveOutline($plan, $request->int('biome'), $request->text('zone'), $request->int('biomeType'), $request->text('name'));
 
-    return ['notes' => ['Contour enregistré : le biome couvre ' . $saved['cells'] . ' case(s).']];
+    return ['notes' => ['Contour enregistré : le biome couvre ' . $saved['cells'] . ' cases.']];
 });

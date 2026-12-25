@@ -30,6 +30,28 @@ final class EditorBrushService
     }
 
     /**
+     * The cells the tool will change: the biome brush paints whole biomes.
+     *
+     * @param list<int> $coordsIds
+     * @return list<int>
+     */
+    public function reach(BrushStroke $stroke, array $coordsIds): array
+    {
+        if ($stroke->type !== 'biome_brush') {
+            return $coordsIds;
+        }
+        $biomes = new BiomeBrushService($this->db);
+        $reached = [];
+        foreach ($coordsIds as $coordsId) {
+            if (!isset($reached[$coordsId])) {
+                $reached += array_flip($biomes->extent($coordsId)['coords'] ?? []);
+            }
+        }
+
+        return array_keys($reached);
+    }
+
+    /**
      * @param list<int> $coordsIds
      * @return array{notes: list<string>, refusals: list<string>, changed: int} what the tool has to say, why cells were refused, each reason once, and how many took it
      */
@@ -99,9 +121,9 @@ final class EditorBrushService
         if ($painted['biome'] === null) {
             throw new \InvalidArgumentException('Aucun biome sur cette case.');
         }
-        $notes = [$painted['biome'] . ' : ' . count($painted['coords']) . ' case(s) peinte(s).'];
+        $notes = [$painted['biome'] . ' : ' . self::count(count($painted['coords']), 'case peinte', 'cases peintes') . '.'];
         if ($painted['generated'] > 0) {
-            $notes[] = $painted['generated'] . ' transition(s) générée(s) vers les sols voisins.';
+            $notes[] = self::count($painted['generated'], 'transition générée', 'transitions générées') . ' vers les sols voisins.';
         }
         foreach ($painted['missing'] as $corners) {
             $notes[] = 'Transition manquante : ' . $corners . '.';
@@ -110,8 +132,7 @@ final class EditorBrushService
             $notes[] = 'Génération impossible : ' . $error . '.';
         }
         if ($painted['unreadable'] !== []) {
-            $notes[] = 'Bord non raccordé : ' . implode(', ', $painted['unreadable'])
-                . ' n\'appartient à aucun terrain, classez-le dans Transitions de terrain.';
+            $notes[] = 'Bord non raccordé avec : ' . implode(', ', $painted['unreadable']) . '. À classer dans Transitions de terrain.';
         }
 
         return $notes;
@@ -218,8 +239,8 @@ final class EditorBrushService
     /**
      * A picked piece of scenery places its whole figure, that piece on the
      * cell; a figure of unknown cut-out goes piece by piece. Tiles stack (a
-     * ladder over a cave floor), but the same tile or mark twice on a cell
-     * replaces itself.
+     * ladder over a cave floor), but the same tile, mark or trigger twice on a
+     * cell replaces itself.
      *
      * @return list<string>
      */
@@ -232,16 +253,22 @@ final class EditorBrushService
             }
         }
         $table = 'map_' . $stroke->type;
-        if (in_array($stroke->type, ['tiles', 'marks'], true)) {
-            $this->db->delete($table, ['coords_id' => $coordsId, 'name' => $stroke->src]);
+        $same = ['name' => $stroke->src, 'coords_id' => $coordsId];
+        if ($stroke->type === 'triggers') {
+            (new TriggerParams($this->db))->check($stroke->src, $stroke->params);
+            $same['params'] = $stroke->params;
         }
-        $this->db->insert($table, ['name' => $stroke->src, 'coords_id' => $coordsId] + match ($stroke->type) {
-            'tiles' => ['rotation' => $stroke->rotation],
-            'triggers' => ['params' => $stroke->params],
-            default => [],
-        });
+        if ($stroke->type !== 'foregrounds') {
+            $this->db->delete($table, $same);
+        }
+        $this->db->insert($table, $same + ($stroke->type === 'tiles' ? ['rotation' => $stroke->rotation] : []));
 
         return [];
+    }
+
+    private static function count(int $n, string $one, string $many): string
+    {
+        return $n . ' ' . ($n > 1 ? $many : $one);
     }
 
     private function cell(int $coordsId): object
