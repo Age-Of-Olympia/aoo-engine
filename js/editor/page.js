@@ -4,6 +4,7 @@
  */
 
 import { showAdminCoords } from '../board/admin-coords.js';
+import { failure } from '../board/api.js';
 import { confirm } from '../board/dialog.js';
 import { element } from '../board/dom.js';
 import { cellAt } from '../board/svg.js';
@@ -13,7 +14,7 @@ import { CellInfo } from './info.js';
 import { mountArrows } from './keys.js';
 import { Outline } from './outline.js';
 import { Palette } from './palette.js';
-import { request } from './server.js';
+import { Refusal, request } from './server.js';
 import { mountToolbar, moveTo, showPlace } from './toolbar.js';
 import { Trail } from './trail.js';
 import { keepWorkspace } from './workspace.js';
@@ -50,7 +51,7 @@ export async function mountEditor() {
     const svg = document.getElementById('svg-view');
     const say = (answer) => answers.say(answer);
     // The last net under every gesture: one that fails says so
-    window.addEventListener('unhandledrejection', ({ reason }) => reason instanceof Error && say({ refusals: [reason.message] }));
+    window.addEventListener('unhandledrejection', ({ reason }) => reason instanceof Error && say({ refusals: [reason instanceof Refusal ? reason.message : failure(reason)] }));
     const canvas = new EditorCanvas(svg, {
         onData: (data) => {
             showPlace(data);

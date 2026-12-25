@@ -134,6 +134,20 @@ describe('Éditeur de carte', () => {
       cy.get('.map.selected').should('exist');
     });
 
+    it('says the login is lost when the server no longer knows the player', () => {
+      cy.get('.map[data-type="infos"]').first().click();
+      cy.clearCookies();
+      cy.get('#svg-view').click(200, 200, { force: true });
+      cy.contains('Vous êtes déconnecté').should('be.visible');
+      cy.request({ url: '/api/board/editor.php', failOnStatusCode: false }).then(({ status, body }) => {
+        expect(status).to.equal(401);
+        expect(body.error).to.contain('déconnecté');
+      });
+      // The clean-up below needs the rights
+      cy.login(Cypress.env('PLAYER_NAME') || 'Cradek', Cypress.env('PLAYER_PASSWORD') || 'test');
+      cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo admin -force' } });
+    });
+
     it('leaves out what a drag passes outside the board', () => {
       cy.intercept('POST', '**/api/editor/paint.php', { notes: [], refusals: [] }).as('paint');
       cy.get('.tool-sidebar img.map.tile').first().click();

@@ -5,7 +5,7 @@
  * nodes, drawn again after every change.
  */
 
-import { fetchEditorBoard } from '../board/api.js';
+import { failure, fetchEditorBoard } from '../board/api.js';
 import { drawBoard } from '../board/draw.js';
 import { latest } from '../board/latest.js';
 import { cellPath, node, sightBox } from '../board/svg.js';
@@ -47,7 +47,7 @@ export class EditorCanvas {
         try {
             data = await fetchEditorBoard();
         } catch (error) {
-            this.say({ refusals: [`Le plateau ne charge pas : ${error.message}`] });
+            this.say({ refusals: [`Le plateau ne charge pas : ${failure(error)}`] });
             return;
         }
         if (isLast()) {

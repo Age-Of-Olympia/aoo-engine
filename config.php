@@ -85,6 +85,13 @@ if(PHP_SAPI !== 'cli' && !isset($_SESSION['playerId']) && !empty($_COOKIE[\App\S
 
 if(!defined('NO_LOGIN') && !isset($_SESSION['playerId'])){
 
+    // A script asked, not a page: it reads JSON and shows the reason
+    if(str_starts_with($_SERVER['SCRIPT_NAME'] ?? '', '/api/')){
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        ExitError('Vous êtes déconnecté : reconnectez-vous dans un autre onglet, puis réessayez.');
+    }
+
     $ui = new Ui('Connexion requise');
     exit('<div><a href="/index.php">Connectez-vous</a> pour accéder à cette page.</div>');
 }

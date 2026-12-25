@@ -101,7 +101,7 @@ export async function mountPage() {
     } catch (error) {
         // The skeleton stops promising a board that is not coming
         hud.classList.add('hud--broken');
-        status.textContent = `Le plateau ne charge pas : ${error.message}`;
+        status.textContent = `Le plateau ne charge pas : ${failure(error)}`;
         console.error(error);
         return;
     }

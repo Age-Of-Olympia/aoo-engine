@@ -7,6 +7,9 @@
 /** What to tell the player of a gesture that failed: refused or broken on the server, never answered, or our own mistake. */
 export function failure(error) {
     console.error(error);
+    if (error instanceof HttpError && error.status === 401) {
+        return 'Vous êtes déconnecté : reconnectez-vous dans un autre onglet, puis réessayez.';
+    }
     if (error instanceof HttpError) {
         return `Le serveur n'a pas pu répondre (erreur ${error.status}). Réessayez dans un instant.`;
     }
