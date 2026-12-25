@@ -8,9 +8,9 @@
  */
 
 use App\Board\BoardRequest;
+use App\Board\PlayedStep;
 use App\Board\Scene;
 use App\Service\Map\Step\StepRequest;
-use App\Service\Map\Step\StepService;
 use App\Service\Map\Step\StepStatus;
 use App\Tutorial\TutorialHelper;
 
@@ -20,8 +20,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $request->mustPost();
     $player = $request->player;
     $elevate = $request->get('elevateChoice');
-    // A turn that fell due meanwhile waits for the page to be loaded (board.php), never starting by itself
-    $result = (new StepService())->step($player, new StepRequest(
+    $played = PlayedStep::take($player, new StepRequest(
         $request->int('x'),
         $request->int('y'),
         digConfirmed: $request->flag('digConfirmed'),
@@ -30,7 +29,9 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         tutorialCostsMoves: TutorialHelper::movesCost((string) $player->getCoords()->plan),
     ));
 
-    return get_object_vars($result) + ['scene' => $result->status === StepStatus::Moved ? Scene::after(
+    $result = $played->result;
+
+    return get_object_vars($result) + ['turn' => $played->turn, 'scene' => $result->status === StepStatus::Moved ? Scene::after(
         (int) $player->id,
         $request->flag('projection'),
         (int) $request->get('feedLogId'),

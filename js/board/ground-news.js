@@ -1,4 +1,4 @@
-/* What a step's ground did: the biome reached and the terrain walked on. */
+/* What came with a step: the biome reached, the terrain walked on, the turn it started. */
 
 import { tell } from './dialog.js';
 import { element } from './dom.js';
@@ -18,12 +18,18 @@ export const biomeShown = () => document.querySelector('#hud-location .hud-biome
  */
 export function groundNews(biome, { biomeNotices = [], notices = [] }) {
     if (notices.length) {
-        const lines = [...(biome ? [element('b', '', biome)] : []), ...[...biomeNotices, ...notices].map(ruleMessage)];
-        tell(lines.flatMap((line, i) => (i ? [element('br'), line] : [line])));
+        tellLines([...(biome ? [element('b', '', biome)] : []), ...[...biomeNotices, ...notices].map(ruleMessage)]);
     } else if (biome || biomeNotices.length) {
         showBanner(biome, biomeNotices);
     }
 }
+
+/** The turn the step started: a window to close, so that nobody misses it. */
+export function turnNews({ next, lines }) {
+    tellLines([element('b', '', 'Nouveau Tour'), ...lines, `Prochain Tour le ${next}.`]);
+}
+
+const tellLines = (lines) => tell(lines.flatMap((line, i) => (i ? [element('br'), line] : [line])));
 
 // Fixed over the view's upper third: the character stays visible in the middle
 function showBanner(biome, biomeNotices) {

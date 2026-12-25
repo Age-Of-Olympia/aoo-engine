@@ -14,7 +14,7 @@ import { askText } from './dialog.js';
 import { element } from './dom.js';
 import { mountGestures } from './gestures.js';
 import { tutorialRuns } from './page-state.js';
-import { biomeShown, groundNews } from './ground-news.js';
+import { biomeShown, groundNews, turnNews } from './ground-news.js';
 import { actionReport, deathReports, rollsDice, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
 import { covered, showResult, withDice } from './sheet.js';
@@ -98,6 +98,9 @@ class BoardPlay {
                 this.hooks.onChanged();
                 this.selection.look(...this.stage.here());
             });
+        }
+        if (result.turn) {
+            turnNews(result.turn);
         }
     }
 

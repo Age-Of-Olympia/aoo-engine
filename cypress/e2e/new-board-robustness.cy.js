@@ -238,6 +238,20 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     cy.get('dialog').should('not.exist');
   });
 
+  it('opens a window when the step started a new turn, and takes no step until it is closed', () => {
+    cy.visit('/board.php');
+    drawn();
+    const turn = { next: '25/12/2026 à 18:00', lines: ['Xp : +5', 'Mvt : +4'] };
+    cy.intercept('POST', '**/api/board/move.php', step('moved', { scene: null, turn })).as('step');
+    cy.get('body').type('{rightarrow}');
+    cy.get('dialog[open]').should('contain', 'Nouveau Tour').and('contain', 'Mvt : +4').and('contain', '25/12/2026 à 18:00');
+    cy.get('body').trigger('keydown', { key: 'ArrowRight' });
+    cy.wait(400);
+    cy.get('@step.all').should('have.length', 1);
+    cy.get('dialog[open] button').click();
+    cy.get('dialog').should('not.exist');
+  });
+
   it('reloads the page pulled down on a phone, but not from the board', () => {
     cy.viewport(390, 800);
     cy.visit('/board.php');
