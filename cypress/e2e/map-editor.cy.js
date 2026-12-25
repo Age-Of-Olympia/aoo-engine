@@ -47,7 +47,7 @@ describe('Éditeur de carte', () => {
     cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo off' } });
   });
 
-  it('lets the tool go on a click in the empty space of the palette, not on a setting', () => {
+  it('lets the tool go on a click in the empty space of the palette or around the board, not on a setting', () => {
     cy.login(Cypress.env('PLAYER_NAME') || 'Cradek', Cypress.env('PLAYER_PASSWORD') || 'test');
     cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo admin -force' } });
     cy.visit('/tiled.php');
@@ -56,6 +56,14 @@ describe('Éditeur de carte', () => {
     cy.get('#palette-search').click();
     cy.get('.map.selected').should('exist');
     cy.get('.tool-sidebar').click('bottomLeft', { force: true });
+    cy.get('.map.selected').should('not.exist');
+
+    // Around the board too, unless the button went down on the board
+    cy.get('.tool-sidebar img.map.tile').first().click().should('have.class', 'selected');
+    cy.get('#svg-view').trigger('mousedown', 'center', { button: 0, shiftKey: true, force: true });
+    cy.get('#map-view-container').trigger('click', 'bottomRight', { force: true });
+    cy.get('.map.selected').should('exist');
+    cy.get('#map-view-container').click('bottomRight', { force: true });
     cy.get('.map.selected').should('not.exist');
     cy.request({ method: 'POST', url: '/console.php', form: true, body: { cmdLine: 'sudo off' } });
   });

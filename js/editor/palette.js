@@ -15,8 +15,9 @@ const PLACES_NOTHING = ['eraser', 'biome_brush', 'harvest_mode'];
 // Tools that act on a click only
 const CLICKS = ['infos', 'biome_outline', 'biome_brush', 'harvest_mode'];
 const RECENT_SHOWN = 8;
-// In the palette, what a click is meant for
-const CLICKABLE = 'summary, img, input, select, textarea, button, label, a';
+// In the palette and around the board, what a click is meant for
+const CLICKABLE = 'summary, img, input, select, textarea, button, label, a, #svg-view';
+const isEmptySpace = (target) => target.closest('.tool-sidebar, #map-view-container') && !target.closest(CLICKABLE);
 
 const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -55,6 +56,8 @@ export class Palette {
             tool.title ||= tool.dataset.name ?? '';
             Object.assign(tool, { tabIndex: 0, role: 'button', ariaPressed: 'false', ariaLabel: tool.title });
         }
+        this.pressed = document.body;
+        document.addEventListener('mousedown', ({ target }) => { this.pressed = target; });
         document.addEventListener('click', (event) => this.click(event));
         document.addEventListener('mousemove', (event) => this.follow(event));
         document.addEventListener('keydown', (event) => {
@@ -99,7 +102,8 @@ export class Palette {
         if (tool) {
             this.choose(tool === this.tool ? null : tool);
             this.follow(event);
-        } else if (event.target.closest('.tool-sidebar') && !event.target.closest(CLICKABLE)) {
+        } else if (isEmptySpace(event.target) && isEmptySpace(this.pressed)) {
+            // Pressed there too: a stroke that ends off the board keeps the tool
             this.choose(null);
         }
     }
