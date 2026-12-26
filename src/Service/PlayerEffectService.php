@@ -134,12 +134,17 @@ class PlayerEffectService
     public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void
     {
         $repo = $this->entityManager->getRepository(PlayerEffect::class);
-
-        // Check si l'effet est déjà présent sur le personnage
-        $existingEffect = $repo->findOneBy([
-        'player_id' => $playerId,
-        'name' => $name,
-        ]);
+        $chant = DivineChantService::isChant($name);
+        if ($chant) {
+            foreach ($this->getEffectsByPlayerId($playerId) as $old) {
+                if ($old->getName() !== $name && DivineChantService::isChant($old->getName())) {
+                    $this->entityManager->remove($old);
+                    $this->redrawIfPerception($playerId, $old->getName());
+                }
+            }
+            $stackable = $degressive = false;
+        }
+        $existingEffect = $repo->findOneBy(['player_id' => $playerId, 'name' => $name]);
 
         if ($existingEffect) {
             $existingEffect->setDegressive($degressive);
@@ -152,7 +157,7 @@ class PlayerEffectService
                 }
             } 
             else{
-                if($existingEffect->getValue() <= $value){
+                if ($chant || $existingEffect->getValue() <= $value) {
                     $existingEffect->setValue($value);
                 }
                 $existingEffect->setEndTime($endTime);

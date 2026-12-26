@@ -13,13 +13,6 @@ use App\Action\Schema\ParameterSchema;
 use App\View\Classement\FoiView;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * Hands a god from one side of the gesture to the other: consecrating gives
- * the altar the actor's god, worshipping gives the actor the altar's.
- *
- * A character goes through `change_god`, which also zeroes faith points. A
- * structure is written directly — an altar earns none.
- */
 #[ORM\Entity]
 class SetGodOutcomeInstruction extends OutcomeInstruction implements HasParameterSchemaInterface
 {
@@ -55,41 +48,43 @@ class SetGodOutcomeInstruction extends OutcomeInstruction implements HasParamete
             );
         }
 
-        $godId = (int) ($from->data->godId ?? 0);
-
-        if ($godId === 0) {
-            return new OutcomeResult(
-                false,
-                outcomeSuccessMessages: array(),
-                outcomeFailureMessages: ['SetGod : aucun Dieu à transmettre.']
-            );
+        if ($actor->isSimulated() || $conditionObject->simulation) {
+            $god = (int)$conditionObject->chosenGod;
+            $name = \App\Service\CultService::getGods()[$god];
+            if ($to === $actor) {
+                $preview = \App\Service\PantheonService::previewDiscovery(
+                    $actor->id, $god, $actor->isSimulated() ? (int)($actor->data->pendingAffinity ?? 0) : null
+                );
+                return new OutcomeResult(true, [$name.' · '.$preview['message']]);
+            }
+            $values = \App\Service\PantheonSettingsService::all();
+            $control = new \App\Service\AltarControlService();
+            /** @var list<int> $before */
+            $before = $actor->isSimulated() ? $target->data->planGods : $control->planGods($target->getCoords()->plan);
+            $after = array_values(array_unique([...$before, $god]));
+            $cards = $actor->isSimulated() ? $actor->data->pantheon : \App\Service\PantheonService::cards($actor->id);
+            $score = (int)$cards[$god]['affinity'];
+            $gain = $control::earnsAffinity($before, $after, $god)
+                ? \App\Service\PantheonService::bound($score + $values['consecration'], $values) - $score : 0;
+            return new OutcomeResult(true, ["Altar consacré à $name (+$gain d’affinité)."]);
         }
-
-        $god = \App\Factory\PlayerFactory::legacy($godId);
-        $god->get_data();
-
-        if ($actor->isSimulated()) {
-            return new OutcomeResult(
-                true,
-                outcomeSuccessMessages: ['Placerait sous la protection de ' . $god->data->name . '.'],
-                outcomeFailureMessages: array()
-            );
-        }
-
-        if (($to->data->player_type ?? 'real') === 'real' || ($to->data->player_type ?? '') === 'npc') {
-            $to->change_god($god);
+        if ($to === $actor) {
+            $godId = \App\Service\PantheonService::discovery($actor->id,$target->id);
+            $conditionObject->faithFeedback = \App\Service\PantheonService::discover($actor->id,$target->id);
         } else {
-            (new \Classes\Db())->exe(
-                'UPDATE players SET godId = ? WHERE id = ?',
-                array($godId, $to->id)
+            $godId = (int) $conditionObject->chosenGod;
+            $conditionObject->faithFeedback = (new \App\Service\AltarControlService())->consecrate(
+                $actor->id, $to->id, $godId
             );
             $to->refresh_data();
         }
+        $god = \App\Factory\PlayerFactory::legacy($godId);
+        $god->get_data();
 
         // An altar says whose it is: without it, the god is nowhere on screen.
         $rename = trim((string) ($params['rename'] ?? ''));
 
-        if ($rename !== '') {
+        if ($to !== $actor && $rename !== '') {
             $name = str_replace('{dieu}', (string) $god->data->name, $rename);
 
             (new \Classes\Db())->exe('UPDATE players SET name = ? WHERE id = ?', array($name, $to->id));

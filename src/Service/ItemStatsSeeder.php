@@ -22,7 +22,7 @@ class ItemStatsSeeder
 {
     /** Colonnes scalaires seedées 1:1 depuis la clé JSON homonyme. */
     public const SCALAR_KEYS = [
-        'text', 'price', 'emplacement', 'type', 'subtype', 'race', 'wear_profile',
+        'text', 'price', 'emplacement', 'type', 'subtype', 'race', 'wear_profile', 'instrument_bonus',
         ...\Classes\Item::SPECIAL_KEYS,
         ...\App\Enum\Caracs::KEYS,
     ];
@@ -32,7 +32,7 @@ class ItemStatsSeeder
      * — déclaré ICI pour qu'une future colonne texte ne soit pas
      * silencieusement défaut-ée à 0 par les consommateurs (ItemImporter).
      */
-    public const STRING_KEYS = ['text', 'emplacement', 'type', 'subtype', 'race', 'wear_profile'];
+    public const STRING_KEYS = ['text', 'emplacement', 'type', 'subtype', 'race', 'wear_profile', 'instrument_bonus'];
 
     /** Numeric keys where NULL means "the default rule", unlike 0. */
     public const NULLABLE_KEYS = ['lootChance'];

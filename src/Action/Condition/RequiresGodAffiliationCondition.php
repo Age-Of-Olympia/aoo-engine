@@ -2,6 +2,8 @@
 namespace App\Action\Condition;
 
 use App\Entity\ActionCondition;
+use App\Service\CultService;
+use App\Service\PantheonService;
 use App\Interface\ActorInterface;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
@@ -12,7 +14,7 @@ use App\Action\Schema\ParameterSchema;
 /**
  * What an action asks about a god, on either side of the gesture.
  *
- * Without parameters it answers as it always did, so `prier` is unchanged.
+ * Live religious actions resolve their choice from the pantheon. Simulations use fixture data.
  */
 class RequiresGodAffiliationCondition extends BaseCondition implements HasParameterSchemaInterface
 {
@@ -55,14 +57,36 @@ class RequiresGodAffiliationCondition extends BaseCondition implements HasParame
             return new ConditionResult(false, array(), ['Cette action a besoin d\'une cible.'], blocking: true);
         }
 
-        $god = (int) ($examined->data->godId ?? 0);
-        $actorGod = (int) ($actor->data->godId ?? 0);
-
+        $action = $conditionObject->getAction()?->getName();
+        if (in_array($action, ['venerer','prier','consacrer'],true)) {
+            try {
+                if ($action === 'venerer') {
+                    $conditionObject->chosenGod = $actor->isSimulated()
+                        ? PantheonService::checkDiscovery((int)($target?->data->temenosGod ?? 0), false, $actor->data->pantheon)
+                        : PantheonService::discovery($actor->id,(int)$target?->id);
+                } elseif ($action === 'consacrer' && $side === self::SIDE_TARGET) {
+                    if (($target->data->race ?? '') !== 'altar' || (int)$target->data->godId !== 0) {
+                        throw new \InvalidArgumentException('Cet autel ne peut pas être consacré.');
+                    }
+                } else {
+                    if ($action === 'prier' && $target && $actor->id != $target->id) {
+                        throw new \InvalidArgumentException('La prière se fait sur soi.');
+                    }
+                    $choice = $conditionObject->input('godId');
+                    $conditionObject->chosenGod = $actor->isSimulated()
+                        ? PantheonService::resolveFromCards($actor->data->pantheon, $actor->data->favorite, $choice, $action === 'consacrer')
+                        : PantheonService::resolve($actor->id, $choice, $action === 'consacrer');
+                }
+                return new ConditionResult(true,[],[]);
+            } catch (\InvalidArgumentException $e) {
+                return new ConditionResult(false,[],[$e->getMessage()],blocking:true);
+            }
+        }
+        $gods = self::affiliations($examined);
         $satisfied = match ($state) {
-            self::STATE_NONE => $god === 0,
-            // A god of its own AND not the actor's: a naked altar fails here.
-            self::STATE_OTHER => $god !== 0 && $god !== $actorGod,
-            default => $god !== 0,
+            self::STATE_NONE => $gods === [],
+            self::STATE_OTHER => array_diff($gods, self::affiliations($actor)) !== [],
+            default => $gods !== [],
         };
 
         if ($satisfied) {
@@ -74,6 +98,24 @@ class RequiresGodAffiliationCondition extends BaseCondition implements HasParame
         return new ConditionResult(false, array(), [
             $message !== '' ? $message : self::refusal($side, $state),
         ], blocking: true);
+    }
+
+    /** @return list<int> */
+    private static function affiliations(ActorInterface $entity): array
+    {
+        $race = $entity->data->race ?? '';
+        if ($race === 'altar') {
+            $god = (int) ($entity->data->godId ?? 0);
+            return $god ? [$god] : [];
+        }
+        if ($race === 'temenos') {
+            $god = $entity->isSimulated()
+                ? (int) ($entity->data->temenosGod ?? 0)
+                : (int) (CultService::getCultByTemenos($entity->getId())['god_id'] ?? 0);
+            return $god ? [$god] : [];
+        }
+        $cards = $entity->isSimulated() ? ($entity->data->pantheon ?? []) : PantheonService::cards($entity->getId());
+        return array_map('intval', array_keys(array_filter($cards, static fn($card) => $card['affinity'] > 0)));
     }
 
     private static function refusal(string $side, string $state): string

@@ -221,7 +221,7 @@ final class TopBarView
             'SELECT CONCAT_WS("|",
                 (SELECT GROUP_CONCAT(name, ":", n ORDER BY name) FROM players_bonus WHERE player_id = ?),
                 (SELECT CONCAT_WS(",", malus, pf, energie) FROM players WHERE id = ?),
-                (SELECT GROUP_CONCAT(name, ":", COALESCE(endTime, "") ORDER BY name) FROM players_effects WHERE player_id = ?),
+                (SELECT GROUP_CONCAT(name, ":", COALESCE(endTime, ""), ":", COALESCE(value, "") ORDER BY name) FROM players_effects WHERE player_id = ?),
                 (SELECT next_turn_time FROM turns WHERE player_id = ?)
             ) AS live',
             array($playerId, $playerId, $playerId, $playerId)
@@ -250,8 +250,10 @@ final class TopBarView
                 continue;
             }
 
-            $title = $effectService->summary($effect->getName(), $effect->getValue())
-                . ' · ' . PlayerEffectService::describeRemaining($effect->getEndTime());
+            $title = $effectService->summary($effect->getName(), $effect->getValue());
+            if (!\App\Service\DivineChantService::isChant($effect->getName())) {
+                $title .= ' · ' . PlayerEffectService::describeRemaining($effect->getEndTime());
+            }
             $icon = $effectService->getIcon($effect->getName());
 
             $chips .= '<span class="hud-pill hud-pill--effect" title="' . htmlspecialchars($title, ENT_QUOTES) . '">'

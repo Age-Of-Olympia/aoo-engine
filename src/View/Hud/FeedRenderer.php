@@ -146,7 +146,7 @@ final class FeedRenderer
      * Affiché selon la préférence du lecteur : les témoins qui l'activent
      * peuvent consulter les détails des évènements visibles dans leur journal.
      */
-    private static function renderDetail(bool $showDetails, string $hiddenText): string
+    public static function renderDetail(bool $showDetails, string $hiddenText): string
     {
         if (!$showDetails || $hiddenText === '') {
             return '';

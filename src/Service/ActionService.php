@@ -75,10 +75,20 @@ class ActionService
     }
 
     public function getCostsArray(?string $actionName, ?ActionInterface $action, ?\App\Interface\ActorInterface $actor = null) : array {
-        return array_map(
+        $action ??= $this->getActionByName((string)$actionName);
+        if (!$action) {
+            return [];
+        }
+        $costs = array_map(
             fn(array $part) => $part['text'],
             $this->getCostParts($actionName, $action, $actor)
         );
+        foreach ($action->getConditions() as $condition) {
+            if ($condition->getConditionType()==='RequiresFaith') {
+                $costs[]=\App\Action\Condition\RequiresFaithCondition::parameterCost($condition).' PF';
+            }
+        }
+        return $costs;
     }
 
     /**

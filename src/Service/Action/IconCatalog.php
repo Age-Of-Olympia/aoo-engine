@@ -58,7 +58,7 @@ final class IconCatalog
             $reads[] = "SELECT CAST({$column} AS BINARY) FROM {$table} WHERE {$column} NOT LIKE 'ra-%'";
         }
 
-        $icons = [];
+        $icons = [\App\Service\DivineChantService::ICON];
         foreach ($db->fetchFirstColumn(implode(' UNION ', $reads)) as $value) {
             // A dialogue comes back as its whole JSON, the other rows as one icon class.
             if (str_starts_with($value, '[') || str_starts_with($value, '{')) {

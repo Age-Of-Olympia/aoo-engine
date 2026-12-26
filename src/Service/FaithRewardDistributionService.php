@@ -60,8 +60,9 @@ final class FaithRewardDistributionService
                    JOIN items i ON i.id = r.item_id
                   ORDER BY i.id"
             );
-            $godId = $this->winningGodId();
-            $plans = array_keys((new PlanService())->forSeason());
+            $plans = (new AltarControlService())->seasonPlans();
+            $leaders = PantheonService::territorialLeaders(PantheonService::faithRanking($plans));
+            $godId = count($leaders) === 1 ? $leaders[0]['id'] : null;
             $followers = [];
             if ($godId !== null && $plans !== []) {
                 $planMarks = implode(', ', array_fill(0, count($plans), '?'));
@@ -70,10 +71,11 @@ final class FaithRewardDistributionService
                        FROM players p
                        JOIN accounts acc ON acc.player_id = p.id AND acc.last_login_time >= ?
                        JOIN coords c ON c.id = p.coords_id AND c.plan IN ({$planMarks})
-                      WHERE p.godId = ? AND p.id > 0
+                      JOIN player_gods pg ON pg.player_id=p.id
+                      WHERE pg.god_id = ? AND pg.affinity >= ? AND p.id > 0
                         AND p.player_type IN ('real', 'npc', 'tutorial')
                       ORDER BY p.id",
-                    [time() - INACTIVE_TIME, ...$plans, $godId]
+                    [time() - INACTIVE_TIME, ...$plans, $godId, PantheonSettingsService::all()['reward']]
                 ));
             }
             $godName = $godId === null ? null : (string) $connection->fetchOne(
@@ -150,49 +152,5 @@ final class FaithRewardDistributionService
               ORDER BY id',
             [$month]
         ));
-    }
-
-    private function winningGodId(): ?int
-    {
-        $altarControl = new AltarControlService();
-        $plans = $altarControl->seasonPlans();
-        if ($plans === []) {
-            return null;
-        }
-        $controlled = $altarControl->controlledPlanCountsByGod($plans);
-        $altarGodIds = array_map('intval', array_keys($altarControl->altarCountsByGod($plans)));
-        if ($altarGodIds === []) {
-            return null;
-        }
-        $marks = implode(', ', array_fill(0, count($plans), '?'));
-        $activeSince = time() - INACTIVE_TIME;
-        $godMarks = implode(', ', array_fill(0, count($altarGodIds), '?'));
-        $rows = $this->connection->fetchAllAssociative(
-            "SELECT g.id
-               FROM players g
-               JOIN players f ON f.godId = g.id AND f.id > 0
-                 AND f.coords_id IN (SELECT c.id FROM coords c WHERE c.plan IN ({$marks}))
-               JOIN accounts acc ON acc.player_id = f.id
-                 AND acc.last_login_time >= ?
-              WHERE g.race = 'dieu' AND g.id IN ({$godMarks})
-              GROUP BY g.id
-             HAVING SUM(f.pf) > 0",
-            [...$plans, $activeSince, ...$altarGodIds]
-        );
-        $gods = array_map(static fn (array $row): array => [
-            'id' => (int) $row['id'],
-            'total_plans' => $controlled[(int) $row['id']] ?? 0,
-        ], $rows);
-        usort($gods, static fn (array $a, array $b): int => [$b['total_plans'], $a['id']] <=> [$a['total_plans'], $b['id']]);
-
-        if ($gods === [] || $gods[0]['total_plans'] < 1) {
-            return null;
-        }
-
-        if (isset($gods[1]) && $gods[1]['total_plans'] === $gods[0]['total_plans']) {
-            return null;
-        }
-
-        return $gods[0]['id'];
     }
 }

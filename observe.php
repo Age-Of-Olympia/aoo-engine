@@ -279,7 +279,7 @@ if(!empty($card)){
     }
 
     ?>
-    <script src="js/observe.js?v=20261025"></script>
+    <script src="js/observe.js?v=20261225b"></script>
     <?php
 }
 

@@ -233,13 +233,14 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertTrue($results->isBlocked());
     }
 
-    public function testTheEquipLimitExemptsRingMunitionAndTrophy(): void
+    public function testTheEquipLimitExemptsRingMunitionTrophyAndInstrument(): void
     {
         $this->assertTrue(\Classes\Item::countsTowardEquipLimit('main1'));
         $this->assertTrue(\Classes\Item::countsTowardEquipLimit('tete'));
         $this->assertFalse(\Classes\Item::countsTowardEquipLimit('doigt'));
         $this->assertFalse(\Classes\Item::countsTowardEquipLimit('munition'));
         $this->assertFalse(\Classes\Item::countsTowardEquipLimit('trophee'));
+        $this->assertFalse(\Classes\Item::countsTowardEquipLimit('instrument'));
     }
 
     public function testEquipLimitDropsNormalItemsBeyondTheCap(): void

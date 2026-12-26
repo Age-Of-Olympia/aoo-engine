@@ -186,6 +186,9 @@ class PlayerService
      */
     private static function processStructureDestruction(Player $player, Player $target): void
     {
+        if (($target->data->race ?? '') === 'temenos' || $player->isSimulated()) {
+            return;
+        }
         $timestamp = time();
 
         /* Un exemplaire POSÉ ne disparaît pas : il tombe brisé sur sa case et
@@ -213,7 +216,11 @@ class PlayerService
             $goCoords = $lifecycle !== null ? $target->getCoords() : null;
             $faction = (string) ($target->data->faction ?? '');
 
-            (new BuildingService())->vanish($target->id);
+            if ($target->data->race === 'altar') {
+                PantheonService::destroyAltar((int)$player->id,(int)$target->id);
+            } else {
+                (new BuildingService())->vanish($target->id);
+            }
 
             if ($lifecycle !== null && $goCoords !== null) {
                 $lifecycle->fell((int) $target->id, (string) $goCoords->plan, $faction);

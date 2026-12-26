@@ -26,6 +26,7 @@ use App\Entity\Effect;
 use App\Service\Action\IconCatalog;
 use App\Service\CsrfProtectionService;
 use App\Service\EffectService;
+use App\Service\DivineChantService;
 use App\View\Action\IconFieldView;
 
 function effect_flag_badges(Effect $effect): string
@@ -109,6 +110,9 @@ function effect_render_list(array $effects): string
 
     $rows = [];
     foreach ($effects as $effect) {
+        if (DivineChantService::isChant($effect->getName())) {
+            continue;
+        }
         $carriers = $carriersByEffect[$effect->getName()] ?? 0;
         $rows[] = '<tr>'
             . '<td><span class="ra ' . e($effect->getIcon()) . '"'
@@ -407,6 +411,9 @@ if ($action === 'wiki') {
     if ($effect === null) {
         setFlash('warning', 'Effet introuvable.');
         redirectTo('/admin/effects.php');
+    }
+    if (DivineChantService::isChant($effect->getName())) {
+        redirectTo('/admin/cults.php');
     }
     $title = 'Effet : ' . e($effect->getLabel()) . ' <span class="text-muted">(' . e($effect->getName()) . ')</span>';
     $content = effect_render_form($effect, $csrfToken);

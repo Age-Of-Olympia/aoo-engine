@@ -26,6 +26,9 @@ final class TypeXpEditorView
         'targetSuccess' => 'Cible (succès)',
         'targetFail' => 'Cible (échec)',
         'base' => 'Base',
+        'baseNonZero' => 'Base non nulle (1 A ou plus)',
+        'perAction' => 'Gain par action dépensée',
+        'baseZero' => 'Base nulle (0 A)',
         'min' => 'Minimum',
         'reducedXp' => 'XP réduit (même faction / inactif)',
         'diffCap' => 'Écart de rang max',
@@ -41,6 +44,7 @@ final class TypeXpEditorView
 
     private const MODE_LABELS = [
         'fixed' => 'Fixe (récompense)',
+        'linear' => 'Linéaire',
         'attack' => 'Combat (rang/faction)',
         'steal' => 'Vol (plafonné)',
         'train' => 'Entraînement (énergie)',
@@ -76,7 +80,10 @@ final class TypeXpEditorView
             . '<div class="wb-section-title">Expérience « ' . $this->esc(TechnicalLabels::actionType($typeKey)) . ' »</div>'
             . $this->inheritanceBanner($typeKey, $inheritedFrom, $overriddenParent)
             . '<label class="wb-field"><span>Mode</span><select class="form-control" name="mode">' . $modeOptions . '</select></label>'
-            . '<p class="wb-muted">Changer le mode puis enregistrer affiche ses paramètres. Les algorithmes (combat/vol/entraînement) restent dans le code ; seules leurs constantes sont éditables ici.</p>'
+            . '<p class="wb-muted">Changer le mode puis enregistrer affiche ses paramètres.</p>'
+            . ($mode === XpCalculatorRegistry::MODE_LINEAR
+                ? '<p class="wb-muted">Dès 1 A dépensée, le personnage gagne la base non nulle et le gain par action pour chaque A dépensée. À 0 A, seule la base nulle est accordée.</p>'
+                : '')
             . '<div class="wb-grid">' . $fields . '</div>'
             . '<div class="wb-form-actions"><button type="submit" class="btn btn-primary">Enregistrer l\'XP</button></div>'
             . '</form>';

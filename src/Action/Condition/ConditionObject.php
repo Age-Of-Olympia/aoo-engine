@@ -6,6 +6,9 @@ use App\Entity\Action;
 // Object that will contain anything that can be useful to compute conditions
 class ConditionObject 
 {
+    public bool $simulation = false;
+    public ?int $chosenGod = null;
+    public string $faithFeedback = '';
     protected ?Action $action = null;
     protected ?int $actorRoll = null;
     protected ?int $targetRoll = null;

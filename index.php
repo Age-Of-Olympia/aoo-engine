@@ -25,6 +25,9 @@ define('NO_LOGIN', true);
 
 
 require_once('config.php');
+if (isset($_SESSION['playerId'])) {
+    (new \App\Service\CsrfProtectionService())->generateToken();
+}
 
 
 // Handle tutorial replay redirect BEFORE any output
@@ -45,6 +48,7 @@ if (isset($_GET['replay_tutorial']) && $_GET['replay_tutorial'] == '1' && !empty
 DeathView::handleDismissRequest();
 
 $ui = new Ui($title="Index");
+echo '<link rel="stylesheet" href="css/chant.css?v=4"><script defer src="js/chant.js?v=' . filemtime(__DIR__ . '/js/chant.js') . '"></script>';
 
 
 if(!empty($_SESSION['banned'])){

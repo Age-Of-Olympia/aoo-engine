@@ -29,6 +29,7 @@ class PlanControlMessageTest extends SuiteDbTransactionTestCase
                 'id' => $id, 'name' => $name, 'race' => 'dieu', 'player_type' => 'npc',
                 'coords_id' => $cell,
             ]);
+            $this->conn->insert('cults', ['god_id' => $id]);
         }
     }
 

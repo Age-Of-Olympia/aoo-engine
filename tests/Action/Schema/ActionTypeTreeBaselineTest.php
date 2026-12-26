@@ -25,6 +25,7 @@ class ActionTypeTreeBaselineTest extends TestCase
         'dig' => ['dig', 'search'],
         'distance' => ['distance', 'attack'],
         'distancetechnique' => ['distancetechnique', 'technique', 'attack'],
+        'divine_chant' => ['divine_chant'],
         'equip' => ['equip'],
         'gesture' => ['gesture'],
         'give' => ['give'],
@@ -62,11 +63,11 @@ class ActionTypeTreeBaselineTest extends TestCase
         $this->assertSame(self::ANCESTRY, $ancestry);
     }
 
-    public function testOnlyAttackIsAGroupWithoutActions(): void
+    public function testTypesNotAvailableForCreatingActions(): void
     {
         $registry = new ActionTypeRegistry();
 
-        $this->assertSame(['attack'], array_values(array_diff(array_keys($registry->assignableTypes()), array_keys($registry->concreteTypes()))));
+        $this->assertSame(['attack', 'divine_chant'], array_values(array_diff(array_keys($registry->assignableTypes()), array_keys($registry->concreteTypes()))));
     }
 
     public function testFlagsOfEveryConcreteType(): void

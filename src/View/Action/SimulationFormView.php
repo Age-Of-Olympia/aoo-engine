@@ -34,6 +34,7 @@ final class SimulationFormView
         'pieds' => 'Pieds',
         'munition' => 'Munition',
         'trophee' => 'Trophée',
+        'instrument' => 'Instrument',
     ];
 
     private OptionCatalog $catalog;
@@ -73,7 +74,7 @@ final class SimulationFormView
         $targetDisabled = $scope === ActionTargeting::SELF && !$hasTargetFields;
         $defaultDistance = $targetDisabled ? 0 : 1;
 
-        $body = '<div class="sim-sides">'
+        $body = $this->pantheon($action->getName(), $posted) . '<div class="sim-sides">'
             . $this->sidePanel('Acteur', SimulationField::SIDE_ACTOR, $bySide[SimulationField::SIDE_ACTOR], $posted)
             . $this->sidePanel('Cible', SimulationField::SIDE_TARGET, $bySide[SimulationField::SIDE_TARGET], $posted, $targetDisabled)
             . '</div>'
@@ -84,6 +85,49 @@ final class SimulationFormView
             . '<form method="post" class="card sim-form">'
             . '<input type="hidden" name="id" value="' . $id . '">'
             . '<div class="card-body sim-body">' . $body . '</div></form>';
+    }
+
+    /** @param array<string,mixed> $posted */
+    private function pantheon(string $action, array $posted): string
+    {
+        if (!in_array($action, ['prier','consacrer','venerer'], true)) {
+            return '';
+        }
+        $gods = \App\Service\CultService::getGods();
+        $select = function (string $key, string $label, string $empty) use ($gods, $posted): string {
+            $html = "<label>$label <select name=\"$key\"><option value=\"\">$empty</option>";
+            foreach ($gods as $id=>$name) {
+                $selected = (int)($posted[$key] ?? 0) === $id ? ' selected' : '';
+                $html .= "<option value=\"$id\"$selected>".$this->esc($name).'</option>';
+            }
+            return $html.'</select></label> ';
+        };
+        $html = '<fieldset><legend>Panthéon</legend>';
+        if ($action === 'venerer') {
+            $html .= $select('chosen_god', 'Temenos de', 'Aucune divinité')
+                . '<label>Affinité en attente avec cette divinité <input type="number" name="pending_affinity" value="'
+                . (int)($posted['pending_affinity'] ?? 0).'"></label>'
+                . '<p>Solde des chants reçus et des destructions d’Altars avant la découverte.</p>';
+        } else {
+            $html .= $select('favorite', 'Divinité favorite', 'Aucune')
+                . ($action === 'prier' ? $select('chosen_god', 'Divinité choisie', 'Choix automatique') : '')
+                . '<label>Points de foi <input type="number" min="0" name="faith" value="'.(int)($posted['faith'] ?? 50).'"></label>';
+        }
+        if ($action === 'consacrer') {
+            $html .= $select('altar_god', 'Altar ciblé', 'Neutre');
+        }
+        $html .= '<p>Affinité du personnage · Laissez le champ vide pour une divinité inconnue. Zéro indique une divinité découverte.</p>';
+        foreach ($gods as $id=>$name) {
+            $score = $posted['affinity'][$id] ?? '';
+            $html .= '<div><label>'.$this->esc($name).' <input type="number" name="affinity['.$id.']" value="'
+                .($score === '' ? '' : (int)$score).'"></label>';
+            if ($action === 'consacrer') {
+                $checked = in_array($id, (array)($posted['plan_gods'] ?? [])) ? ' checked' : '';
+                $html .= " <label><input type=\"checkbox\" name=\"plan_gods[]\" value=\"$id\"$checked> Possède un Altar sur le plan</label>";
+            }
+            $html .= '</div>';
+        }
+        return $html.'</fieldset>';
     }
 
     /**
@@ -150,7 +194,7 @@ final class SimulationFormView
             . ($disabled ? ' <span class="sim-panel-note">action sur soi — pas de cible</span>' : '') . '</div>';
 
         $sections = $this->sub('Caractéristiques', '<div class="sim-grid">' . $caracs . '</div>')
-            . $this->sub('Équipement', $this->equipment($side, $posted), 'max ' . $limit . ' + 1 bague, 1 munition, 1 trophée')
+            . $this->sub('Équipement', $this->equipment($side, $posted), 'max ' . $limit . ' + 1 bague, 1 munition, 1 trophée, 1 instrument')
             . $this->sub('Effets', $this->effects($side, $posted))
             . $this->sub('Passifs', $this->passives($side . '_passives', $posted));
 

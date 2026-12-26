@@ -241,7 +241,7 @@ class Market
         ';
 
         if ($hasRows) {
-            echo '<script src="js/item-filter.js?v=20261210"></script>';
+            echo '<script src="js/item-filter.js?v=20261225"></script>';
         }
 
         return ob_get_clean();

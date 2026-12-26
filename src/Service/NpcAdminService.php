@@ -173,6 +173,7 @@ class NpcAdminService
              WHERE id = ? AND player_type = 'npc'",
             [$name, $race, 'img/avatars/ame/' . $race . '.webp', $faction, $pnjId]
         );
+        DivineChantService::syncLabel($pnjId);
         \App\Service\Map\BoardChanges::entity($pnjId);
     }
 
@@ -245,6 +246,9 @@ class NpcAdminService
      */
     public function softRetire(int $pnjId): void
     {
+        if (CultService::isGod($pnjId)) {
+            throw new \InvalidArgumentException('Retirez le culte avant de retirer ce PNJ.');
+        }
         $db = new Db();
 
         // 1. Drop every control link (players_pnjs.pnj_id = this PNJ).

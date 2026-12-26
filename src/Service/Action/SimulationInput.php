@@ -18,6 +18,8 @@ final class SimulationInput
      * @param array<string, int> $targetEffects
      * @param list<string> $actorPassives
      * @param list<string> $targetPassives
+     * @param array<int,int> $affinities Discovered gods, including neutral and negative scores
+     * @param list<int> $planGods
      */
     public function __construct(
         public readonly array $actorCaracs = [],
@@ -49,6 +51,13 @@ final class SimulationInput
         // Energie per side: grants XP bonuses (>0 and >2), drained by actions.
         public readonly int $actorEnergie = 100,
         public readonly int $targetEnergie = 100,
+        public readonly array $affinities = [],
+        public readonly int $favorite = 0,
+        public readonly ?int $chosenGod = null,
+        public readonly int $faith = 0,
+        public readonly int $altarGod = 0,
+        public readonly array $planGods = [],
+        public readonly int $pendingAffinity = 0,
     ) {
     }
 }

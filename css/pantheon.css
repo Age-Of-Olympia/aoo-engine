@@ -1,0 +1,48 @@
+#pantheon{max-width:980px;margin:2rem auto;padding:clamp(12px,4vw,36px);background:#fff8e9ed;color:#39271b;border:1px solid #af9263;box-shadow:0 6px 26px #28170829;text-align:center;line-height:1.55}
+#pantheon nav{text-align:left}
+#pantheon h1{margin:.45em 0 0;font:small-caps bold 2.4rem Georgia,serif}
+#pantheon .reserve{margin-top:0}
+.pantheon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:16px;justify-items:center}
+#pantheon article{width:min(100%,210px);border:1px solid #c8ae7e;border-radius:8px;padding:8px;box-sizing:border-box;background:#f8ecd5}
+#pantheon header{font:bold 1.1em Georgia,serif;overflow-wrap:anywhere}
+#pantheon .star{background:none;border:none;color:#79531b;font-size:1.4rem;box-shadow:none;padding:3px}
+#pantheon .star[aria-pressed=true]{color:#ce9200;text-shadow:0 1px #684011}
+#pantheon .portrait{display:block;position:relative;padding:0;width:100%;height:auto;aspect-ratio:4/5;margin:6px 0;overflow:hidden}
+#pantheon .portrait img{width:100%;height:100%;object-fit:cover}
+#pantheon .portrait i{position:absolute;inset:auto 0 0;opacity:.5}
+#pantheon .portrait b{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);background:#201a15ed;color:white;padding:3px 10px;border-radius:16px}
+#pantheon .portrait.positive i{background:#1f8540}
+#pantheon .portrait.negative i{background:#ab1725}
+#pantheon .portrait.positive b{color:#7bed99}
+#pantheon .portrait.negative b{color:#ff8585}
+#pantheon button{cursor:pointer}
+#pantheon details{text-align:left;margin-top:1.5rem}
+#pantheon summary{font-weight:bold;cursor:pointer}
+#pantheon details ul{padding-left:1.3em}
+#pantheon details li{margin:.5em 0}
+#pantheon .affinity-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#faith-result{font-weight:bold}
+#choir{width:min(90vw,540px);max-height:85vh;box-sizing:border-box;background:#fff9ef;color:#302720;border:1px solid #937248}
+#choir::backdrop{background:#19120999}
+#choir section{text-align:left;overflow:auto;max-height:42vh;overflow-wrap:anywhere;white-space:pre-wrap}
+#choir textarea{width:100%;box-sizing:border-box;margin-top:12px}
+#leave-choir{float:right}
+
+#pantheon .pantheon-actions{display:flex;justify-content:center;gap:4px}
+#pantheon .pantheon-actions button{position:relative;display:grid;place-items:center;flex:0 1 44px;min-width:0;height:44px;padding:0;margin:0;font-size:23px;overflow:visible}
+#pantheon .pantheon-actions button:focus-visible{outline:2px solid #79531b;outline-offset:1px}
+.pantheon-actions button:is(:hover,:focus-visible)::after{content:attr(data-label);position:absolute;z-index:2;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;background:#302219;color:#fff8e9;font:normal 14px/1.4 sans-serif;padding:4px 9px;border-radius:5px;box-shadow:0 2px 6px #20160a50}
+#revelations,#revelation-zoom{box-sizing:border-box;max-height:88vh;max-height:88dvh;color:#39271b;background:#fff9ef;border:1px solid #977545;border-radius:8px;box-shadow:0 12px 50px #20160a65}
+#revelations{width:min(94vw,640px);max-width:calc(100% - 12px);padding:0;text-align:left;overflow-wrap:anywhere}
+#revelations::backdrop,#revelation-zoom::backdrop{background:#191209aa}
+.revelations-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(12px,3vw,18px);background:#f8ecd5;border-bottom:1px solid #c8ae7e}
+#revelations h2,#revelations h3{margin:0;color:#583819;font:bold 1.3rem Georgia,serif}
+#revelations h3{margin-bottom:10px;font-size:1.15rem}
+.revelations-list{padding:18px clamp(12px,3vw,18px)}
+.revelations-list section+section{margin-top:18px;border-top:1px solid #ceb68f;padding-top:18px}
+.revelations-list p{white-space:pre-wrap;margin:0;line-height:1.65}
+.anecdote-locked{text-align:center;color:#735937;font-size:.95rem;font-style:italic;line-height:1.5}
+#pantheon .anecdote-image{display:block;width:min(100%,360px);height:auto;margin:0 auto 12px;padding:0;cursor:zoom-in;border:none;background:#f4ead8;border-radius:4px;box-shadow:none}
+.anecdote-image img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:inherit}
+#revelation-zoom{padding:10px;text-align:right;max-width:96vw}
+#revelation-zoom img{display:block;width:90vw;max-width:100%;height:75vh;height:75dvh;margin:8px auto 0;object-fit:contain}

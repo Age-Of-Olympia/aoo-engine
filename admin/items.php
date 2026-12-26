@@ -192,6 +192,7 @@ function items_wear_digest(string $profile, int $rate, array $triggers, int $dur
 function item_type_badge(string $type): string
 {
     $styles = [
+        'instrument' => ['Instrument', 'primary', 'Modifie les chants divins (1 Ae)'],
         'equipement' => ['Équipement', 'primary', 'Se porte (1 Ae)'],
         'consommable' => ['Consommable', 'success', 'Se consomme (1 Ac)'],
         Item::TYPE_CONSTRUCTIBLE => ['Constructible', 'warning',
@@ -680,6 +681,7 @@ function items_render_edit(object $row, string $csrfToken): string
     $typeValue = (string) ($row->type ?? '');
     $typeOptions = [
         'equipement' => 'Équipement',
+        'instrument' => 'Instrument',
         'consommable' => 'Consommable',
         Item::TYPE_CONSTRUCTIBLE => 'Constructible',
         'graine' => 'Graine',
@@ -831,12 +833,22 @@ function items_render_edit(object $row, string $csrfToken): string
 
     $repairRecipes = !empty($row->lockable) ? (new \App\Service\TypeRepairService())->recipesOf((string) $row->name) : [];
 
+    $bonuses = \App\Enum\InstrumentBonus::forItem($row);
+    $instrumentFields = '';
+    foreach (\App\Enum\InstrumentBonus::cases() as $option) {
+        $instrumentFields .= '<label class="d-block"><input type="checkbox" name="instrument_bonus[]" value="'
+            . e($option->value) . '"' . (in_array($option, $bonuses, true) ? ' checked' : '')
+            . ' data-fills> ' . e($option->label()) . '</label>';
+    }
+
     $sections = items_edit_section('Identité',
             e(trim($typeValue . ($emplacementValue !== '' ? ' · ' . $emplacementValue : ''))) ?: 'type non renseigné',
             true, $identite)
         . items_edit_section('Flags &amp; magie',
             $flagsDigestParts !== [] ? implode(' · ', $flagsDigestParts) : '—',
             $flagCount > 0 || $magie !== [], $flags)
+        . items_edit_section('Bonus de chant divin', '',
+            $typeValue === 'instrument', $instrumentFields, 'instrument')
         . items_edit_section('Usure',
             items_wear_digest($wearProfile, $wearRate, $triggers, (int) ($row->durability_max ?? 100)),
             $wearRate > 1 || $triggers !== [] || $wearProfile !== '', $usure, 'equipement',
@@ -904,6 +916,7 @@ function items_render_edit(object $row, string $csrfToken): string
                 return Array.prototype.some.call(
                     section.querySelectorAll("[data-fills]"),
                     function (el) {
+                        if (el.disabled) { return false; }
                         if (el.type === "checkbox" || el.type === "radio") { return el.checked; }
                         if (el.multiple) { return el.selectedOptions.length > 0; }
                         var v = (el.value || "").trim();
@@ -915,7 +928,20 @@ function items_render_edit(object $row, string $csrfToken): string
                 );
             }
 
+            var slot = select.form.elements.namedItem("emplacement");
+            var previousSlot = slot.value === "instrument" ? "" : slot.value;
             function apply(fold) {
+                if (select.value === "instrument" && !slot.disabled) {
+                    if (slot.value !== "instrument") { previousSlot = slot.value; }
+                    slot.value = "instrument";
+                    slot.disabled = true;
+                } else if (select.value !== "instrument" && slot.disabled) {
+                    slot.disabled = false;
+                    slot.value = previousSlot;
+                }
+                select.form.querySelectorAll(".item-section[data-for-type=instrument] input").forEach(function (checkbox) {
+                    checkbox.disabled = select.value !== "instrument";
+                });
                 document.querySelectorAll(".item-section[data-for-type]").forEach(function (section) {
                     var match = section.dataset.forType === select.value;
                     var filled = filledNow(section);

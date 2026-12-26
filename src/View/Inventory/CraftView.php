@@ -282,7 +282,7 @@ class CraftView
 
         ?>
         <script src="js/progressive_loader.js?v=20260716"></script>
-        <script src="js/item-filter.js?v=20261210"></script>
+        <script src="js/item-filter.js?v=20261225"></script>
         <script>
             $('input[type="button"]').click(function(e) {
 

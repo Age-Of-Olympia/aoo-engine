@@ -55,6 +55,30 @@ final class ActionSimulationService
         $actor = $this->buildPlayer($input, isTarget: false, x: 0);
         $target = $this->buildPlayer($input, isTarget: true, x: $input->distance);
 
+        if (in_array($action->getName(), ['prier', 'consacrer', 'venerer'], true)) {
+            $gods = \App\Service\CultService::getGods();
+            $settings = \App\Service\PantheonSettingsService::all();
+            $actor->data->pf = $input->faith;
+            $actor->data->favorite = $input->favorite;
+            foreach (array_intersect_key($input->affinities, $gods) as $id => $score) {
+                $actor->data->pantheon[$id] = ['name'=>$gods[$id], 'affinity'=>\App\Service\PantheonService::bound($score, $settings)];
+            }
+            if ($action->getName() === 'prier') {
+                $target = $actor;
+            } else {
+                $target->data->player_type = 'building';
+            }
+            if ($action->getName() === 'venerer') {
+                $actor->data->pendingAffinity = $input->pendingAffinity;
+                $target->data->race = 'temenos';
+                $target->data->temenosGod = isset($gods[$input->chosenGod]) ? $input->chosenGod : 0;
+            } elseif ($action->getName() === 'consacrer') {
+                $target->data->race = 'altar';
+                $target->data->godId = $input->altarGod;
+                $target->data->planGods = array_values(array_unique(array_filter([...$input->planGods, $input->altarGod])));
+            }
+        }
+
         // Conditions mutate the action's automatic outcome instructions on a miss
         // (e.g. ComputeCondition adds a MalusOutcomeInstruction). The same $action
         // is reused across every distribution() run, so snapshot the baseline and
@@ -67,6 +91,7 @@ final class ActionSimulationService
                     $actor,
                     $target,
                     simulationMode: true,
+                    input: ['godId'=>$input->chosenGod],
                     typeOutcomeResolver: $this->typeOutcomeResolver,
                     preconditionResolver: $this->preconditionResolver,
                     conditionPreconditionResolver: $this->conditionPreconditionResolver,
@@ -252,7 +277,7 @@ final class ActionSimulationService
     /**
      * Enforce the game's equip rule on a built loadout: at most ITEM_LIMIT real
      * items across the normal slots (in slot order), while the ring/munition/
-     * trophee slots are kept on top of the cap. The bare-handed "Poing" is not a
+     * trophee/instrument slots are kept on top of the cap. The bare-handed "Poing" is not a
      * real equipped item, so it never counts. Uses Item::countsTowardEquipLimit
      * so the simulator follows the exact same rule as the game.
      */
@@ -273,7 +298,7 @@ final class ActionSimulationService
                 $kept->{$slot} = $emplacements->{$slot};
                 continue;
             }
-            // Exempt slots (ring/munition/trophee) and the non-real main-hand
+            // Exempt slots (ring/munition/trophee/instrument) and the non-real main-hand
             // (Poing/legacy type) are always kept and don't count toward the cap.
             if (!Item::countsTowardEquipLimit($slot) || ($slot === 'main1' && !$weaponIsReal)) {
                 $kept->{$slot} = $emplacements->{$slot};

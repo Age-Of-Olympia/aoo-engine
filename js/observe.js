@@ -95,6 +95,11 @@ $(document).ready(function(){
 
         let postData = Object.assign({'action':action, 'targetId':targetId, 'coordsX': coordsX, 'coordsY': coordsY, 'coordsZ': coordsZ, 'coordsPlan': coordsPlan}, text === undefined ? {} : {'text': text});
 
+        if (['prier', 'consacrer', 'venerer'].includes(action)) {
+            postData.csrf_token = this.dataset.faithToken;
+            postData.gesture = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+        }
+
         /* Sent again by the result modal's "Refaire" button (js/hud.js) */
         window.hudLastAction = {url: url, data: postData};
 
@@ -159,6 +164,11 @@ $(document).ready(function(){
                     return;
                 }
 
+                if (action === 'prier') {
+                    $('.card-text').empty();
+                    aooPrayerResult(data).then(() => location.reload());
+                    return;
+                }
                 let $action = $('<div>'+ data +'</div>').hide();
                 $('.card-text').html('').addClass('action-text').append($action.fadeIn());
                 $('.action').prop('disabled', false);

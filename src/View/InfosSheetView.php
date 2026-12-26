@@ -99,10 +99,10 @@ final class InfosSheetView
         /* Dieu vénéré — sur sa propre fiche uniquement (la foi ne
          * regarde personne d'autre). Le dieu est un personnage : lien
          * vers sa fiche, bougie de l'action Vénérer en rappel. */
-        if ($player->id == $targetEntity->getId() && $targetEntity->getGodId() != 0) {
+        if ($player->id == $targetEntity->getId() && ($favorite = \App\Service\PantheonService::preferred($player->id)) !== 0) {
 
             try {
-                $god = \App\Factory\PlayerFactory::legacy($targetEntity->getGodId());
+                $god = \App\Factory\PlayerFactory::legacy($favorite);
                 $god->get_data(false);
 
                 echo '<div class="infos-god">Vénère <a href="infos.php?targetId=' . $god->id . '">' . $god->data->name . '</a> <span style="font-size: 1.3em" class="ra ra-candle"></span></div>';

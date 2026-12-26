@@ -196,6 +196,27 @@
     return buildDialog(message, { cancel: false, cancelValue: undefined, html: !!(options && options.html) });
   };
 
+  window.aooPrayerResult = function (html) {
+    const page = new DOMParser().parseFromString(html,'text/html');
+    // Rebuild the verdict and the text without injecting scripts from action.php.
+    const result = document.createElement('div');
+    const verdict = page.querySelector('.tx-success,.tx-fail,.tx-blocked');
+    if (verdict) {
+        const heading = document.createElement('div');
+        heading.className = verdict.className;
+        heading.textContent = verdict.textContent;
+        result.append(heading);
+        verdict.remove();
+    }
+    if (!Array.from(page.querySelectorAll('style')).some(style => style.textContent.includes('.action-details{display: block;}'))) {
+        page.querySelectorAll('.action-details').forEach(node => node.remove());
+    }
+    page.querySelectorAll('script,style').forEach(node => node.remove());
+    page.querySelectorAll('br,div,p').forEach(node => node.append('\n'));
+    result.append(page.body.textContent.trim().replace(/\n\s*\n/g, '\n'));
+    return aooAlert(result.innerHTML, {html: true});
+  };
+
   window.aooConfirm = function (message) {
     return buildDialog(message, { cancel: true, cancelValue: false });
   };

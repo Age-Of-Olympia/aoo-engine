@@ -3,6 +3,7 @@
 namespace Tests\Various;
 
 use App\Service\BuildingService;
+use App\Service\PantheonService;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\LegacyBootstrapTrait;
@@ -54,6 +55,7 @@ class FoiRankingReadsAltarEntitiesTest extends TestCase
 
     private function cleanup(): void
     {
+        $this->conn?->executeStatement('DELETE FROM cults WHERE god_id IN (?,?)',[self::GOD_WITH,self::GOD_WITHOUT]);
         $this->purgePlan($this->conn, self::PLAN);
 
         foreach ([self::GOD_WITH, self::GOD_WITHOUT, self::FAITHFUL] as $id) {
@@ -73,44 +75,86 @@ class FoiRankingReadsAltarEntitiesTest extends TestCase
             );
         }
 
-        /* A living worshipper each, with faith: the ranking only shows gods
-         * who have both. */
+        // Each god has one active follower with positive affinity.
         foreach ([self::GOD_WITH, self::GOD_WITHOUT] as $i => $god) {
             $this->conn->executeStatement(
                 "INSERT INTO players (id, name, race, coords_id, player_type, godId, pf)
                  VALUES (?, ?, 'nain', ?, 'real', ?, 100)",
                 [self::FAITHFUL + $i, 'GmFidele' . $i, $home, $god]
             );
+            $this->conn->insert('cults',['god_id'=>$god]);
+            $this->conn->insert('player_gods',['god_id'=>$god,'player_id'=>self::FAITHFUL+$i,'affinity'=>5]);
             $this->conn->insert('accounts', ['player_id' => self::FAITHFUL + $i, 'last_login_time' => time()]);
         }
 
-        // Only the first god gets an altar bearing their name.
-        $this->conn->executeStatement(
-            "INSERT INTO players (id, name, race, coords_id, player_type, godId)
-             VALUES (?, 'Autel de GmDieu', 'altar', ?, 'building', ?)",
-            [self::FAITHFUL + 5, $this->coordsIdOn(self::PLAN, 0, 0), self::GOD_WITH]
-        );
+        $this->addAltar(self::GOD_WITH, 0);
     }
 
-    /** @return list<int> the god ids the ranking would show */
+    private function addAltar(int $god, int $x): void
+    {
+        $id = self::FAITHFUL + 5 + $x;
+        $coords = $this->coordsIdOn(self::PLAN, $x, 0);
+        $this->conn->insert('players', [
+            'id'=>$id, 'name'=>'Autel de GmDieu', 'race'=>'altar', 'coords_id'=>$coords,
+            'player_type'=>'building', 'godId'=>$god,
+        ]);
+        $this->conn->insert('entity_cells', [
+            'player_id'=>$id, 'coords_id'=>$coords, 'plan'=>self::PLAN,
+            'x'=>$x, 'y'=>0, 'z'=>0, 'piece'=>0, 'role'=>'block',
+        ]);
+    }
+
+    /** @return list<int> */
     private function rankedGods(): array
     {
-        $rows = $this->conn->fetchFirstColumn(
-            'SELECT g.id
-               FROM players AS g
-               LEFT JOIN players AS f ON f.godId = g.id AND f.id > 0
-                     AND (SELECT last_login_time FROM accounts WHERE player_id = f.id) >= (UNIX_TIMESTAMP() - ' . INACTIVE_TIME . ')
-              WHERE g.race = "dieu"
-                AND g.id IN (?, ?)
-                AND EXISTS (
-                    SELECT 1 FROM players AS a WHERE a.race = "altar" AND a.godId = g.id
-                )
-              GROUP BY g.id
-             HAVING COUNT(f.id) > 0 AND COALESCE(SUM(f.pf), 0) > 0',
-            [self::GOD_WITH, self::GOD_WITHOUT]
-        );
+        return array_column(PantheonService::faithRanking([self::PLAN]), 'id');
+    }
 
-        return array_map('intval', $rows);
+    public function testAffinitiesCountInFullForEachGodEvenWithNoFaithPoints(): void
+    {
+        $this->addAltar(self::GOD_WITHOUT, 1);
+        $other = self::FAITHFUL + 1;
+        $this->conn->update('players', ['pf'=>0], ['id'=>$other]);
+        $this->conn->insert('player_gods', ['god_id'=>self::GOD_WITH, 'player_id'=>$other, 'affinity'=>20]);
+        $ranking = PantheonService::faithRanking([self::PLAN]);
+
+        self::assertSame([self::GOD_WITH, self::GOD_WITHOUT], array_column($ranking, 'id'));
+        self::assertSame([25, 5], array_column($ranking, 'total_affinity'));
+        self::assertSame([2, 1], array_column($ranking, 'followers'));
+        self::assertSame($other, $ranking[0]['top_id']);
+
+        $this->conn->update('accounts', ['last_login_time'=>0], ['player_id'=>$other]);
+        $active = PantheonService::faithRanking([self::PLAN]);
+        self::assertSame([5], array_column($active, 'total_affinity'));
+        self::assertSame(self::FAITHFUL, $active[0]['top_id']);
+    }
+
+    public function testNeitherNegativeNorZeroAffinityCountsAsAFollower(): void
+    {
+        $this->conn->insert('player_gods', [
+            'god_id'=>self::GOD_WITH, 'player_id'=>self::FAITHFUL + 1, 'affinity'=>-80,
+        ]);
+        $row = PantheonService::faithRanking([self::PLAN])[0];
+        self::assertSame(5, $row['total_affinity']);
+        self::assertSame(1, $row['followers']);
+        $this->conn->update('player_gods', ['affinity'=>0], ['player_id'=>self::FAITHFUL]);
+        self::assertSame([], $this->rankedGods());
+    }
+
+    public function testTiesUseTheNamesOfFollowersAndGods(): void
+    {
+        $this->addAltar(self::GOD_WITHOUT, 1);
+        $other = self::FAITHFUL + 1;
+        $this->conn->update('players', ['name'=>'Zeno', 'pf'=>500], ['id'=>self::FAITHFUL]);
+        $this->conn->update('players', ['name'=>'Alba', 'pf'=>0], ['id'=>$other]);
+        $this->conn->insert('player_gods', ['god_id'=>self::GOD_WITH, 'player_id'=>$other, 'affinity'=>5]);
+        $this->conn->update('player_gods', ['affinity'=>10], ['god_id'=>self::GOD_WITHOUT]);
+        $ranking = PantheonService::faithRanking([self::PLAN]);
+
+        self::assertSame([10, 10], array_column($ranking, 'total_affinity'));
+        self::assertSame([self::GOD_WITH, self::GOD_WITHOUT], array_column($ranking, 'id'));
+        self::assertSame('Alba', $ranking[0]['top_name']);
+        self::assertSame($other, $ranking[0]['top_id']);
     }
 
     public function testAGodWithAnAltarRanksAndOneWithoutDoesNot(): void

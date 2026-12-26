@@ -335,7 +335,11 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
             foreach($caracMods[$e->getName()] ?? [] as $carac => $sign){
 
-                $this->caracs->$carac = ($this->caracs->$carac ?? 0) + $sign * $value;
+                $modifier = EffectService::scaledModifier($sign, $value);
+                if ($modifier === 0) {
+                    continue;
+                }
+                $this->caracs->$carac = ($this->caracs->$carac ?? 0) + $modifier;
                 $this->{$sign < 0 ? 'debuffs' : 'buffs'}->$carac = $e->getName();
             }
         }
@@ -1201,6 +1205,9 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
 
 
+        if (($this->data->race ?? '') === 'temenos' && ($bonus['pv'] ?? 0) < 0) {
+            unset($bonus['pv']);
+        }
         if(!count($bonus)){
 
             return false;
@@ -1399,12 +1406,9 @@ class Player implements ActorInterface, HasMatriculeInterface {
     public function change_god($god): void{
 
 
-        $sql = 'UPDATE players SET godId = ?, pf = 0 WHERE id = ?';
-
-        $db = new Db();
-
-        $db->exe($sql, array($god->id, $this->id));
-
+        if (!$this->isSimulated()) {
+            \App\Service\PantheonService::favorite((int)$this->id,(int)$god->id);
+        }
         $this->refresh_data();
     }
 
@@ -1784,12 +1788,9 @@ class Player implements ActorInterface, HasMatriculeInterface {
             }
 
 
-            if(!Item::get_free_emplacement($this)){
-                if($item->data->emplacement != 'munition' && $item->data->emplacement != 'doigt'){
-                    return EquipResult::NoRoom;
-                }
+            if (!in_array($catalogSlot, ['munition', 'doigt', 'instrument'], true) && !Item::get_free_emplacement($this)) {
+                return EquipResult::NoRoom;
             }
-
 
             // cursed emp — piles héritées ET instances
             $sql = '
@@ -2575,7 +2576,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
                 FROM players p
                 LEFT JOIN progression g ON g.player_id = p.id
                 LEFT JOIN accounts a ON a.player_id = p.id
-                WHERE p.player_type = "real" ORDER BY p.name';
+                WHERE p.player_type = "real" ORDER BY p.name,p.id';
 
         $db = new Db();
 

@@ -36,7 +36,19 @@ class PlayerOutcomeInstruction extends OutcomeInstruction implements HasParamete
 
         if ($carac !== null) {
             if ($onActor && $carac === 'foi') {
-                $god = new Player($actor->data->godId);
+                if ($actor->isSimulated() || $conditionObject->simulation) {
+                    $cards = $actor->isSimulated() ? $actor->data->pantheon : \App\Service\PantheonService::cards($actor->id);
+                    $name = $cards[$conditionObject->chosenGod]['name'];
+                    $pf = rand(1, 3);
+                    $total = $actor->data->pf + $pf;
+                    return new OutcomeResult(true, ["Vous priez $name et gagnez $pf Points de Foi (total {$total}Pf).", "1d3 = $pf"]);
+                }
+                $godId = \App\Service\PantheonService::resolve((int)$actor->id,$conditionObject->chosenGod);
+                $conditionObject->faithFeedback = \App\Service\PantheonService::vary(
+                    (int) $actor->id, $godId, 'prayer',
+                    includeSummary: false
+                );
+                $god = new Player($godId);
                 $god->get_data();
                 $pf = rand(1, 3);
                 $actor->put_pf($pf);

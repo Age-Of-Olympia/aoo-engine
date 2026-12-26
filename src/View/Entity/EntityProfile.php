@@ -7,6 +7,7 @@ use App\Enum\EntityCategory;
 use App\Factory\PlayerFactory;
 use App\Service\BuildingService;
 use App\Service\ContainerService;
+use App\Service\CultService;
 use App\Service\EntityVisibility;
 use App\Service\FactionService;
 use App\Service\LockService;
@@ -33,7 +34,7 @@ final class EntityProfile
     public readonly ?string $closure;
     public readonly bool $isLockable;
     public readonly bool $isContainer;
-    /** The god of a consecrated altar, or null. */
+    /** The god of a consecrated altar or assigned Temenos, if any. */
     public readonly ?Player $god;
 
     public function __construct(public readonly Player $viewer, public readonly Player $target)
@@ -89,7 +90,7 @@ final class EntityProfile
     }
 
     /**
-     * The portrait: an altar shows its god, a building under construction
+     * Altars and Temenos show their god, a building under construction
      * its site, a structure without art its sprite chain, down to the
      * initials frame.
      */
@@ -233,8 +234,12 @@ final class EntityProfile
 
     private static function godOf(Player $target): ?Player
     {
-        $godId = (int) ($target->data->godId ?? 0);
-        if ($godId === 0 || ($target->data->race ?? '') !== 'altar') {
+        $godId = match ($target->data->race ?? '') {
+            'altar' => (int) ($target->data->godId ?? 0),
+            'temenos' => (int) (CultService::getCultByTemenos((int) $target->id)['god_id'] ?? 0),
+            default => 0,
+        };
+        if ($godId === 0) {
             return null;
         }
 

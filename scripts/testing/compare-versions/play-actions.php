@@ -93,7 +93,12 @@ final class Scene
         $this->hold($weaponType);
         $this->reset(max(1, $distance));
 
-        return $this->post('action.php', [
+        $faith = [];
+        if (in_array($action, ['prier','consacrer','venerer'], true)) {
+            preg_match('/data-token="([^"]+)"/', $this->post('pantheon.php', []), $matches);
+            $faith = ['csrf_token'=>$matches[1]??'', 'gesture'=>bin2hex(random_bytes(16))];
+        }
+        return $this->post('action.php', $faith + [
             'action' => $action,
             'targetId' => $distance === 0 ? $this->actor : $this->target,
             'coordsX' => X + $distance, 'coordsY' => Y, 'coordsZ' => 0, 'coordsPlan' => 'gaia',
@@ -105,7 +110,12 @@ function newCharacter(Doctrine\DBAL\Connection $db, string $name): int
 {
     $id = Player::put_player($name . '_' . bin2hex(random_bytes(4)), 'elfe');
     (new App\Service\AccountService())->setPassword($id, password_hash(PASSWORD, PASSWORD_DEFAULT));
-    $db->executeStatement('UPDATE players SET pf = 1000, godId = (SELECT MIN(id) FROM (SELECT id FROM players WHERE race = ?) gods) WHERE id = ?', ['dieu', $id]);
+    $db->update('players',['pf'=>1000],['id'=>$id]);
+    $god=$db->fetchOne('SELECT MIN(god_id) FROM cults');
+    if ($god) {
+        $db->insert('player_gods',['player_id'=>$id,'god_id'=>$god,'affinity'=>100]);
+        $db->insert('pantheon_favorites',['player_id'=>$id,'god_id'=>$god]);
+    }
 
     return $id;
 }

@@ -11,7 +11,7 @@ use App\Interface\ActorInterface;
  */
 final class FixedXpCalculator implements XpCalculatorInterface
 {
-    public function calculate(array $params, bool $success, ActorInterface $actor, ActorInterface $target): array
+    public function calculate(array $params, bool $success, ActorInterface $actor, ActorInterface $target, int $actionsSpent = 0): array
     {
         $params = array_merge(self::defaults(), $params);
 

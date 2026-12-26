@@ -40,7 +40,7 @@ final class ActionXpResolver
      *
      * @return array{actor: int, target: int}
      */
-    public function calculate(Action $action, bool $success, ActorInterface $actor, ActorInterface $target): array
+    public function calculate(Action $action, bool $success, ActorInterface $actor, ActorInterface $target, int $actionsSpent = 0): array
     {
         [$config, $calculator] = $this->ruleFor($action);
 
@@ -48,7 +48,7 @@ final class ActionXpResolver
             return ['actor' => 0, 'target' => 0]; // no configured rule -> no XP
         }
 
-        return $calculator->calculate($config->getParams(), $success, $actor, $target);
+        return $calculator->calculate($config->getParams(), $success, $actor, $target, $actionsSpent);
     }
 
     /**

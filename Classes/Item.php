@@ -723,6 +723,10 @@ class Item{
                 $return[] = '<span class="tx-fail">'. $e .''. $carac .'</span>';
         }
 
+        foreach (\App\Enum\InstrumentBonus::forItem($itemJson) as $instrumentBonus) {
+            $return[] = '<span class="tx-bonus">'.$instrumentBonus->label().'</span>';
+        }
+
         //special effets
         if(!empty($itemJson->effet)){
             foreach($itemJson->effet as $effet){
@@ -809,11 +813,11 @@ class Item{
 
 
     /** Emplacements that do NOT count toward the ITEM_LIMIT equip cap. */
-    public const EQUIP_LIMIT_EXEMPT = array('trophee', 'munition', 'doigt');
+    public const EQUIP_LIMIT_EXEMPT = array('trophee', 'munition', 'doigt', 'instrument');
 
     /**
      * Whether an emplacement counts toward the ITEM_LIMIT cap. A ring (doigt),
-     * a munition and a trophee are worn on top of the limit. Shared so the
+     * a munition, a trophee and an instrument are worn on top of the limit. Shared so the
      * simulator applies the same equip rule as the game.
      */
     public static function countsTowardEquipLimit(string $emplacement): bool

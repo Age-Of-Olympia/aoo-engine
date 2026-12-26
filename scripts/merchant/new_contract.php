@@ -99,7 +99,7 @@ elseif(isset($_GET['asks'])){
     <script>
     window.targetId = <?php echo $target->id ?>;
     </script>
-    <script src="js/item-filter.js?v=20261210"></script>
+    <script src="js/item-filter.js?v=20261225"></script>
     <script src="js/new_contract.js?v=20261017b"></script>
     <?php
 

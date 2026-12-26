@@ -79,7 +79,7 @@ foreach ((new BuildingService())->gods() as $godId => $godName) {
     echo '<option value="'. $godId .'">'. htmlspecialchars($godName, ENT_QUOTES) .' (#'. $godId .')</option>';
 }
 echo '</select></div>';
-echo '<p class="palette-note" title="Seuls les dieux avec l\'option prayable sont proposés (Administration → Joueurs → Accès et options).">Dieux proposés : ceux qui ont l\'option <code>prayable</code>.</p>';
+echo '<p class="palette-note">Seules les divinités enregistrées dans Foi → Cultes sont proposées.</p>';
 
 echo '
 </div>

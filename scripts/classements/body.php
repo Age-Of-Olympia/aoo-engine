@@ -47,7 +47,7 @@ if(isset($_GET['reputation'])){
 }
 
 if(isset($_GET['foi'])){
-    FoiView::renderFoi();
+    FoiView::renderFoi($playerList);
     exit();
 }
 

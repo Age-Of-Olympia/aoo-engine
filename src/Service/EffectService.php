@@ -177,6 +177,10 @@ class EffectService
      */
     public function summary(string $name, ?int $value): string
     {
+        if (DivineChantService::isChant($name)) {
+            $description = $this->getEffectByName($name)?->getDescription() ?? '';
+            return $this->getLabel($name).' ('.($value ?? 0).')'.($description !== '' ? ' : '.$description : '');
+        }
         $details = array_filter([
             rtrim($this->getEffectByName($name)?->getDescription() ?? '', '.'),
             $this->describe($name, $value ?? 1, false),
@@ -292,6 +296,18 @@ class EffectService
         'getPushDefenseMod' => 'résistance aux poussées',
     ];
 
+    /** Multiply in millionths so that e.g. 0.29 × 100 never floors to 28. */
+    public static function scaledModifier(int|float $coefficient, int $intensity): int
+    {
+        if (is_int($coefficient)) {
+            return $coefficient * $intensity;
+        }
+        $scale = 1_000_000;
+        $product = (int)round($coefficient * $scale) * $intensity;
+        // intdiv truncates toward zero, so both signs use the same rounded magnitude.
+        return intdiv($product, $scale);
+    }
+
     /**
      * What the effect does to its bearer, in the player's words: the caracs
      * it moves at this intensity, the PV taken on landing and the combat
@@ -306,8 +322,12 @@ class EffectService
         }
 
         $parts = [];
+        $intensity = DivineChantService::isChant($name) ? max(0, $value) : max(1, $value);
         foreach ($effect->getCaracMods() as $carac => $sign) {
-            $n = $sign * max(1, $value);
+            $n = self::scaledModifier($sign, $intensity);
+            if ($n === 0) {
+                continue;
+            }
             $label = (CARACS[$carac] ?? strtoupper($carac)) . (in_array($carac, Effect::SPENDABLE, true) ? ' max' : '');
             $parts[] = $label . ' ' . ($n > 0 ? '+' : '−') . abs($n);
         }
@@ -315,7 +335,7 @@ class EffectService
             $parts[] = (CARACS[$carac] ?? strtoupper($carac)) . ' ' . ($n > 0 ? '+' : '−') . abs($n);
         }
         foreach (self::COMBAT_MODS as $getter => $label) {
-            $n = $effect->{$getter}() * max(1, $value);
+            $n = self::scaledModifier($effect->{$getter}(), $intensity);
             if ($n !== 0) {
                 $parts[] = $label . ' ' . ($n > 0 ? '+' : '−') . abs($n);
             }
@@ -327,7 +347,7 @@ class EffectService
         return implode(', ', $parts);
     }
 
-    /** @return array<string, array<string, int>> effect name => carac => signed multiplier of the value */
+    /** @return array<string, array<string, int|float>> effect name => carac => signed multiplier of the value */
     public function getCaracMods(): array
     {
         $map = [];
@@ -397,7 +417,7 @@ class EffectService
                 continue;
             }
 
-            $contribution = $effect->{$getter}() * (int) ($playerEffect->getValue() ?? 1);
+            $contribution = self::scaledModifier($effect->{$getter}(), $playerEffect->getValue() ?? 1);
             if ($contribution > 0) {
                 $result['pos'] += $contribution;
                 $result['posLabels'][] = $effect->getLabel();

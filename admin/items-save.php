@@ -162,6 +162,15 @@ if ($action === 'upload-image') {
 
 $db = new Db();
 
+$itemType = trim((string) ($_POST['type'] ?? ''));
+$selectedBonuses = $itemType === 'instrument' ? ($_POST['instrument_bonus'] ?? []) : [];
+$allowedBonuses = array_column(\App\Enum\InstrumentBonus::cases(), 'value');
+if (!is_array($selectedBonuses) || array_filter($selectedBonuses, static fn($value) => !in_array($value, $allowedBonuses, true))) {
+    setFlash('warning', 'Bonus de chant inconnu.');
+    redirectTo($action === 'create' ? '/admin/items.php?action=new' : '/admin/items.php?action=edit&id=' . (int) ($_POST['id'] ?? 0));
+}
+$instrumentBonus = implode(',', array_intersect($allowedBonuses, $selectedBonuses));
+
 if ($action === 'create') {
     $name = strtolower(trim((string) ($_POST['new_name'] ?? '')));
     if ($name === '' || !preg_match('/^[a-z0-9_\/-]+$/', $name)) {
@@ -398,7 +407,7 @@ foreach (\Classes\Item::FLAG_KEYS as $flag) {
 $set = array_merge($set, [
     'spell = ?', 'exotique = ?',
     'wear_triggers = ?', 'wear_profile = ?', 'wear_rate = ?', 'durability_max = ?', 'capacity = ?', 'requires_building = ?',
-    'label = ?', 'text = ?', 'price = ?', 'emplacement = ?', 'type = ?', 'subtype = ?', 'race = ?',
+    'label = ?', 'text = ?', 'price = ?', 'emplacement = ?', 'type = ?', 'instrument_bonus = ?', 'subtype = ?', 'race = ?',
     'munitions = ?', 'forbid = ?', 'extra = ?',
     'stats_in_db = 1',
 ]);
@@ -415,8 +424,9 @@ $params = array_merge($params, [
     mb_substr(trim((string) ($_POST['label'] ?? '')), 0, 100),
     trim((string) ($_POST['text'] ?? '')),
     max(0, (int) ($_POST['price'] ?? 1)),
-    trim((string) ($_POST['emplacement'] ?? '')),
-    trim((string) ($_POST['type'] ?? '')),
+    $itemType === 'instrument' ? 'instrument' : trim((string) ($_POST['emplacement'] ?? '')),
+    $itemType,
+    $instrumentBonus,
     $subtype,
     trim((string) ($_POST['race'] ?? '')),
     $munitions === [] ? null : json_encode($munitions, JSON_UNESCAPED_UNICODE),

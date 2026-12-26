@@ -64,7 +64,7 @@ $(document).ready(function(){
                 .prop('disabled', (window.aLeft <= 0));
             }
             else if(window.useKind == 'equip' && window.type == 'equipement' && !window.freeEmp
-                && window.emplacement != 'munition' && window.emplacement != 'doigt'){
+                && !['munition', 'doigt', 'instrument'].includes(window.emplacement)){
 
                 $('.action[data-action="use"]')
                 .html('<font color="red">Équiper (Max.)</font>')
@@ -73,7 +73,7 @@ $(document).ready(function(){
             else if(window.useKind == 'equip'){
 
                 $('.action[data-action="use"]')
-                .html((window.type == 'equipement' ? 'Équiper' : 'Utiliser') + ' (1 Ae)')
+                .html((['equipement', 'instrument'].includes(window.type) ? 'Équiper' : 'Utiliser') + ' (1 Ae)')
                 .prop('disabled', (window.aeLeft <= 0));
             }
             else if(window.useKind == 'consume'){

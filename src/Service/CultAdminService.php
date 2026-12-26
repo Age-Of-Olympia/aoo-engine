@@ -10,7 +10,7 @@ use Classes\Player;
 use Classes\View;
 use Doctrine\DBAL\Connection;
 
-/** Admin roster and lifecycle operations for prayable gods. */
+/** Admin roster and lifecycle operations for registered cults. */
 final class CultAdminService
 {
     private Connection $connection;
@@ -18,6 +18,62 @@ final class CultAdminService
     public function __construct()
     {
         $this->connection = EntityManagerFactory::getEntityManager()->getConnection();
+    }
+
+    /** @return array<int,string> */
+    public function affinityRecipients(): array
+    {
+        return $this->connection->fetchAllKeyValue(
+            "SELECT p.id, CONCAT(p.name, ' · ', IF(p.player_type='npc','PNJ','Joueur'), ' #', COALESCE(p.display_id,p.id), ' · id ', p.id)
+             FROM players p LEFT JOIN cults c ON c.god_id=p.id
+             WHERE p.player_type IN ('real','npc') AND c.god_id IS NULL ORDER BY p.name,p.id"
+        );
+    }
+
+    public function awardAffinity(int $god, int $player, int $amount, string $message): string
+    {
+        $message = trim($message);
+        if ($message === '' || mb_strlen($message) > 1000) {
+            throw new \InvalidArgumentException('Saisissez un message de 1 à 1 000 caractères.');
+        }
+        if (!$amount || abs($amount) > 2000000) {
+            throw new \InvalidArgumentException('Indiquez un nombre entier positif ou négatif non nul entre −2 000 000 et 2 000 000.');
+        }
+        return $this->connection->transactional(static function (Connection $db) use ($god, $player, $amount, $message): string {
+            ChoirAccessService::lock();
+            $name = $db->fetchOne('SELECT p.name FROM players p JOIN cults c ON c.god_id=p.id WHERE p.id=?', [$god]);
+            if ($name === false) {
+                throw new \InvalidArgumentException('Culte introuvable.');
+            }
+            $recipient = $db->fetchAssociative(
+                "SELECT p.name, c.id AS coords_id, c.plan, CONCAT_WS('_',c.x,c.y,c.z,c.plan) AS position,
+                        EXISTS(SELECT 1 FROM players_options o WHERE o.player_id=p.id AND o.name IN ('incognitoMode','invisibleMode')) AS discreet
+                   FROM players p LEFT JOIN coords c ON c.id=p.coords_id
+                  WHERE p.id=? AND p.player_type IN ('real','npc') FOR UPDATE", [$player]
+            );
+            if (!$recipient || CultService::isGod($player)) {
+                throw new \InvalidArgumentException('Choisissez un personnage dont l’affinité peut varier.');
+            }
+            ['delta'=>$delta, 'pending'=>$pending, 'notice'=>$notice] = PantheonService::adjustAffinity($player, $god, $amount);
+            $subject = $recipient['name'].($delta > 0 ? ' gagne' : ' perd');
+            $change = sprintf('%d affinité avec %s.', abs($delta), $name);
+            $summary = $subject.' '.$change;
+            $details = sprintf('<div class="action-details"><span data-self="%s">%s</span> %s</div>',
+                $delta > 0 ? 'Vous gagnez' : 'Vous perdez', htmlspecialchars($subject), htmlspecialchars($change)
+            );
+            $event = [
+                'player_id'=>$player, 'target_id'=>$player, 'time'=>time(),
+                'plan'=>$recipient['discreet'] ? 'birdland' : ($recipient['plan'] ?? '-'),
+                'coords_id'=>$recipient['coords_id'], 'coords_computed'=>$recipient['coords_id'] === null ? null : $recipient['position'],
+            ];
+            $db->insert('players_logs', $event + [
+                'type'=>'special', 'text'=>nl2br(htmlspecialchars($message), false), 'hiddenText'=>$details,
+            ]);
+            if ($notice !== '') {
+                $db->insert('players_logs', $event + ['type'=>'revelation', 'hiddenText'=>'', 'text'=>htmlspecialchars($name.' · '.$notice)]);
+            }
+            return $summary.($pending ? ' Variation en attente jusqu’à la découverte de la divinité.' : '');
+        });
     }
 
     /** @return list<string> */
@@ -41,8 +97,8 @@ final class CultAdminService
                FROM players p
               WHERE p.player_type = 'npc'{$raceFilter}
                 AND NOT EXISTS (
-                    SELECT 1 FROM players_options o
-                     WHERE o.player_id = p.id AND o.name = 'prayable'
+                    SELECT 1 FROM cults o
+                     WHERE o.god_id = p.id
                 )
               ORDER BY p.name, p.id"
         ));
@@ -55,8 +111,8 @@ final class CultAdminService
                FROM players p
               WHERE p.id = ? AND p.player_type = 'npc'
                 AND NOT EXISTS (
-                    SELECT 1 FROM players_options o
-                     WHERE o.player_id = p.id AND o.name = 'prayable'
+                    SELECT 1 FROM cults o
+                     WHERE o.god_id = p.id
                 )",
             [$npcId]
         );
@@ -64,7 +120,7 @@ final class CultAdminService
             throw new \InvalidArgumentException('Ce PNJ est introuvable ou possède déjà un culte.');
         }
 
-        (new PlayerOptionsService())->addOption($npcId, 'prayable');
+        CultService::register($npcId);
         PlayerOptionsService::resetCache($npcId);
         BoardChanges::viewer($npcId);
         (new AuditService())->addAuditLog("CultAdminService::addCult #{$npcId} '{$npc['name']}'");
@@ -114,7 +170,7 @@ final class CultAdminService
             "SELECT p.id, p.name, p.player_type, c.x, c.y, c.z, c.plan
                FROM players p
                JOIN coords c ON c.id = p.coords_id
-              WHERE p.id = ? AND {$this->prayableSql()}",
+              WHERE p.id = ? AND {$this->cultSql()}",
             [$id]
         );
 
@@ -129,7 +185,7 @@ final class CultAdminService
         ];
     }
 
-    /** @return list<array{id:int,name:string,race:string,x:?int,y:?int,z:?int,plan:?string,pf:int}> */
+    /** @return list<array{id:int,name:string,race:string,x:?int,y:?int,z:?int,plan:?string,affinity:int}> */
     public function followers(int $godId): array
     {
         return array_map(static fn (array $row): array => [
@@ -140,13 +196,13 @@ final class CultAdminService
             'y' => $row['y'] !== null ? (int) $row['y'] : null,
             'z' => $row['z'] !== null ? (int) $row['z'] : null,
             'plan' => $row['plan'] !== null ? (string) $row['plan'] : null,
-            'pf' => (int) $row['pf'],
+            'affinity' => (int) $row['affinity'],
         ], $this->connection->fetchAllAssociative(
-            "SELECT p.id, p.name, p.race, p.pf, c.x, c.y, c.z, c.plan
+            "SELECT p.id, p.name, p.race, pg.affinity, c.x, c.y, c.z, c.plan
                FROM players p
                JOIN accounts a ON a.player_id = p.id
                LEFT JOIN coords c ON c.id = p.coords_id
-              WHERE p.godId = ? AND p.id <> ?
+              JOIN player_gods pg ON pg.player_id=p.id WHERE pg.god_id = ? AND pg.affinity > 0 AND p.id <> ?
                 AND p.player_type IN ('real', 'npc', 'tutorial')
                 AND a.last_login_time >= ?
               ORDER BY p.name, p.id",
@@ -192,7 +248,7 @@ final class CultAdminService
 
         $id = (new NpcAdminService())->createPnj($name, 'dieu');
         $moved = (new CharacterMoveService($this->connection))->move($id, $coordsId, BiomeEvents::None);
-        (new PlayerOptionsService())->addOption($id, 'prayable');
+        CultService::register($id);
         BoardChanges::cellId((int) $moved['from'], $coordsId);
         BoardChanges::viewer($id);
 
@@ -211,9 +267,10 @@ final class CultAdminService
         $name = $this->validateName($name);
         $coordsId = $this->coordsId($x, $y, $z, $plan);
         $oldCoordsId = $coordsId;
-        // Only a god is renamed and moved: a prayable character of another race keeps both
+        // Only a god is renamed and moved: a cult member of another race keeps both
         if ($this->connection->fetchOne("SELECT 1 FROM players WHERE id = ? AND race = 'dieu'", [$id]) !== false) {
             $this->connection->executeStatement('UPDATE players SET name = ? WHERE id = ?', [$name, $id]);
+            DivineChantService::syncLabel($id);
             $oldCoordsId = (int) (new CharacterMoveService($this->connection))->move($id, $coordsId, BiomeEvents::None)['from'];
         }
         BoardChanges::cellId($oldCoordsId, $coordsId);
@@ -231,8 +288,8 @@ final class CultAdminService
         }
 
         $memberIds = array_map('intval', $this->connection->fetchFirstColumn(
-            'SELECT id FROM players WHERE godId = ? AND player_type IN (\'real\', \'npc\', \'tutorial\')',
-            [$id]
+            'SELECT player_id FROM player_gods WHERE god_id = ? AND player_id<>?',
+            [$id,$id]
         ));
         $altarRows = $this->connection->fetchAllAssociative(
             "SELECT id, coords_id FROM players WHERE player_type = 'building' AND race = 'altar' AND godId = ?",
@@ -241,18 +298,22 @@ final class CultAdminService
         $altarCoords = array_map(static fn (array $row): int => (int) $row['coords_id'], $altarRows);
 
         $this->connection->transactional(function (Connection $connection) use ($id): void {
-            $connection->executeStatement(
-                "UPDATE players SET godId = 0, pf = 0
-                  WHERE godId = ? AND player_type IN ('real', 'npc', 'tutorial')",
-                [$id]
-            );
+            ChoirAccessService::lock();
+            $connection->delete('cults',['god_id'=>$id]);
+            $chant = EntityManagerFactory::getEntityManager()->getRepository(\App\Entity\Effect::class)
+                ->findOneBy(['name' => DivineChantService::key($id)]);
+            if ($chant !== null) {
+                (new EffectService())->deleteEffect($chant);
+            }
+            ChoirAccessService::sync();
+            $connection->executeStatement('INSERT INTO pantheon_favorites (player_id,god_id)
+                SELECT player_id,god_id FROM (
+                    SELECT g.*,ROW_NUMBER() OVER(PARTITION BY player_id ORDER BY discovered_at,god_id) AS n
+                    FROM player_gods g WHERE NOT EXISTS (SELECT 1 FROM pantheon_favorites f WHERE f.player_id=g.player_id)
+                ) r WHERE n=1');
             $connection->executeStatement(
                 "UPDATE players SET godId = 0, name = 'Autel'
                   WHERE player_type = 'building' AND race = 'altar' AND godId = ?",
-                [$id]
-            );
-            $connection->executeStatement(
-                "DELETE FROM players_options WHERE player_id = ? AND name = 'prayable'",
                 [$id]
             );
         });
@@ -266,9 +327,7 @@ final class CultAdminService
             BoardChanges::viewer($memberId);
         }
 
-        if ($god['player_type'] === 'npc') {
-            (new NpcAdminService())->softRetire($id);
-        }
+        @unlink(\App\View\Classement\FoiView::CACHE);
         Player::refresh_classements();
 
         (new AuditService())->addAuditLog(
@@ -283,7 +342,7 @@ final class CultAdminService
      */
     private function filterSql(array $filters): array
     {
-        $clauses = [$this->prayableSql()];
+        $clauses = [$this->cultSql()];
         $params = [];
         if (($filters['plan'] ?? '') !== '') {
             $clauses[] = 'c.plan = ?';
@@ -303,9 +362,9 @@ final class CultAdminService
         return ['WHERE ' . implode(' AND ', $clauses), $params];
     }
 
-    private function prayableSql(): string
+    private function cultSql(): string
     {
-        return "EXISTS (SELECT 1 FROM players_options o WHERE o.player_id = p.id AND o.name = 'prayable')";
+        return "EXISTS (SELECT 1 FROM cults o WHERE o.god_id = p.id)";
     }
 
     private function validateName(string $name): string

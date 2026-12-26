@@ -89,25 +89,25 @@ class Effect
     /**
      * Modificateurs de combat, multipliés par la VALEUR portée
      * (players_effects.value) : dexterite(+2) ajoute 2 au jet d'attaque.
-     * -1, 0 ou +1.
+     * Les chants acceptent aussi des coefficients décimaux.
      */
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "roll_attack_mod")]
-    private int $rollAttackMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "roll_attack_mod")]
+    private string $rollAttackMod = '0';
 
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "roll_defense_mod")]
-    private int $rollDefenseMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "roll_defense_mod")]
+    private string $rollDefenseMod = '0';
 
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "damage_dealt_mod")]
-    private int $damageDealtMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "damage_dealt_mod")]
+    private string $damageDealtMod = '0';
 
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "damage_taken_mod")]
-    private int $damageTakenMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "damage_taken_mod")]
+    private string $damageTakenMod = '0';
 
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "push_attack_mod")]
-    private int $pushAttackMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "push_attack_mod")]
+    private string $pushAttackMod = '0';
 
-    #[ORM\Column(type: "smallint", options: ["default" => 0], name: "push_defense_mod")]
-    private int $pushDefenseMod = 0;
+    #[ORM\Column(type: "decimal", precision: 9, scale: 6, options: ["default" => 0], name: "push_defense_mod")]
+    private string $pushDefenseMod = '0';
 
     /** Facteur sur les dégâts subis (encaisse : 0.75) — 1 = neutre. */
     #[ORM\Column(type: "float", options: ["default" => 1], name: "damage_taken_factor")]
@@ -297,16 +297,24 @@ class Effect
         $this->hidden = $hidden;
     }
 
-    /** @return array<string, int> carac => signed multiplier of the value, zeros dropped */
+    /** Keep whole modifiers as integers for existing effect consumers. */
+    public static function coefficient(int|float|string $value): int|float
+    {
+        $number = (float)$value;
+        return floor($number) === $number ? (int)$number : $number;
+    }
+
+    /** @return array<string, int|float> carac => signed multiplier of the value, zeros dropped */
     public function getCaracMods(): array
     {
-        return array_filter(array_map('intval', $this->caracMods ?? []));
+        return array_filter(array_map(self::coefficient(...), $this->caracMods ?? []));
     }
 
     /** Whether lowering this carried effect's value weakens an active behavior. */
     public function usesIntensity(): bool
     {
-        if ($this->getCaracMods() !== []
+        if (\App\Service\DivineChantService::isChant($this->name)
+            || $this->getCaracMods() !== []
             || $this->isTurnMvtMalus()
             || $this->getTurnLossCarac() !== ''
             || $this->isCostMultiplier()) {
@@ -325,10 +333,10 @@ class Effect
         return false;
     }
 
-    /** @param array<string, int> $mods */
+    /** @param array<string, int|float> $mods */
     public function setCaracMods(array $mods): void
     {
-        $this->caracMods = array_filter(array_map('intval', $mods));
+        $this->caracMods = array_filter(array_map(self::coefficient(...), $mods));
     }
 
     /** @return string[] Names of the effects this one cancels. */
@@ -340,64 +348,64 @@ class Effect
         );
     }
 
-    public function getRollAttackMod(): int
+    public function getRollAttackMod(): int|float
     {
-        return $this->rollAttackMod;
+        return self::coefficient($this->rollAttackMod);
     }
 
-    public function setRollAttackMod(int $mod): void
+    public function setRollAttackMod(int|float $mod): void
     {
-        $this->rollAttackMod = $mod;
+        $this->rollAttackMod = number_format($mod, 6, '.', '');
     }
 
-    public function getRollDefenseMod(): int
+    public function getRollDefenseMod(): int|float
     {
-        return $this->rollDefenseMod;
+        return self::coefficient($this->rollDefenseMod);
     }
 
-    public function setRollDefenseMod(int $mod): void
+    public function setRollDefenseMod(int|float $mod): void
     {
-        $this->rollDefenseMod = $mod;
+        $this->rollDefenseMod = number_format($mod, 6, '.', '');
     }
 
-    public function getDamageDealtMod(): int
+    public function getDamageDealtMod(): int|float
     {
-        return $this->damageDealtMod;
+        return self::coefficient($this->damageDealtMod);
     }
 
-    public function setDamageDealtMod(int $mod): void
+    public function setDamageDealtMod(int|float $mod): void
     {
-        $this->damageDealtMod = $mod;
+        $this->damageDealtMod = number_format($mod, 6, '.', '');
     }
 
-    public function getDamageTakenMod(): int
+    public function getDamageTakenMod(): int|float
     {
-        return $this->damageTakenMod;
+        return self::coefficient($this->damageTakenMod);
     }
 
-    public function setDamageTakenMod(int $mod): void
+    public function setDamageTakenMod(int|float $mod): void
     {
-        $this->damageTakenMod = $mod;
+        $this->damageTakenMod = number_format($mod, 6, '.', '');
     }
 
-    public function getPushAttackMod(): int
+    public function getPushAttackMod(): int|float
     {
-        return $this->pushAttackMod;
+        return self::coefficient($this->pushAttackMod);
     }
 
-    public function setPushAttackMod(int $mod): void
+    public function setPushAttackMod(int|float $mod): void
     {
-        $this->pushAttackMod = $mod;
+        $this->pushAttackMod = number_format($mod, 6, '.', '');
     }
 
-    public function getPushDefenseMod(): int
+    public function getPushDefenseMod(): int|float
     {
-        return $this->pushDefenseMod;
+        return self::coefficient($this->pushDefenseMod);
     }
 
-    public function setPushDefenseMod(int $mod): void
+    public function setPushDefenseMod(int|float $mod): void
     {
-        $this->pushDefenseMod = $mod;
+        $this->pushDefenseMod = number_format($mod, 6, '.', '');
     }
 
     public function getDamageTakenFactor(): float

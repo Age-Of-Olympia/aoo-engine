@@ -72,7 +72,7 @@ class ConsacrerEtVenererTest extends TestCase
         return $byType;
     }
 
-    public function testBothActionsExistAndAimAtAnAltar(): void
+    public function testActionsTargetTheirDedicatedStructures(): void
     {
         foreach (['consacrer', 'venerer'] as $action) {
             $type = $this->conn->fetchOne('SELECT type FROM actions WHERE name = ?', [$action]);
@@ -81,7 +81,7 @@ class ConsacrerEtVenererTest extends TestCase
 
             $conditions = $this->conditionsOf($action);
 
-            $this->assertSame(['altar'], $conditions['TargetRace'][0]['params']['allowed']);
+            $this->assertSame([$action === 'venerer' ? 'temenos' : 'altar'], $conditions['TargetRace'][0]['params']['allowed']);
             $this->assertSame(1, $conditions['TargetRace'][0]['context'], 'sinon le bouton s\'affiche partout');
             $this->assertSame(1, $conditions['RequiresDistance'][0]['params']['max'], 'au contact');
         }

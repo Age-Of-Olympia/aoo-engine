@@ -1186,23 +1186,11 @@ class BuildingService
     }
 
     /**
-     * @return array<int, string> god id => name: players of the `dieu` race
-     *         carrying the `prayable` option — the race also holds test copies
-     *         and scenery-like NPCs nobody should pray to
+     * @return array<int, string> registered cults, indexed by god id
      */
     public function gods(): array
     {
-        $gods = [];
-        foreach ($this->entityManager->getConnection()->fetchAllAssociative(
-            "SELECT p.id, p.name FROM players p
-              WHERE p.race = 'dieu'
-                AND EXISTS (SELECT 1 FROM players_options o WHERE o.player_id = p.id AND o.name = 'prayable')
-              ORDER BY p.name, p.id"
-        ) as $row) {
-            $gods[(int) $row['id']] = (string) $row['name'];
-        }
-
-        return $gods;
+        return CultService::getGods();
     }
 
     /**
@@ -1400,6 +1388,9 @@ class BuildingService
      */
     public function markDestroyed(int $playerId): bool
     {
+        if (CultService::isTemenos($playerId)) {
+            return false;
+        }
         $conn = $this->entityManager->getConnection();
 
         $affected = $conn->executeStatement(
@@ -1579,6 +1570,9 @@ class BuildingService
      */
     public function vanish(int $playerId): bool
     {
+        if (CultService::isTemenos($playerId)) {
+            return false;
+        }
         $conn = $this->entityManager->getConnection();
 
         $playerType = $conn->fetchOne('SELECT player_type FROM players WHERE id = ?', [$playerId]);
@@ -1647,6 +1641,9 @@ class BuildingService
      */
     public function remove(int $playerId, bool $force = false): bool
     {
+        if (CultService::isTemenos($playerId)) {
+            return false;
+        }
         $conn = $this->entityManager->getConnection();
 
         $playerType = $conn->fetchOne(

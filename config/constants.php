@@ -192,7 +192,8 @@ define('ITEM_EMPLACEMENT_FORMAT', array(
     'taille',
     'pieds',
     'munition',
-    'trophee'
+    'trophee',
+    'instrument'
 ));
 
 

@@ -10,6 +10,7 @@ use App\Interface\XpCalculatorInterface;
  */
 final class XpCalculatorRegistry
 {
+    public const MODE_LINEAR = 'linear';
     public const MODE_FIXED = 'fixed';
     public const MODE_ATTACK = 'attack';
     public const MODE_STEAL = 'steal';
@@ -22,6 +23,7 @@ final class XpCalculatorRegistry
     {
         $this->calculators = [
             self::MODE_FIXED => new FixedXpCalculator(),
+            self::MODE_LINEAR => new LinearXpCalculator(),
             self::MODE_ATTACK => new AttackXpCalculator(),
             self::MODE_STEAL => new StealXpCalculator(),
             self::MODE_TRAIN => new TrainXpCalculator(),

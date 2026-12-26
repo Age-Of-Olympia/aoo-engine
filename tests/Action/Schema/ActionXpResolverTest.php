@@ -52,6 +52,37 @@ class ActionXpResolverTest extends TestCase
         $this->assertSame(4, $result['actor']); // 5 - diff 1 - 0
     }
 
+    public function testLinearUsesOnlyTheZeroBaseWhenNoActionsWereSpent(): void
+    {
+        $config = (new ActionTypeXp())->setTypeKey('rest')->setMode(XpCalculatorRegistry::MODE_LINEAR)
+            ->setParams(['baseNonZero'=>3, 'perAction'=>2, 'baseZero'=>7]);
+        $resolver = $this->resolver([$config]);
+        $action = new Action('rest');
+        $actor = $this->player([]);
+        foreach ([0=>7, 1=>5, 4=>11] as $spent=>$expected) {
+            self::assertSame(['actor'=>$expected, 'target'=>0], $resolver->calculate($action, true, $actor, $actor, $spent));
+        }
+    }
+
+    public function testLinearUsesTheActualPaymentInTheSimulator(): void
+    {
+        $config = (new ActionTypeXp())->setTypeKey('rest')->setMode('linear')
+            ->setParams(['baseNonZero'=>3, 'perAction'=>2, 'baseZero'=>7]);
+        $simulator = new \App\Service\Action\ActionSimulationService(xpResolver:$this->resolver([$config]));
+        $action = new Action('rest');
+        $action->setName('test_linear');
+        $action->setDisplayName('Test');
+        $condition = (new \App\Entity\ActionCondition())->setConditionType('RequiresTraitValue')
+            ->setParameters(['remainingNullable'=>'a'])->setBlocking(true)->setExecutionOrder(0);
+        $action->addCondition($condition);
+        foreach ([0=>7, 3=>9] as $available=>$expected) {
+            $input = new \App\Service\Action\SimulationInput(actorRemaining:['a'=>$available, 'pv'=>10], targetRemaining:['pv'=>10]);
+            self::assertSame($expected, $simulator->simulate($action,$input)->getXpResultsArray()['actor']);
+        }
+        $condition->setParameters(['a'=>1]);
+        self::assertSame(5, $simulator->simulate($action,$input)->getXpResultsArray()['actor']);
+    }
+
     public function testFixedRuleIsUsedDirectly(): void
     {
         $config = (new ActionTypeXp())->setTypeKey('attack')->setMode(XpCalculatorRegistry::MODE_FIXED)

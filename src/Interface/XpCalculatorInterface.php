@@ -19,7 +19,7 @@ interface XpCalculatorInterface
      * @param array<string, int> $params the configured knobs (merged over defaults())
      * @return array{actor: int, target: int}
      */
-    public function calculate(array $params, bool $success, ActorInterface $actor, ActorInterface $target): array;
+    public function calculate(array $params, bool $success, ActorInterface $actor, ActorInterface $target, int $actionsSpent = 0): array;
 
     /**
      * The knobs this mode reads, with their built-in default — also the key set

@@ -38,7 +38,7 @@ final class ActionTypeTreeView
             $count = $counts[$node->key] ?? 0;
 
             $liClass = 'tt-node'
-                . ($node->abstract ? ' tt-node--abstract' : '')
+                . ($node->abstract && $hasChildren ? ' tt-node--abstract' : '')
                 . ($hasChildren ? '' : ' tt-node--leaf');
 
             $toggle = $hasChildren

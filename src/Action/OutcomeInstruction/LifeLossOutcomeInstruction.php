@@ -48,6 +48,14 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
     public function execute(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject): OutcomeResult
     {
         $params = $this->getParameters();
+        if (($target->data->race ?? '') === 'temenos') {
+            $conditionObject->setLifeloss(0);
+            $message = new RuleMessage('Vous infligez {degats} dégât à {cible}.', [
+                'degats' => new MessagePart('0', 'Indestructible', style: TextStyle::Underlined),
+                'cible' => $target->data->name,
+            ]);
+            return new OutcomeResult(true, outcomeSuccessMessages: [$message], outcomeFailureMessages: [], totalDamages: 0);
+        }
         $declaredActorTrait = $params['actorDamagesTrait'] ?? 0;
         $actorTrait = ($conditionObject->getIsMagical() === true) ? 'pui' : $declaredActorTrait;
         $targetTrait = $params['targetDamagesTrait'] ?? 0;

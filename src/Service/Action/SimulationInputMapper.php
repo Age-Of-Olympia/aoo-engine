@@ -20,7 +20,20 @@ final class SimulationInputMapper
      */
     public function fromPost(array $post): SimulationInput
     {
+        $affinities = [];
+        foreach ((array)($post['affinity'] ?? []) as $god => $score) {
+            if (filter_var($score, FILTER_VALIDATE_INT) !== false) {
+                $affinities[(int)$god] = (int)$score;
+            }
+        }
         return new SimulationInput(
+            affinities: $affinities,
+            pendingAffinity: (int)($post['pending_affinity'] ?? 0),
+            favorite: (int)($post['favorite'] ?? 0),
+            chosenGod: ($post['chosen_god'] ?? '') === '' ? null : (int)$post['chosen_god'],
+            faith: max(0, (int)($post['faith'] ?? 0)),
+            altarGod: (int)($post['altar_god'] ?? 0),
+            planGods: array_values(array_map('intval', (array)($post['plan_gods'] ?? []))),
             actorCaracs: $this->intMap($post['actor_trait'] ?? []),
             targetCaracs: $this->intMap($post['target_trait'] ?? []),
             actorRemaining: array_merge(self::BASE_REMAINING, $this->intMap($post['actor_remaining'] ?? [])),

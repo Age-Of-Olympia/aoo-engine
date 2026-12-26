@@ -133,6 +133,26 @@ if (($ownedActionTypes[$action->getName()] ?? '') === 'sort'
     exit('Les pré-requis de cette compétence ne sont plus remplis.');
 }
 
+if (in_array($action->getName(), ['prier','venerer','consacrer'], true)) {
+    if (!(new \App\Service\CsrfProtectionService())->validateToken($_POST['csrf_token']??null)
+        || (isset($_POST['player']) && (int)$_POST['player'] !== (int)$player->id)) {
+        http_response_code(403);
+        exit('Session expirée.');
+    }
+    if (!in_array($action->getName(), $player->get_actions(), true)) {
+        exit('Action indisponible.');
+    }
+    $key = $_POST['gesture'] ?? '';
+    if (!is_string($key) || $key === '' || strlen($key)>80) {
+        exit('Geste invalide.');
+    } else {
+        if (isset($_SESSION['faith_gestures'][$key])) {
+            exit('Geste déjà traité.');
+        }
+        $_SESSION['faith_gestures'][$key]=true;
+        $_SESSION['faith_gestures']=array_slice($_SESSION['faith_gestures'],-32,null,true);
+    }
+}
 try {
     $actionExecutor = new ActionExecutorService($action, $player, $target, input: $_POST);
     $actionResults = $actionExecutor->executeAction();
@@ -152,6 +172,9 @@ try {
         $actionResultsView->getActionResults()
     );
 
+    if ($actionExecutor->faithFeedback() !== '') {
+        echo '<p>'.htmlspecialchars($actionExecutor->faithFeedback(), ENT_QUOTES).'</p>';
+    }
     // Arena capture: a blocked action alters no pixel, no frame for it.
     if (!$actionResults->isBlocked()) {
         try {

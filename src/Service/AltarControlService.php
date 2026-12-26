@@ -75,7 +75,7 @@ final class AltarControlService
             "SELECT DISTINCT a.godId, g.name
                FROM players a
                JOIN entity_cells ec ON ec.player_id = a.id
-               LEFT JOIN players g ON g.id = a.godId AND g.race = 'dieu'
+               LEFT JOIN players g ON g.id = a.godId AND EXISTS (SELECT 1 FROM cults k WHERE k.god_id=g.id)
               WHERE a.race = 'altar' AND a.godId != 0 AND ec.plan = ?
               ORDER BY a.godId",
             [$plan]
@@ -95,6 +95,53 @@ final class AltarControlService
             'status' => 'controlled',
             'godName' => $gods[0]['name'] === null ? null : (string) $gods[0]['name'],
         ];
+    }
+
+    /** Called inside the action transaction, after the cult and target locks. */
+    public function consecrate(int $player, int $altar, int $god): string
+    {
+        $db = $this->connection;
+        if (!$db->isTransactionActive()) {
+            throw new \LogicException('La consécration exige une transaction.');
+        }
+        PantheonService::resolve($player, $god, true);
+        $plan = $db->fetchOne('SELECT p.slug FROM plans p JOIN entity_cells ec ON ec.plan=p.slug
+            WHERE ec.player_id=? LIMIT 1 FOR UPDATE', [$altar]);
+        if ($plan === false) {
+            throw new \InvalidArgumentException('Cet autel est hors du monde.');
+        }
+        $before = $this->planGods($plan, true);
+        $changed = $db->executeStatement(
+            "UPDATE players SET godId=? WHERE id=? AND player_type='building' AND race='altar' AND godId=0",
+            [$god, $altar]
+        );
+        if (!$changed) {
+            throw new \InvalidArgumentException('Cet autel est indisponible.');
+        }
+        $after = $this->planGods($plan, true);
+        if (self::earnsAffinity($before, $after, $god)) {
+            return PantheonService::vary($player, $god, 'consecration');
+        }
+        $reason = count($before) > 1 ? 'Le plan était déjà contesté' : 'Votre divinité contrôlait déjà ce plan';
+        return "Altar consacré. $reason, votre affinité reste inchangée.";
+    }
+
+    /** @return list<int> */
+    public function planGods(string $plan, bool $lock = false): array
+    {
+        // Current reads even if the transaction already has a repeatable-read snapshot.
+        return array_map('intval', $this->connection->fetchFirstColumn(
+            "SELECT DISTINCT a.godId FROM entity_cells ec JOIN players a ON a.id=ec.player_id
+             WHERE ec.plan=? AND a.race='altar' AND a.godId<>0" . ($lock ? ' FOR UPDATE' : ''), [$plan]
+        ));
+    }
+
+    /** @param list<int> $before
+     *  @param list<int> $after */
+    public static function earnsAffinity(array $before, array $after, int $god): bool
+    {
+        return count($before) < 2 && !in_array($god, $before, true)
+            && in_array($god, $after, true) && count($after) === count($before) + 1;
     }
 
     /** The localized status used above both the minimap and the map panel. */

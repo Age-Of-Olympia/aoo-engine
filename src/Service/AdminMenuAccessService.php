@@ -34,6 +34,8 @@ class AdminMenuAccessService
         'tutorial.steps'           => ['Tutoriel · Étapes', 'Tutoriel', self::LEVEL_ADMIN],
         'tutorial.npcs'            => ['Tutoriel · PNJ', 'Tutoriel', self::LEVEL_ADMIN],
         'tutorial.settings'        => ['Tutoriel · Options', 'Tutoriel', self::LEVEL_ADMIN],
+        'faith.revelations'        => ['Foi · Révélations', 'Foi', self::LEVEL_SUPERADMIN],
+        'faith.pantheon' => ['Foi · Panthéon', 'Foi', self::LEVEL_SUPERADMIN],
         'faith.cults'              => ['Foi · Cultes', 'Foi', self::LEVEL_SUPERADMIN],
         'faith.rewards'            => ['Foi · Récompenses', 'Foi', self::LEVEL_SUPERADMIN],
         // Game balance: what posts and cookies are worth, the titles
@@ -143,6 +145,8 @@ class AdminMenuAccessService
         'tutorial-npcs.php'        => 'tutorial.npcs',
         'tutorial-npcs-save.php'   => 'tutorial.npcs',
         'tutorial-settings.php'    => 'tutorial.settings',
+        'pantheon.php' => 'faith.pantheon',
+        'revelations.php'          => 'faith.revelations',
         'cults.php'                => 'faith.cults',
         'faith-rewards.php'        => 'faith.rewards',
         'reputation.php'           => 'reputation.settings',

@@ -25,7 +25,7 @@ final class SimulationWeaponCatalog
     {
         $items ??= self::equipmentFromDatabase();
         foreach ($items as $name => $data) {
-            if (($data->type ?? null) === 'equipement') {
+            if (in_array($data->type ?? null, ['equipement', 'instrument'], true)) {
                 $this->items[(string) $name] = $data;
             }
         }
@@ -45,7 +45,7 @@ final class SimulationWeaponCatalog
     private static function equipmentFromDatabase(): array
     {
         $items = [];
-        $result = (new Db())->exe("SELECT * FROM items WHERE type = 'equipement'");
+        $result = (new Db())->exe("SELECT * FROM items WHERE type IN ('equipement', 'instrument')");
         while ($row = $result->fetch_object()) {
             $items[(string) $row->name] = (new Item((int) $row->id, $row))->get_data();
         }

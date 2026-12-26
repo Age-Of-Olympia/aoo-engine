@@ -66,7 +66,8 @@ class SimulatedPlayer extends Player
             [
                 'name' => 'Simulé', 'race' => 'humain', 'malus' => 0, 'antiBerserkTime' => 0,
                 'rank' => 1, 'faction' => '', 'secretFaction' => '', 'isInactive' => false,
-                'energie' => 100, 'godId' => 1,
+                'energie' => 100, 'pf' => 0, 'godId' => 0,
+                'pantheon' => [], 'favorite' => 0, 'temenosGod' => 0, 'planGods' => [],
             ],
             $data,
         ));

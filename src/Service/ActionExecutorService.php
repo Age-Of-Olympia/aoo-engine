@@ -67,9 +67,42 @@ class ActionExecutorService
         $this->initialTargetPv = $target->getRemaining('pv');
         $this->conditionObject = new ConditionObject($input);
         $this->conditionObject->setAction($this->action);
+        $this->conditionObject->simulation = $simulationMode;
     }
 
     public function executeAction(): ActionResults
+    {
+        if (!in_array($this->action->getName(),['prier','consacrer','venerer'],true) || $this->actor->isSimulated()) {
+            return $this->runAction();
+        }
+        if ($this->simulationMode) {
+            $db=CultService::db();
+            $db->beginTransaction();
+            try {
+                return $this->runAction();
+            } finally {
+                $db->rollBack();
+            }
+        }
+        return CultService::db()->transactional(function ($db): ActionResults {
+            ChoirAccessService::lock();
+            $db->fetchFirstColumn('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',
+                [$this->actor->id,$this->target->id]);
+            $this->actor->refresh_data();
+            $this->actor->getCoords();
+            $this->target->getCoords();
+            $this->actor->refresh_caracs();
+            $this->target->refresh_data();
+            return $this->runAction();
+        });
+    }
+
+    public function faithFeedback(): string
+    {
+        return $this->simulationMode ? '' : $this->conditionObject->faithFeedback;
+    }
+
+    private function runAction(): ActionResults
     {
         // Passives noted before this action (map rendering…) are not its own.
         $this->takeTriggered($this->actor);
@@ -96,7 +129,10 @@ class ActionExecutorService
                 $this->finalTargetPv = $this->target->getRemaining('pv');
 
                 // 3) apply costs
+                // Measure payment alone, after outcomes have changed the actor's pools.
+                $beforePayment = $this->actor->getRemaining('a');
                 $costsResultsArray = $this->applyCosts();
+                $actionsSpent = max(0, $beforePayment - $this->actor->getRemaining('a'));
 
                 // update Last Action Time (used on new turn to set antiberserk time)
                 if (!$this->simulationMode && $this->action->activateAntiBerserk()) {
@@ -120,7 +156,9 @@ class ActionExecutorService
             $passiveLogs = $this->passiveLogs();
 
             // 4) calculate XP — from the action's per-type rule (action_type_xp).
-            $xpResultsArray = $this->xpResolver->calculate($this->action, $this->globalConditionsResult, $this->actor, $this->target);
+            $xpResultsArray = ($this->target->data->race ?? '') === 'temenos' ? [] : $this->xpResolver->calculate(
+                $this->action, $this->globalConditionsResult, $this->actor, $this->target, $actionsSpent
+            );
             if(!empty($xpResultsArray["actor"])){            
                 $this->actor->put_xp($xpResultsArray["actor"]);
             }
@@ -460,6 +498,9 @@ class ActionExecutorService
                 $value = (int) $effect->value;
 
                 foreach ($this->strikeReceivers((string) ($effect->target ?? 'target')) as $receiver) {
+                    if (($receiver->data->race ?? '') === 'temenos') {
+                        continue;
+                    }
                     // add_effect, not the raw insert: the cancellation cycle and pv_on_apply come with it.
                     $receiver->add_effect((string) $effect->name, $duration, $value, false, (bool) ($effect->degressive ?? false));
                     $outcomeSuccessMessages[] = $effectService->landingMessage((string) $effect->name, $receiver->data->name, $this->actor->data->name, $duration, $value);

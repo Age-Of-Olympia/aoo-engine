@@ -159,7 +159,7 @@ final class ActionTargeting
             }
 
             try {
-                $result = $impl->check($actor, $target, $condition, new \App\Action\Condition\ConditionObject());
+                $result = $impl->check($actor, $target, $condition, (new \App\Action\Condition\ConditionObject())->setAction($action));
             } catch (\Throwable $e) {
                 error_log('[ActionTargeting] display context eval failed for '
                     . $action->getName() . '/' . $condition->getConditionType() . ': ' . $e->getMessage());

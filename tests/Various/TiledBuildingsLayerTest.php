@@ -179,7 +179,7 @@ class TiledBuildingsLayerTest extends TestCase
             "INSERT INTO players (id, name, race, player_type) VALUES (?, 'Dieu du test', 'dieu', 'npc')",
             [$godId]
         );
-        $this->link->executeStatement("INSERT INTO players_options (player_id, name) VALUES (?, 'prayable')", [$godId]);
+        $this->link->executeStatement("INSERT INTO cults (god_id) VALUES (?)", [$godId]);
 
         try {
             $service = new TiledMapService();
@@ -208,10 +208,10 @@ class TiledBuildingsLayerTest extends TestCase
                 $this->assertSame(409, $e->getCode());
             }
 
-            // Unknown or non-prayable god: skipped, the building stays
+            // Unknown god or character without a cult: skipped, the building stays
             $export = $service->exportPlan(self::PLAN, 0);
             $result = $service->importPlan(self::PLAN, 0, [
-                'buildings' => [['x' => 1, 'y' => 1, 'name' => $this->type, 'params' => '-1']],
+                'buildings' => [['x' => 1, 'y' => 1, 'name' => $this->type, 'params' => '-99989991']],
             ], $export['version']);
             $this->assertSame(1, $result['layers']['buildings']['kept']);
             $this->assertStringContainsString('Dieu inconnu', $result['layers']['buildings']['skipped'][0] ?? '');
@@ -226,7 +226,7 @@ class TiledBuildingsLayerTest extends TestCase
             $this->assertSame('', $at($service->exportPlan(self::PLAN, 0)['layers']['buildings'])['params']);
             $this->assertSame($label, $this->nameAt(1, 1));
         } finally {
-            $this->link->executeStatement('DELETE FROM players_options WHERE player_id = ?', [$godId]);
+            $this->link->executeStatement('DELETE FROM cults WHERE god_id = ?', [$godId]);
             $this->link->executeStatement('DELETE FROM players WHERE id = ?', [$godId]);
         }
     }

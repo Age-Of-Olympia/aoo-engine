@@ -103,7 +103,7 @@ final class EntityCardView
     {
         $profile = new EntityProfile($player, $target);
 
-        /* An altar shows WHOSE it is: its god's portrait behind the card and
+        /* Altars and Temenos show their god’s portrait behind the card and
          * a link to their sheet. */
         $name = '<a href="infos.php?targetId=' . $target->id . '">' . $target->data->name . '</a>'
             . EntityParts::effectIconsHtml($profile)
@@ -261,6 +261,18 @@ final class EntityCardView
             }
         }
 
+        if ($player->getId() === $target->getId()) {
+            $god = \App\Service\PantheonService::preferred($player->getId());
+            $card = $god ? (\App\Service\PantheonService::cards($player->getId())[$god] ?? null) : null;
+            if ($card && $card['affinity'] >= \App\Service\PantheonSettingsService::all()['chant']) {
+                $label = 'Chant divin de '.htmlspecialchars($card['name'], ENT_QUOTES);
+                $html .= '<button type="button" class="action action--direct chant-open" aria-haspopup="dialog"'
+                    .' data-player="'.$player->getId().'" data-chant="'.$god.'" aria-label="'.$label.'"'
+                    .' data-token="'.(new \App\Service\CsrfProtectionService())->getToken().'">'
+                    .(new \App\View\Action\ActionIconView())->render(\App\Service\DivineChantService::ICON, null, 'span')
+                    .'<span class="action-name">'.$label.'</span></button><br/>';
+            }
+        }
         return $html;
     }
 
@@ -472,6 +484,23 @@ final class EntityCardView
 
         $name = $nameOverride ?? $action->getName();
         $label = $nameOverride !== null ? ucfirst($nameOverride) : $action->getDisplayName();
+        if ($actor && in_array($name,['prier','consacrer'],true)) {
+            $cards = \App\Service\PantheonService::cards($actor->getId());
+            $favorite = \App\Service\PantheonService::preferred($actor->getId());
+            if (!$cards) {
+                return '<a href="pantheon.php">Découvrir un Dieu · Panthéon</a>';
+            }
+            if ($name==='prier') {
+                $label = 'Prier '.htmlspecialchars($cards[$favorite]['name']??'');
+            } else {
+                try {
+                    $god = \App\Service\PantheonService::resolveFromCards($cards, $favorite, null, true);
+                } catch (\InvalidArgumentException $e) {
+                    return '';
+                }
+                $label = 'Consacrer à '.htmlspecialchars($cards[$god]['name']);
+            }
+        }
         $passWall = false;
         foreach ($action->getConditions() as $condition) {
             if ($condition->canPassWalls()) {
@@ -490,6 +519,9 @@ final class EntityCardView
             }
         }
 
+        if (in_array($name,['prier','venerer','consacrer'],true)) {
+            $askText .= ' data-faith-token="'.(new \App\Service\CsrfProtectionService())->getToken().'"';
+        }
         return '<button
                 class="action' . ($usable ? '' : ' action--unusable') . '"
                 ' . ($usable ? '' : 'disabled title="Action indisponible, les pré-requis ne sont pas remplis" style="opacity:.45;filter:grayscale(1);cursor:not-allowed"') . '

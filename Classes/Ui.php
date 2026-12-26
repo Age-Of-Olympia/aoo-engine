@@ -73,7 +73,7 @@ class Ui{
         echo '
                 <!-- Modal System -->
                 <link href="css/modal.css?v=20261219" rel="stylesheet">
-                <script src="js/modal.js?v=20261219"></script>
+                <script src="js/modal.js?v=20261225"></script>
 
                 <!-- Tutorial System -->
                 <link href="css/tutorial/tutorial.css?v=' . $tutorialVersion . '" rel="stylesheet">
@@ -614,7 +614,9 @@ class Ui{
                     : [(string) $row->equiped];
                 $slotIcons = '';
                 foreach ($equippedSlots as $equippedSlot) {
-                    $slotIcons .= '<img src="img/ui/inventory/'. $equippedSlot .'.jpeg" />';
+                    $slotIcons .= $equippedSlot === 'instrument'
+                        ? '<span class="ra gi-lorc-lyre" title="Instrument équipé" aria-label="Instrument équipé"></span>'
+                        : '<img src="img/ui/inventory/'. $equippedSlot .'.jpeg" />';
                 }
                 $emplacement = '<div class="emplacement" data-id="'. $row->id .'">'. $slotIcons .'</div>';
             }
@@ -715,7 +717,7 @@ class Ui{
                 elseif($useKind === \App\Service\InventoryService::USE_EQUIP){
 
                     $usable = ($aeLeft === null || $aeLeft > 0);
-                    $verb = $type == 'equipement' ? 'Équiper' : 'Utiliser';
+                    $verb = in_array($type, ['equipement', 'instrument'], true) ? 'Équiper' : 'Utiliser';
                     $useTitle = $usable ? $verb .' (1 Ae)' : $verb .' (1 Ae) — plus d\'Action d\'Équipement ce tour';
                 }
                 elseif($useKind === \App\Service\InventoryService::USE_CONSUME){
@@ -738,6 +740,9 @@ class Ui{
                  * 2026 — la même main pour tout prêtait à confusion). */
                 if($isEquipped){
                     $useIcon = 'ra-reverse';
+                }
+                elseif($type === 'instrument'){
+                    $useIcon = 'gi-lorc-lyre';
                 }
                 elseif($type == 'equipement'){
                     $useIcon = 'ra-vest';
@@ -808,8 +813,8 @@ class Ui{
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>
-        <script src="js/inventUi.js?v=20261219"></script>
-        <script src="js/item-filter.js?v=20261210"></script>
+        <script src="js/inventUi.js?v=20261225-2"></script>
+        <script src="js/item-filter.js?v=20261225"></script>
         <?php
 
         return Str::minify(ob_get_clean());

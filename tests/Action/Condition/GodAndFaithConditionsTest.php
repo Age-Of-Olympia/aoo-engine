@@ -26,6 +26,7 @@ class GodAndFaithConditionsTest extends TestCase
     private function actor(array $data): Player
     {
         $actor = $this->createMock(Player::class);
+        $actor->method('isSimulated')->willReturn(true);
         $actor->data = (object) $data;
 
         return $actor;
@@ -40,65 +41,30 @@ class GodAndFaithConditionsTest extends TestCase
         return (new ActionCondition())->setParameters($params)->setAction($action);
     }
 
-    /**
-     * The rule `prier` has always had, unchanged: with no parameters, the
-     * answer and the wording are the ones that were there before.
-     */
-    public function testWithoutParametersItIsThePrayerRuleWordForWord(): void
+    public function testOnlyPositiveAffinitiesCountAsAffiliations(): void
     {
         $condition = new RequiresGodAffiliationCondition();
-
-        $this->assertTrue($condition->check(
-            $this->actor(['godId' => 7]), null, $this->condition([]), new ConditionObject()
-        )->isSuccess());
-
-        $refused = $condition->check(
-            $this->actor(['godId' => 0]), null, $this->condition([]), new ConditionObject()
-        );
-
-        $this->assertFalse($refused->isSuccess());
-        $this->assertSame(
-            'Vos prières ne servent à rien, car vous ne vénérez aucun Dieu !',
-            $refused->getConditionFailureMessages()[0]
-        );
+        foreach ([-1, 0, 1] as $score) {
+            $actor = $this->actor(['godId'=>99, 'pantheon'=>[7=>['affinity'=>$score]]]);
+            self::assertSame($score > 0, $condition->check($actor, null, $this->condition([]), new ConditionObject())->isSuccess());
+            self::assertSame($score <= 0, $condition->check($actor, null, $this->condition(['state'=>'none']), new ConditionObject())->isSuccess());
+        }
     }
 
-    /** Consecrating asks the ALTAR to have no god yet. */
-    public function testAskingTheTargetForNoGod(): void
+    public function testNeutralAltarAndOtherDivinityUseAllAffiliations(): void
     {
         $condition = new RequiresGodAffiliationCondition();
-        $params = ['side' => 'target', 'state' => 'none'];
-
-        $this->assertTrue($condition->check(
-            $this->actor(['godId' => 7]), $this->actor(['godId' => 0]), $this->condition($params), new ConditionObject()
-        )->isSuccess(), 'un autel nu se laisse consacrer');
-
-        $this->assertFalse($condition->check(
-            $this->actor(['godId' => 7]), $this->actor(['godId' => 9]), $this->condition($params), new ConditionObject()
-        )->isSuccess(), 'un autel déjà consacré, non');
-    }
-
-    /**
-     * Worshipping asks the altar for a god that is NOT already yours — and a
-     * NAKED altar must fail: "different from mine" alone would have let one
-     * through and set the worshipper's god to nobody.
-     */
-    public function testAskingTheTargetForAnotherGodRejectsANakedAltar(): void
-    {
-        $condition = new RequiresGodAffiliationCondition();
-        $params = ['side' => 'target', 'state' => 'other'];
-
-        $this->assertFalse($condition->check(
-            $this->actor(['godId' => 7]), $this->actor(['godId' => 0]), $this->condition($params), new ConditionObject()
-        )->isSuccess(), 'un autel sans Dieu ne se vénère pas');
-
-        $this->assertFalse($condition->check(
-            $this->actor(['godId' => 7]), $this->actor(['godId' => 7]), $this->condition($params), new ConditionObject()
-        )->isSuccess(), 'ni celui de son propre Dieu');
-
-        $this->assertTrue($condition->check(
-            $this->actor(['godId' => 7]), $this->actor(['godId' => 9]), $this->condition($params), new ConditionObject()
-        )->isSuccess());
+        $actor = $this->actor(['pantheon'=>[7=>['affinity'=>1], 8=>['affinity'=>2]]]);
+        foreach ([0,7,8,9] as $god) {
+            $altar = $this->actor(['race'=>'altar','godId'=>$god]);
+            foreach (['none'=>$god === 0, 'other'=>$god === 9] as $state=>$expected) {
+                $rule = $this->condition(['side'=>'target','state'=>$state]);
+                self::assertSame($expected, $condition->check($actor, $altar, $rule, new ConditionObject())->isSuccess());
+            }
+        }
+        $temple = $this->actor(['race'=>'temenos', 'temenosGod'=>9]);
+        $rule = $this->condition(['side'=>'target','state'=>'other']);
+        self::assertTrue($condition->check($actor, $temple, $rule, new ConditionObject())->isSuccess());
     }
 
     /** A named type, where the category "structure" is not precise enough. */

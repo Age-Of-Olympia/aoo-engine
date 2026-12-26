@@ -7,7 +7,7 @@ use App\Interface\ActorInterface;
 class Log{
 
     /** Types d'événements visibles par leur seul propriétaire (récap de tour, passif appris, réception d'un échange). */
-    public const PRIVATE_TYPES = ['turn', 'learn', 'player_exchange_received', 'biome', 'element'];
+    public const PRIVATE_TYPES = ['turn', 'learn', 'player_exchange_received', 'biome', 'element', 'revelation'];
 
     /** Public character events that remain witness-visible on hidden-character plans. */
     public const PUBLIC_CHARACTER_TYPES = ['player_exchange'];
@@ -146,6 +146,26 @@ class Log{
         return $inRange ? $row : null;
     }
 
+    /** Keep the witness wording on disk and address the recipient in their own journal. */
+    private static function forReader(object $row, int $viewerId): object
+    {
+        if (in_array($row->type, ['special', 'action'], true) && !empty($row->hiddenText)) {
+            $row->hiddenText = self::detailsForReader($row->hiddenText, (int) $row->player_id === $viewerId);
+        }
+        return $row;
+    }
+
+    public static function detailsForReader(string $details, bool $isActor): string
+    {
+        if (!str_contains($details, '<span data-self=')) {
+            return $details;
+        }
+        return preg_replace(
+            '#<span data-self="(Vous gagnez|Vous perdez|Vous avez dépensé)">([^<]*)</span>#',
+            $isActor ? '$1' : '$2', $details
+        ) ?? $details;
+    }
+
     // STATIC
 
     public static function get(ActorInterface $player,$maxLogAge=THREE_DAYS,$type='', ?array& $steps=null){
@@ -217,7 +237,7 @@ class Log{
         }
         while($row = $res->fetch_object()){
             if (self::isRowVisibleTo($row, $player, $perception, $type) !== null) {
-                $return[] = $row;
+                $return[] = self::forReader($row, (int) $player->id);
             }
         }
         if(is_array($steps)) {
@@ -371,8 +391,7 @@ private static function filterRows(array $rows, int $playerId): array {
         $res = $db->exe($sql, array($timeLimit, $plan));
 
         while($row = $res->fetch_object()){
-            $return[] = $row;
-            continue;
+            $return[] = self::forReader($row, (int) $player->id);
         }
 
         return $return;

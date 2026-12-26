@@ -18,6 +18,7 @@ use App\Entity\Effect;
 use App\Service\AdminMenuAccessService;
 use App\Service\Action\IconCatalog;
 use App\Service\EffectService;
+use App\Service\DivineChantService;
 
 (new AdminMenuAccessService())->enforce('effects.edit');
 
@@ -26,6 +27,11 @@ requireAdminPost('/admin/effects.php');
 $service = new EffectService();
 $action = $_GET['action'] ?? '';
 $name = strtolower(trim((string) ($_POST['name'] ?? '')));
+
+if (DivineChantService::isChant($name)) {
+    setFlash('warning', 'Les chants divins se paramètrent depuis la page des cultes.');
+    redirectTo('/admin/effects.php');
+}
 
 // La suppression ne porte que le nom : traitée avant la validation des
 // champs du formulaire (absents d'un POST de suppression).

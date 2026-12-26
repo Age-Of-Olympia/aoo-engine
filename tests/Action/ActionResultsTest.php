@@ -3,11 +3,25 @@
 namespace Tests\Action;
 
 use App\Action\ActionResults;
+use App\Action\OutcomeInstruction\OutcomeResult;
+use App\View\ActionResultsView;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\Group;
 
 class ActionResultsTest extends TestCase
 {
+  #[Group('action')]
+  public function testOnlySuccessfulActionsReceiveTheSuccessHeader(): void
+  {
+    $success = new ActionResults(true, false, [], [new OutcomeResult(true)], [], [], []);
+    $blocked = new ActionResults(false, true, [], [], [], [], []);
+    $refused = new ActionResults(true, false, [], [new OutcomeResult(false)], [], [], []);
+    $this->assertStringStartsWith(ActionResultsView::SUCCESS_HEADER, (new ActionResultsView($success))->getActionResults());
+    foreach ([$blocked, $refused] as $result) {
+      $this->assertStringNotContainsString('tx-success', (new ActionResultsView($result))->getActionResults());
+    }
+  }
+
   #[Group('action')]
   public function testConstructorAndGetters()
   {

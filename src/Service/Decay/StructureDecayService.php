@@ -64,7 +64,7 @@ final class StructureDecayService
                 JOIN races r        ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
                 JOIN entity_decay d ON d.player_id = e.id
                 LEFT JOIN players_bonus b ON b.player_id = e.id AND b.name = 'pv'
-               WHERE NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
+               WHERE e.race <> 'temenos' AND NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
                  AND d.decay_from <= :now - " . self::TURN;
 
     private Connection $conn;
@@ -87,6 +87,9 @@ final class StructureDecayService
      */
     public function enrol(int $entityId, ?int $now = null): void
     {
+        if (\App\Service\CultService::isTemenos($entityId)) {
+            return;
+        }
         $now ??= time();
 
         $this->conn->executeStatement(
@@ -209,7 +212,7 @@ final class StructureDecayService
                    JOIN players e ON e.id = d.player_id
                    JOIN races r   ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
                     SET d.decay_from = d.decay_from + ' . self::TURN . ' * ' . self::OWED . '
-                  WHERE NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
+                  WHERE e.race <> "temenos" AND NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
                     AND d.decay_from <= :now - ' . self::TURN,
                 $this->bindings($now)
             );

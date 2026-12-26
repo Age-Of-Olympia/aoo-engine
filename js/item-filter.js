@@ -32,6 +32,7 @@
     /* Mirrors admin/items.php::item_type_badge */
     var TYPE_LABELS = {
         equipement: 'Équipement',
+        instrument: 'Instrument',
         consommable: 'Consommable',
         matiere: 'Matière',
         constructible: 'Constructible',
@@ -39,7 +40,7 @@
         quete: 'Objet de quête',
         structure: 'Structure (ancien)'
     };
-    var TYPE_ORDER = ['equipement', 'consommable', 'matiere'];
+    var TYPE_ORDER = ['equipement', 'instrument', 'consommable', 'matiere'];
     var anonymousCounter = 0;
 
     /* Lowercase, strip accents, collapse spaces. */

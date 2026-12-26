@@ -11,7 +11,7 @@ use App\Service\AdminAuthorizationService;
 (new AdminMenuAccessService())->enforcePage(basename($_SERVER['PHP_SELF']));
 
 /** Bump to bust the cache when admin CSS/JS changes. */
-const ADMIN_ASSET_VERSION = '20261218';
+const ADMIN_ASSET_VERSION = '20261225';
 
 
 /**
@@ -48,6 +48,8 @@ function admin_nav_tree(): array
             ...(\App\Module\Modules::used(\App\Module\Module::Biomes) ? [['Biomes', '/admin/biomes.php']] : []),
             ['Foi', [
                 ['Cultes', '/admin/cults.php'],
+                ['Panthéon', '/admin/pantheon.php'],
+                ['Révélations', '/admin/revelations.php'],
                 ['Récompenses', '/admin/faith-rewards.php'],
             ]],
             ['Réputation', '/admin/reputation.php'],

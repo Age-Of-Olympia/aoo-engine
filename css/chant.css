@@ -1,0 +1,21 @@
+#chant-preview {
+    box-sizing: border-box;
+    width: min(94vw, 26rem);
+    max-height: 88vh;
+    overflow: auto;
+    margin: auto;
+    padding: 1.25rem;
+    color: #382719;
+    background: #fff9ef;
+    border: 1px solid #977039;
+    border-radius: .6rem;
+    box-shadow: 0 8px 40px #160c0555;
+    text-align: left;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+#chant-preview::backdrop { background: #1d140b99 }
+#chant-preview h2 { margin: 0; font-size: 1.25rem; color: #673611 }
+#chant-preview p { margin: .7rem 0 }
+#chant-preview button { padding: .5rem .85rem; min-height: 40px; cursor: pointer; display: block; margin-left: auto }
+.aoo-dialog:has(.tx-success) { max-height: 85vh; overflow-y: auto }

@@ -11,6 +11,8 @@ use App\Action\RuleMessage;
 class ActionResultsView
 {
 
+    public const SUCCESS_HEADER = '<div class="tx-success">Réussite !</div>';
+
     private ActionResults $actionResults;
     private string $actionResultsString;
     public function __construct(ActionResults $actionResults) {
@@ -74,7 +76,7 @@ class ActionResultsView
                 return '<div class="tx-fail">Echec !</div>';
             }
 
-            return '<div class="tx-success">Réussite !</div>';
+            return self::SUCCESS_HEADER;
         }
         if ($this->actionResults->isBlocked()) {
             return '<div class="action-blocked tx-blocked">Action Impossible.</div>';
@@ -157,14 +159,15 @@ class ActionResultsView
         return $html;
     }
 
+    public static function actorXpMessage(int $xp): string
+    {
+        return $xp > 0 ? '<div>Vous gagnez ' . $xp . ' XP</div>' : '';
+    }
+
     private function renderXpMessages(): string
     {
-        $html = '';
         $xp = $this->actionResults->getXpResultsArray();
-
-        if (isset($xp["actor"]) && $xp["actor"] > 0) {
-            $html .= '<div>Vous gagnez ' . $xp["actor"] . ' XP</div>';
-        }
+        $html = self::actorXpMessage((int) ($xp['actor'] ?? 0));
         if (isset($xp["target"]) && $xp["target"] > 0) {
             $html .= '<div>Votre cible gagne ' . $xp["target"] . ' XP</div>';
         }

@@ -13,7 +13,7 @@ use App\Service\ReputationService;
  *
  * @phpstan-type ClassementRow object{id: int, name: string, race: string,
  *     pr: int, xp: int, rank: int, display_id?: int, gold?: int,
- *     showReput?: bool}
+ *     discoveries?: int, showReput?: bool}
  */
 final class PlayersTableView
 {
@@ -31,6 +31,9 @@ final class PlayersTableView
             <th>Rang</th>
             ';
 
+            if (isset($list[0]->discoveries)) {
+                echo '<th>Divinités découvertes</th>';
+            }
             if(isset($list[0]->gold)){
 
                 echo '<th>Or</th>';
@@ -65,6 +68,9 @@ final class PlayersTableView
                 <td align="center">'. $player->rank .'</td>
                 ';
 
+                if (isset($player->discoveries)) {
+                    echo '<td align="center">'.$player->discoveries.'</td>';
+                }
                 if(isset($player->gold)){
 
                     echo '<td align="center">'. $player->gold .'</td>';

@@ -425,6 +425,9 @@
             if (!again) {
                 return;
             }
+            if (again.data && again.data.gesture) {
+                again.data.gesture = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+            }
             window.hudLastAction = again;
             $.post(again.url, again.data, function (data) {
                 window.hudShowActionResult(data, true);
@@ -3073,7 +3076,7 @@
                 /* Fermer ne se confirme pas : le clic file directement vers
                  * observe.js (qui cache #ui-card) — c'est aussi le chemin de
                  * l'auto_close_card du tutoriel, qui ne clique qu'une fois. */
-                if (btn.classList.contains('close-card')) {
+                if (btn.classList.contains('close-card') || btn.hasAttribute('data-chant')) {
                     disarmActions();
                     return;
                 }

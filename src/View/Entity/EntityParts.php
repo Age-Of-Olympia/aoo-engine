@@ -43,6 +43,8 @@ final class EntityParts
             $html .= '<a href="https://age-of-olympia.net/wiki/doku.php?id=regles:effets#' . $effect->getName() . '" title="'
                 . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '">'
                 . '<span class="ra ' . $effectService->getIcon($effect->getName()) . '"></span>'
+                . (\App\Service\DivineChantService::isChant($effect->getName())
+                    ? htmlspecialchars($effectService->getLabel($effect->getName())).' ' : '')
                 . '<span style="font-size: 88%;">(' . $effect->getValue() . ') ' . $endTime . ($what !== '' ? ' · ' . $what : '') . '</span></a><br />';
         }
 
