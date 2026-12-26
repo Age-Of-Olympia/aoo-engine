@@ -10,6 +10,7 @@ use Doctrine\DBAL\Connection;
 /** Monthly reward distribution for the god controlling the most plans. */
 final class FaithRewardDistributionService
 {
+    private const TIMEZONE = 'Europe/Paris';
     private const LAST_DISTRIBUTION_SETTING = 'faith_last_distribution_month';
 
     private Connection $connection;
@@ -19,10 +20,22 @@ final class FaithRewardDistributionService
         $this->connection = EntityManagerFactory::getEntityManager()->getConnection();
     }
 
+    public function isDue(DateTimeImmutable $now): bool
+    {
+        $paris = $now->setTimezone(new DateTimeZone(self::TIMEZONE));
+        if ($paris->format('j') !== '1') {
+            return false;
+        }
+        return $this->connection->fetchOne(
+            'SELECT value FROM admin_settings WHERE name = ?',
+            [self::LAST_DISTRIBUTION_SETTING]
+        ) !== $paris->format('Y-m');
+    }
+
     /** @return array{distributed:int, god_id:?int, god_name:?string, followers:int, skipped:bool, details:list<array{player:string,player_id:int,item:string,item_id:int,quantity:int}>} */
     public function distributeMonthly(): array
     {
-        $month = (new DateTimeImmutable('now', new DateTimeZone('Europe/Paris')))->format('Y-m');
+        $month = (new DateTimeImmutable('now', new DateTimeZone(self::TIMEZONE)))->format('Y-m');
 
         return $this->connection->transactional(function (Connection $connection) use ($month): array {
             // Lock one persistent marker so overlapping/retried cron runs cannot pay twice.
