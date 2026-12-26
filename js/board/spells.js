@@ -165,7 +165,7 @@ function trees(data) {
 }
 
 /**
- * Draws the spells in `content`. `panel`: reload (the panel) and refresh
+ * Draws the spells in `content`. `panel`: reload (the panel) and acted
  * (the board: forgetting changes the actions one may do).
  */
 export async function showSpells(content, panel) {
@@ -183,7 +183,7 @@ export async function showSpells(content, panel) {
         } finally {
             // What the server knows now, the buttons live again
             panel.reload();
-            panel.refresh();
+            panel.acted();
         }
     };
     const stylesheet = Object.assign(element('link'), { rel: 'stylesheet', href: data.stylesheet });

@@ -2,22 +2,20 @@
 
 namespace Tests\Board;
 
-use App\Board\PlayedStep;
+use App\Board\DueTurn;
 use App\Service\Map\EntityCellService;
-use App\Service\Map\Step\StepRequest;
-use App\Service\Map\Step\StepStatus;
 use App\Service\TurnProcessingService;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\PlanFixtureTrait;
 
-/** A turn that fell due starts with the player's next step, which tells them so. */
+/** A turn that fell due starts with the player's next gesture, which tells them so. */
 #[Group('database')]
-class PlayedStepTest extends LegacyPlayerFixtureTestCase
+class DueTurnTest extends LegacyPlayerFixtureTestCase
 {
     use PlanFixtureTrait;
 
-    private const PLAN = 'test_played_step';
+    private const PLAN = 'test_due_turn';
 
     /** @var array<string, mixed> */
     private array $session;
@@ -56,39 +54,34 @@ class PlayedStepTest extends LegacyPlayerFixtureTestCase
         return (int) $this->link->fetchOne('SELECT next_turn_time FROM turns WHERE player_id = ?', [$id]);
     }
 
-    public function testATurnDueStartsWithTheStep(): void
+    public function testATurnDueStartsAndTellsWhatItGave(): void
     {
         $id = $this->walker(-60);
 
-        $played = PlayedStep::take($this->loadedCharacter($id), new StepRequest(1, 0));
+        $turn = DueTurn::start($id);
 
-        $this->assertSame(StepStatus::Moved, $played->result->status);
         $this->assertGreaterThan(time(), $this->nextTurn($id), 'the turn started');
-        $this->assertSame(date('d/m/Y à H:i', $this->nextTurn($id)), $played->turn['next'] ?? null);
-        $this->assertNotEmpty(preg_grep('/^Xp : \+\d+/', $played->turn['lines']));
-        $this->assertSame([], preg_grep('/[<>]/', $played->turn['lines']), 'text only');
+        $this->assertFalse($turn['died']);
+        $this->assertSame(date('d/m/Y à H:i', $this->nextTurn($id)), $turn['next']);
+        $this->assertNotEmpty(preg_grep('/^Xp : \+\d+/', $turn['lines']));
+        $this->assertSame([], preg_grep('/[<>]/', $turn['lines']), 'text only');
+        $this->assertNull(DueTurn::start($id), 'once');
     }
 
-    public function testATurnToComeOrAStepRefusedStartsNothing(): void
+    public function testATurnToComeWaits(): void
     {
         $id = $this->walker(3600);
         $due = $this->nextTurn($id);
-        $this->assertNull(PlayedStep::take($this->loadedCharacter($id), new StepRequest(1, 0))->turn);
-        $this->assertSame($due, $this->nextTurn($id));
 
-        $late = $this->walker(-60);
-        $played = PlayedStep::take($this->loadedCharacter($late), new StepRequest(9, 9));
-        $this->assertNotSame(StepStatus::Moved, $played->result->status);
-        $this->assertNull($played->turn);
-        $this->assertLessThan(time(), $this->nextTurn($late));
+        $this->assertNull(DueTurn::start($id));
+        $this->assertSame($due, $this->nextTurn($id));
     }
 
-    public function testATurnThatKillsEndsTheStepInDeath(): void
+    public function testATurnThatKillsSaysSo(): void
     {
         $deadly = $this->createMock(TurnProcessingService::class);
         $deadly->method('processIfDue')->willReturn((object) ['death' => true]);
-        $id = $this->walker(-60);
 
-        $this->assertSame(StepStatus::Died, PlayedStep::take($this->loadedCharacter($id), new StepRequest(1, 0), turns: $deadly)->result->status);
+        $this->assertTrue(DueTurn::start($this->walker(-60), $deadly)['died']);
     }
 }

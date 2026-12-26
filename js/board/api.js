@@ -71,6 +71,8 @@ const played = (url) => async (body) => {
 export const postStep = played('api/board/move.php');
 export const postTeleport = (body) => postJson('api/editor/teleport.php', body);
 export const postAction = played('api/board/act.php');
+/** The turn due, if any, after a gesture another page answered: null or as in a step's answer. */
+export const postTurn = async () => (await postJson('api/board/turn.php', {})).turn;
 export const postDrop = (body) => postJson('api/board/drop.php', body);
 
 /** A look at a cell, at an entity there when asked: null and the reason when out of sight. */

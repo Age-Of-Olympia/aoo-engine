@@ -7,7 +7,7 @@
  */
 
 import { showAdminCoords } from './admin-coords.js';
-import { failure, postAction, refusedOutright } from './api.js';
+import { failure, postAction, postTurn, refusedOutright } from './api.js';
 import { BuildPicker } from './build-picker.js';
 import { refreshCounters, showCharacter } from './counters.js';
 import { askText } from './dialog.js';
@@ -73,6 +73,29 @@ class BoardPlay {
         }
     }
 
+    /* The turn a gesture started, told once what it changed is drawn; died
+     * of the last one's losses, the game's page shows the death screen */
+    tellTurn(turn) {
+        if (turn?.died) {
+            location.href = 'index.php';
+        } else if (turn) {
+            turnNews(turn);
+        }
+    }
+
+    /** After a gesture another page answered: the turn it starts, the board and the character's values. */
+    async acted() {
+        let turn = null;
+        try {
+            turn = await postTurn();
+        } catch (error) {
+            // The gesture is done: the turn waits for the next one
+            console.error(error);
+        }
+        await this.redraw();
+        this.tellTurn(turn);
+    }
+
     step(dx, dy) {
         return this.walk.step(dx, dy);
     }
@@ -99,9 +122,7 @@ class BoardPlay {
                 this.selection.look(...this.stage.here());
             });
         }
-        if (result.turn) {
-            turnNews(result.turn);
-        }
+        this.tellTurn(result.turn);
     }
 
     /* An action from the card: its text first when it carries one; the
@@ -133,6 +154,7 @@ class BoardPlay {
         let ran = false;
         let trace = null;
         let scene = null;
+        let turn = null;
         let unsure = false;
         const nodes = await withDice(async () => {
             let result;
@@ -148,7 +170,7 @@ class BoardPlay {
                 return refused('Pas de réponse du serveur. Votre action est peut-être passée : regardez vos compteurs et les évènements avant de recommencer.');
             }
             ran = result.status === 'ran';
-            scene = result.scene;
+            ({ scene, turn } = result);
             trace = ran ? traceOf(result.report) : null;
             return ran
                 ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
@@ -162,12 +184,15 @@ class BoardPlay {
         }
         if (ran) {
             tutorialActed(body.action);
+        }
+        if (ran || turn) {
             // During a step, the board is read again once it is over
             await (this.walk.moving || !scene ? this.redraw() : this.showScene(scene));
             // A shot's line of fire, once the board is drawn again
             if (trace) {
                 this.stage.lineOfFire.show(trace);
             }
+            this.tellTurn(turn);
         }
         return ran;
     }
@@ -180,7 +205,7 @@ class BoardPlay {
             this.tell({ message: failure(error) });
             return;
         }
-        await this.redraw();
+        await this.acted();
         await this.selection.lookAgain(0);
     }
 
@@ -282,6 +307,12 @@ export async function loadBoard(svg, status, panels, {
         play.selection.reopen(play.stage.board.sight);
     }
 
+    const followed = async (drawn) => {
+        await drawn;
+        onChanged();
+        await play.selection.lookAgain();
+    };
+
     return {
         // The cell in the strip again (one's message of the day shows on one's card)
         refreshSelection: () => play.selection.lookAgain(),
@@ -294,11 +325,9 @@ export async function loadBoard(svg, status, panels, {
                 await play.selection.lookAgain();
             }
         },
-        // After something done elsewhere (a screen in the panel): the board, the counters, the feeds, the card
-        async refresh() {
-            await play.redraw();
-            onChanged();
-            await play.selection.lookAgain();
-        },
+        // Something changed without the player: the board, the counters, the feeds, the card. It starts no turn
+        refresh: () => followed(play.redraw()),
+        // The player did something in a screen of the panel: the same, and the turn it starts
+        acted: () => followed(play.acted()),
     };
 }

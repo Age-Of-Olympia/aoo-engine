@@ -35,7 +35,7 @@ function dataScreens(panels, board) {
         open: (url, title) => panels().open(url, title),
         close: () => panels().close(),
         reload: () => panels().reload(),
-        refresh: () => board()?.refresh(),
+        acted: () => board()?.acted(),
         refreshBadges: () => panels().refreshForumBadge(),
         build: (pending) => board()?.pickBuildCell(pending),
         act: (body, replay) => board()?.actOnSelf(body, replay),
@@ -84,7 +84,7 @@ export async function mountPage() {
         },
     });
     panels = mountPanels(hud, dataScreens(() => panels, () => board));
-    installLegacyBridge({ panels, refresh: () => board?.refresh(), refreshCounters, showResult, showSheet });
+    installLegacyBridge({ panels, acted: () => board?.acted(), refreshCounters, showResult, showSheet });
     const status = document.getElementById('board-status');
     // The last net under every gesture: one that fails says so
     window.addEventListener('unhandledrejection', ({ reason }) => {

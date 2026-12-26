@@ -82,14 +82,14 @@ export const refreshLegacyMailBadges = () => window.refreshMailBadges?.();
  * changed, and show an action's result in the HUD's sheet, « Refaire »
  * sending window.hudLastAction again.
  */
-export function installLegacyBridge({ panels, refresh, refreshCounters, showResult, showSheet }) {
+export function installLegacyBridge({ panels, acted, refreshCounters, showResult, showSheet }) {
     openItemSheets(showSheet);
     let again = null;
     const showActionResult = (html, final) => {
         if (final) {
             again = window.hudLastAction ?? null;
             window.hudLastAction = null;
-            refresh();
+            acted();
         }
         const request = final ? again : null;
         showResult(legacyNodes(html), request ? async () => {
@@ -105,8 +105,8 @@ export function installLegacyBridge({ panels, refresh, refreshCounters, showResu
         hudNavigate: panels.navigate,
         hudForgetPanel: panels.forget,
         hudRefreshForumBadge: panels.refreshForumBadge,
-        hudRefreshAfterAction: refresh,
-        hudRefreshAfterMove: refresh,
+        hudRefreshAfterAction: acted,
+        hudRefreshAfterMove: acted,
         hudRefreshTopBar: refreshCounters,
         hudShowActionResult: showActionResult,
         // The border of the maps (load_map.php)

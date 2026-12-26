@@ -229,7 +229,7 @@ class InventoryGestures {
             tell(refusal);
         }
         // The purse on the ground changed the board too
-        this.panel.refresh();
+        this.panel.acted();
         this.panel.reload();
     }
 
@@ -256,7 +256,7 @@ function clicked(event, row, preview, gestures) {
 
 /**
  * Draws the inventory in `content`. `panel` is what the panel and the
- * board offer: open, close, reload, refresh (the board), act (an action
+ * board offer: open, close, reload, acted (the board again), act (an action
  * on oneself, its result in the sheet) and build (a cell picked first).
  */
 export async function showInventory(content, panel) {

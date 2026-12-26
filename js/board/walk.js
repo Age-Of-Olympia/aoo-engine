@@ -15,7 +15,7 @@ import { tutorialFollows, tutorialHolds } from './tutorial-hooks.js';
 export class Walk {
     /**
      * `asks()`: what each request tells of the page; `tell(result)`: what
-     * the server said; `arrived(result)`: moved, or dead of it.
+     * the server said; `arrived(result)`: moved, dead of it, or a turn started.
      */
     constructor(stage, { asks, tell, arrived }) {
         Object.assign(this, { stage, asks, tell, arrived });
@@ -49,7 +49,7 @@ export class Walk {
                 ({ result, slid } = await this.attempt(request, [dx, dy]));
             }
             this.tell(result);
-            if (result.status === 'moved' || result.status === 'died') {
+            if (result.status === 'moved' || result.status === 'died' || result.turn) {
                 // The new board, no sooner than the slide's end
                 await slid;
                 await this.arrived(result);

@@ -56,7 +56,7 @@ function line(row, buy) {
 
 /**
  * Draws the characteristics in `content`. `panel`: reload (the panel) and
- * refresh (the board, its counters).
+ * acted (the board, its counters).
  */
 export async function showUpgrades(content, panel) {
     const data = await getJson('api/board/upgrades.php');
@@ -83,7 +83,7 @@ export async function showUpgrades(content, panel) {
         } finally {
             // What the server knows now, the buttons live again
             panel.reload();
-            panel.refresh();
+            panel.acted();
         }
     };
     body.append(...data.rows.map((row) => line(row, buy)));

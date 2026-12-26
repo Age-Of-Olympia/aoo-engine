@@ -3,14 +3,16 @@
  * A step for the new board (module BoardV2): the same rules as go.php
  * (StepService), the result as JSON. The body is JSON: {x, y} and, once a
  * question was answered, its field (digConfirmed, jumpConfirmed,
- * elevateChoice). Once moved, `scene` is all the page shows
- * around the character (Scene::after), so a step takes one request.
+ * elevateChoice). Moved or refused, the step starts the turn due (`turn`).
+ * Once something changed, `scene` is all the page shows around the
+ * character (Scene::after), so a step takes one request.
  */
 
 use App\Board\BoardRequest;
-use App\Board\PlayedStep;
+use App\Board\DueTurn;
 use App\Board\Scene;
 use App\Service\Map\Step\StepRequest;
+use App\Service\Map\Step\StepService;
 use App\Service\Map\Step\StepStatus;
 use App\Tutorial\TutorialHelper;
 
@@ -20,7 +22,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $request->mustPost();
     $player = $request->player;
     $elevate = $request->get('elevateChoice');
-    $played = PlayedStep::take($player, new StepRequest(
+    $result = (new StepService())->step($player, new StepRequest(
         $request->int('x'),
         $request->int('y'),
         digConfirmed: $request->flag('digConfirmed'),
@@ -29,9 +31,9 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         tutorialCostsMoves: TutorialHelper::movesCost((string) $player->getCoords()->plan),
     ));
 
-    $result = $played->result;
+    $turn = in_array($result->status, [StepStatus::Moved, StepStatus::Refused], true) ? DueTurn::start((int) $player->id) : null;
 
-    return get_object_vars($result) + ['turn' => $played->turn, 'scene' => $result->status === StepStatus::Moved ? Scene::after(
+    return get_object_vars($result) + ['turn' => $turn, 'scene' => $result->status === StepStatus::Moved || $turn !== null ? Scene::after(
         (int) $player->id,
         $request->flag('projection'),
         (int) $request->get('feedLogId'),

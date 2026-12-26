@@ -252,6 +252,41 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     cy.get('dialog').should('not.exist');
   });
 
+  it('opens it too for a step refused, an action and a gesture in a panel, but never on its own', () => {
+    const turn = { died: false, next: '26/12/2026 à 18:00', lines: ['Mvt : +4'] };
+    const announced = () => {
+      cy.get('dialog[open]').should('contain', 'Nouveau Tour').find('button').click();
+      cy.get('dialog').should('not.exist');
+    };
+    cy.intercept('POST', '**/api/board/turn.php', cy.spy().as('asked'));
+    cy.intercept('POST', '**/api/board/act.php', { status: 'refused', message: 'Test : trop loin.', report: null, deathReports: [], targetPvPct: null, scene: null, turn });
+    cy.visit('/board.php');
+    drawn();
+    cy.intercept('**/api/board/observe.php*').as('cell');
+    cy.get('#svg-view').click('center');
+    cy.wait('@cell');
+    cy.get('#hud-actions .card-actions button.action:not(:disabled)').first().click();
+    cy.get('#hud-actions .hud-action--armed').click();
+    announced();
+    cy.get('#hud-action-modal').should('contain', 'trop loin');
+    cy.get('.hud-action-modal-close').click();
+
+    cy.intercept('POST', '**/api/board/move.php', step('refused', { message: 'Test : pas de mouvement.', scene: null, turn }));
+    cy.get('body').type('{rightarrow}');
+    announced();
+
+    // What the page does alone, back on the tab
+    cy.intercept('GET', '**/api/map/board_stale.php', { stale: true }).as('poll');
+    cy.document().trigger('visibilitychange');
+    cy.wait('@poll');
+    cy.wait(500);
+    cy.get('@asked').should('not.have.been.called');
+
+    cy.intercept('POST', '**/api/board/turn.php', { turn });
+    cy.window().then((page) => page.hudRefreshAfterAction());
+    announced();
+  });
+
   it('reloads the page pulled down on a phone, but not from the board', () => {
     cy.viewport(390, 800);
     cy.visit('/board.php');
