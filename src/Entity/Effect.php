@@ -113,6 +113,15 @@ class Effect
     #[ORM\Column(type: "float", options: ["default" => 1], name: "damage_taken_factor")]
     private float $damageTakenFactor = 1.0;
 
+    #[ORM\Column(type: "boolean", options: ["default" => false], name: "absorbs_damage")]
+    private bool $absorbsDamage = false;
+
+    #[ORM\Column(type: "boolean", options: ["default" => false], name: "survives_lethal_hits")]
+    private bool $survivesLethalHits = false;
+
+    #[ORM\Column(type: "boolean", options: ["default" => false], name: "intercepts_attacks")]
+    private bool $interceptsAttacks = false;
+
     /**
      * Carac dont la récupération est bloquée au nouveau tour ('pv' pour
      * le poison, 'pm' pour le poison magique, 'all' pour les deux) —
@@ -307,6 +316,8 @@ class Effect
     public function usesIntensity(): bool
     {
         if ($this->getCaracMods() !== []
+            || $this->absorbsDamage()
+            || $this->survivesLethalHits()
             || $this->isTurnMvtMalus()
             || $this->getTurnLossCarac() !== ''
             || $this->isCostMultiplier()) {
@@ -398,6 +409,36 @@ class Effect
     public function setPushDefenseMod(int $mod): void
     {
         $this->pushDefenseMod = $mod;
+    }
+
+    public function interceptsAttacks(): bool
+    {
+        return $this->interceptsAttacks;
+    }
+
+    public function setInterceptsAttacks(bool $enabled): void
+    {
+        $this->interceptsAttacks = $enabled;
+    }
+
+    public function survivesLethalHits(): bool
+    {
+        return $this->survivesLethalHits;
+    }
+
+    public function setSurvivesLethalHits(bool $enabled): void
+    {
+        $this->survivesLethalHits = $enabled;
+    }
+
+    public function absorbsDamage(): bool
+    {
+        return $this->absorbsDamage;
+    }
+
+    public function setAbsorbsDamage(bool $absorbs): void
+    {
+        $this->absorbsDamage = $absorbs;
     }
 
     public function getDamageTakenFactor(): float

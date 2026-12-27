@@ -180,7 +180,10 @@ $targetPvAfter = isset($actionExecutor) ? $actionExecutor->getFinalTargetPv() : 
 
 echo $deathHtml ?? '';
 
-if($targetPvBefore != $targetPvAfter){
+if (isset($actionResults) && $actionResults->protector !== null) {
+    // La carte ouverte représente le bénéficiaire. Recharger les deux portraits.
+    OnHideReloadView::render($player);
+} elseif ($targetPvBefore != $targetPvAfter) {
 
     // update pv red filter
     $maxPv = $target->caracs->pv ?? 0;

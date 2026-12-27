@@ -33,12 +33,20 @@ final class CharacterMoveService
      */
     public function move(int $characterId, ?int $coordsId, BiomeEvents $biomeEvents = BiomeEvents::Cross): array
     {
-        $from = $this->db->fetchOne('SELECT coords_id FROM players WHERE id = ?', [$characterId]);
-        $moved = ['from' => $from === false || $from === null ? null : (int) $from, 'to' => $coordsId, 'messages' => []];
+        $position = $this->db->fetchAssociative(
+            'SELECT p.coords_id, (a.plan <=> b.plan) AS same_plan FROM players p
+             LEFT JOIN coords a ON a.id = p.coords_id LEFT JOIN coords b ON b.id = ? WHERE p.id = ?',
+            [$coordsId, $characterId]
+        );
+        $from = $position['coords_id'] ?? null;
+        $moved = ['from' => $from === null ? null : (int) $from, 'to' => $coordsId, 'messages' => []];
 
         // A preview (action simulation) never moves anyone
         if (SimulationGuard::blocksWrite()) {
             return $moved;
+        }
+        if ($moved['from'] !== null && !$position['same_plan']) {
+            \App\Service\InterventionService::cancelByProtector($this->db, $characterId);
         }
         $this->db->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$coordsId, $characterId]);
         (new EntityCellService($this->db))->syncCells($characterId);

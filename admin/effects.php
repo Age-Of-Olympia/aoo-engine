@@ -284,6 +284,12 @@ function effect_render_form(?Effect $effect, string $csrfToken): string
                 'type="number" step="0.05" min="0.05" max="5"'),
             'form-group col-md-3',
             '1 = neutre ; 0,75 = dégâts réduits d\'un quart (les facteurs de plusieurs effets se multiplient, minimum 1 dégât).')
+        . formField('Interception des attaques', '<div>' . formCheckbox('intercepts_attacks', $isEdit && $effect->interceptsAttacks(),
+            'Après les esquives du bénéficiaire, l’auteur de l’effet subit à sa place la prochaine attaque avec jet de défense.') . '</div>', 'form-group col-md-6')
+        . formField('Survie à la mort', '<div>' . formCheckbox('survives_lethal_hits', $isEdit && $effect->survivesLethalHits(),
+            'Une attaque, une chute ou une case mortelle laisse le personnage à 1 PV et consomme 1 point d’intensité. Brûlure reste mortelle en début de tour.') . '</div>', 'form-group col-md-6')
+        . formField('Absorption des dégâts', '<div>' . formCheckbox('absorbs_damage', $isEdit && $effect->absorbsDamage(),
+            'Absorbe 1 dégât par point d’intensité après le critique et les réductions, jusqu’à zéro dégât.') . '</div>', 'form-group col-md-6')
         . '</div>'
         . '<h3>Malus de distance annulés</h3><div class="row">' . $distanceFields . '</div>';
 

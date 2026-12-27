@@ -6,6 +6,9 @@ use App\Entity\Action;
 // Object that will contain anything that can be useful to compute conditions
 class ConditionObject 
 {
+    /** La portée reste celle de la visée, même après une interception. */
+    public ?int $interceptedDistance = null;
+    public bool $grantedInterception = false;
     protected ?Action $action = null;
     protected ?int $actorRoll = null;
     protected ?int $targetRoll = null;

@@ -8,6 +8,9 @@ namespace App\Simulation;
  */
 final class SimulatedEffectService
 {
+    /** @var array<string,int> */
+    private array $sources = [];
+
     /**
      * @param array<string, int> $effects effect name => value
      */
@@ -27,6 +30,7 @@ final class SimulatedEffectService
             $entry->setPlayer_Id(0);
             $entry->setName((string) $name);
             $entry->setEndTime(\App\Service\PlayerEffectService::DURATION_INFINITE);
+            $entry->setSourcePlayerId($this->sources[$name] ?? null);
             $entry->setValue((int) $value);
             $entries[] = $entry;
         }
@@ -44,13 +48,17 @@ final class SimulatedEffectService
         return isset($this->effects[$name]);
     }
 
-    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void
+    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false, ?int $sourcePlayerId = null): void
     {
+        if ($sourcePlayerId !== null) {
+            $this->sources[$name] = $sourcePlayerId;
+            $this->effects[$name] = $value;
+        }
     }
 
     public function removeEffectByPlayerId(int $playerId, string $name): void
     {
-        unset($this->effects[$name]);
+        unset($this->effects[$name], $this->sources[$name]);
     }
 
     public function updateEffectByPlayerId(int $playerId, string $name, ?int $endTime, int $value): bool

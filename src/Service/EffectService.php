@@ -97,6 +97,17 @@ class EffectService
         return $this->getEffectByName($name)?->isBuildableOver() ?? false;
     }
 
+    /** @param iterable<\App\Entity\PlayerEffect> $carried */
+    public static function findCarriedEffect(iterable $carried, string $name): ?\App\Entity\PlayerEffect
+    {
+        foreach ($carried as $effect) {
+            if ($effect->getName() === $name) {
+                return $effect;
+            }
+        }
+        return null;
+    }
+
     public function getIcon(string $name): string
     {
         $effect = $this->getEffectByName($name);
@@ -143,11 +154,12 @@ class EffectService
      * own sentence ({cible}, {acteur}, {effet}) or the generic one, with
      * value, duration and PV change. $duration in turns (0 = until next
      * turn, negative = no end).
+     * @param array<string,int>|null $losses variations réellement appliquées
      */
-    public function landingMessage(string $name, string $receiverName, string $actorName, int $duration, int $value = 1, bool $stackable = false): RuleMessage
+    public function landingMessage(string $name, string $receiverName, string $actorName, int $duration, int $value = 1, bool $stackable = false, ?array $losses = null): RuleMessage
     {
         $effect = $this->catalog()[$name] ?? null;
-        $what = $this->describe($name, $value);
+        $what = $this->describe($name, $value, losses: $losses);
         $values = [
             'cible' => $receiverName,
             'acteur' => $actorName,
@@ -175,8 +187,14 @@ class EffectService
      * A carried effect in one line, as plain text for a title attribute:
      * "Vulnérabilité (2) : Diminue votre jet de défense · jet de défense −2".
      */
-    public function summary(string $name, ?int $value): string
+    public function summary(string $name, ?int $value, ?int $sourcePlayerId = null): string
     {
+        if ($sourcePlayerId !== null && $this->getEffectByName($name)?->interceptsAttacks()) {
+            $source = EntityManagerFactory::getEntityManager()->getConnection()->fetchOne('SELECT name FROM players WHERE id = ?', [$sourcePlayerId]);
+            if ($source) {
+                return $this->getLabel($name) . ' (' . $source . ') : ' . $source . ' subira la prochaine attaque avec jet de défense à votre place.';
+            }
+        }
         $details = array_filter([
             rtrim($this->getEffectByName($name)?->getDescription() ?? '', '.'),
             $this->describe($name, $value ?? 1, false),
@@ -203,15 +221,16 @@ class EffectService
      *
      * @param list<string> $ended the effects it cancelled (Player::add_effect)
      * @param string $until how long it lasts when not its duration ("jusqu'à la sortie du biome")
+     * @param array<string,int>|null $losses variations réellement appliquées
      */
-    public function landingNotice(string $name, int $duration, int $value, array $ended, string $until = ''): RuleMessage
+    public function landingNotice(string $name, int $duration, int $value, array $ended, string $until = '', ?array $losses = null): RuleMessage
     {
         return RuleMessage::join([
             new RuleMessage($this->isHidden($name) ? '' : 'Effet {effet}, {duree}.', [
                 'effet' => new MessagePart($this->getLabel($name), icon: $this->getIcon($name)),
                 'duree' => $until !== '' ? $until : self::durationText($duration),
             ]),
-            new RuleMessage(ucfirst($this->tookText($name, $value))),
+            new RuleMessage(ucfirst($this->tookText($losses ?? $this->lossesOf($name, $value)))),
             $this->endNotice($ended),
         ]);
     }
@@ -223,12 +242,13 @@ class EffectService
      *
      * @param list<string> $ended the effects it cancelled (Player::add_effect)
      * @return list<RuleMessage>
+     * @param array<string,int>|null $losses variations réellement appliquées
      */
-    public function shortNotices(string $name, int $value, array $ended, string $where): array
+    public function shortNotices(string $name, int $value, array $ended, string $where, ?array $losses = null): array
     {
         $end = $this->endNotice($ended, withIcons: false);
         $notices = [];
-        foreach ([new RuleMessage($this->tookText($name, $value)), new RuleMessage(lcfirst($end->sentence), $end->values)] as $message) {
+        foreach ([new RuleMessage($this->tookText($losses ?? $this->lossesOf($name, $value))), new RuleMessage(lcfirst($end->sentence), $end->values)] as $message) {
             if ($message->sentence !== '') {
                 $notices[] = $message->under($where);
             }
@@ -261,11 +281,13 @@ class EffectService
         }, $parts);
     }
 
-    /** "vous avez perdu 30 PV et 2 Mvt.": what the effect takes or gives as it lands, '' when nothing */
-    private function tookText(string $name, int $value): string
+    /**
+     * @param array<string,int> $losses variations réellement appliquées
+     */
+    private function tookText(array $losses): string
     {
         $moved = ['perdu' => [], 'gagné' => []];
-        foreach ($this->lossesOf($name, $value) as $carac => $n) {
+        foreach ($losses as $carac => $n) {
             if ($n !== 0) {
                 $moved[$n < 0 ? 'perdu' : 'gagné'][] = abs($n) . ' ' . (CARACS[$carac] ?? strtoupper($carac));
             }
@@ -297,8 +319,9 @@ class EffectService
      * it moves at this intensity, the PV taken on landing and the combat
      * modifiers. "E −3, F +6, PV −10, jet d'attaque −2" — '' when it moves nothing.
      * Without $withLosses, only what lasts as long as the effect (a card).
+     * @param array<string,int>|null $losses variations réellement appliquées
      */
-    public function describe(string $name, int $value = 1, bool $withLosses = true): string
+    public function describe(string $name, int $value = 1, bool $withLosses = true, ?array $losses = null): string
     {
         $effect = $this->catalog()[$name] ?? null;
         if ($effect === null) {
@@ -311,7 +334,7 @@ class EffectService
             $label = (CARACS[$carac] ?? strtoupper($carac)) . (in_array($carac, Effect::SPENDABLE, true) ? ' max' : '');
             $parts[] = $label . ' ' . ($n > 0 ? '+' : '−') . abs($n);
         }
-        foreach ($withLosses ? $this->lossesOf($name, $value) : [] as $carac => $n) {
+        foreach ($withLosses ? ($losses ?? $this->lossesOf($name, $value)) : [] as $carac => $n) {
             $parts[] = (CARACS[$carac] ?? strtoupper($carac)) . ' ' . ($n > 0 ? '+' : '−') . abs($n);
         }
         foreach (self::COMBAT_MODS as $getter => $label) {
@@ -322,6 +345,14 @@ class EffectService
         }
         if ($effect->getDamageTakenFactor() != 1.0) {
             $parts[] = 'dégâts subis ×' . $effect->getDamageTakenFactor();
+        }
+
+        if ($effect->survivesLethalHits() && $value > 0) {
+            $parts[] = 'survie à la mort ×' . $value;
+        }
+
+        if ($effect->absorbsDamage() && $value > 0) {
+            $parts[] = 'dégâts finaux −' . $value;
         }
 
         return implode(', ', $parts);
@@ -384,7 +415,7 @@ class EffectService
      * @param iterable<\App\Entity\PlayerEffect> $carried
      * @param string $getter getRollAttackMod | getRollDefenseMod |
      *                       getDamageDealtMod | getDamageTakenMod |
-     *                       getPushAttackMod | getPushDefenseMod
+     *                       getPushAttackMod | getPushDefenseMod | absorbsDamage
      * @return array{pos: int, neg: int, posLabels: string[], negLabels: string[]}
      */
     public function modifierContributions(iterable $carried, string $getter): array

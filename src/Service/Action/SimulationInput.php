@@ -49,6 +49,8 @@ final class SimulationInput
         // Energie per side: grants XP bonuses (>0 and >2), drained by actions.
         public readonly int $actorEnergie = 100,
         public readonly int $targetEnergie = 100,
+        public readonly ?self $protector = null,
+        public readonly int $targetMalus = 0,
     ) {
     }
 }

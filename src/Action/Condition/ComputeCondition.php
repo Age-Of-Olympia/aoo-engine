@@ -2,6 +2,7 @@
 namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
+use App\Action\Combat\LethalHitProtection;
 use App\Action\Combat\RollDetail;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
@@ -97,7 +98,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $this->applyActorPassives($actor, $conditionObject);
         $this->applyTargetPassives($target, $conditionObject);
 
-        $this->distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
+        $this->distance = $conditionObject->interceptedDistance ?? View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
 
         $actionLevel = (int) ($condition->getAction()?->getLevel() ?? 0);
         $result = $this->computeAttack($actor, $target, $conditionObject, $actionLevel);
@@ -156,9 +157,11 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $message = 'Seuil de réception : ' . $threshold . '.';
 
         if ($total < $threshold) {
-            $damage = $threshold - $total;
-            $actor->putBonus(['pv' => -$damage]);
-            $message .= ' ' . $actor->data->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.';
+            [$damage, $survival] = LethalHitProtection::resolve($actor, $threshold - $total);
+            if ($damage > 0) {
+                $actor->putBonus(['pv' => -$damage]);
+            }
+            $message .= ' ' . $actor->data->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.' . ($survival ? ' ' . $survival : '');
         } else {
             $message .= ' ' . $actor->data->name . ' se réceptionne parfaitement !';
         }

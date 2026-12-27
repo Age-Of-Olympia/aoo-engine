@@ -30,6 +30,18 @@ class TurnProcessingBaselineTest extends LegacyPlayerFixtureTestCase
     }
 
 
+    public function testLethalBurnAtTurnStartBypassesSalut(): void
+    {
+        $player = $this->createRealPlayer('GmSalutFeu');
+        $player->add_effect('salut', 3, 2);
+        $player->add_effect('brulure', 0, $player->getRemaining('pv'));
+        $this->link->executeStatement('UPDATE turns SET next_turn_time = ? WHERE player_id = ?', [time() - 60, $player->id]);
+        $player->refresh_data();
+        self::assertGreaterThan(0, $player->getRemaining('pv'));
+        $recap = (new TurnProcessingService())->processDue($player);
+        self::assertTrue($recap->death ?? false);
+    }
+
     public function testADueTurnMutatesAndLogsATurnEvent(): void
     {
         $player = $this->createRealPlayer('GmTurn');

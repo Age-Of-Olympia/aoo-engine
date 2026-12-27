@@ -76,8 +76,15 @@ final class SimulationFormView
         $body = '<div class="sim-sides">'
             . $this->sidePanel('Acteur', SimulationField::SIDE_ACTOR, $bySide[SimulationField::SIDE_ACTOR], $posted)
             . $this->sidePanel('Cible', SimulationField::SIDE_TARGET, $bySide[SimulationField::SIDE_TARGET], $posted, $targetDisabled)
-            . '</div>'
-            . $this->context($bySide[SimulationField::SIDE_SHARED], $posted, $defaultDistance);
+            . '</div>';
+        if (!$targetDisabled && (new \App\Service\Action\ActionTypeRegistry())->isA($action, 'attack')) {
+            $active = !empty($posted['intervention']);
+            $body .= '<details' . ($active ? ' open' : '') . '><summary>Intervention</summary>'
+                . '<label><input type="checkbox" name="intervention" value="1"' . ($active ? ' checked' : '') . '> Protéger la cible après ses esquives</label>'
+                . $this->sidePanel('Protecteur', 'protector', $bySide[SimulationField::SIDE_TARGET], $posted)
+                . '</details>';
+        }
+        $body .= $this->context($bySide[SimulationField::SIDE_SHARED], $posted, $defaultDistance);
 
         return '<h2>Simuler : ' . $this->esc($action->getDisplayName()) . '</h2>'
             . '<p class="text-muted">Simulation via le moteur réel : conditions, jets, dégâts, messages et logs sont ceux du jeu.</p>'
@@ -137,11 +144,14 @@ final class SimulationFormView
         $energie = (int) ($posted[$side . '_energie'] ?? EnergieRule::maxEnergieFor($actionPoints));
         $caracs = $this->group('Rang', '<input class="form-control" type="number" min="1" name="' . $side . '_rank" value="' . $rank . '">')
             . $this->group('Énergie', '<input class="form-control" type="number" min="0" name="' . $side . '_energie" value="' . $energie . '">');
+        if ($side === 'protector') {
+            $caracs .= $this->group('Malus', '<input class="form-control" type="number" min="0" name="protector_malus" value="' . (int) ($posted['protector_malus'] ?? 0) . '">');
+        }
         foreach ($fields as $field) {
             if ($field->kind === SimulationField::KIND_WEAPON) {
                 continue; // the weapon is rendered inside the equipment block
             }
-            $caracs .= $this->fieldControl($field, $posted);
+            $caracs .= $this->fieldControl($field, $posted, $side);
         }
 
         $limit = defined('ITEM_LIMIT') ? ITEM_LIMIT : 3;
@@ -231,13 +241,13 @@ final class SimulationFormView
     /**
      * @param array<string, mixed> $posted
      */
-    private function fieldControl(SimulationField $field, array $posted): string
+    private function fieldControl(SimulationField $field, array $posted, ?string $side = null): string
     {
         if ($field->kind === SimulationField::KIND_DISTANCE) {
             return $this->group($field->label, '<input class="form-control" type="number" min="0" name="distance" value="' . $this->esc($posted['distance'] ?? 1) . '">');
         }
 
-        $group = $field->side . '_' . $field->kind;
+        $group = ($side ?? $field->side) . '_' . $field->kind;
         // Action points ('a') commonly sit at 3 (6 is rare); other remaining
         // resources (pm/mvt) keep a higher default so a real cost is affordable.
         if ($field->kind === SimulationField::KIND_REMAINING) {

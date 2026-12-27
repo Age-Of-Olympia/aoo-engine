@@ -2,6 +2,7 @@
 
 namespace App\Action\OutcomeInstruction;
 
+use App\Action\Combat\LethalHitProtection;
 use App\Action\Combat\DamageCalculator;
 use App\Action\Combat\DamageModifiers;
 use App\Action\Combat\DamageRoll;
@@ -69,8 +70,11 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             return new OutcomeResult(true, outcomeSuccessMessages: [], outcomeFailureMessages: [], totalDamages: 0);
         }
 
-        $damage = $this->rollDamage($actor, $target, $params, $actorTrait, $targetTrait, $passiveDamages, $passiveDefense, $encaisse, $demolition);
-        $target->putBonus(['pv' => -$damage->total]);
+        $damage = $this->rollDamage($actor, $target, $params, $actorTrait, $targetTrait, $passiveDamages, $passiveDefense, $encaisse, $demolition, $conditionObject->interceptedDistance);
+        [$applied, $survival] = LethalHitProtection::resolve($target, $damage->total);
+        if ($applied > 0) {
+            $target->putBonus(['pv' => -$applied]);
+        }
         $wearLines = $this->wear($actor, $target);
 
         $messages = [];
@@ -78,35 +82,40 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $messages[] = new RuleMessage('Critique ! Dégâts augmentés ! +{ajout} !', ['ajout' => $damage->crit], isAlert: true);
         }
         $messages[] = new RuleMessage('Vous infligez {degats} dégâts à {cible}.', [
-            'degats' => new MessagePart((string) $damage->total, $damage->tooltip(), style: TextStyle::Underlined),
+            'degats' => new MessagePart((string) $applied, $damage->tooltip() . ($survival ? ' → ' . $applied . ' (survie)' : ''), style: TextStyle::Underlined),
             'cible' => $target->data->name,
         ]);
+        if ($survival !== null) {
+            $messages[] = $survival;
+        }
         // A structure never dodges, so it takes no malus.
         if (!$this->isStructure($target)) {
-            $messages[] = $this->applyMalus($target, $damage->total, $malusBonus);
+            $messages[] = $this->applyMalus($target, $applied, $malusBonus);
         }
 
-        $conditionObject->setLifeloss($damage->total);
+        $conditionObject->setLifeloss($applied);
 
         if ($params['drain'] ?? false) {
-            $drain = $this->computeLeech($damage->total);
+            $drain = $this->computeLeech($applied);
             $actor->putBonus(['pv' => $drain]);
             $messages[] = $actor->data->name . ' draine ' . $drain . ' PV.';
         }
         if ($params['siphon'] ?? false) {
-            $siphon = $this->computeLeech($damage->total);
+            $siphon = $this->computeLeech($applied);
             $actor->putBonus(['pm' => $siphon]);
             $messages[] = $actor->data->name . ' siphone ' . $siphon . ' PM.';
         }
 
-        $actor->put_assist($target, $damage->total);
+        if ($applied > 0 && $actor->getId() !== $target->getId()) {
+            $actor->put_assist($target, $applied);
+        }
 
-        return new OutcomeResult(true, outcomeSuccessMessages: [...$messages, ...$wearLines], outcomeFailureMessages: [], totalDamages: $damage->total);
+        return new OutcomeResult(true, outcomeSuccessMessages: [...$messages, ...$wearLines], outcomeFailureMessages: [], totalDamages: $applied);
     }
 
     /**
      * Attack against defence, then distance, the minimum of 1, the critical hit,
-     * the reduction and the demolition, in that order.
+     * the reduction, absorption and demolition, in that order.
      *
      * @param array<string, mixed> $params
      */
@@ -120,6 +129,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         int $passiveDefense,
         bool $encaisse,
         int $demolition,
+        ?int $interceptedDistance,
     ): DamageRoll {
         $bonusDamagesParam = $params['bonusDamagesTrait'] ?? 0;
         // [trait, divisor]: one point per divisor points of the actor's trait
@@ -137,7 +147,8 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $effectService = new \App\Service\EffectService();
         $actorEffects = $actor->getEffects();
         $dealtMods = $effectService->modifierContributions($actorEffects, 'getDamageDealtMod');
-        $takenMods = $effectService->modifierContributions($target->getEffects(), 'getDamageTakenMod');
+        $targetEffects = $target->getEffects();
+        $takenMods = $effectService->modifierContributions($targetEffects, 'getDamageTakenMod');
 
         $total = (new DamageCalculator())->rawDamage((int) $attack, (int) $defense, new DamageModifiers(
             bonusDamages: (int) $bonusDamages,
@@ -153,7 +164,7 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $cellsLost = null;
         $cellsGained = null;
         if (($params['distance'] ?? false) || ($params['saut'] ?? false)) {
-            $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
+            $distance = $interceptedDistance ?? View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
             $cellCount = $distance - 1;
             if ($params['distance'] ?? false) {
                 $cellsLost = RollReach::rangedDamageMalus($distance, $actor);
@@ -170,13 +181,14 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
                 $total += $cellsGained;
             }
         }
+        $minimumApplied = $total < 1;
         $total = max(1, $total);
 
         $crit = (random_int(1, 100) <= DMG_CRIT || ($params['autoCrit'] ?? false)) ? 3 : 0;
         $total += $crit;
 
         // An effect's factor wins; without one, a triggered passive (PassiveRule::LastStand) gives the Encaisse effect's.
-        $takenFactor = $effectService->damageTakenFactor($target->getEffects());
+        $takenFactor = $effectService->damageTakenFactor($targetEffects);
         if ($takenFactor >= 1 && $encaisse) {
             $takenFactor = $effectService->getEffectByName('encaisse')?->getDamageTakenFactor() ?? 1.0;
         }
@@ -185,6 +197,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             $beforeReduction = $total;
             $total = $this->computeDamageTaken($total, $takenFactor);
         }
+
+        // Absorption precedes the check for a lethal hit.
+        $absorption = $effectService->modifierContributions($targetEffects, 'absorbsDamage');
+        $absorbed = min($total, $absorption['pos']);
 
         return new DamageRoll(
             actorTrait: $actorTrait,
@@ -204,7 +220,10 @@ class LifeLossOutcomeInstruction extends OutcomeInstruction implements HasParame
             crit: $crit,
             beforeReduction: $beforeReduction,
             demolition: $demolition,
-            total: $total + $demolition,
+            total: $total - $absorbed + $demolition,
+            minimumApplied: $minimumApplied,
+            absorbed: $absorbed,
+            absorptionLabels: $absorption['posLabels'],
         );
     }
 

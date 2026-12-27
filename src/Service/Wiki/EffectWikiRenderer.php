@@ -76,6 +76,15 @@ final class EffectWikiRenderer implements WikiSheetRendererInterface
         if ($effect->getDamageTakenFactor() != 1.0) {
             $rules[] = 'Dégâts subis ×' . $effect->getDamageTakenFactor() . ' (minimum 1).';
         }
+        if ($effect->interceptsAttacks()) {
+            $rules[] = 'Après les esquives du bénéficiaire, le protecteur subit la prochaine attaque avec jet de défense. La protection cesse si le protecteur meurt ou change de plan.';
+        }
+        if ($effect->survivesLethalHits()) {
+            $rules[] = 'Survie à la mort. Une attaque, une chute ou une case mortelle laisse le personnage à 1 PV et consomme 1 point d’intensité. Brûlure reste mortelle en début de tour.';
+        }
+        if ($effect->absorbsDamage()) {
+            $rules[] = 'Absorbe 1 dégât par point d’intensité après le critique et les réductions, jusqu’à zéro dégât.';
+        }
         if ($effect->getBlockRecovery() !== '') {
             $rules[] = 'Bloque la récupération de ' . strtoupper($effect->getBlockRecovery())
                 . ' au nouveau tour, puis expire.';

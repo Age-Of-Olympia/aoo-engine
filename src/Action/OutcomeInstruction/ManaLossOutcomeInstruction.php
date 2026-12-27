@@ -2,6 +2,7 @@
 
 namespace App\Action\OutcomeInstruction;
 
+use App\Action\Combat\LethalHitProtection;
 use App\Entity\OutcomeInstruction;
 use App\Action\Condition\ConditionObject;
 use App\Enum\FieldType;
@@ -73,12 +74,20 @@ class ManaLossOutcomeInstruction extends OutcomeInstruction implements HasParame
         $remainingPM = $finalTarget->getRemaining("pm");
         if($remainingPM < $manaloss){
             $spill = $this->computePmSpill((int) $manaloss, (int) $remainingPM);
-            $lifeloss = $spill['pv'];
+            [$lifeloss, $survival] = LethalHitProtection::resolve($finalTarget, $spill['pv']);
             $finalTarget->putBonus(array('pm'=>-$remainingPM));
             $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = 'Vous faites perdre ' . $remainingPM . ' PM à ' . $finalTarget->data->name . '.';
-            $finalTarget->putBonus(array('pv'=>-$lifeloss));
+            if ($lifeloss > 0) {
+                $finalTarget->putBonus(['pv' => -$lifeloss]);
+            }
             $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = $finalTarget->data->name . ' ne supporte pas l\'invasion psychique et perd ' . $lifeloss . ' PV.';
-            $recoverMalus = $spill['malus'];
+            if ($survival !== null) {
+                $outcomeSuccessMessages[] = $survival;
+                if ($backfire) {
+                    $outcomeFailureMessages[] = $survival;
+                }
+            }
+            $recoverMalus = intdiv($lifeloss, 2);
             $finalTarget->put_malus(-$recoverMalus);
             $outcomeSuccessMessages[sizeof($outcomeSuccessMessages)] = $finalTarget->data->name . ' récupère ' . $recoverMalus . ' Malus.';
 

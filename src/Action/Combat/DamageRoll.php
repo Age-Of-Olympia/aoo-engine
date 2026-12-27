@@ -11,6 +11,7 @@ final class DamageRoll
     /**
      * @param array{pos: int, neg: int, posLabels: string[], negLabels: string[]} $dealtMods effects on the actor
      * @param array{pos: int, neg: int, posLabels: string[], negLabels: string[]} $takenMods effects on the target
+     * @param string[] $absorptionLabels
      * @param int|null $beforeReduction the damage before the reduction, null when nothing reduced it
      */
     public function __construct(
@@ -31,6 +32,9 @@ final class DamageRoll
         public readonly ?int $beforeReduction,
         public readonly int $demolition,
         public readonly int $total,
+        public readonly bool $minimumApplied = false,
+        public readonly int $absorbed = 0,
+        public readonly array $absorptionLabels = [],
     ) {
     }
 
@@ -48,9 +52,12 @@ final class DamageRoll
             . self::effectTerm('-', $this->dealtMods['neg'], $this->dealtMods['negLabels'])
             . self::effectTerm('-', $this->takenMods['neg'], $this->takenMods['negLabels'])
             . $this->distanceTerm()
+            . ($this->absorbed && $this->minimumApplied ? ' → 1 (minimum)' : '')
+            . ($this->absorbed ? self::signed($this->crit, 'Critique') : '')
             . ($this->beforeReduction !== null
-                ? ' = ' . $this->beforeReduction . ' - ' . ($this->beforeReduction - $this->total + $this->demolition) . ' (Encaisse)'
+                ? ' = ' . $this->beforeReduction . ' - ' . ($this->beforeReduction - $this->total + $this->demolition - $this->absorbed) . ' (Encaisse)'
                 : '')
+            . self::effectTerm('-', $this->absorbed, $this->absorptionLabels)
             . ($this->demolition > 0 ? ' + ' . $this->demolition . ' (Démolition)' : '');
     }
 

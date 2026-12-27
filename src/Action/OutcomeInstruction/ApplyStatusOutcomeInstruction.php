@@ -97,7 +97,13 @@ class ApplyStatusOutcomeInstruction extends OutcomeInstruction implements HasPar
                 $outcomeSuccessMessages[0] = $res .' effet(s) terminé(s).';
             }
         } elseif ($this->mayReceiveEffect($receiver, $params, $apply)) {
-            $this->applyEffect($apply, $status, $duration, $value, $stackable, $degressive, $receiver);
+            if ($apply && $receiver instanceof \Classes\Player && $effectService->getEffectByName($status)?->interceptsAttacks()) {
+                $conditionObject->grantedInterception = $actor->getId() !== $receiver->getId();
+                $stackable = false;
+                $receiver->add_effect($status, $duration, (int) $value, false, $degressive, $actor->getId());
+            } else {
+                $this->applyEffect($apply, $status, $duration, $value, $stackable, $degressive, $receiver);
+            }
             $outcomeSuccessMessages[0] = $effectService->landingMessage($status, $receiver->data->name, $actor->data->name, $duration, (int) $value, (bool) $stackable);
         }
 

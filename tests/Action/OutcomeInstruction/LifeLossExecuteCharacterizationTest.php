@@ -115,6 +115,52 @@ class LifeLossExecuteCharacterizationTest extends TestCase
         $this->assertStringContainsString('F vs E : 10', $message->values['degats']->tooltip);
     }
 
+    public function testAegisAbsorbsAfterCriticalAndEncaisseWithoutHealing(): void
+    {
+        $service = new EffectService();
+        self::assertTrue($service->getEffectByName('egide')?->usesIntensity());
+        self::assertSame('dégâts finaux −3', $service->describe('egide', 3));
+        $encaisse = new PlayerEffect();
+        $encaisse->setName('encaisse');
+        $encaisse->setValue(1);
+        $aegis = new PlayerEffect();
+        $aegis->setName('egide');
+
+        // 10 - 4 + 3 critical = 9. Encaisse removes 2, then Égide can absorb up to 7.
+        foreach ([0=>7, 3=>4, 7=>0, 20=>0] as $intensity=>$remaining) {
+            $aegis->setValue($intensity);
+            $actorBonus = $targetBonus = [];
+            $actor = $this->player('Actor', ['f'=>10], $actorBonus);
+            $target = $this->player('Target', ['e'=>4], $targetBonus, [$encaisse, $aegis]);
+            if ($remaining === 0) {
+                $actor->expects(self::never())->method('put_assist');
+            }
+            $context = new ConditionObject();
+            $result = $this->instruction(['drain'=>true, 'siphon'=>true])->execute($actor, $target, $context);
+            self::assertSame($remaining, $result->getTotalDamages());
+            self::assertSame($remaining, $context->getLifeloss());
+            self::assertSame($remaining ? [['pv'=>-$remaining]] : [], $targetBonus);
+            self::assertSame([['pv'=>intdiv($remaining, 3)], ['pm'=>intdiv($remaining, 3)]], $actorBonus);
+            $tooltip = $result->getOutcomeSuccessMessages()[1]->values['degats']->tooltip;
+            self::assertSame('F vs E : 10 - 4' . ($intensity ? ' + 3 (Critique)' : '') . ' = 9 - 2 (Encaisse)'
+                . ($intensity ? ' - '.min(7, $intensity).' (Égide)' : ''), $tooltip);
+        }
+    }
+
+    public function testAegisCanCancelTheMinimumHitEvenOnACritical(): void
+    {
+        $actorBonus = $targetBonus = [];
+        $aegis = new PlayerEffect();
+        $aegis->setName('egide');
+        $aegis->setValue(4);
+        $actor = $this->player('Actor', ['f'=>1], $actorBonus);
+        $target = $this->player('Target', ['e'=>20], $targetBonus, [$aegis]);
+        $result = $this->instruction()->execute($actor, $target, new ConditionObject());
+        self::assertSame(0, $result->getTotalDamages());
+        self::assertSame([], $targetBonus);
+        self::assertStringContainsString(' → 1 (minimum) + 3 (Critique) - 4 (Égide)', $result->getOutcomeSuccessMessages()[1]->values['degats']->tooltip);
+    }
+
     public function testDistanceDamageExemptionUsesTheDamageComponent(): void
     {
         $definition = (new EffectService())->getEffectByName('position_allongee');

@@ -55,6 +55,12 @@ final class ActionSimulationService
         $actor = $this->buildPlayer($input, isTarget: false, x: 0);
         $target = $this->buildPlayer($input, isTarget: true, x: $input->distance);
 
+        $protector = null;
+        if ($input->protector !== null) {
+            $protector = $this->buildPlayer($input->protector, true, $input->distance + 1, true);
+            $target->playerEffectService->addEffectByPlayerId($target->getId(), 'intervention', 0, 1, false, false, $protector->getId());
+        }
+
         // Conditions mutate the action's automatic outcome instructions on a miss
         // (e.g. ComputeCondition adds a MalusOutcomeInstruction). The same $action
         // is reused across every distribution() run, so snapshot the baseline and
@@ -67,6 +73,7 @@ final class ActionSimulationService
                     $actor,
                     $target,
                     simulationMode: true,
+                    simulatedProtector: $protector,
                     typeOutcomeResolver: $this->typeOutcomeResolver,
                     preconditionResolver: $this->preconditionResolver,
                     conditionPreconditionResolver: $this->conditionPreconditionResolver,
@@ -136,7 +143,7 @@ final class ActionSimulationService
         );
     }
 
-    private function buildPlayer(SimulationInput $input, bool $isTarget, int $x): SimulatedPlayer
+    private function buildPlayer(SimulationInput $input, bool $isTarget, int $x, bool $isProtector = false): SimulatedPlayer
     {
         $weapon = $isTarget ? $input->targetWeapon : $input->actorWeapon;
         $equipment = $isTarget ? $input->targetEquipment : $input->actorEquipment;
@@ -144,7 +151,8 @@ final class ActionSimulationService
         // antiBerserkTime in the future makes the actor's NoBerserk precondition
         // fail; both fighters share the plan so the enfers gate reads it.
         $data = [
-            'name' => $isTarget ? 'Cible' : 'Acteur',
+            'name' => $isProtector ? 'Protecteur' : ($isTarget ? 'Cible' : 'Acteur'),
+            'malus' => $isTarget ? $input->targetMalus : 0,
             'rank' => $isTarget ? $input->targetRank : $input->actorRank,
             'energie' => $isTarget ? $input->targetEnergie : $input->actorEnergie,
         ];
@@ -156,7 +164,7 @@ final class ActionSimulationService
         // range: distance is measured through entity_cells, so ids 1 and 2
         // would resolve to the real players' cells on another plan.
         return new SimulatedPlayer(
-            $isTarget ? 900000002 : 900000001,
+            $isProtector ? 900000003 : ($isTarget ? 900000002 : 900000001),
             $isTarget ? $input->targetCaracs : $input->actorCaracs,
             $isTarget ? $input->targetRemaining : $input->actorRemaining,
             (object) ['x' => $x, 'y' => 0, 'z' => 0, 'plan' => $input->plan],

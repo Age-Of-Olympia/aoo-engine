@@ -92,6 +92,9 @@ $applyForm = static function (Effect $effect): void {
     }
     $factor = (float) ($_POST['damage_taken_factor'] ?? 1);
     $effect->setDamageTakenFactor($factor > 0 ? $factor : 1.0);
+    $effect->setAbsorbsDamage(booleanCheckbox('absorbs_damage'));
+    $effect->setSurvivesLethalHits(booleanCheckbox('survives_lethal_hits'));
+    $effect->setInterceptsAttacks(booleanCheckbox('intercepts_attacks'));
     $distanceExemptions = [];
     foreach (['tir', 'jet'] as $weaponType) {
         foreach (['touche', 'dmg'] as $component) {

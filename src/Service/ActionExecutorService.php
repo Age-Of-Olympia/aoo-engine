@@ -30,6 +30,7 @@ class ActionExecutorService
     private array $conditionsToPay;
     private Player $actor;
     private Player $target;
+    private ?Player $protectedTarget = null;
     private Action $action;
     private ?PlayerService $playerService;
     private ActionTypeOutcomeResolver $typeOutcomeResolver;
@@ -47,7 +48,7 @@ class ActionExecutorService
     private array $deathReports = [];
 
     /** @param array<string, mixed> $input what the player picked for this run, handed to the rules */
-    public function __construct(Action $action, Player $actor, Player $target, bool $simulationMode = false, ?ActionTypeOutcomeResolver $typeOutcomeResolver = null, ?ActionTypePreconditionResolver $preconditionResolver = null, ?ConditionPreconditionResolver $conditionPreconditionResolver = null, ?ActionLogResolver $logResolver = null, ?ActionXpResolver $xpResolver = null, array $input = []){
+    public function __construct(Action $action, Player $actor, Player $target, bool $simulationMode = false, ?ActionTypeOutcomeResolver $typeOutcomeResolver = null, ?ActionTypePreconditionResolver $preconditionResolver = null, ?ConditionPreconditionResolver $conditionPreconditionResolver = null, ?ActionLogResolver $logResolver = null, ?ActionXpResolver $xpResolver = null, array $input = [], private ?Player $simulatedProtector = null){
         $this->conditionRegistry = new ConditionRegistry();
         $this->typeOutcomeResolver = $typeOutcomeResolver ?? new ActionTypeOutcomeResolver();
         $this->logResolver = $logResolver ?? new ActionLogResolver();
@@ -136,7 +137,16 @@ class ActionExecutorService
         }
         
         // 5) LOG — from the action's per-type templates (action_type_logs).
-        $logsArray = $this->logResolver->resolve($this->action, $this->actor, $this->target, $this->conditionObject);
+        $logsArray = $this->logResolver->resolve($this->action, $this->actor, $this->protectedTarget ?? $this->target, $this->conditionObject);
+        if ($this->conditionObject->grantedInterception) {
+            $logsArray['actor'] = $logsArray['target'] = $this->actor->data->name . ' intervient pour protéger ' . $this->target->data->name . '.';
+        }
+        if ($this->protectedTarget !== null) {
+            $notice = $this->target->data->name . ' intervient pour protéger ' . $this->protectedTarget->data->name . '.';
+            foreach (['actor', 'target'] as $side) {
+                $logsArray[$side] = trim($logsArray[$side] . ' ' . $notice);
+            }
+        }
 
         // 6) The arena capture is triggered from action.php, after the Log::put
         //    calls, where the event text is available.
@@ -145,7 +155,7 @@ class ActionExecutorService
         $this->resolveDeaths();
 
         // contains conditionsResults, effectsResults, costsResults, xpResults and logs
-        return new ActionResults($this->globalConditionsResult, $this->blocked, $this->conditionResultsArray, $this->outcomeResultsArray, $costsResultsArray, $xpResultsArray, $logsArray, $passiveLogs);
+        return new ActionResults($this->globalConditionsResult, $this->blocked, $this->conditionResultsArray, $this->outcomeResultsArray, $costsResultsArray, $xpResultsArray, $logsArray, $passiveLogs, $this->protectedTarget !== null ? $this->target : null);
     }
 
     /**
@@ -383,6 +393,24 @@ class ActionExecutorService
             return new ConditionResult(true, [], []);
         }
 
+        // Ce point n'est atteint qu'après les préconditions, notamment Dodge.
+        if ($this->protectedTarget === null && $condition instanceof \App\Action\Condition\ComputeCondition
+            && !$condition instanceof \App\Action\Condition\BuffComputeCondition) {
+            $protector = InterventionService::intercept($this->action, $this->actor, $this->target, $this->simulationMode, $this->simulatedProtector);
+            if ($protector !== null) {
+                $this->protectedTarget = $this->target;
+                $this->conditionObject->interceptedDistance = \Classes\View::get_distance_to_entity(
+                    $this->actor->getCoords(), $this->target->getId(), $this->target->getCoords()
+                );
+                $this->conditionResultsArray[] = new ConditionResult(true, [
+                    new \App\Action\RuleMessage('{protecteur} intervient pour protéger {cible}.', [
+                        'protecteur' => $protector->data->name, 'cible' => $this->target->data->name,
+                    ]),
+                ], []);
+                $this->target = $protector;
+                $this->initialTargetPv = $protector->getRemaining('pv');
+            }
+        }
         return $condition->check($this->actor, $this->target, $condEntity, $this->conditionObject);
     }
 
@@ -461,7 +489,7 @@ class ActionExecutorService
 
                 foreach ($this->strikeReceivers((string) ($effect->target ?? 'target')) as $receiver) {
                     // add_effect, not the raw insert: the cancellation cycle and pv_on_apply come with it.
-                    $receiver->add_effect((string) $effect->name, $duration, $value, false, (bool) ($effect->degressive ?? false));
+                    $receiver->add_effect((string) $effect->name, $duration, $value, false, (bool) ($effect->degressive ?? false), $this->actor->getId());
                     $outcomeSuccessMessages[] = $effectService->landingMessage((string) $effect->name, $receiver->data->name, $this->actor->data->name, $duration, $value);
                 }
             }

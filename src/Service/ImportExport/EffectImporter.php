@@ -100,6 +100,9 @@ final class EffectImporter extends AbstractObjectImporter
         $effect->setDamageTakenMod(max(-1, min(1, (int) ($plan['damageTakenMod'] ?? 0))));
         $effect->setPushAttackMod(max(-1, min(1, (int) ($plan['pushAttackMod'] ?? 0))));
         $effect->setPushDefenseMod(max(-1, min(1, (int) ($plan['pushDefenseMod'] ?? 0))));
+        $effect->setAbsorbsDamage((bool) ($plan['absorbsDamage'] ?? false));
+        $effect->setSurvivesLethalHits((bool) ($plan['survivesLethalHits'] ?? false));
+        $effect->setInterceptsAttacks((bool) ($plan['interceptsAttacks'] ?? false));
         $factor = (float) ($plan['damageTakenFactor'] ?? 1);
         $effect->setDamageTakenFactor($factor > 0 ? $factor : 1.0);
         if (array_key_exists('removeMalusDistance', $plan)) {

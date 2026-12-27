@@ -131,7 +131,7 @@ class PlayerEffectService
         return !empty($results);
     }
 
-    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void
+    public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false, ?int $sourcePlayerId = null): void
     {
         $repo = $this->entityManager->getRepository(PlayerEffect::class);
 
@@ -142,6 +142,7 @@ class PlayerEffectService
         ]);
 
         if ($existingEffect) {
+            $existingEffect->setSourcePlayerId($sourcePlayerId);
             $existingEffect->setDegressive($degressive);
             if ($stackable) {
                 $existingEffect->setValue($existingEffect->getValue() + $value);
@@ -173,6 +174,7 @@ class PlayerEffectService
             $newEffect->setName($name);
             $newEffect->setEndTime($endTime);
             $newEffect->setValue($value);
+            $newEffect->setSourcePlayerId($sourcePlayerId);
             $newEffect->setDegressive($degressive);
 
             $this->entityManager->persist($newEffect);

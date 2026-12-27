@@ -2,11 +2,13 @@
 
 namespace App\Service\Map;
 
+use App\Action\Combat\LethalHitProtection;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
 use App\Service\PlayerService;
+use App\View\RuleMessageView;
 use Classes\Dice;
 use Classes\Log;
 use Classes\Player;
@@ -105,11 +107,16 @@ final class FallService
             $arrival = View::get_coords_from_id(View::get_free_coords_id_arround($arrival));
         }
 
+        [$damage, $survival] = LethalHitProtection::resolve($faller, $damage);
         $told = [self::levelsText($levels) . ' : ' . $rules->damage($levels) . ' dégâts, moins ' . ($agility + $endurance)
             . ' (jet d\'Agilité ' . $agility . ', Endurance ' . $endurance . ')'
             . ($hurt > 0 ? ', dont ' . $hurt . ' pour celui qui amortit votre chute' : '')
-            . ($damage > 0 ? ' : vous perdez ' . $damage . ' PV.' : ' : vous vous relevez sans une égratignure.')];
-        Log::put($faller, $faller, $faller->data->name . ' tombe ' . self::levelsText($levels, false) . ' et perd ' . $damage . ' PV.', 'fall');
+            . ($damage > 0 || $survival ? ' : vous perdez ' . $damage . ' PV.' : ' : vous vous relevez sans une égratignure.')];
+        if ($survival !== null) {
+            $survival = (new RuleMessageView())->render($survival);
+            $told[] = $survival;
+        }
+        Log::put($faller, $faller, $faller->data->name . ' tombe ' . self::levelsText($levels, false) . ' et perd ' . $damage . ' PV.' . ($survival ? ' ' . $survival : ''), 'fall');
         if ($damage > 0) {
             $faller->putBonus(['pv' => -$damage]);
             $faller->get_caracs();
@@ -117,7 +124,8 @@ final class FallService
         // The fall hurts first; a faller killed by it does not meet the element down there,
         // but lies down there all the same: its death drops what it carried where it landed
         if ($faller->getRemaining('pv') > 0) {
-            $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
+            $groundNotices = $faller->go($arrival, BiomeEvents::Cross, $faller->data->name . ' a chuté jusqu\'en ' . $arrival->x . ',' . $arrival->y . ',' . $arrival->z);
+            array_push($told, ...$groundNotices);
         } else {
             (new CharacterMoveService())->move((int) $faller->id, (int) View::get_coords_id($arrival), BiomeEvents::None);
             $faller->refresh_data();
@@ -127,8 +135,13 @@ final class FallService
         if ($landedOn !== null) {
             $victim = PlayerFactory::legacy($landedOn);
             $victim->get_data();
+            [$hurt, $protection] = LethalHitProtection::resolve($victim, $hurt);
             $told[] = 'Vous tombez sur ' . $victim->data->name . ($hurt > 0 ? ', qui perd ' . $hurt . ' PV.' : '.');
-            Log::put($faller, $victim, $faller->data->name . ' tombe sur ' . $victim->data->name . ', qui perd ' . $hurt . ' PV.', 'fall');
+            if ($protection !== null) {
+                $protection = (new RuleMessageView())->render($protection);
+                $told[] = $protection;
+            }
+            Log::put($faller, $victim, $faller->data->name . ' tombe sur ' . $victim->data->name . ', qui perd ' . $hurt . ' PV.' . ($protection ? ' ' . $protection : ''), 'fall');
             if ($hurt > 0) {
                 $victim->putBonus(['pv' => -$hurt]);
                 $victim->get_caracs();

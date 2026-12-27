@@ -181,10 +181,14 @@ final class BiomeCrossingService
         // An effect removed from the catalog since would stop the move (add_effect exits on an unknown name)
         if ($effect !== '' && $effects->exists($effect) && ($isEntry || $new['ends_on_exit'])) {
             $duration = $new['turns'] ?? PlayerEffectService::DURATION_INFINITE;
-            $ended = [...array_diff($ended, [$effect]), ...$character->add_effect($effect, $duration, $new['value'])];
+            [$cancelled, $losses, $survival] = $character->applyGroundEffect($effect, $duration, $new['value']);
+            $ended = [...array_diff($ended, [$effect]), ...$cancelled];
             $untilExit = 'jusqu\'à la sortie du biome' . ($isEntry ? '' : ' ' . $new['name']);
             $until = $new['turns'] === null && $new['ends_on_exit'] ? $untilExit : '';
-            $said[$speaker][] = $effects->landingNotice($effect, $duration, $new['value'], $ended, $until);
+            $said[$speaker][] = $effects->landingNotice($effect, $duration, $new['value'], $ended, $until, $losses);
+            if ($survival !== null) {
+                $said[$speaker][] = $survival;
+            }
         } else {
             $said[$speaker][] = $effects->endNotice($ended);
         }

@@ -20,7 +20,22 @@ final class SimulationInputMapper
      */
     public function fromPost(array $post): SimulationInput
     {
+        $protector = null;
+        if (!empty($post['intervention'])) {
+            $protector = new SimulationInput(
+                targetCaracs: $this->intMap($post['protector_trait'] ?? []),
+                targetRemaining: array_merge(self::BASE_REMAINING, $this->intMap($post['protector_remaining'] ?? [])),
+                targetWeapon: $this->weapon($post['protector_weapon'] ?? '', self::DEFAULT_TARGET_WEAPON),
+                targetEquipment: $this->equipment($post['protector_equipment'] ?? []),
+                targetEffects: $this->effectRows($post, 'protector'),
+                targetPassives: $this->stringList($post['protector_passives'] ?? []),
+                targetRank: max(1, (int) ($post['protector_rank'] ?? 1)),
+                targetEnergie: max(0, (int) ($post['protector_energie'] ?? $this->defaultEnergie($post, 'protector'))),
+                targetMalus: max(0, (int) ($post['protector_malus'] ?? 0)),
+            );
+        }
         return new SimulationInput(
+            protector: $protector,
             actorCaracs: $this->intMap($post['actor_trait'] ?? []),
             targetCaracs: $this->intMap($post['target_trait'] ?? []),
             actorRemaining: array_merge(self::BASE_REMAINING, $this->intMap($post['actor_remaining'] ?? [])),

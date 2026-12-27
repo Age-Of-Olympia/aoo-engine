@@ -38,6 +38,10 @@ final class ActionEventLogger
             }
         }
 
+        if ($results->protector !== null && $results->protector->getId() !== $actor->getId()) {
+            Log::put($results->protector, $actor, $actorMainLog, $hideLogs ? 'hidden_action_other_player' : 'action_other_player', $logDetails, $logTime);
+        }
+
         // Passives that took effect: public lines, so a hidden action writes none.
         if (!$hideLogs) {
             foreach ($results->getPassiveLogs() as $line) {

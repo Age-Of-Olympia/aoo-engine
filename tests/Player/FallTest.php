@@ -145,6 +145,40 @@ class FallTest extends LegacyPlayerFixtureTestCase
         }
     }
 
+    public function testTheFallAndTheLethalCellEachConsumeOneCharge(): void
+    {
+        $this->link->insert('effects', ['name' => self::LAVA, 'label' => 'Lave', 'loss_mods' => '{"pv":-1000}']);
+        EffectService::clearCache();
+        \App\Service\MapElementService::clearCache();
+        \Classes\Element::put(self::LAVA, $this->coordsIdOn(self::PLAN, 2, 0, 0), 4);
+        $faller = $this->standOn('GmSalutChute', 2, 0, 2);
+        $faller->add_effect('salut', 3, 2);
+        $faller->putBonus(['pv' => 1 - $faller->getRemaining('pv')]);
+        $told = $this->falls->fall($faller, settleDeath: false);
+        $after = $this->fresh($faller);
+        self::assertSame(1, $after->getRemaining('pv'));
+        self::assertEmpty($after->have_effect('salut'));
+        self::assertNotEmpty($after->have_effect(self::LAVA));
+        self::assertSame(2, substr_count(implode(' ', $told), 'grâce à Salut'));
+    }
+
+    public function testTheWalkerLosesOnlyTheUnprotectedHitPoints(): void
+    {
+        $this->link->insert('effects', ['name' => self::LAVA, 'label' => 'Lave', 'loss_mods' => '{"pv":-1000,"mvt":-1}']);
+        EffectService::clearCache();
+        \App\Service\MapElementService::clearCache();
+        \Classes\Element::put(self::LAVA, $this->coordsIdOn(self::PLAN, 2, 0, 0), 4);
+        $walker = $this->standOn('GmSalutSol', 1, 0, 0);
+        $walker->add_effect('salut', 3, 2);
+        $walker->putBonus(['pv' => 10 - $walker->getRemaining('pv')]);
+        $mvt = $walker->getRemaining('mvt');
+        $notices = $walker->go($this->at(2, 0, 0));
+        self::assertSame(1, $walker->getRemaining('pv'));
+        self::assertSame($mvt - 1, $walker->getRemaining('mvt'));
+        self::assertSame(1, $walker->getEffectValue('salut'));
+        self::assertStringContainsString('9 PV', implode(' ', $notices));
+    }
+
     private function floor(int $x, int $y, int $z): void
     {
         $this->link->insert('map_tiles', ['name' => 'caverne', 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y, $z)]);

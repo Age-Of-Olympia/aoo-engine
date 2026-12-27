@@ -250,7 +250,7 @@ final class TopBarView
                 continue;
             }
 
-            $title = $effectService->summary($effect->getName(), $effect->getValue())
+            $title = $effectService->summary($effect->getName(), $effect->getValue(), $effect->getSourcePlayerId())
                 . ' · ' . PlayerEffectService::describeRemaining($effect->getEndTime());
             $icon = $effectService->getIcon($effect->getName());
 

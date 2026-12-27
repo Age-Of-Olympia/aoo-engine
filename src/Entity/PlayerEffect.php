@@ -24,6 +24,19 @@ class PlayerEffect
     #[ORM\Column(type: "boolean", options: ["default" => false])]
     private bool $degressive = false;
 
+    #[ORM\Column(type: "integer", nullable: true, name: "source_player_id")]
+    private ?int $sourcePlayerId = null;
+
+    public function getSourcePlayerId(): ?int
+    {
+        return $this->sourcePlayerId;
+    }
+
+    public function setSourcePlayerId(?int $id): void
+    {
+        $this->sourcePlayerId = $id;
+    }
+
     public function getPlayer_id(): int
     {
         return $this->player_id;

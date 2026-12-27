@@ -22,7 +22,7 @@ final class EntityParts
         $html = '';
         foreach ($profile->effects() as $effect) {
             $html .= ' <a href="infos.php?targetId=' . $profile->id() . '" title="'
-                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '"><span class="ra '
+                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue(), $effect->getSourcePlayerId()), ENT_QUOTES) . '"><span class="ra '
                 . $effectService->getIcon($effect->getName()) . '"></span></a>';
         }
 
@@ -41,7 +41,7 @@ final class EntityParts
             $what = $effectService->describe($effect->getName(), (int) ($effect->getValue() ?? 1), false);
 
             $html .= '<a href="https://age-of-olympia.net/wiki/doku.php?id=regles:effets#' . $effect->getName() . '" title="'
-                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue()), ENT_QUOTES) . '">'
+                . htmlspecialchars($effectService->summary($effect->getName(), $effect->getValue(), $effect->getSourcePlayerId()), ENT_QUOTES) . '">'
                 . '<span class="ra ' . $effectService->getIcon($effect->getName()) . '"></span>'
                 . '<span style="font-size: 88%;">(' . $effect->getValue() . ') ' . $endTime . ($what !== '' ? ' · ' . $what : '') . '</span></a><br />';
         }

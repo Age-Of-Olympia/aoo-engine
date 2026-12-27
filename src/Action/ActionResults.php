@@ -15,7 +15,8 @@ class ActionResults
         private array $xpResultsArray,
         private array $logsArray,
         /** @var list<array{holder: \App\Interface\ActorInterface, other: \App\Interface\ActorInterface, text: string}> */
-        private array $passiveLogs = []
+        private array $passiveLogs = [],
+        public readonly ?\Classes\Player $protector = null
     ) {
     }
 

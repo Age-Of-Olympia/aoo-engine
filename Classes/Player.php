@@ -6,6 +6,8 @@ use App\Interface\ActorInterface;
 use App\Interface\HasMatriculeInterface;
 use App\Action\Condition\ConditionObject;
 use App\Action\MessagePart;
+use App\Action\RuleMessage;
+use App\Action\Combat\LethalHitProtection;
 use App\Enum\TextStyle;
 use App\Service\ActionPassiveService;
 use App\Service\PlayerActionsService;
@@ -681,23 +683,27 @@ class Player implements ActorInterface, HasMatriculeInterface {
     private function stepStatus(string $effect, int $duration, int $value, string $label, array &$notices, bool $degressive = false): void
     {
         $alreadyOn = $this->have_effect($effect) > 0;
-        $ended = $this->add_effect($effect, $duration, $value, false, $degressive);
+        [$ended, $losses, $survival] = $this->applyGroundEffect($effect, $duration, $value, $degressive);
 
         // The walker's log keeps what the ground did (effect, PV). Not a
         // "move": those stay out of the events feed.
-        $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value);
+        $landing = $this->effectService->landingMessage($effect, $this->data->name, $this->data->name, $duration, $value, losses: $losses);
+        if ($survival !== null) {
+            $landing = RuleMessage::join([$landing, $survival]);
+            $notices[] = $survival;
+        }
         Log::put($this, $this, (new RuleMessageView())->render($landing), 'element');
 
         if (!\App\Module\Modules::on(\App\Module\Module::GroundNotices, (int) $this->id)) {
-            array_push($notices, ...$this->effectService->shortNotices($effect, $value, $ended, $label));
+            array_push($notices, ...$this->effectService->shortNotices($effect, $value, $ended, $label, $losses));
 
             return;
         }
 
         // "Lave : Effet Brûlure, pour 2 tours. Vous avez perdu 30 PV." Walking on
         // through the same water says nothing again, unless the step takes or ends something.
-        $takes = array_filter($this->effectService->lossesOf($effect, $value)) !== [];
-        $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended);
+        $takes = $losses !== [];
+        $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended, losses: $losses);
         if ($notice->sentence !== '' && (!$alreadyOn || $takes || $ended !== [])) {
             $notices[] = $notice->under(new MessagePart($label, style: TextStyle::Bold));
         }
@@ -710,15 +716,54 @@ class Player implements ActorInterface, HasMatriculeInterface {
      *        s'éteint jamais (vol des oiseaux, trait de race).
      * @return list<string> effects this one cancelled, itself included when a carried one cancels it
      */
-    public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false): array{
+    public function add_effect($name, $duration=1, int $value=1, bool $stackable=false, bool $degressive=false, ?int $sourcePlayerId=null): array{
 
+        return $this->applyStatus($name, $duration, $value, $stackable, $degressive, $this->effectService->lossesOf($name, $value), $sourcePlayerId);
+    }
+
+    /** @return array{list<string>, array<string,int>, ?RuleMessage} Effets annulés, variations réelles et éventuelle survie. */
+    public function applyGroundEffect(string $name, int $duration, int $value, bool $degressive = false): array
+    {
+        $losses = $this->effectService->lossesOf($name, $value);
+        $survival = null;
+        if (($losses['pv'] ?? 0) < 0) {
+            // Le biome traversé peut avoir modifié les PV via une autre instance du personnage.
+            $this->refresh_caracs();
+            [$damage, $survival] = LethalHitProtection::resolve($this, -$losses['pv']);
+            $losses['pv'] = -$damage;
+            $losses = array_filter($losses);
+        }
+        $ended = $this->applyStatus($name, $duration, $value, false, $degressive, $losses);
+
+        return [$ended, $losses, $survival];
+    }
+
+    /**
+     * @param array<string,int> $losses
+     * @return list<string>
+     */
+    private function applyStatus(string $name, int $duration, int $value, bool $stackable, bool $degressive, array $losses, ?int $sourcePlayerId = null): array
+    {
         /* endTime porte désormais un NOMBRE DE TOURS, plus un instant.
          * Zéro n'est donc plus « illimité » mais « expiré » — l'infini
          * est une valeur négative, hors d'atteinte de la décrémentation
          * comme de la purge. */
         $endTime = (int) $duration;
 
-        $this->playerEffectService->addEffectByPlayerId($this->id,$name,$endTime,$value, $stackable, $degressive);
+        if ($sourcePlayerId !== null && $this->effectService->getEffectByName($name)?->interceptsAttacks()) {
+            if ($sourcePlayerId === $this->getId()) {
+                return [];
+            }
+            foreach ($this->getEffects() as $carried) {
+                if ($carried->getName() !== $name && $this->effectService->getEffectByName($carried->getName())?->interceptsAttacks()) {
+                    $this->end_effect($carried->getName());
+                }
+            }
+            $stackable = false;
+        } else {
+            $sourcePlayerId = null;
+        }
+        $this->playerEffectService->addEffectByPlayerId($this->id, $name, $endTime, $value, $stackable, $degressive, $sourcePlayerId);
 
         // effect exists
         if(!$this->effectService->exists($name)){
@@ -729,7 +774,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
         // What the effect takes from the pools lands with it, every time it
         // is applied (a burning cell hurts at each step). Death stays with
         // the callers that already check PV after an action.
-        $losses = $this->effectService->lossesOf($name, $value);
         if($losses !== array()){
 
             $this->putBonus($losses);
@@ -2038,6 +2082,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
     /** $rank: held before the death's XP penalty, which callers take first. */
     public function death(int $rank){
+        \App\Service\InterventionService::cancelByProtector(db(), $this->getId());
 
         /* Le butin part d'abord : ce que l'entité possédait tombe au sol,
          * chaque objet selon sa chance. Le geste vit dans son propre service
