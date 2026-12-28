@@ -2321,6 +2321,9 @@
         if (/^container\.php\?targetId=\d+$/.test(href)) {
             return href.replace(/^container\.php/, 'load_container.php');
         }
+        if (/^notebook\.php(\?chapter=\w+(&page=\d+)?)?$/.test(href)) {
+            return href.replace(/^notebook\.php/, 'load_notebook.php');
+        }
         if (/^cooking\.php\?targetId=\d+$/.test(href)) {
             return href.replace(/^cooking\.php/, 'load_cooking.php');
         }

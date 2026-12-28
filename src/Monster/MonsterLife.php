@@ -80,16 +80,15 @@ final class MonsterLife
     /**
      * It drops its loot and leaves the board.
      *
-     * @return ?string what fell and where; null when nothing did
+     * @return ?Spoils null when nothing fell
      */
-    public function die(Player $monster): ?string
+    public function die(Player $monster): ?Spoils
     {
         $coords = $monster->getCoords();
         $fallen = (new LootSpillService())->spill($monster, holderSurvives: true);
         $this->remove((int) $monster->id);
 
-        return $fallen === [] || $coords === null ? null
-            : "{$monster->data->name} laisse tomber : " . implode(', ', $fallen) . " (en {$coords->x},{$coords->y}).";
+        return $fallen === [] || $coords === null ? null : new Spoils((string) $monster->data->name, array_values($fallen), (int) $coords->x, (int) $coords->y);
     }
 
     /** Off the board with nothing left behind (an animator takes it away). */
@@ -131,8 +130,9 @@ final class MonsterLife
         }
     }
 
-    private static function image(string $family, string $race): string
+    /** @param string $family avatars or portraits */
+    public static function image(string $family, string $race, string $size = ''): string
     {
-        return 'img/' . $family . '/' . self::IMAGE_DIR . '/' . $race . '.webp';
+        return 'img/' . $family . '/' . self::IMAGE_DIR . '/' . $race . $size . '.webp';
     }
 }

@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Action\DeathReport;
 use App\Enum\EntityCategory;
+use App\Discovery\CreatureBook;
 use App\Monster\MonsterLife;
 use App\ReadModel\Matricule;
 use Classes\Db;
@@ -166,9 +167,14 @@ class PlayerService
 
         $loot = null;
         if (MonsterLife::isMonster((int) $target->id)) {
-            $loot = (new MonsterLife())->die($target);
+            $spoils = (new MonsterLife())->die($target);
+            $loot = $spoils?->sentence();
             if ($loot !== null) {
                 Log::put($player, $player, $loot, type: 'loot');
+            }
+            // Everyone who took part knows it better now
+            foreach (array_unique([(int) $player->id, ...array_filter(array_keys($distributedXp), is_int(...))]) as $hunterId) {
+                (new CreatureBook())->kill($hunterId, (string) $target->data->race, $spoils?->items() ?? []);
             }
         } else {
             //Retrait de 10xRang XP/PI au personnage tué (param dans constants.php)

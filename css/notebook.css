@@ -1,0 +1,62 @@
+/* The notebook (App\View\NotebookView): the leather book of the quests, written by hand.
+ * Sizes follow the width of a leaf (cqw), so that a page looks the same in a panel and on a phone. */
+.notebook { --ink: #2b1d12; --pencil: #6f5a41; --red: #8e2f1f; max-width: 980px; margin: 0 auto; }
+.notebook-filter { position: absolute; }
+
+/* Strips glued to the pages, over the cover: they come out from between the sheets, except the open
+ * chapter's, which lies on the visible page. Their outer end never moves. On top on a narrow screen, else on the right. */
+.notebook { --outside: 36px; container-type: inline-size; position: relative; }
+.notebook-markers { --page-edge: 7.2cqw; display: flex; align-items: flex-start; gap: 8px; height: calc(34px + var(--page-edge)); margin-bottom: calc(-1 * var(--page-edge)); padding: 8px 0 0 16%; box-sizing: border-box; position: relative; z-index: 1; }
+.notebook-marker { --root: to top; height: 100%; padding: 6px 14px 0; box-sizing: border-box; font: 24px/1 'Reenie Beanie', cursive; color: #f3e6c8; background: linear-gradient(var(--root), rgba(20, 8, 0, .6), transparent 12px) #6b3226; box-shadow: inset 0 0 0 1px rgba(255, 235, 200, .12), 0 1px 3px rgba(20, 8, 0, .5); border-radius: 3px 3px 0 0; }
+.notebook-marker:nth-child(2) { background-color: #4d5a34; }
+.notebook-marker:nth-child(3) { background-color: #8a6426; }
+.notebook-marker:hover { filter: brightness(1.18); }
+.notebook-marker[aria-current] { height: calc(100% + 9px); color: #fff6e0; background-image: none; }
+.notebook-marker:focus-visible, .notebook-turn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+@container (min-width: 700px) {
+  .notebook-markers { display: contents; }
+  .notebook-spread { margin: 0 var(--outside); }
+  /* From the outer end to the edge of the sheets, then to the face of the open page: shares of the open book's width */
+  .notebook-marker, .notebook-marker[aria-current] { --root: to right; --reach: .037; position: absolute; z-index: 1; top: calc(9% + var(--rank) * 118px); right: 0; width: calc(var(--outside) + var(--reach) * (100cqw - 2 * var(--outside))); height: 104px; padding: 0 9px 0 0; writing-mode: vertical-rl; text-align: center; border-radius: 0 4px 4px 0; }
+  .notebook-marker[aria-current] { --reach: .087; }
+}
+
+/* Each leaf is one half of the open book */
+.notebook-spread { display: flex; flex-wrap: wrap; position: relative; filter: drop-shadow(0 10px 14px rgba(30, 15, 5, .45)); }
+.notebook-leaf { flex: 1 1 330px; aspect-ratio: 342 / 440; position: relative; container-type: inline-size; }
+.notebook-leaf::before { content: ''; position: absolute; inset: 0; background: url('../img/ui/bg/journal.webp') 0 0 / 200% 100%; filter: sepia(.5) saturate(1.45) brightness(.96); }
+.notebook-leaf + .notebook-leaf::before { background-position: 100% 0; }
+/* The cover: brown where the leather shows, with a line of waxed thread along its edge */
+.notebook-leaf::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: solid #4c2410; border-top-color: #5e3016; border-bottom-color: #3a1a0a; border-width: 6cqw 0 7.6cqw 6.6cqw; border-radius: 3cqw 0 0 3cqw; mix-blend-mode: screen; opacity: .72; }
+.notebook-leaf + .notebook-leaf::after { border-width: 6cqw 6.6cqw 7.6cqw 0; border-radius: 0 3cqw 3cqw 0; }
+.notebook-seam { position: absolute; inset: 1.7cqw 0 1.9cqw 1.7cqw; border: .55cqw dashed #c9a26b; border-right: 0; border-radius: 2cqw 0 0 2cqw; opacity: .75; pointer-events: none; }
+.notebook-leaf + .notebook-leaf .notebook-seam { inset: 1.7cqw 1.7cqw 1.9cqw 0; border-right: .55cqw dashed #c9a26b; border-left: 0; border-radius: 0 2cqw 2cqw 0; }
+.notebook-writing { position: absolute; inset: 8.5% 6% 11.5% 19%; overflow-y: auto; scrollbar-width: none; text-align: left; font: 4.6cqw/.98 'Reenie Beanie', cursive; color: var(--ink); }
+.notebook-leaf + .notebook-leaf .notebook-writing { inset: 8.5% 19% 11.5% 6%; }
+
+.notebook h2 { margin: 0 0 1.5cqw; font: inherit; font-size: 9.5cqw; line-height: .9; }
+.notebook h2 small { font-size: 5cqw; color: var(--pencil); }
+.notebook-hint { margin-top: 16cqw; color: var(--pencil); }
+
+.notebook-entry { display: flex; gap: 3cqw; align-items: flex-start; margin-bottom: 2cqw; }
+.notebook-entry h3 { margin: 0 0 .5cqw; font: inherit; font-size: 6.2cqw; line-height: .9; }
+.notebook-entry p { margin: 0 0 .2cqw; }
+.notebook-entry .notebook-note { color: var(--red); }
+
+/* Drawn on the page: the paper shows through, and nothing has a straight edge */
+.notebook-picture { flex: none; width: 13cqw; height: auto; mix-blend-mode: multiply; }
+.notebook-creatures .notebook-picture { width: 18.5cqw; height: 19.5cqw; object-fit: cover; object-position: 50% 48%; filter: url(#notebook-watercolour); -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent 100%); mask-image: radial-gradient(closest-side, #000 70%, transparent 100%); }
+.notebook-creatures .is-sketch .notebook-picture { filter: url(#notebook-sketch) sepia(.75); }
+.notebook-places .notebook-picture { width: 9cqw; border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; opacity: .72; filter: blur(.6px); }
+.notebook-entry:nth-of-type(odd) .notebook-picture { transform: rotate(-1.6deg); }
+.notebook-entry:nth-of-type(even) .notebook-picture { transform: rotate(1.3deg); }
+.notebook-pinned { white-space: nowrap; }
+.notebook-pinned img { width: 6.6cqw; height: auto; margin: -1.4cqw 0 -1.6cqw .8cqw; vertical-align: middle; mix-blend-mode: multiply; }
+.notebook-pinned img:nth-child(odd) { transform: rotate(-5deg); }
+.notebook-pinned img:nth-child(even) { transform: rotate(4deg); }
+
+.notebook-number { position: absolute; bottom: 7.4%; left: 0; right: 13%; text-align: center; font: 5cqw/1 'Reenie Beanie', cursive; color: var(--pencil); }
+.notebook-leaf:first-child .notebook-number { left: 13%; right: 0; }
+.notebook-turn { position: absolute; bottom: 7.4%; right: 21%; font: 5cqw/1 'Reenie Beanie', cursive; color: var(--pencil); text-decoration: underline; text-underline-offset: 3px; }
+.notebook-leaf:first-child .notebook-turn { right: auto; left: 20%; }
+.notebook-turn:hover { color: var(--red); }

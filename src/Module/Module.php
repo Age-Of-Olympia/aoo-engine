@@ -21,6 +21,7 @@ enum Module: string
     case BiomesBuilding = 'biomes_building';
     case Monsters = 'monsters';
     case Cooking = 'cooking';
+    case Notebook = 'notebook';
     case Materials = 'materials';
     case SolidGround = 'solid_ground';
     case DigLimits = 'dig_limits';
@@ -43,6 +44,7 @@ enum Module: string
             self::BiomesBuilding => 'Biomes : construction',
             self::Monsters => 'Monstres',
             self::Cooking => 'Cuisine',
+            self::Notebook => 'Carnet de découvertes',
             self::Materials => 'Matières à creuser',
             self::SolidGround => 'Cases pleines : obstacles',
             self::DigLimits => 'Limites de creusage',
@@ -75,6 +77,9 @@ enum Module: string
                 . ' Désactivé : aucun n\'apparaît, et ceux déjà en place restent immobiles.',
             self::Cooking => 'Près d\'un feu de camp, un joueur mélange jusqu\'à cinq ingrédients et découvre un plat ou un élixir.'
                 . ' Désactivé : le bouton « Cuisiner » disparaît, les plats déjà cuisinés se mangent toujours.',
+            self::Notebook => 'Un carnet dans le menu du joueur : les créatures qu\'il a observées et chassées, les lieux où il est entré'
+                . ' (avec "Biomes : entrée et sortie") et ses plats (avec "Cuisine"). Désactivé : le bouton disparaît et rien de nouveau ne s\'y ajoute ;'
+                . ' le livre de cuisine reste au feu de camp.',
             self::Materials => 'Ce qui remplit une case et qu\'il faut creuser (terre, roche…) : matières peintes dans Tiled à tous les niveaux,'
                 . ' ou matière par défaut d\'un biome sous terre.'
                 . ' Chacune a son image, ce qu\'on trouve en la creusant, ou l\'interdiction de la creuser.'

@@ -2,6 +2,8 @@
 
 namespace App\View\Hud;
 
+use App\Module\Module;
+use App\Module\Modules;
 use App\ReadModel\DisplayOptions;
 use App\View\MainView;
 use App\View\MenuView;
@@ -140,6 +142,9 @@ final class HudLayoutView
         echo '<a href="inventory.php?craft" id="show-craft" title="Artisanat"><button><span class="ra ra-forging"></span></button></a>'
             . '<a href="inventory.php?bank" id="show-bank" title="Banque"><button><span class="ra ra-gold-bar"></span></button></a>'
             . '<a href="upgrades.php?spells" id="show-spells" title="Sorts &amp; Techniques"><button><span class="ra ra-fairy-wand"></span></button></a>';
+        if (Modules::on(Module::Notebook, (int) $player->id)) {
+            echo '<a href="notebook.php" id="show-notebook" title="Carnet"><button><span class="ra ra-book"></span></button></a>';
+        }
         /* Fiche de la faction du personnage — page de lecture, ouverte
          * dans le panneau latéral (js/hud.js route faction.php?faction=
          * vers load_faction.php). Sans faction, pas d'entrée. */

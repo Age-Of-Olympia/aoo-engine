@@ -2,6 +2,7 @@
 
 namespace App\View\Observe;
 
+use App\Discovery\CreatureBook;
 use App\ReadModel\FamilyStatus;
 use App\ReadModel\SceneryPortrait;
 use App\Entity\Action;
@@ -101,6 +102,7 @@ final class EntityCardView
     private static function renderTarget(Player $player, Player $target, $x, $y, object $coords): array
     {
         $profile = new EntityProfile($player, $target);
+        (new CreatureBook())->see($player, $target);
         $name = MonsterMarkView::onCard($player, (int) $target->id) . self::nameHtml($profile);
 
         $data = (object) [

@@ -4,6 +4,7 @@ namespace App\Service\Map;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Discovery\PlaceBook;
 use App\Enum\TextStyle;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
@@ -68,6 +69,10 @@ final class BiomeCrossingService
         $character = PlayerFactory::legacy($characterId);
         $character->get_data();
         $effectSaid = $this->changeEffect($character, $before, $after);
+
+        if ($reached !== null && $entered !== []) {
+            (new PlaceBook($this->db))->enter($characterId, $reached, array_column($entered, 'name'));
+        }
 
         // Out from the innermost biome, then in from the outermost
         $lines = [];
