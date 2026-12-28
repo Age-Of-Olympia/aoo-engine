@@ -6,7 +6,9 @@ use App\Entity\BuildingDetails;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Service\DialogService;
+use App\Service\Map\SceneryFootprintDeriver;
 use Classes\View;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -1602,15 +1604,19 @@ class BuildingService
                 $conn->executeStatement("DELETE FROM {$table} WHERE player_id = ?", [$playerId]);
             }
 
-            /* Leftover piece rows go with it: a shelved decor must not stay
-             * on screen. Read through the cells, so this runs BEFORE they are
+            /* Its pieces go with it: a shelved decor must not stay on
+             * screen. Its own only: another figure may stand on the same
+             * cells. Read through the cells, so this runs BEFORE they are
              * dropped. */
-            $conn->executeStatement(
-                'DELETE m FROM map_foregrounds m
+            $pieces = $conn->fetchAllAssociative(
+                'SELECT m.id, m.name, p.race FROM map_foregrounds m
                    JOIN entity_cells ec ON ec.coords_id = m.coords_id
+                   JOIN players p ON p.id = ec.player_id
                   WHERE ec.player_id = ?',
                 [$playerId]
             );
+            $own = array_filter($pieces, static fn (array $piece): bool => SceneryFootprintDeriver::splitPiece((string) $piece['name'])[0] === $piece['race']);
+            $conn->executeStatement('DELETE FROM map_foregrounds WHERE id IN (?)', [array_column($own, 'id')], [ArrayParameterType::INTEGER]);
 
             /* Shelving drops the cells with the location: what is nowhere
              * occupies nothing. Le faire ici, dans la transaction, plutôt que

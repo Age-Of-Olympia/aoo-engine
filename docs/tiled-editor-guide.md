@@ -229,7 +229,7 @@ de ce niveau, préfixée `aooZ_` :
   Après un push en `auto`, un re-pull montre les bornes calculées (elles
   restent modifiables, et `auto` les refait coller au contenu).
 
-Tout est écrit dans `z_levels` du JSON de plan au push.
+Tout est écrit dans la table `plan_z_levels` au push.
 
 #### Le fond et l'ambiance (admin → Plans)
 
@@ -343,7 +343,7 @@ cette section garde le **pourquoi**, ce qui **reste** et le **déploiement**.
 ## Principe
 
 L'éditeur Tiled est branché sur le jeu via son **API de scripting** (extension
-`tools/tiled/aoo/aoo.js`), tout passe par **HTTP** — une instance = une URL de
+maintenue dans son [propre dépôt](https://gitlab.com/age-of-olympia/aoo-tiled-extension)), tout passe par **HTTP** — une instance = une URL de
 base. Le modèle de données du jeu est conservé : `coords` (x, y, z, plan) +
 tables de couches `map_*`. Flux **pull → édition → push**, pas de synchro
 temps réel.
@@ -358,7 +358,7 @@ Emplacements :
   gestion des images passent par l'admin du jeu (pages Plans et
   Tuiles & images).
 - Services : `TiledMapService` (diff transactionnel `map_*`),
-  `PlanConfigService` (JSON de plan), `TileCatalogService` (scan `img/`),
+  `PlanConfigService` (configuration du plan, en base), `TileCatalogService` (scan `img/`),
   `TiledAuthService` (jetons), plus `ColorService`/`PlanJsonValidator` existants.
 - Version de l'extension : elle l'annonce en en-tête `X-AoO-Tiled-Version`,
   `_common.php` refuse (426) en dessous de la barre — une extension d'un
@@ -397,9 +397,9 @@ Emplacements :
   HMAC sans état, droits revérifiés à chaque requête ; pare-feu réutilisé de
   `login.php`. **Push verrouillé sur l'instance d'origine** de la carte.
 - **Axe y** : le jeu monte, Tiled descend → `tiledY = -gameY`.
-- **Config de plan hors transaction** : les propriétés du JSON de plan sont
+- **Config de plan hors transaction** : les propriétés du plan sont
   validées **avant** la transaction (aucun 400 après le commit des couches),
-  écrites via `Classes\Json` (inerte en simulation).
+  puis écrites en base (rien en simulation).
 - **`exits` et `war` retirés** : sous-systèmes jamais terminés ni utilisés
   (aucune donnée en base).
 
@@ -413,8 +413,8 @@ Emplacements :
 - **Aperçu** : bg/mask affichés en calques image ; on pourrait aussi poser
   l'image de fond de la carte.
 - **Industrialisation** : export périodique des plans en `.tmj` versionnés
-  (diff/review, sauvegarde) ; décommissionnement progressif de `tiled.php`
-  (gardé pour les retouches rapides in-game).
+  (diff/review, sauvegarde). L'éditeur du jeu (`tiled.php`) reste, pour les
+  retouches rapides.
 
 ## Déploiement (à ne pas oublier)
 

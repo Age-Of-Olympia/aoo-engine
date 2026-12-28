@@ -338,6 +338,7 @@ final class BiomeAdminService
         $cells = new BiomeCellService($this->db);
         foreach ($outlines as $outlinePlan => $zones) {
             $cells->rebuild($outlinePlan, BiomeCellService::areaOf(...$zones));
+            $this->redrawBoards($outlinePlan);
         }
 
         return [
@@ -390,6 +391,18 @@ final class BiomeAdminService
     {
         self::checkLevels($zMin, $zMax);
         $this->db->update('biomes', ['z_min' => $zMin, 'z_max' => $zMax], ['id' => $id]);
+        $this->redrawBoards($this->planOf($id));
+    }
+
+    private function planOf(int $biomeId): int
+    {
+        return (int) $this->db->fetchOne('SELECT plan_id FROM biomes WHERE id = ?', [$biomeId]);
+    }
+
+    /** A biome gives the boards of its plan their weather and their material. */
+    private function redrawBoards(int $planId): void
+    {
+        BoardChanges::plan((string) $this->db->fetchOne('SELECT slug FROM plans WHERE id = ?', [$planId]));
     }
 
     /**
@@ -538,8 +551,10 @@ final class BiomeAdminService
 
     public function deleteBiome(int $id): void
     {
+        $planId = $this->planOf($id);
         // Its cells and what grows in it go by cascade
         $this->db->delete('biomes', ['id' => $id]);
+        $this->redrawBoards($planId);
     }
 
     /**

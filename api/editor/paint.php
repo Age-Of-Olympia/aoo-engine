@@ -25,7 +25,13 @@ EditorRequest::change(static function (EditorRequest $request): array {
     }
     $brush = new EditorBrushService();
     $undo->record($stroke->undoType(), $brush->reach($stroke, $cells));
-    $answer = $brush->apply($stroke, $cells, (int) $request->player->id);
+    try {
+        $answer = $brush->apply($stroke, $cells, (int) $request->player->id);
+    } catch (Throwable $failure) {
+        // Nothing was painted: nothing to take back
+        $undo->forget();
+        throw $failure;
+    }
     if ($answer['changed'] === 0) {
         $undo->forget();
     }

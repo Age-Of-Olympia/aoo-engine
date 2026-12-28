@@ -195,6 +195,35 @@ describe('Éditeur de carte', () => {
       cy.get('@undo').should('not.have.been.called');
     });
 
+    it('says which map it shows with each change, and takes back one action however long Ctrl + Z is held', () => {
+      let answer;
+      cy.intercept('POST', '**/api/editor/paint.php', { notes: [], refusals: [] }).as('paint');
+      cy.intercept('POST', '**/api/editor/undo.php', cy.spy((request) => new Promise((done) => {
+        answer = () => { request.reply({ notes: [], refusals: [] }); done(); };
+      })).as('undo'));
+      cy.get('.tool-sidebar img.map.tile').first().click();
+      cy.get('#svg-view').click(200, 200, { force: true });
+      cy.request('/api/board/editor.php').then(({ body: { sight, editor } }) => {
+        cy.wait('@paint').its('request.body.shown').should('deep.equal', { plan: sight.plan, z: sight.z });
+        if (!editor.undoNext) {
+          return; // nothing to take back on this session
+        }
+        cy.get('body').trigger('keydown', { key: 'z', ctrlKey: true }).trigger('keydown', { key: 'z', ctrlKey: true, repeat: true }).trigger('keydown', { key: 'z', ctrlKey: true });
+        cy.get('@undo').should('have.been.calledOnce').its('firstCall.args.0.body.expected').should('equal', editor.undoNext.label);
+        cy.then(() => answer());
+      });
+    });
+
+    it('refuses a change from a page left behind by another tab', () => {
+      cy.request('/api/board/editor.php').then(({ body: { sight } }) => {
+        cy.request({ method: 'POST', url: '/api/editor/camera.php', body: { plan: sight.plan, x: sight.x, y: sight.y, z: sight.z - 1 } });
+        cy.get('.tool-sidebar img.map.tile').first().click();
+        cy.get('#svg-view').click(200, 200, { force: true });
+        cy.get('#ajax-data').should('contain', 'La vue de l\'éditeur a changé');
+        cy.get('#goto-z').should('have.value', String(sight.z - 1));
+      });
+    });
+
     it('takes back an outline\'s corner only with the outline tool in hand', () => {
       cy.get('body').then(([body]) => {
         if (!body.querySelector('.map[data-type="biome_outline"]')) {

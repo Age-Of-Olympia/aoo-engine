@@ -121,14 +121,14 @@ final class StepTriggers
     }
 
     /**
-     * params: "x,y,z,plan[,condition]"; a coordinate left as its own name
-     * (x, y, z, plan) keeps the cell's. The split limit keeps the condition
+     * params: "x,y,z,plan[,condition]"; a value left as its own name
+     * (x, y, z, plan) or as `-` keeps the cell's. The split limit keeps the condition
      * whole, commas included.
      */
     private function teleport(string $params, int $triggerId, Player $player, StepTarget $target): ?StepResult
     {
-        $parts = explode(',', $params, 5);
-        $need = trim((string) ($parts[4] ?? ''));
+        $parts = array_map('trim', explode(',', $params, 5));
+        $need = $parts[4] ?? '';
         if ($need !== '' && !TriggerRequirements::met($player, $need)) {
             return StepResult::refused(TriggerRequirements::REFUSAL);
         }
@@ -138,7 +138,7 @@ final class StepTriggers
             'x' => is_numeric($parts[0]) ? $parts[0] : $here->x,
             'y' => is_numeric($parts[1] ?? '') ? $parts[1] : $here->y,
             'z' => is_numeric($parts[2] ?? '') ? $parts[2] : $here->z,
-            'plan' => ($parts[3] ?? 'plan') !== 'plan' ? $parts[3] : $here->plan,
+            'plan' => in_array($parts[3] ?? 'plan', ['plan', '-'], true) ? $here->plan : $parts[3],
         ];
         // An unknown plan would be created on the fly by the coords lookup: refuse and leave a trace
         if (!(new PlanAdminService())->planExists((string) $coords->plan)) {

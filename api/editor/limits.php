@@ -13,6 +13,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 EditorRequest::handle(static function (EditorRequest $request): array {
     // The next edit needs the session: it does not wait for this
     session_write_close();
+    $here = $request->here();
 
-    return ['warnings' => (new DigLimitService())->breaches((string) $request->here->plan, (int) $request->here->z)];
+    return ['warnings' => (new DigLimitService())->breaches((string) $here->plan, (int) $here->z)];
 });

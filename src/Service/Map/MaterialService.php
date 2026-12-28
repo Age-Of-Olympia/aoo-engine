@@ -5,6 +5,7 @@ namespace App\Service\Map;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use InvalidArgumentException;
 use RuntimeException;
@@ -106,12 +107,17 @@ final class MaterialService
         ));
     }
 
-    /** Lay one on a cell, in place of the one there. */
-    public function paint(string $code, int $coordsId): void
+    /** Lay one on cells, in place of the one there. */
+    public function paint(string $code, int ...$coordsIds): void
     {
-        $this->db->transactional(static function (Connection $db) use ($code, $coordsId): void {
-            $db->delete('map_materials', ['coords_id' => $coordsId]);
-            $db->insert('map_materials', ['name' => $code, 'coords_id' => $coordsId]);
+        $this->db->transactional(static function (Connection $db) use ($code, $coordsIds): void {
+            foreach (array_chunk($coordsIds, 1000) as $chunk) {
+                $db->executeStatement('DELETE FROM map_materials WHERE coords_id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
+                $db->executeStatement(
+                    'INSERT INTO map_materials (name, coords_id) VALUES ' . implode(', ', array_fill(0, count($chunk), '(?, ?)')),
+                    array_merge(...array_map(static fn (int $coordsId): array => [$code, $coordsId], $chunk))
+                );
+            }
         });
     }
 

@@ -150,7 +150,7 @@ final class BiomeBrushService
 
         return $cells === [] ? null : [
             'name' => (string) $biome['name'],
-            'coords' => array_values($this->coordsIds((string) $biome['plan'], (int) $biome['z'], $cells)),
+            'coords' => array_values(CellIds::of($this->db, (string) $biome['plan'], (int) $biome['z'], $cells)),
         ];
     }
 
@@ -232,7 +232,7 @@ final class BiomeBrushService
             }
         }
 
-        $coordsIds = $this->coordsIds($plan, $z, $cells);
+        $coordsIds = CellIds::of($this->db, $plan, $z, $cells);
         $rows = [];
         foreach ($coordsIds as $key => $id) {
             if (isset($painted['tiles'][$key])) {
@@ -408,35 +408,6 @@ final class BiomeBrushService
                    AND ' . BiomeCellService::onLevelSql('ob', (string) $z) . ' AND ' . BiomeCellService::aboveSql('ob', 'b') . ')',
             [$biomeId]
         ));
-    }
-
-    /**
-     * The coords ids of these cells on that level, created where missing.
-     *
-     * @param list<array{int, int}> $cells
-     * @return array<string, int> "x,y" => coords id
-     */
-    private function coordsIds(string $plan, int $z, array $cells): array
-    {
-        foreach (array_chunk($cells, self::BATCH) as $chunk) {
-            $this->db->executeStatement(
-                'INSERT IGNORE INTO coords (x, y, z, plan) VALUES ' . implode(',', array_fill(0, count($chunk), '(?, ?, ?, ?)')),
-                array_merge(...array_map(static fn (array $cell): array => [$cell[0], $cell[1], $z, $plan], $chunk))
-            );
-        }
-        $wanted = array_flip(array_map(static fn (array $cell): string => $cell[0] . ',' . $cell[1], $cells));
-        $ids = [];
-        foreach ($this->db->fetchAllAssociative(
-            'SELECT id, x, y FROM coords WHERE plan = ? AND z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',
-            [$plan, $z, min(array_column($cells, 0)), max(array_column($cells, 0)), min(array_column($cells, 1)), max(array_column($cells, 1))]
-        ) as $row) {
-            $key = $row['x'] . ',' . $row['y'];
-            if (isset($wanted[$key])) {
-                $ids[$key] = (int) $row['id'];
-            }
-        }
-
-        return $ids;
     }
 
     /** A new seed for the biome: its next painting draws other patches. */

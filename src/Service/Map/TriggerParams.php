@@ -13,6 +13,9 @@ final class TriggerParams
     /** A term TriggerRequirements reads */
     private const CONDITION = '/^(item:[^:,]+(:\d+)?|spell:[^:,]+|rank:\d+)$/';
 
+    /** What map_triggers.params holds */
+    private const MAX_LENGTH = 255;
+
     private Connection $db;
 
     public function __construct(?Connection $db = null)
@@ -23,6 +26,9 @@ final class TriggerParams
     /** @throws \InvalidArgumentException saying what is expected */
     public function check(string $trigger, string $params): void
     {
+        if (mb_strlen($params) > self::MAX_LENGTH) {
+            throw new \InvalidArgumentException('Paramètre trop long : ' . self::MAX_LENGTH . ' caractères au plus.');
+        }
         match ($trigger) {
             'tp' => $this->checkTeleport($params),
             'need' => $this->checkConditions($params),

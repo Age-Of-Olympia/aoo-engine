@@ -2,13 +2,14 @@
 
 namespace App\Board;
 
+use App\Factory\EntityManagerFactory;
 use App\Service\AdminAuthorizationService;
+use App\Service\Map\CellIds;
 use Classes\Player;
-use Classes\View;
 
 /**
  * A request of the map editor (api/editor/): an admin's, its body JSON, on
- * the plan and level the editor's camera shows. What an admin asks and the
+ * the plan and level the page shows. What an admin asks and the
  * map refuses is answered 400 with the reason.
  */
 final readonly class EditorRequest
@@ -17,7 +18,7 @@ final readonly class EditorRequest
     private const MAX_CELLS = 10000;
 
     /** @param array<string, mixed> $body */
-    private function __construct(public array $body, public Player $player, public object $here)
+    public function __construct(public array $body, public Player $player, private object $camera)
     {
     }
 
@@ -69,10 +70,27 @@ final readonly class EditorRequest
         return (int) $this->text($name);
     }
 
+    /**
+     * The plan and level the page shows (`shown`). The camera is shared by
+     * the session's tabs: once it has left them, a change would land on
+     * another map.
+     *
+     * @return object plan, x, y, z: the camera
+     */
+    public function here(): object
+    {
+        $shown = $this->body['shown'] ?? null;
+        if (!is_array($shown) || ($shown['plan'] ?? null) !== (string) $this->camera->plan || ($shown['z'] ?? null) !== (int) $this->camera->z) {
+            throw new \InvalidArgumentException('La vue de l\'éditeur a changé, sans doute dans un autre onglet : rien n\'a été modifié.');
+        }
+
+        return $this->camera;
+    }
+
     /** The coords id of a cell of the level on screen */
     public function cell(): int
     {
-        return $this->coordsId($this->int('x'), $this->int('y'));
+        return $this->idsOf([[$this->int('x'), $this->int('y')]])[0];
     }
 
     /**
@@ -87,7 +105,7 @@ final readonly class EditorRequest
         if (is_array($listed)) {
             self::checkCount(count($listed));
 
-            return array_values(array_unique(array_map(fn (mixed $cell): int => $this->coordsId(...self::point($cell)), $listed)));
+            return $this->idsOf(array_values(array_map(self::point(...), $listed)));
         }
         [$from, $to] = [self::point($this->body['from'] ?? null), self::point($this->body['to'] ?? null)];
         [$xs, $ys] = [[min($from[0], $to[0]), max($from[0], $to[0])], [min($from[1], $to[1]), max($from[1], $to[1])]];
@@ -95,11 +113,11 @@ final readonly class EditorRequest
         $cells = [];
         for ($x = $xs[0]; $x <= $xs[1]; $x++) {
             for ($y = $ys[0]; $y <= $ys[1]; $y++) {
-                $cells[] = $this->coordsId($x, $y);
+                $cells[] = [$x, $y];
             }
         }
 
-        return $cells;
+        return $this->idsOf($cells);
     }
 
     private static function checkCount(int $cells): void
@@ -119,8 +137,14 @@ final readonly class EditorRequest
         return [(int) $point[0], (int) $point[1]];
     }
 
-    private function coordsId(int $x, int $y): int
+    /**
+     * @param list<array{int, int}> $cells
+     * @return list<int>
+     */
+    private function idsOf(array $cells): array
     {
-        return (int) View::get_coords_id((object) ['x' => $x, 'y' => $y, 'z' => (int) $this->here->z, 'plan' => (string) $this->here->plan]);
+        $here = $this->here();
+
+        return array_values(CellIds::of(EntityManagerFactory::getEntityManager()->getConnection(), (string) $here->plan, (int) $here->z, $cells));
     }
 }

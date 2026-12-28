@@ -19,16 +19,14 @@ EditorRequest::change(static function (EditorRequest $request): array {
         in_array($type, TiledUndoService::TABLES, true) => 'delete',
         $type === TileEraserService::SHADE_STEP => 'shade',
         default => 'delete_entity',
-    }, [$cell]);
+    }, [$cell], in_array($type, TiledUndoService::TABLES, true) ? $type : null);
     try {
         $refusals = (new TileEraserService())->eraseLayer($cell, $type, $request->int('force') === 1, $request->int('id') ?: null);
-    } catch (InvalidArgumentException $unknown) {
+    } catch (Throwable $failure) {
         $undo->forget();
-        throw $unknown;
+        throw $failure;
     }
-    if ($refusals !== []) {
-        $undo->forget();
-    }
+    $refusals === [] ? $undo->settle() : $undo->forget();
     BoardChanges::cellId($cell);
 
     return ['refusals' => $refusals];

@@ -71,6 +71,68 @@ class TiledUndoTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['Rien à annuler.'], $undo->undo()['notes']);
     }
 
+    public function testAnUndoLeavesWhatOthersDidSince(): void
+    {
+        [$cell, $other] = [$this->coordsIdOn(self::PLAN, 0, 0), $this->coordsIdOn(self::PLAN, 1, 0)];
+        $names = fn (string $table, int $on): array => $this->link->fetchFirstColumn("SELECT name FROM {$table} WHERE coords_id = ? ORDER BY name", [$on]);
+        $stack = [];
+        $undo = new TiledUndoService($stack, $this->link);
+        $brush = new EditorBrushService($this->link);
+        $lay = function (array $cells) use ($undo, $brush): void {
+            $undo->record('tiles', $cells);
+            $brush->apply(new BrushStroke('tiles', 'test_herbe'), $cells, 0);
+            $undo->settle();
+        };
+
+        // Another layer of the cell, dug and laid by someone else
+        $this->link->insert('map_materials', ['name' => 'test_granite', 'coords_id' => $cell]);
+        $lay([$cell]);
+        $this->link->delete('map_materials', ['coords_id' => $cell]);
+        $this->link->insert('map_triggers', ['name' => 'forbidden', 'coords_id' => $cell, 'params' => '']);
+        $this->assertSame([], $undo->undo()['refusals']);
+        $this->assertSame([[], ['forbidden'], []], [$names('map_tiles', $cell), $names('map_triggers', $cell), $names('map_materials', $cell)]);
+
+        // The same layer, on one cell of two
+        $lay([$cell, $other]);
+        $this->link->insert('map_tiles', ['name' => 'test_echelle', 'coords_id' => $cell]);
+        $this->assertSame(['Une case modifiée depuis reste telle quelle.'], $undo->undo()['refusals']);
+        $this->assertSame([['test_echelle', 'test_herbe'], []], [$names('map_tiles', $cell), $names('map_tiles', $other)]);
+
+        // On all of them: nothing is taken back
+        $lay([$other]);
+        $this->link->delete('map_tiles', ['coords_id' => $other]);
+        $this->assertSame([], $undo->undo()['notes']);
+        $this->assertSame([], $names('map_tiles', $other));
+    }
+
+    public function testAnUndoAskedForAnActionThatIsNoLongerTheLastWaits(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+        $stack = [];
+        $undo = new TiledUndoService($stack, $this->link);
+        $undo->record('tiles', [$cell]);
+        $seen = $undo->next()['label'];
+        $undo->record('marks', [$cell]);
+
+        $this->assertCount(1, $undo->undo($seen)['refusals']);
+        $this->assertCount(2, $stack, 'nothing left the list');
+        $this->assertCount(1, $undo->undo($undo->next()['label'])['notes']);
+    }
+
+    public function testTakingBackABuildingKeepsTheSceneryUnderIt(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+        $this->link->insert('map_foregrounds', ['name' => 'test_tonneau-01', 'coords_id' => $cell]);
+        $stack = [];
+        $undo = new TiledUndoService($stack, $this->link);
+        $undo->record('buildings', [$cell]);
+        (new EditorBrushService($this->link))->apply(new BrushStroke('buildings', 'mur_pierre'), [$cell], 0);
+        $undo->settle();
+
+        $this->assertCount(1, $undo->undo()['notes']);
+        $this->assertSame(1, (int) $this->link->fetchOne('SELECT COUNT(*) FROM map_foregrounds WHERE coords_id = ?', [$cell]));
+    }
+
     public function testWhatLivesOutsideTheRowsSaysItCannotBeUndoneAndTheListKeepsTheLastOnes(): void
     {
         $stack = [];
@@ -115,7 +177,7 @@ class TiledUndoTest extends LegacyPlayerFixtureTestCase
             $undo->record($type, [$cell]);
             $brush->apply(new BrushStroke($type, $name), [$cell], 0);
             $undo->settle();
-            (new TileEraserService($this->link))->eraseAll($cell);
+            (new TileEraserService($this->link))->eraseAll([$cell]);
             $this->assertSame([], $undo->undo()['notes'], $name);
         }
     }
@@ -126,11 +188,17 @@ class TiledUndoTest extends LegacyPlayerFixtureTestCase
         $this->plantResource($this->link, 'arbre1', $cell, self::PLAN, 0, 0);
         $stack = [];
         $undo = new TiledUndoService($stack, $this->link);
-        $this->assertStringContainsString('1 ressource', (string) $undo->eraserQuestion([$cell]));
+        // A figure two cells wide goes whole, the cell beside included
+        foreach (['test_arbre-01' => $cell, 'test_arbre-02' => $this->coordsIdOn(self::PLAN, 1, 0)] as $piece => $on) {
+            $this->link->insert('map_foregrounds', ['name' => $piece, 'coords_id' => $on]);
+        }
+        $question = (string) $undo->eraserQuestion([$cell]);
+        $this->assertStringContainsString('1 ressource', $question);
+        $this->assertStringContainsString('2 morceaux de décor', $question);
         $undo->record('eraser', [$cell]);
 
         $this->assertCount(1, $undo->undo()['refusals']);
-        $plain = $this->coordsIdOn(self::PLAN, 1, 0);
+        $plain = $this->coordsIdOn(self::PLAN, 2, 0);
         $this->assertNull($undo->eraserQuestion([$plain]));
         $this->assertSame('Vider les 51 cases ?', $undo->eraserQuestion(array_fill(0, 51, $plain)));
     }

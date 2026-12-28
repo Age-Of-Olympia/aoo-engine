@@ -8,7 +8,9 @@ use App\Service\CellShadeService;
 use App\Service\PlantsService;
 use App\Service\ResourcePaletteService;
 use Classes\Element;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 
 /**
  * The map editor's tools on cells. A cell that cannot take the tool says
@@ -16,8 +18,10 @@ use Doctrine\DBAL\Connection;
  */
 final class EditorBrushService
 {
-    /** Layers laid as plain rows of their `map_*` table */
-    private const ROWS = ['tiles', 'marks', 'triggers', 'foregrounds'];
+    /** Tools no cell refuses: the whole zone in a few statements, as the shade */
+    private const AT_ONCE = ['eraser', 'materials', 'tiles', 'marks', 'triggers'];
+    /** Rows per statement */
+    private const BATCH = 1000;
 
     private Connection $db;
 
@@ -52,10 +56,81 @@ final class EditorBrushService
     }
 
     /**
+     * The whole stroke or nothing: a failure half way leaves the map as it was.
+     *
      * @param list<int> $coordsIds
      * @return array{notes: list<string>, refusals: list<string>, changed: int} what the tool has to say, why cells were refused, each reason once, and how many took it
      */
     public function apply(BrushStroke $stroke, array $coordsIds, int $playerId): array
+    {
+        if ($coordsIds === []) {
+            return ['notes' => [], 'refusals' => [], 'changed' => 0];
+        }
+        $answer = $this->db->transactional(fn (): array => $stroke->isShade() || in_array($stroke->type, self::AT_ONCE, true)
+            ? ['notes' => $this->applyToAll($stroke, $coordsIds), 'refusals' => [], 'changed' => count($coordsIds)]
+            : $this->cellByCell($stroke, $coordsIds, $playerId));
+        foreach (array_chunk($coordsIds, self::BATCH) as $chunk) {
+            BoardChanges::cellId(...$chunk);
+        }
+
+        return $answer;
+    }
+
+    /**
+     * @param non-empty-list<int> $coordsIds
+     * @return list<string> notes
+     */
+    private function applyToAll(BrushStroke $stroke, array $coordsIds): array
+    {
+        if ($stroke->type === 'eraser') {
+            return (new TileEraserService($this->db))->eraseAll($coordsIds);
+        }
+        if ($stroke->isShade()) {
+            $this->darken($coordsIds);
+        } elseif ($stroke->type === 'materials') {
+            (new MaterialService($this->db))->paint($stroke->src, ...$coordsIds);
+        } else {
+            $this->layRows($stroke, $coordsIds);
+        }
+
+        return [];
+    }
+
+    /**
+     * Tiles stack (a ladder over a cave floor), but the same tile, mark or
+     * trigger twice on a cell replaces itself.
+     *
+     * @param list<int> $coordsIds
+     */
+    private function layRows(BrushStroke $stroke, array $coordsIds): void
+    {
+        if ($stroke->src === '') {
+            throw new \InvalidArgumentException('Choisissez d\'abord une image.');
+        }
+        $table = 'map_' . $stroke->type;
+        $row = ['name' => $stroke->src];
+        if ($stroke->type === 'triggers') {
+            (new TriggerParams($this->db))->check($stroke->src, $stroke->params);
+            $row['params'] = $stroke->params;
+        }
+        $same = implode('', array_map(static fn (string $column): string => " AND {$column} = ?", array_keys($row)));
+        $laid = $row + ($stroke->type === 'tiles' ? ['rotation' => $stroke->rotation] : []);
+        $columns = 'coords_id, ' . implode(', ', array_keys($laid));
+        $marks = '(?' . str_repeat(', ?', count($laid)) . ')';
+        foreach (array_chunk($coordsIds, self::BATCH) as $chunk) {
+            $this->db->executeStatement("DELETE FROM {$table} WHERE coords_id IN (?){$same}", [$chunk, ...array_values($row)], [ArrayParameterType::INTEGER]);
+            $this->db->executeStatement(
+                "INSERT INTO {$table} ({$columns}) VALUES " . implode(', ', array_fill(0, count($chunk), $marks)),
+                array_merge(...array_map(static fn (int $coordsId): array => [$coordsId, ...array_values($laid)], $chunk))
+            );
+        }
+    }
+
+    /**
+     * @param list<int> $coordsIds
+     * @return array{notes: list<string>, refusals: list<string>, changed: int}
+     */
+    private function cellByCell(BrushStroke $stroke, array $coordsIds, int $playerId): array
     {
         $notes = [];
         $refused = [];
@@ -64,7 +139,6 @@ final class EditorBrushService
         foreach ($coordsIds as $coordsId) {
             try {
                 array_push($notes, ...$this->applyTo($stroke, $coordsId, $playerId));
-                BoardChanges::cellId($coordsId);
                 $changed++;
             } catch (\InvalidArgumentException $refusal) {
                 $refused[$refusal->getMessage()] = ($refused[$refusal->getMessage()] ?? 0) + 1;
@@ -89,7 +163,6 @@ final class EditorBrushService
     private function applyTo(BrushStroke $stroke, int $coordsId, int $playerId): array
     {
         return match (true) {
-            $stroke->type === 'eraser' => $this->erase($coordsId),
             $stroke->type === 'biome_brush' => $this->paintBiome($coordsId),
             $stroke->type === 'harvest_mode' => $this->cycleResource($coordsId),
             $stroke->type === 'buildings' => $this->placeBuilding($stroke, $coordsId),
@@ -97,17 +170,9 @@ final class EditorBrushService
             $stroke->type === 'plants' => $this->plant($stroke, $coordsId),
             $stroke->type === 'routes' => $this->layRoad($stroke, $coordsId, $playerId),
             $stroke->type === 'elements' => $this->putElement($stroke, $coordsId),
-            $stroke->type === 'materials' => $this->paintMaterial($stroke, $coordsId),
-            $stroke->isShade() => $this->darken($coordsId),
-            in_array($stroke->type, self::ROWS, true) => $this->layRow($stroke, $coordsId),
+            $stroke->type === 'foregrounds' => $this->putScenery($stroke, $coordsId),
             default => throw new \InvalidArgumentException('Cet outil ne se pose pas sur une case.'),
         };
-    }
-
-    /** @return list<string> what was left on purpose: a protected building does not refuse the rest */
-    private function erase(int $coordsId): array
-    {
-        return (new TileEraserService($this->db))->eraseAll($coordsId);
     }
 
     /** @return list<string> */
@@ -180,6 +245,7 @@ final class EditorBrushService
             throw new \InvalidArgumentException('« ' . $stroke->src . ' » est un obstacle : posez-le depuis les bâtiments.');
         }
 
+        $this->checkAlone('resource', $stroke->src, $coordsId);
         // -2, from the palette's checkbox: exhausted, it grows back in its time
         (new ResourceObjectService($this->db))->placeAt($stroke->src, $coordsId, (int) $stroke->params === -2);
 
@@ -189,9 +255,25 @@ final class EditorBrushService
     /** @return list<string> */
     private function plant(BrushStroke $stroke, int $coordsId): array
     {
+        if ($this->db->fetchOne("SELECT 1 FROM races WHERE name = ? AND type_kind = 'plant'", [$stroke->src]) === false) {
+            throw new \InvalidArgumentException('« ' . $stroke->src . ' » n\'est pas une plante.');
+        }
+        $this->checkAlone('plant', $stroke->src, $coordsId);
         PlantsService::plantAt($stroke->src, $coordsId);
 
         return [];
+    }
+
+    /**
+     * One of a kind per cell: two of them look like one, and the second stays unseen.
+     *
+     * @throws \InvalidArgumentException when the type already stands here
+     */
+    private function checkAlone(string $kind, string $type, int $coordsId): void
+    {
+        if ($this->db->fetchOne('SELECT 1 FROM players WHERE coords_id = ? AND player_type = ? AND race = ?', [$coordsId, $kind, $type]) !== false) {
+            throw new \InvalidArgumentException('Il y en a déjà une sur cette case.');
+        }
     }
 
     /** @return list<string> */
@@ -215,53 +297,34 @@ final class EditorBrushService
         return [];
     }
 
-    /** @return list<string> */
-    private function paintMaterial(BrushStroke $stroke, int $coordsId): array
+    /**
+     * One level darker, up to the plan's darkest; the cells of a stroke share their plan.
+     *
+     * @param list<int> $coordsIds
+     */
+    private function darken(array $coordsIds): void
     {
-        (new MaterialService($this->db))->paint($stroke->src, $coordsId);
-
-        return [];
+        $darkest = (new CellShadeService())->forPlan((string) $this->cell($coordsIds[0])->plan)['max'];
+        foreach (array_chunk($coordsIds, self::BATCH) as $chunk) {
+            $this->db->executeStatement('UPDATE coords SET shade = LEAST(shade + 1, ?) WHERE id IN (?)', [$darkest, $chunk], [ParameterType::INTEGER, ArrayParameterType::INTEGER]);
+        }
     }
 
     /**
-     * One level darker, up to the plan's darkest.
+     * A picked piece places its whole figure, that piece on the cell; a
+     * figure of unknown cut-out goes piece by piece.
      *
      * @return list<string>
      */
-    private function darken(int $coordsId): array
+    private function putScenery(BrushStroke $stroke, int $coordsId): array
     {
-        $darkest = (new CellShadeService())->forPlan((string) $this->cell($coordsId)->plan)['max'];
-        $this->db->executeStatement('UPDATE coords SET shade = LEAST(shade + 1, ?) WHERE id = ?', [$darkest, $coordsId]);
-
-        return [];
-    }
-
-    /**
-     * A picked piece of scenery places its whole figure, that piece on the
-     * cell; a figure of unknown cut-out goes piece by piece. Tiles stack (a
-     * ladder over a cave floor), but the same tile, mark or trigger twice on a
-     * cell replaces itself.
-     *
-     * @return list<string>
-     */
-    private function layRow(BrushStroke $stroke, int $coordsId): array
-    {
-        if ($stroke->type === 'foregrounds') {
-            $cell = $this->cell($coordsId);
-            if ((new SceneryObjectService())->placeObject($stroke->src, (int) $cell->x, (int) $cell->y, (int) $cell->z, (string) $cell->plan) > 0) {
-                return [];
-            }
+        if ($stroke->src === '') {
+            throw new \InvalidArgumentException('Choisissez d\'abord une image.');
         }
-        $table = 'map_' . $stroke->type;
-        $same = ['name' => $stroke->src, 'coords_id' => $coordsId];
-        if ($stroke->type === 'triggers') {
-            (new TriggerParams($this->db))->check($stroke->src, $stroke->params);
-            $same['params'] = $stroke->params;
+        $cell = $this->cell($coordsId);
+        if ((new SceneryObjectService())->placeObject($stroke->src, (int) $cell->x, (int) $cell->y, (int) $cell->z, (string) $cell->plan) === 0) {
+            $this->db->insert('map_foregrounds', ['name' => $stroke->src, 'coords_id' => $coordsId]);
         }
-        if ($stroke->type !== 'foregrounds') {
-            $this->db->delete($table, $same);
-        }
-        $this->db->insert($table, $same + ($stroke->type === 'tiles' ? ['rotation' => $stroke->rotation] : []));
 
         return [];
     }

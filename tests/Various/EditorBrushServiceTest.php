@@ -77,11 +77,36 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
         $cell = $this->coordsIdOn(self::PLAN, 0, 0);
         $brush = new EditorBrushService($this->link);
         $shade = new BrushStroke('foregrounds', 'ombre');
-        $brush->apply($shade, [$cell, $cell], 0);
+        $brush->apply($shade, [$cell], 0);
+        $brush->apply($shade, [$cell], 0);
 
         $this->assertSame('shade', $shade->undoType());
         $this->assertSame(2, (int) $this->link->fetchOne('SELECT shade FROM coords WHERE id = ?', [$cell]));
         $this->assertSame(0, $brush->apply(new BrushStroke('players', 'x'), [$cell], 0)['changed']);
+    }
+
+    public function testAPlantOrAResourceDoesNotStackOnItsLike(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+        $brush = new EditorBrushService($this->link);
+
+        foreach ([['plants', 'adonis'], ['resources', 'arbre1']] as [$type, $name]) {
+            $this->assertSame(1, $brush->apply(new BrushStroke($type, $name), [$cell], 0)['changed']);
+            $this->assertSame(['Il y en a déjà une sur cette case.'], $brush->apply(new BrushStroke($type, $name), [$cell], 0)['refusals'], $name);
+        }
+        $this->assertSame(['« nain » n\'est pas une plante.'], $brush->apply(new BrushStroke('plants', 'nain'), [$cell], 0)['refusals']);
+    }
+
+    public function testAStrokeThatFailsHalfWayLeavesTheMapAsItWas(): void
+    {
+        $cell = $this->coordsIdOn(self::PLAN, 0, 0);
+        try {
+            // No such cell: the second write breaks
+            (new EditorBrushService($this->link))->apply(new BrushStroke('materials', 'test_granite'), [$cell, 0], 0);
+            $this->fail('The write should have failed');
+        } catch (\Doctrine\DBAL\Exception) {
+        }
+        $this->assertSame(0, (int) $this->link->fetchOne('SELECT COUNT(*) FROM map_materials WHERE coords_id = ?', [$cell]));
     }
 
     #[DataProvider('triggers')]
@@ -89,7 +114,10 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
     {
         $cell = $this->coordsIdOn(self::PLAN, 0, 0);
 
-        $this->assertSame($accepted ? 1 : 0, (new EditorBrushService($this->link))->apply(new BrushStroke('triggers', $name, $params), [$cell], 0)['changed']);
+        if (!$accepted) {
+            $this->expectException(\InvalidArgumentException::class);
+        }
+        $this->assertSame(1, (new EditorBrushService($this->link))->apply(new BrushStroke('triggers', $name, $params), [$cell], 0)['changed']);
     }
 
     /** @return iterable<string, array{string, string, bool}> */
@@ -105,6 +133,7 @@ class EditorBrushServiceTest extends LegacyPlayerFixtureTestCase
         yield 'grow, a teleport\'s setting' => ['grow', 'x,y,z,plan', false];
         yield 'grow' => ['grow', 'adonis', true];
         yield 'elevate, nothing' => ['elevate', '', false];
+        yield 'elevate, a question too long' => ['elevate', '1,' . str_repeat('a', 254), false];
         yield 'forbidden' => ['forbidden', '', true];
     }
 

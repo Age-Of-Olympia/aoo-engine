@@ -9,7 +9,7 @@ import { failure, fetchEditorBoard } from '../board/api.js';
 import { drawBoard } from '../board/draw.js';
 import { latest } from '../board/latest.js';
 import { cellPath, node, sightBox } from '../board/svg.js';
-import { Refusal, request } from './server.js';
+import { Refusal, request, showing } from './server.js';
 
 export class EditorCanvas {
     /**
@@ -61,6 +61,7 @@ export class EditorCanvas {
             return;
         }
         this.data = data;
+        showing(data.sight);
         this.changes = this.changes.filter((change) => change.waiting);
         await this.draw();
         this.onData(data);

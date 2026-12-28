@@ -1,7 +1,6 @@
 <?php
 use App\Factory\PlayerFactory;
 use Classes\Ui;
-use Classes\View;
 use App\Service\AdminAuthorizationService;
 require_once('config.php');
 

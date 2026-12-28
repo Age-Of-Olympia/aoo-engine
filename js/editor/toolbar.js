@@ -87,12 +87,25 @@ function mountGoto(canvas, outline) {
 
 /* With the outline tool in hand, its last corner is what one takes back */
 function mountUndo(canvas, outline) {
-    const undo = () => byId('tiled-undo').disabled || canvas.change('undo');
+    let undoing = false;
+    // One at a time: each takes back the action the button names
+    const undo = async () => {
+        if (undoing || byId('tiled-undo').disabled) {
+            return;
+        }
+        undoing = true;
+        try {
+            await canvas.change('undo', { expected: canvas.data.editor.undoNext.label });
+        } finally {
+            undoing = false;
+        }
+    };
     onClick('tiled-undo', undo);
     document.addEventListener('keydown', (event) => {
         if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !event.target.closest(TYPED_IN)) {
             event.preventDefault();
-            if (!covered()) {
+            // Held down, it would empty the list
+            if (!covered() && !event.repeat) {
                 outline.chosen && outline.drafted ? outline.back() : undo();
             }
         }

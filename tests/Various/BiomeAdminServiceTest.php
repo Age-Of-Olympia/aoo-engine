@@ -131,7 +131,12 @@ class BiomeAdminServiceTest extends TestCase
         $this->assertSame([['Lac', -2, null]], $levels());
 
         $lake = (int) $pulled['zones'][0]['id'];
+        // A player's board on that plan: its weather may have changed
+        $watcher = (int) $this->db->fetchOne('SELECT MIN(id) FROM players');
+        $this->db->executeStatement('REPLACE INTO board_views (player_id, plan, z, x_min, x_max, y_min, y_max, stale) VALUES (?, ?, 0, 0, 1, 0, 1, 0)', [$watcher, self::PLAN]);
         $this->service->saveBiomeLevels($lake, null, 1);
+        $this->assertSame(1, (int) $this->db->fetchOne('SELECT stale FROM board_views WHERE player_id = ?', [$watcher]));
+        $this->db->delete('board_views', ['player_id' => $watcher]);
         $this->assertSame(['biome-' . $lake => ['id' => $lake, 'name' => 'Lac', 'z_min' => null, 'z_max' => 1]], $this->service->levelsOnPlan(self::PLAN));
     }
 

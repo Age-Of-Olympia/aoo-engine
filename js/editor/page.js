@@ -72,8 +72,8 @@ export async function mountEditor() {
     });
 
     // The server asks first when the eraser would take what an undo does not give back
-    const paint = async (where, preview = []) => {
-        const stroke = { ...palette.stroke(), ...where };
+    const paint = async (where, preview = [], tool = palette.stroke()) => {
+        const stroke = { ...tool, ...where };
         const answer = await canvas.change('paint', stroke, preview);
         if (answer?.asks && await confirm(answer.asks, { lasting: true })) {
             await canvas.change('paint', { ...stroke, confirmed: 1 });
@@ -86,9 +86,11 @@ export async function mountEditor() {
         infos: (cell) => info.show(cell),
         biome_outline: (cell, event) => outline.click(event),
         biome_brush: async (cell) => {
+            // The tool may be let go while the question is open
+            const brush = palette.stroke();
             const { name, cells } = await request('biome_extent', { x: cell[0], y: cell[1] });
             if (await confirm(`Repeindre les ${cells} cases de « ${name} » sur ce niveau ? Le sol posé à la main y sera remplacé.`)) {
-                await paintCells([cell]);
+                await paint({ cells: [cell] }, [], brush);
             }
         },
     };

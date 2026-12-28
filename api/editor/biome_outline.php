@@ -13,7 +13,7 @@ use App\Service\Map\BiomeAdminService;
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
 EditorRequest::change(static function (EditorRequest $request): array {
-    $plan = (string) $request->here->plan;
+    $plan = (string) $request->here()->plan;
     if (!Modules::on(Module::Biomes, null, $plan)) {
         throw new InvalidArgumentException('Module désactivé');
     }

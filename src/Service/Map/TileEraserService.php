@@ -15,11 +15,11 @@ use Doctrine\DBAL\Connection;
  */
 final class TileEraserService
 {
-    /** Layers that are plain rows of a `map_*` table. */
-    private const TABLE_LAYERS = ['map_tiles', 'map_triggers', 'map_dialogs', 'map_elements', 'map_marks', 'map_materials'];
+    /** Layers with an entity or a figure behind them, in the order the eraser runs */
+    private const LINKED_LAYERS = ['map_foregrounds', 'buildings', self::PLACED_OBJECTS, 'ressource', 'plante', 'route'];
 
-    /** Every layer a cell can be emptied of, in the order the eraser runs. */
-    public const LAYERS = [...self::TABLE_LAYERS, 'map_foregrounds', 'buildings', self::PLACED_OBJECTS, 'ressource', 'plante', 'route'];
+    /** Rows per statement */
+    private const BATCH = 1000;
 
     /** Placed objects (chests…): item exemplars standing on the cell, no `buildings` row. */
     public const PLACED_OBJECTS = 'objet_pose';
@@ -35,17 +35,48 @@ final class TileEraserService
     }
 
     /**
+     * The eraser: everything on these cells, their shade too.
+     *
+     * @param list<int> $coordsIds
      * @return list<string> notices for what was left on purpose
      */
-    public function eraseAll(int $coordsId): array
+    public function eraseAll(array $coordsIds): array
     {
+        foreach (array_chunk($coordsIds, self::BATCH) as $chunk) {
+            foreach (TiledUndoService::TABLES as $table) {
+                $this->conn->executeStatement("DELETE FROM {$table} WHERE coords_id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
+            }
+            $this->conn->executeStatement('UPDATE coords SET shade = 0 WHERE id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
+        }
         $notices = [];
-
-        foreach (self::LAYERS as $layer) {
-            $notices = array_merge($notices, $this->eraseLayer($coordsId, $layer));
+        // A figure or a building may already have gone with a cell before it
+        foreach ($this->heldAmong($coordsIds) as $coordsId) {
+            foreach (self::LINKED_LAYERS as $layer) {
+                $notices = array_merge($notices, $this->eraseLayer($coordsId, $layer));
+            }
         }
 
-        return $notices;
+        return array_values(array_unique($notices));
+    }
+
+    /**
+     * The cells where more than plain rows stand: most of a zone has none.
+     *
+     * @param list<int> $coordsIds
+     * @return list<int>
+     */
+    private function heldAmong(array $coordsIds): array
+    {
+        $held = [];
+        foreach (array_chunk($coordsIds, self::BATCH) as $chunk) {
+            array_push($held, ...$this->conn->fetchFirstColumn(
+                'SELECT coords_id FROM map_foregrounds WHERE coords_id IN (?) UNION SELECT coords_id FROM entity_cells WHERE coords_id IN (?) UNION SELECT coords_id FROM players WHERE coords_id IN (?)',
+                [$chunk, $chunk, $chunk],
+                [ArrayParameterType::INTEGER, ArrayParameterType::INTEGER, ArrayParameterType::INTEGER]
+            ));
+        }
+
+        return array_map('intval', $held);
     }
 
     /**
@@ -60,7 +91,7 @@ final class TileEraserService
         $chosen = static fn (array $ids): array => $only === null ? $ids : array_values(array_intersect($ids, [$only]));
 
         return match (true) {
-            in_array($layer, self::TABLE_LAYERS, true) => $this->deleteRows($layer, $coordsId, $only),
+            in_array($layer, TiledUndoService::TABLES, true) => $this->deleteRows($layer, $coordsId, $only),
             $layer === 'map_foregrounds' => $only === null ? $this->eraseScenery($coordsId) : $this->eraseFigure($coordsId, $only),
             $layer === 'buildings' => $this->eraseBuildings($coordsId, $force, $only),
             $layer === self::PLACED_OBJECTS => $this->erasePlacedObjects($coordsId, $force, $only),
@@ -154,24 +185,14 @@ final class TileEraserService
         return $notices;
     }
 
-    /**
-     * A scenery piece takes its whole figure with it, and the cell's shade.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function eraseScenery(int $coordsId): array
     {
-        $objects = new SceneryObjectService();
-        $cells = [$coordsId];
-
-        foreach ($this->conn->fetchFirstColumn('SELECT name FROM map_foregrounds WHERE coords_id = ?', [$coordsId]) as $name) {
-            $cells = array_merge($cells, $objects->objectCellsAt($coordsId, (string) $name));
+        foreach ($this->conn->fetchFirstColumn('SELECT id FROM map_foregrounds WHERE coords_id = ?', [$coordsId]) as $pieceId) {
+            $this->eraseFigure($coordsId, (int) $pieceId);
         }
-
-        $cells = array_values(array_unique(array_map('intval', $cells)));
-
-        $this->conn->executeStatement('DELETE FROM map_foregrounds WHERE coords_id IN (' . implode(',', $cells) . ')');
-        $objects->removeEntitiesOn($cells);
+        // A figure already missing its piece here
+        (new SceneryObjectService())->removeEntitiesOn([$coordsId]);
         $this->conn->executeStatement('UPDATE coords SET shade = 0 WHERE id = ?', [$coordsId]);
 
         return [];
@@ -188,14 +209,41 @@ final class TileEraserService
         if ($name === false) {
             return [];
         }
-        $family = SceneryFootprintDeriver::splitPiece((string) $name)[0];
-        $objects = new SceneryObjectService();
-        $cells = $objects->objectCellsAt($coordsId, (string) $name);
-        $pieces = $this->conn->fetchAllKeyValue('SELECT id, name FROM map_foregrounds WHERE coords_id IN (?)', [$cells], [ArrayParameterType::INTEGER]);
-        $figure = array_keys(array_filter($pieces, static fn (string $piece): bool => SceneryFootprintDeriver::splitPiece($piece)[0] === $family));
-        $this->conn->executeStatement('DELETE FROM map_foregrounds WHERE id IN (?)', [$figure], [ArrayParameterType::INTEGER]);
-        $objects->removeEntitiesOn($cells, $family);
+        $figure = $this->figureOf($coordsId, (string) $name);
+        $this->conn->executeStatement('DELETE FROM map_foregrounds WHERE id IN (?)', [$figure['pieces']], [ArrayParameterType::INTEGER]);
+        (new SceneryObjectService())->removeEntitiesOn($figure['cells'], $figure['family']);
 
         return [];
+    }
+
+    /**
+     * The scenery pieces the eraser takes from these cells, their figures whole.
+     *
+     * @param list<int> $coordsIds
+     */
+    public function countScenery(array $coordsIds): int
+    {
+        $taken = [];
+        foreach ($this->conn->fetchAllAssociative('SELECT id, coords_id, name FROM map_foregrounds WHERE coords_id IN (?)', [$coordsIds], [ArrayParameterType::INTEGER]) as $piece) {
+            if (!isset($taken[$piece['id']])) {
+                $taken += array_flip($this->figureOf((int) $piece['coords_id'], (string) $piece['name'])['pieces']);
+            }
+        }
+
+        return count($taken);
+    }
+
+    /** @return array{family: string, cells: list<int>, pieces: list<int>} the figure a piece on this cell belongs to */
+    private function figureOf(int $coordsId, string $name): array
+    {
+        $family = SceneryFootprintDeriver::splitPiece($name)[0];
+        $cells = (new SceneryObjectService())->objectCellsAt($coordsId, $name);
+        $pieces = $this->conn->fetchAllKeyValue('SELECT id, name FROM map_foregrounds WHERE coords_id IN (?)', [$cells], [ArrayParameterType::INTEGER]);
+
+        return [
+            'family' => $family,
+            'cells' => $cells,
+            'pieces' => array_keys(array_filter($pieces, static fn (string $piece): bool => SceneryFootprintDeriver::splitPiece($piece)[0] === $family)),
+        ];
     }
 }

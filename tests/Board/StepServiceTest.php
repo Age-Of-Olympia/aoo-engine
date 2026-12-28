@@ -128,6 +128,20 @@ class StepServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(self::OTHER_PLAN, $this->whereIs($walker)[3]);
     }
 
+    /** What the editor accepts (TriggerParams), the game reads the same way. */
+    #[\PHPUnit\Framework\Attributes\TestWith(['5,5,-,-', self::PLAN])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['5, 5, 0, ' . self::OTHER_PLAN, self::OTHER_PLAN])]
+    public function testATeleporterReadsADashAsHereAndIgnoresSpaces(string $params, string $plan): void
+    {
+        $walker = $this->walker();
+        $this->coordsIdOn($plan, 5, 5);
+        $this->trigger('tp', $params, 1, 0);
+
+        $result = $this->step($walker, 1, 0);
+        $this->assertSame(StepStatus::Moved, $result->status, $result->message);
+        $this->assertSame($plan, $this->whereIs($walker)[3]);
+    }
+
     public function testATriggerWhoseCodeIsGoneLetsTheStepThrough(): void
     {
         $walker = $this->walker();
