@@ -500,6 +500,7 @@ class View{
              * Une requête, et seulement pendant un tutoriel : hors session,
              * getSessionEnemyIds() rend un tableau vide sans toucher la base. */
             $tutorialEnemyIds = \App\Tutorial\TutorialHelper::getSessionEnemyIds();
+            $huntingIds = \App\Monster\MonsterRepository::huntingIds((string) $this->coords->plan);
 
             $entitiesInSight = [];
             if (!empty($this->inSightId)) {
@@ -1160,6 +1161,13 @@ class View{
                         href="'. $img .'"'. $avatarClassAttr . $spanAttr . $turn .'
                         />
                     ';
+
+                    // A hunting monster wears a "!" that everyone sees
+                    if($row->whichTable == 'players' && isset($huntingIds[(int) $row->id])){
+
+                        echo '<text id="'. $id .'-alert" class="monster-alert" x="'. (floor($x) + 38) .'" y="'. (floor($y) + 16) .'"'
+                            .' font-size="20" font-weight="bold" fill="#d22" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">!</text>';
+                    }
                 }
 
             }

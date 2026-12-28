@@ -2,6 +2,9 @@
 
 namespace Tests\Various;
 
+use App\Service\ImportExport\BiomeExporter;
+use App\Service\ImportExport\BiomeImporter;
+use App\Service\ImportExport\BundleEnvelope;
 use App\Service\ImportExport\ExporterRegistry;
 use App\Service\ImportExport\ImporterRegistry;
 use App\Service\ImportExport\PlanExporter;
@@ -31,6 +34,68 @@ class PlanImportExportTest extends TestCase
     private const SRC = 'plan_test_ie_src';
     private const IMPORTED = 'plan_test_ie_imp';
     private const IMPORTED_TOO = 'plan_test_ie_imp2';
+
+    /** Biomes move alone, and an existing type is updated: a plan bundle does neither. */
+    public function testBiomesTravelWithoutTheirPlan(): void
+    {
+        $this->seedSourcePlan();
+        $admin = new BiomeAdminService($this->link);
+        $type = $admin->saveType(0, 'test_ie_bois', 'Bois', '#112233');
+        $cave = $admin->saveType(0, 'test_ie_caverne', 'Caverne', '#332211');
+        $admin->saveLevels($type, [['z_min' => null, 'z_max' => -1, 'type_id' => $cave]]);
+        $wood = $admin->saveBiome(0, self::SRC, $type, 'Bois', '0,0 2,0 2,2 0,2', 0)['id'];
+        $plant = (string) $this->link->fetchOne("SELECT name FROM races WHERE type_kind = 'plant' ORDER BY id LIMIT 1");
+        $monster = (int) $this->link->fetchOne('SELECT MIN(id) FROM players');
+        $this->link->insert('monsters', ['player_id' => $monster, 'biome_id' => $wood, 'home_x' => 0, 'home_y' => 0]);
+        $exporter = new BiomeExporter();
+        $importer = new BiomeImporter();
+
+        try {
+            $before = $exporter->exportAll();
+            $travel = static fn (array $objects): array => BundleEnvelope::parse(BundleEnvelope::encode(BundleEnvelope::build('biome', $objects)))->objects;
+            $same = $importer->import($travel($before));
+            $this->assertSame([[], [], [], []], [$same->created(), $same->updated(), $same->rejected(), $same->warnings()]);
+            $this->assertSame($wood, (int) $this->link->fetchOne("SELECT biome_id FROM monsters WHERE player_id = ?", [$monster]), 'nothing changed: nothing written');
+
+            $changed = $before;
+            foreach ($changed[1]['lines'] as &$line) {
+                if ($line['name'] === 'test_ie_caverne') {
+                    $line['crossing']['weather'] = '';
+                    $line['populations'] = [['race' => $plant, 'chance' => 7, 'density' => 2.5]];
+                }
+            }
+            unset($line);
+            foreach ($changed[2]['lines'] as &$line) {
+                if ($line['name'] === self::SRC) {
+                    $line['biomes'][0]['zone'] = [[0, 0], [5, 0], [5, 5], [0, 5]];
+                    $line['biomes'][0]['populations'] = [['race' => $plant, 'chance' => 3, 'density' => 1.5, 'z_min' => 0, 'z_max' => 0]];
+                }
+            }
+            unset($line);
+            $changed[2]['lines'][] = ['name' => 'plan_absent_ici', 'biomes' => []];
+
+            $preview = $importer->preview($travel($changed));
+            $this->assertSame(['Types de biome : test_ie_caverne', 'Biomes du plan : ' . self::SRC], $preview->updated());
+            $this->assertStringContainsString('n\'existe pas ici', $preview->warnings()[0]['message']);
+            $this->assertEquals($before, $exporter->exportAll(), 'the preview writes nothing');
+
+            $this->assertSame([], $importer->import($travel($changed))->rejected());
+            array_pop($changed[2]['lines']);
+            $this->assertEquals($changed, $exporter->exportAll());
+            $new = (int) $this->link->fetchOne('SELECT b.id FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ?', [self::SRC]);
+            $this->assertNotSame($wood, $new);
+            $this->assertSame($new, (int) $this->link->fetchOne('SELECT biome_id FROM monsters WHERE player_id = ?', [$monster]), 'a living monster keeps its biome');
+            $this->assertGreaterThan(9, (int) $this->link->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE biome_id = ?', [$new]), 'the cells follow the new outline');
+
+            $changed[1]['lines'][] = ['name' => 'test_ie_neuf', 'populations' => [['race' => 'licorne_test', 'chance' => 1, 'density' => 1]]];
+            $this->assertStringContainsString('licorne_test', $importer->preview($travel($changed))->rejected()[0]['reason']);
+            $this->assertStringContainsString('au moins 3 points', $importer->preview([['name' => 'biome_plans', 'lines' => [
+                ['name' => self::SRC, 'biomes' => [['name' => 'Bois', 'type' => 'test_ie_bois', 'zone' => [[0, 0]]]]],
+            ]]])->rejected()[0]['reason']);
+        } finally {
+            $this->link->delete('monsters', ['player_id' => $monster]);
+        }
+    }
 
     /** Fixture id, out of reach of real ones. */
     private const BUILDER_ID = 990301;

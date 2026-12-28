@@ -408,11 +408,12 @@ if ($edited) {
                 $hidden + ['population_id' => $population['id']])
             . '</td></tr>';
     }
-    $populationsCard = '<div id="populations">' . formCard('Ce qui pousse dans ' . $edited['name'],
+    $populationsCard = '<div id="populations">' . formCard('Ce qui vit dans ' . $edited['name'],
         '<p class="text-muted">Chaque nuit, chaque case libre du biome (sol posé, rien dessus) a une chance sur N'
         . ' de voir pousser ce type, tant que le biome en compte moins que sa densité :'
         . ' 5 pour 100 cases, sur un biome de 300 cases avec du sol, arrête la pousse à 15, plantations des joueurs comprises.'
         . ' Les cases sous une route ou un bâtiment ne comptent pas.</p>'
+        . '<p class="text-muted">Les monstres apparaissent de la même façon, à plus de 10 cases des joueurs, sans compter dans la densité des plantes.</p>'
         . '<p class="text-muted">Là où des biomes se chevauchent, seul pousse ce que règle le biome le plus haut.'
         . ' Un biome sans aucun type dans cette liste laisse pousser ceux du biome en dessous, sauf si on coche la case.</p>'
         . biome_form($token, 'save_nothing_grows', formCheckbox('nothing_grows', $edited['nothing_grows'], 'Rien ne pousse dans ce biome')
@@ -441,4 +442,5 @@ $content .= formCard('Biomes', $loneWarnings . $filter
 echo admin_layout('Biomes', $content, [
     'intro' => 'Un biome est une zone d\'un plan avec ses propres règles, valable à tous les niveaux z ou à certains seulement.'
         . ' À chaque enregistrement, la page recalcule les cases sous l\'ancien et le nouveau contour du biome.',
+    'actions' => bundleButtons('biome'),
 ]);

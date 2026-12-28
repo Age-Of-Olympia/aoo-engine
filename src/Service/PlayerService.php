@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Action\DeathReport;
 use App\Enum\EntityCategory;
+use App\Monster\MonsterLife;
 use App\ReadModel\Matricule;
 use Classes\Db;
 use Classes\Player;
@@ -103,6 +104,12 @@ class PlayerService
 
         Log::put($player, $player, $player->data->name . ' a succombé ' . $cause . '.', type: "kill", hiddenText: '', logTime: time());
 
+        if (MonsterLife::isMonster((int) $player->id)) {
+            (new MonsterLife())->die($player);
+
+            return;
+        }
+
         $rank = (int) $player->data->rank;
         $player->put_xp(-DEATH_XP * $rank);
         $player->death($rank);
@@ -157,11 +164,15 @@ class PlayerService
         }
         $target->refresh_kills(); //clear html cache pour le tué 
 
-        //Retrait de 10xRang XP/PI au personnage tué (param dans constants.php)
-        $rank = (int) $target->data->rank;
-        $target->put_xp(-DEATH_XP * $rank);
+        if (MonsterLife::isMonster((int) $target->id)) {
+            (new MonsterLife())->die($target);
+        } else {
+            //Retrait de 10xRang XP/PI au personnage tué (param dans constants.php)
+            $rank = (int) $target->data->rank;
+            $target->put_xp(-DEATH_XP * $rank);
 
-        $target->death($rank);
+            $target->death($rank);
+        }
 
         return new DeathReport(
             DeathReport::KILLED,

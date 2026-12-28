@@ -66,6 +66,18 @@ final class BiomeBundleService
         ], $biomes);
     }
 
+    /** @return list<array<string, mixed>> every type, its levels giving theirs by name */
+    public function allTypes(): array
+    {
+        $types = array_values($this->exportTypes(array_map('intval', $this->db->fetchFirstColumn('SELECT id FROM biome_types'))));
+        usort($types, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+
+        return array_map(static fn (array $type): array => ['levels' => array_map(
+            static fn (array $level): array => ['type' => $level['type']['name']] + $level,
+            $type['levels']
+        )] + $type, $types);
+    }
+
     /**
      * The types with their grounds, what grows in them and the types of their levels. Those come
      * without levels of their own: only the levels of a drawn biome's type count.
@@ -228,7 +240,8 @@ final class BiomeBundleService
         return ['allowed_actions' => (string) json_encode($list)];
     }
 
-    private static function validateType(mixed $type): void
+    /** @throws RuntimeException */
+    public static function validateType(mixed $type): void
     {
         if (!is_array($type) || !is_string($type['name'] ?? null) || !self::isScalar($type, 'crossing') || !self::isScalar($type, 'rules')) {
             throw new RuntimeException('Biome incomplet dans le bundle : nom, type et zone sont attendus.');
@@ -239,7 +252,8 @@ final class BiomeBundleService
     }
 
     /**
-     * Replace the plan's biomes with the bundle's. Cells are not computed
+     * Replace the plan's biomes with the bundle's; the monsters alive there
+     * stay in the biome of the same name. Cells are not computed
      * here: the import recomputes them afterwards.
      *
      * @param list<array<string, mixed>> $biomes
@@ -255,6 +269,7 @@ final class BiomeBundleService
 
         $skipped = [];
         $this->db->transactional(function (Connection $db) use ($planId, $biomes, $races, &$skipped): void {
+            $monsters = $db->fetchAllKeyValue('SELECT m.player_id, b.name FROM monsters m JOIN biomes b ON b.id = m.biome_id WHERE b.plan_id = ?', [$planId]);
             $db->delete('biomes', ['plan_id' => $planId]);
             foreach ($biomes as $biome) {
                 $db->insert('biomes', [
@@ -270,6 +285,8 @@ final class BiomeBundleService
                     'nothing_grows' => (int) !empty($biome['nothing_grows']),
                 ] + self::crossingFrom($biome));
                 $biomeId = (int) $db->lastInsertId();
+                // Without its biome a monster would no longer count in it, and another would be born
+                $db->executeStatement('UPDATE monsters SET biome_id = ? WHERE player_id IN (?)', [$biomeId, array_keys($monsters, (string) $biome['name'], true)], [1 => ArrayParameterType::INTEGER]);
                 foreach ($biome['populations'] ?? [] as $population) {
                     $raceId = $races[(string) ($population['race'] ?? '')] ?? null;
                     if ($raceId === null) {

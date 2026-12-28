@@ -57,6 +57,14 @@ if ($run->status === ActionRunResult::FAILED) {
     // Rendered now, placed below: the reload reads the board as the deaths left it.
     $deathHtml = DeathReportView::render($run->deathReports, $player);
     (new ActionResultsView($run->results))->displayActionResults();
+    if ($run->monsterPaths !== []) {
+        // The board draws them cell by cell when it refreshes
+        $deathHtml .= '<script>window.hudMonsterPaths = ' . json_encode((object) $run->monsterPaths) . ';</script>';
+    }
+    if (!$run->results->isBlocked() && $player->have_option('deathScreenPending')) {
+        // Closing the result opens the death screen
+        $deathHtml .= '<p class="hud-reload-on-close"><b>Vous êtes mort.</b></p>';
+    }
     if ($run->redraw) {
         OnHideReloadView::render($player);
     }

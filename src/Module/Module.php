@@ -19,6 +19,7 @@ enum Module: string
     case BiomesGrowth = 'biomes_growth';
     case BiomesWeather = 'biomes_weather';
     case BiomesBuilding = 'biomes_building';
+    case Monsters = 'monsters';
     case Materials = 'materials';
     case SolidGround = 'solid_ground';
     case DigLimits = 'dig_limits';
@@ -39,6 +40,7 @@ enum Module: string
             self::BiomesGrowth => 'Biomes : pousse',
             self::BiomesWeather => 'Biomes : météo',
             self::BiomesBuilding => 'Biomes : construction',
+            self::Monsters => 'Monstres',
             self::Materials => 'Matières à creuser',
             self::SolidGround => 'Cases pleines : obstacles',
             self::DigLimits => 'Limites de creusage',
@@ -66,6 +68,9 @@ enum Module: string
             self::BiomesWeather => 'La météo du biome à la place de celle du plan. Une marque meteo_ posée sur la case'
                 . ' reste prioritaire.',
             self::BiomesBuilding => 'L\'interdiction de construire dans certains biomes.',
+            self::Monsters => 'Des monstres que le jeu joue seul : ils apparaissent la nuit dans les biomes, se promènent, repèrent les joueurs,'
+                . ' les poursuivent ou les fuient, et laissent tomber leur butin. Le cron de chaque heure joue leurs tours.'
+                . ' Désactivé : aucun n\'apparaît, et ceux déjà en place restent immobiles.',
             self::Materials => 'Ce qui remplit une case et qu\'il faut creuser (terre, roche…) : matières peintes dans Tiled à tous les niveaux,'
                 . ' ou matière par défaut d\'un biome sous terre.'
                 . ' Chacune a son image, ce qu\'on trouve en la creusant, ou l\'interdiction de la creuser.'
@@ -97,7 +102,7 @@ enum Module: string
     {
         return match ($this) {
             self::BiomesDisplay, self::BiomesCrossing, self::BiomesGrowth, self::BiomesWeather,
-            self::BiomesBuilding => self::Biomes,
+            self::BiomesBuilding, self::Monsters => self::Biomes,
             self::DigLimits => self::Materials,
             self::LevelProjection => self::LevelLowerView,
             default => null,
@@ -108,7 +113,7 @@ enum Module: string
     public function hasTesters(): bool
     {
         return !in_array($this, [
-            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Materials, self::SolidGround, self::DigLimits, self::LevelFalls,
+            self::Biomes, self::BiomesGrowth, self::BiomesBuilding, self::Monsters, self::Materials, self::SolidGround, self::DigLimits, self::LevelFalls,
         ], true);
     }
 }

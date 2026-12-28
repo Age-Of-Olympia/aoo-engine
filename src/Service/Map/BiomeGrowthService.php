@@ -22,6 +22,9 @@ use Doctrine\DBAL\Connection;
  * level (populations there, or "nothing grows") grows and counts. On a
  * level where a biome's type names another one (a cavern under a forest),
  * what is set on that type (biome_type_populations) comes first.
+ *
+ * The monsters of a biome live in the same table: they follow the same
+ * ground and overlap rules, each family on its own (MonsterSpawn).
  */
 final class BiomeGrowthService
 {
@@ -54,45 +57,100 @@ final class BiomeGrowthService
         }
 
         $grown = [];
-        $populations = $this->db->fetchAllAssociative(
+        foreach ($this->populationsOf(monsters: false) as $population) {
+            // Only where the module is on: everywhere, or on the biome's plan
+            if (!Modules::on(Module::BiomesGrowth, null, (string) $population['plan'])) {
+                continue;
+            }
+            foreach ($this->drawCells($population) as $coordsId) {
+                PlantsService::sprout((string) $population['race'], 'plants', $coordsId);
+                $grown[] = $coordsId;
+            }
+        }
+
+        return $grown;
+    }
+
+    /**
+     * The free cells where that population gains one tonight: each has its
+     * chance, until the biome holds its density.
+     *
+     * @param array<string, mixed> $population a row of populationsOf()
+     * @param list<int> $except coords ids left out
+     * @param int $group how many appear together, on the closest free cells
+     * @return list<int>
+     */
+    public function drawCells(array $population, array $except = [], int $group = 1): array
+    {
+        $ground = $this->groundCells($population);
+        $room = self::capOf($population, count($ground)) - $this->count($population);
+        if ($room <= 0) {
+            return [];
+        }
+
+        $cells = array_diff(array_keys(array_filter($ground)), $except);
+        shuffle($cells);
+        $drawn = [];
+        foreach ($cells as $coordsId) {
+            if (count($drawn) >= $room) {
+                break;
+            }
+            if (!in_array($coordsId, $drawn, true) && ($this->roll)((int) $population['chance']) === 1) {
+                array_push($drawn, ...array_slice(
+                    $group > 1 ? $this->closest($coordsId, array_diff($cells, $drawn), $group) : [$coordsId],
+                    0,
+                    $room - count($drawn)
+                ));
+            }
+        }
+
+        return $drawn;
+    }
+
+    /**
+     * @param array<int> $cells coords ids
+     * @return list<int> the cell first, then the $count - 1 closest to it
+     */
+    private function closest(int $coordsId, array $cells, int $count): array
+    {
+        return array_map('intval', $this->db->fetchFirstColumn(
+            'SELECT c.id FROM coords c JOIN coords o ON o.id = ? WHERE c.id IN (?) AND c.z = o.z
+             ORDER BY GREATEST(ABS(c.x - o.x), ABS(c.y - o.y)), c.id LIMIT ' . $count,
+            [$coordsId, array_values($cells)],
+            [1 => ArrayParameterType::INTEGER]
+        ));
+    }
+
+    /**
+     * What is set to live in the biomes, plants or monsters.
+     *
+     * @return list<array<string, mixed>> biome_id, level_type_id, chance, density, z_min, z_max, race, plan, monsters
+     */
+    public function populationsOf(bool $monsters): array
+    {
+        $family = ($monsters ? '' : 'NOT ') . self::isMonsterSql('r.id');
+
+        return array_map(static fn (array $row): array => $row + ['monsters' => $monsters], $this->db->fetchAllAssociative(
             'SELECT bp.biome_id, NULL AS level_type_id, bp.chance, bp.density, bp.z_min, bp.z_max, r.name AS race, pl.slug AS plan
              FROM biome_populations bp JOIN races r ON r.id = bp.race_id
              JOIN biomes pb ON pb.id = bp.biome_id JOIN plans pl ON pl.id = pb.plan_id
+             WHERE ' . $family . '
              UNION ALL
              SELECT b.id, l.level_type_id, tp.chance, tp.density, COALESCE(l.z_min, ?), COALESCE(l.z_max, ?), r.name, pl.slug
              FROM biome_levels l
              JOIN biomes b ON b.biome_type_id = l.biome_type_id
              JOIN plans pl ON pl.id = b.plan_id
              JOIN biome_type_populations tp ON tp.biome_type_id = l.level_type_id
-             JOIN races r ON r.id = tp.race_id',
+             JOIN races r ON r.id = tp.race_id
+             WHERE ' . $family,
             [self::LOWEST_LEVEL, self::HIGHEST_LEVEL]
-        );
-        foreach ($populations as $population) {
-            // Only where the module is on: everywhere, or on the biome's plan
-            if (!Modules::on(Module::BiomesGrowth, null, (string) $population['plan'])) {
-                continue;
-            }
-            $ground = $this->groundCells($population);
-            $room = self::capOf($population, count($ground)) - $this->count($population);
-            if ($room <= 0) {
-                continue;
-            }
+        ));
+    }
 
-            $cells = array_keys(array_filter($ground));
-            shuffle($cells);
-            foreach ($cells as $coordsId) {
-                if ($room <= 0) {
-                    break;
-                }
-                if (($this->roll)((int) $population['chance']) === 1) {
-                    PlantsService::sprout((string) $population['race'], 'plants', $coordsId);
-                    $grown[] = $coordsId;
-                    $room--;
-                }
-            }
-        }
-
-        return $grown;
+    /** SQL condition: that race is a monster's. */
+    private static function isMonsterSql(string $raceId): string
+    {
+        return "EXISTS (SELECT 1 FROM monster_types mt WHERE mt.race_id = {$raceId})";
     }
 
     /**
@@ -116,32 +174,46 @@ final class BiomeGrowthService
      * c.z — it holds there, lets things grow, and no biome above it sets
      * that level. What its own level type sets comes before what it sets.
      */
-    private static function decidesGrowthSql(bool $onLevelType): string
+    private static function decidesGrowthSql(bool $onLevelType, bool $monsters): string
     {
-        return ($onLevelType ? '' : 'b.nothing_grows = 0 AND NOT ' . self::levelTypeGrowsSql('b') . ' AND ') . BiomeCellService::onLevelSql('b', 'c.z') . ' AND NOT EXISTS (
+        // "Nothing grows" speaks of plants; monsters and plants do not stop each other
+        $family = ($monsters ? '' : 'NOT ') . self::isMonsterSql('op.race_id');
+        $barren = static fn (string $biome): string => $monsters ? '0 = 1' : $biome . '.nothing_grows = 1';
+
+        return ($onLevelType ? '' : 'NOT (' . $barren('b') . ') AND NOT ' . self::levelTypeGrowsSql('b', $monsters) . ' AND ') . BiomeCellService::onLevelSql('b', 'c.z') . ' AND NOT EXISTS (
             SELECT 1 FROM biome_cells o JOIN biomes ob ON ob.id = o.biome_id
             WHERE o.plan_id = bc.plan_id AND o.x = bc.x AND o.y = bc.y AND ' . BiomeCellService::aboveSql('ob', 'b') . ' AND ' . BiomeCellService::onLevelSql('ob', 'c.z') . '
-              AND (ob.nothing_grows = 1 OR ' . self::levelTypeGrowsSql('ob') . ' OR EXISTS (
-                  SELECT 1 FROM biome_populations op WHERE op.biome_id = ob.id AND c.z BETWEEN op.z_min AND op.z_max)))';
+              AND (' . $barren('ob') . ' OR ' . self::levelTypeGrowsSql('ob', $monsters) . ' OR EXISTS (
+                  SELECT 1 FROM biome_populations op WHERE op.biome_id = ob.id AND ' . $family . ' AND c.z BETWEEN op.z_min AND op.z_max)))';
     }
 
     /** SQL condition: something is set to grow on the type found at level c.z under that biome. */
-    private static function levelTypeGrowsSql(string $biome): string
+    private static function levelTypeGrowsSql(string $biome, bool $monsters): string
     {
+        $family = ($monsters ? '' : 'NOT ') . self::isMonsterSql('tp.race_id');
+
         return "EXISTS (SELECT 1 FROM biome_levels gl JOIN biome_type_populations tp ON tp.biome_type_id = gl.level_type_id
-                 WHERE gl.biome_type_id = {$biome}.biome_type_id AND " . BiomeCellService::onLevelSql('gl', 'c.z') . ')';
+                 WHERE gl.biome_type_id = {$biome}.biome_type_id AND " . BiomeCellService::onLevelSql('gl', 'c.z') . ' AND ' . $family . ')';
     }
 
     /** @param array<string, mixed> $population */
     private function count(array $population): int
     {
+        // A monster counts for the biome it was born in: luring it out makes no room for another
+        if (!empty($population['monsters'])) {
+            return (int) $this->db->fetchOne(
+                'SELECT COUNT(*) FROM monsters m JOIN players p ON p.id = m.player_id WHERE m.biome_id = ? AND p.race = ? AND p.coords_id IS NOT NULL',
+                [$population['biome_id'], $population['race']]
+            );
+        }
+
         return (int) $this->db->fetchOne(
             'SELECT COUNT(*) FROM players p
              JOIN coords c ON c.id = p.coords_id
              JOIN plans pl ON pl.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = pl.id AND bc.x = c.x AND bc.y = c.y
              JOIN biomes b ON b.id = bc.biome_id
-             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id'])),
+             WHERE bc.biome_id = ? AND p.race = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id']), !empty($population['monsters'])),
             [$population['biome_id'], $population['race'], $population['z_min'], $population['z_max']]
         );
     }
@@ -192,7 +264,7 @@ final class BiomeGrowthService
              JOIN plans pl ON pl.id = bc.plan_id
              JOIN coords c ON c.plan = pl.slug AND c.x = bc.x AND c.y = bc.y
              JOIN biomes b ON b.id = bc.biome_id
-             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id'])) . '
+             WHERE bc.biome_id = ? AND c.z BETWEEN ? AND ? AND ' . self::decidesGrowthSql(isset($population['level_type_id']), !empty($population['monsters'])) . '
                AND COALESCE((SELECT l.level_type_id FROM biome_levels l WHERE l.biome_type_id = b.biome_type_id
                               AND ' . BiomeCellService::onLevelSql('l', 'c.z') . ' LIMIT 1), b.biome_type_id) = ?
                AND NOT EXISTS (SELECT 1 FROM entity_cells cov JOIN players cp ON cp.id = cov.player_id

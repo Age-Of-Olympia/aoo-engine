@@ -982,6 +982,12 @@ class Player implements ActorInterface, HasMatriculeInterface {
             $this->get_data();
         }
 
+        // A monster stays at the level its type gives it
+        if (\App\Monster\MonsterLife::isMonster((int) $this->id)) {
+
+            return;
+        }
+
         $pi = Player::CapPI(playerXp:$this->data->xp,xpGained:$xp,xpCap:SEASON_XP);
 
         $this->data->xp += $xp;
@@ -2131,7 +2137,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
         // Calculer l'XP à distribuer - 0 si inactif, sinon rank * 10
         $target_rank = $this->data->rank;
-        $xp_to_distribute = $this->data->isInactive ? 0 : ($target_rank * 10);
+        $xp_to_distribute = $this->data->isInactive ? 0
+            : (\App\Monster\MonsterLife::killXp((int) $target_id) ?? $target_rank * 10);
         $return['xp_to_distribute'] = $xp_to_distribute;
 
         self::clean_players_assists();
@@ -2258,6 +2265,12 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
         // same id not allowed
         if($this->id == $target->id){
+
+            return false;
+        }
+
+        // Nobody writes to a wolf
+        if (\App\Monster\MonsterLife::isMonster((int) $target->id)) {
 
             return false;
         }

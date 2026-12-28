@@ -46,6 +46,7 @@ function admin_nav_tree(): array
             ['Plans', '/admin/plans.php'],
             // A module's pages leave the menu while it is off
             ...(\App\Module\Modules::used(\App\Module\Module::Biomes) ? [['Biomes', '/admin/biomes.php']] : []),
+            ...(\App\Module\Modules::used(\App\Module\Module::Monsters) ? [['Monstres', '/admin/monsters.php']] : []),
             ['Foi', [
                 ['Cultes', '/admin/cults.php'],
                 ['Récompenses', '/admin/faith-rewards.php'],

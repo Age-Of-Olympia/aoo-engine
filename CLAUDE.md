@@ -118,6 +118,13 @@ Refactor when you find duplication, when the code you are touching is hard to fo
 tests are hard to write because of the structure. Do not refactor when it would delay a
 critical fix (note it instead), or when it would change behaviour without tests to catch it.
 
+**No data in the code.** Balance numbers, catalogues, and anything tied to one named race, item,
+action or effect live in the database with an admin screen, and the code only applies the rules.
+A migration creates tables and the settings the code cannot start without; the content itself
+(items, creatures, dishes, images) lives in the `aoo-game-data` repo as import bundles. Only
+algorithms, maths constants, technical limits and generic interface text stay in PHP/JS.
+Details and where to store what: `docs/conventions-code.md`.
+
 Project-specific weight:
 - `Classes/Player.php` (~2 600 lines, was ~51 k) and `src/Service/ViewService.php` (~1 400,
   was ~44 k) are being reduced by extracting services — continue that direction, gradually,

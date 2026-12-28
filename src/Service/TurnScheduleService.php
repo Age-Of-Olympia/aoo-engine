@@ -23,6 +23,9 @@ class TurnScheduleService
     /** Seconds gained on the turn duration per speed point above baseline. */
     public const SECONDS_PER_SPD_POINT = 3600;
 
+    /** Share of a turn that must pass after an attack */
+    private const REST_AFTER_ATTACK = 0.25;
+
     /**
      * Vitesse de référence pour les durées qui ne dépendent d'aucun
      * joueur en particulier — les éléments posés sur la carte.
@@ -47,6 +50,12 @@ class TurnScheduleService
     public static function turnDurationSeconds(int $spd): int
     {
         return self::BASE_TURN_SECONDS - (($spd - self::SPD_BASELINE) * self::SECONDS_PER_SPD_POINT);
+    }
+
+    /** Anti-berserk: how long after its last attack a character may attack in a new turn. */
+    public static function restAfterAttackSeconds(int $spd): int
+    {
+        return (int) (self::REST_AFTER_ATTACK * self::turnDurationSeconds($spd));
     }
 
     /**

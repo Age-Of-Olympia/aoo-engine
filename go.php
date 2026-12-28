@@ -116,7 +116,7 @@ if (($_POST['hud'] ?? '') === '1' && $printed !== null && trim($printed) === '')
     header('Content-Type: application/json; charset=utf-8');
     // The ground's notice opens a window; what the biomes changed goes in the banner with the biome's name
     $json = (string) json_encode(\App\View\Hud\MoveResponseView::render($player, (int) ($_POST['feedLogId'] ?? 0))
-        + ['notice' => implode("\n", $html($step->notices)), 'biome' => $html($step->biomeNotices)]);
+        + ['notice' => implode("\n", $html($step->notices)), 'biome' => $html($step->biomeNotices), 'paths' => (object) $step->monsterPaths]);
     // ~500 KB raw, ~35 KB gzipped
     EchoCompressedJson($json);
 }

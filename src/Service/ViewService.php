@@ -249,6 +249,8 @@ class ViewService {
               AND p.player_type IN ('real', 'npc')
               AND p.id != " . (int) $this->playerId . "
               AND (p.visible IS NULL OR p.visible != 'invisible')
+              /* A monster is found by its tracks, not on the map */
+              AND NOT EXISTS (SELECT 1 FROM monsters m WHERE m.player_id = p.id)
               AND c.plan = '" . $plan . "'
               {$zCondition}
         ";

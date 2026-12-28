@@ -657,20 +657,22 @@ final class BiomeAdminService
         return $report + ['version' => $after['version'], 'ids' => array_column($after['zones'], 'id')];
     }
 
-    /** @return array<int, string> race id => label, for what can grow (plants and resources) */
+    /** @return array<int, string> race id => label, for what can live in a biome: plants, resources and monsters */
     public function growableTypes(): array
     {
         $choices = [];
         foreach ($this->db->fetchAllAssociative(
-            "SELECT id, name, label, type_kind FROM races WHERE type_kind IN ('plant', 'resource') ORDER BY type_kind, label, name"
+            "SELECT r.id, r.name, r.label, IF(t.race_id IS NULL, r.type_kind, 'monster') AS family FROM races r
+             LEFT JOIN monster_types t ON t.race_id = r.id
+             WHERE r.type_kind IN ('plant', 'resource') OR t.race_id IS NOT NULL ORDER BY family = 'monster', family, r.label, r.name"
         ) as $row) {
-            $choices[(int) $row['id']] = self::typeLabel($row) . ($row['type_kind'] === 'resource' ? ' (ressource)' : '');
+            $choices[(int) $row['id']] = self::typeLabel($row) . (['resource' => ' (ressource)', 'monster' => ' (monstre)'][$row['family']] ?? '');
         }
 
         return $choices;
     }
 
-    /** @return list<array{id: int, race_id: int, label: string, chance: int, density: float, z_min: int, z_max: int}> */
+    /** @return list<array{id: int, race_id: int, label: string, chance: int, density: float, z_min: int, z_max: int, monsters: bool}> */
     public function populations(int $biomeId): array
     {
         return array_map(static fn (array $row): array => [
@@ -681,8 +683,9 @@ final class BiomeAdminService
             'density' => (float) $row['density'],
             'z_min' => (int) $row['z_min'],
             'z_max' => (int) $row['z_max'],
+            'monsters' => (bool) $row['monsters'],
         ], $this->db->fetchAllAssociative(
-            'SELECT bp.*, r.name, r.label FROM biome_populations bp JOIN races r ON r.id = bp.race_id
+            'SELECT bp.*, r.name, r.label, EXISTS (SELECT 1 FROM monster_types t WHERE t.race_id = r.id) AS monsters FROM biome_populations bp JOIN races r ON r.id = bp.race_id
              WHERE bp.biome_id = ? ORDER BY r.label, r.name',
             [$biomeId]
         ));
@@ -735,7 +738,7 @@ final class BiomeAdminService
     private function checkPopulation(int $raceId, int $chance, float $density): void
     {
         if (!array_key_exists($raceId, $this->growableTypes())) {
-            throw new InvalidArgumentException('Choisissez une plante ou une ressource.');
+            throw new InvalidArgumentException('Choisissez une plante, une ressource ou un monstre.');
         }
         if ($chance < 1) {
             throw new InvalidArgumentException('La chance (1 sur N) vaut au moins 1.');

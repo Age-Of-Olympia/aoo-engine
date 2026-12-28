@@ -581,6 +581,47 @@ function renderTable(array $headers, array $rows, string $attrs = ''): string
 }
 
 /**
+ * A list edited whole: one line of fields per row, and a few blank ones to add
+ * to it. Posts lines[row][column] ({@see postedLines()}).
+ *
+ * @param array<string, array{0: string, 1: callable(string, string): string}> $columns column => heading, control
+ * @param list<array<string, scalar|null>> $lines
+ */
+function renderLineEditor(array $columns, array $lines, int $blank = 2): string
+{
+    $rows = [];
+    foreach ([...$lines, ...array_fill(0, $blank, [])] as $index => $line) {
+        $cells = '';
+        foreach ($columns as $column => [, $control]) {
+            $cells .= '<td>' . $control("lines[{$index}][{$column}]", (string) ($line[$column] ?? '')) . '</td>';
+        }
+        $rows[] = '<tr>' . $cells . '</tr>';
+    }
+
+    return '<div class="table-responsive">' . renderTable(array_column($columns, 0), $rows) . '</div>';
+}
+
+/**
+ * The lines a {@see renderLineEditor()} form sent.
+ *
+ * @return list<array<string, string>>
+ */
+function postedLines(): array
+{
+    return array_map(
+        static fn (mixed $line): array => array_map(static fn (mixed $value): string => trim((string) $value), (array) $line),
+        array_values((array) ($_POST['lines'] ?? []))
+    );
+}
+
+/** The header buttons of a page whose whole content travels as one JSON bundle. */
+function bundleButtons(string $type): string
+{
+    return '<a class="btn btn-outline-secondary" href="/admin/action-export.php?type=' . $type . '">Exporter (JSON)</a> '
+        . '<a class="btn btn-outline-secondary" href="/admin/action-import.php">Importer</a>';
+}
+
+/**
  * The card closing an edit form with what cannot be undone (delete,
  * rename). Its buttons ask first through data-confirm (admin/js/admin.js).
  */

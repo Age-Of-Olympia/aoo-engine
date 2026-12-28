@@ -39,6 +39,36 @@ référence outillage/process).
 - **Règle d'ouverture d'un bâtiment** :
   `BuildingService::closureReason()` — unique.
 
+## Pas de données dans le code
+
+Le code applique des règles ; la base contient ce qui les règle. Un
+animateur ou un admin change l'équilibre du jeu sans développeur ni
+déploiement.
+
+- **En base, avec un écran d'admin** : chiffres d'équilibre (portées,
+  chances, seuils, durées, coûts), catalogues (types, recettes, plats,
+  tempéraments), textes propres à un élément du catalogue, et tout nom
+  précis de race, d'objet, d'action ou d'effet.
+- **Dans le code** : l'algorithme, les constantes mathématiques, les
+  limites techniques (attente d'un verrou, taille d'un cache) et les
+  phrases générales de l'interface.
+- **La question à se poser** : « quelqu'un voudra-t-il changer cette
+  valeur pour équilibrer le jeu ? » Si oui, elle va en base.
+- **Où la ranger** : une propriété d'un élément va dans une colonne de
+  son catalogue ; une liste va dans sa propre table ; un réglage isolé
+  va dans `admin_settings`.
+- **La migration crée les tables et les réglages sans lesquels le code
+  ne démarre pas**, rien d'autre. Le code ne garde pas de valeur par
+  défaut en double : si un réglage manque, il lève une erreur.
+- **Le contenu vit dans `aoo-game-data`**, dossier `bundles/` : objets,
+  recettes, créatures et leurs images. Il
+  s'importe depuis l'admin. Les tests ont leur propre contenu, dans
+  `tests/Fixtures/`.
+- **Un comportement propre à un élément est une colonne**, jamais un
+  test sur son nom (`if ($type === 'feu_camp')`).
+
+Exemple : `src/Monster/MonsterRules.php`.
+
 ## Accès aux données
 
 Trois styles cohabitent aujourd'hui ; le code neuf suit la règle

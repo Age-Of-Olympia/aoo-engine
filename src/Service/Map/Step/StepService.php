@@ -2,6 +2,7 @@
 
 namespace App\Service\Map\Step;
 
+use App\Monster\MonsterSenses;
 use App\Service\Action\ActionEventLogger;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
@@ -286,11 +287,26 @@ final class StepService
             return StepResult::died($before['deathReports']);
         }
 
+        // The monsters that see the cell reached may notice: told in the events, shown by their marks
+        $monsterPaths = [];
+        if (!$before['jumping']) {
+            $senses = new MonsterSenses();
+            if ($senses->playerStepped($player) !== []) {
+                // One may have struck at once: the death page is armed, else the bar shows the PV left
+                if ($player->have_option('deathScreenPending')) {
+                    return StepResult::died($before['deathReports']);
+                }
+                $player->refresh_data();
+                $player->get_caracs();
+            }
+            $monsterPaths = $senses->pathsSeenBy($player);
+        }
+
         // Walking a road keeps it: the step pushes its horizon and mends its wear
         foreach ((new GroundLayerService())->roadsOn((int) View::get_coords_id($target->coords)) as $roadId) {
             (new StructureDecayService())->touchAndHeal($roadId);
         }
 
-        return StepResult::moved($notices, $player->biomeNotices, $before['deathReports'], $before['dugBareHanded'], $player->fishBites);
+        return StepResult::moved($notices, $player->biomeNotices, $before['deathReports'], $before['dugBareHanded'], $player->fishBites, $monsterPaths);
     }
 }

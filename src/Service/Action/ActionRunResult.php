@@ -19,6 +19,7 @@ final readonly class ActionRunResult
 
     /**
      * @param array<int, mixed> $deathReports the executor's, for DeathReportView
+     * @param array<int, mixed> $monsterPaths the cells the monsters in sight walked, for the board to draw
      */
     public function __construct(
         public string $status,
@@ -31,6 +32,7 @@ final readonly class ActionRunResult
         public int $targetPvAfter = 0,
         // The action redraws the board (its refreshScreen flag)
         public bool $redraw = false,
+        public array $monsterPaths = [],
     ) {
     }
 }

@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Monster;
+
+use App\Factory\PlayerFactory;
+use Classes\Player;
+
+/**
+ * Moves the monsters, through the same move as a player's, with the
+ * movements left in their turn. Keeps the paths walked, for the board of
+ * the player who caused them.
+ */
+final class MonsterWalk
+{
+    /** Cells loaded around it: enough to walk around an obstacle */
+    private const TERRAIN_MARGIN = 6;
+
+    /** @var array<int, non-empty-list<array{0: int, 1: int}>> by monster, from the cell it left */
+    private array $paths = [];
+
+    private MonsterSight $sight;
+
+    public function __construct(
+        private readonly MonsterRepository $monsters = new MonsterRepository(),
+        private readonly MonsterRules $rules = new MonsterRules(),
+    ) {
+        $this->sight = new MonsterSight($this->rules);
+    }
+
+    /** @return array<int, non-empty-list<array{0: int, 1: int}>> */
+    public function paths(): array
+    {
+        return $this->paths;
+    }
+
+    /** Runs or comes closer at once, with what is left of its turn. */
+    public function react(Monster $monster): bool
+    {
+        $self = PlayerFactory::legacy($monster->id);
+
+        return $monster->state === State::Fleeing ? $this->flee($monster, $self) : $this->approach($monster, $self);
+    }
+
+    /** Beside the target if it can, as far as its chase range. */
+    public function approach(Monster $monster, Player $self): bool
+    {
+        $steps = $self->getRemaining('mvt');
+        if ($steps < 1) {
+            return false;
+        }
+        $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
+        $best = null;
+        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        foreach ($reach as $key => $cell) {
+            $gap = Terrain::gap($cell['x'], $cell['y'], (int) $monster->lastX, (int) $monster->lastY);
+            // Beside the player only if a way out remains once it stands there
+            if ($gap === 1 && $cell['steps'] > 0 && $terrain->exitsOf((int) $monster->lastX, (int) $monster->lastY) <= 1) {
+                continue;
+            }
+            $score = [max(1, $gap), $cell['steps']];
+            if ($gap > 0 && ($best === null || $score < $best['score'])) {
+                $best = ['key' => $key, 'score' => $score];
+            }
+        }
+
+        return $best !== null
+            && $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, $best['key']), 0, $steps), $monster->chaseRange);
+    }
+
+    /**
+     * Away from the target, one cell at a time: at each it looks around
+     * again, and also keeps away from any other player or fiercer beast that
+     * comes in sight. It stops once safe, and keeps strength to run again.
+     *
+     * @return bool false when no cell in reach is farther: it is cornered
+     */
+    public function flee(Monster $monster, Player $self): bool
+    {
+        $left = $this->stepsLeft($monster, $self);
+        if ($left < 1) {
+            return false;
+        }
+        $terrain = Terrain::around($monster, $left);
+        $threats = [[(int) $monster->lastX, (int) $monster->lastY]];
+        $unseen = $this->frighteningAround($monster, $left);
+        $here = clone $monster;
+        $path = [];
+        for ($i = 0; $i < (int) ceil($left / $this->rules->get(MonsterRules::RUNS_ONE_IN)); $i++) {
+            foreach ($unseen as $key => $cell) {
+                if ($this->sight->sees($here, ...$cell)) {
+                    $threats[] = $cell;
+                    unset($unseen[$key]);
+                }
+            }
+            if ($path !== [] && self::closest($threats, $here->x, $here->y) >= $this->rules->get(MonsterRules::SAFE_DISTANCE)) {
+                break;
+            }
+            $next = self::stepAway($terrain, [$here->x, $here->y], $left - $i, $threats);
+            if ($next === null) {
+                break;
+            }
+            $path[] = $next;
+            [$here->x, $here->y] = $next;
+        }
+
+        return $this->along($monster, $self, $terrain, $path, null);
+    }
+
+    /** @return list<array{0: int, 1: int}> the cells it would rather not come near, seen or not yet */
+    private function frighteningAround(Monster $monster, int $steps): array
+    {
+        $range = $steps + $this->sight->range($monster);
+        $cells = [];
+        foreach ($this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $range) as $id => $cell) {
+            if ($id !== $monster->targetId) {
+                $cells[] = [$cell['x'], $cell['y']];
+            }
+        }
+        foreach ($this->monsters->near($monster->plan, $monster->z, $monster->x, $monster->y, $range) as $other) {
+            if ($other->race !== $monster->race && $other->temper->isFrightening) {
+                $cells[] = [$other->x, $other->y];
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * The first step towards the cell in reach farthest from every threat,
+     * passing beside none of them if it can.
+     *
+     * @param array{0: int, 1: int} $from
+     * @param non-empty-list<array{0: int, 1: int}> $threats
+     * @return array{0: int, 1: int}|null
+     */
+    private static function stepAway(Terrain $terrain, array $from, int $steps, array $threats): ?array
+    {
+        foreach ([static fn (int $x, int $y): bool => self::closest($threats, $x, $y) <= 1, null] as $avoids) {
+            $reach = $terrain->reach($steps, $from, $avoids);
+            $best = null;
+            $farthest = self::closest($threats, ...$from);
+            foreach ($reach as $key => $cell) {
+                $gap = self::closest($threats, $cell['x'], $cell['y']);
+                if ($gap > $farthest) {
+                    [$best, $farthest] = [$key, $gap];
+                }
+            }
+            if ($best !== null) {
+                return Terrain::path($reach, $best)[0];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param non-empty-list<array{0: int, 1: int}> $threats */
+    private static function closest(array $threats, int $x, int $y): int
+    {
+        return min(array_map(static fn (array $cell): int => Terrain::gap($x, $y, ...$cell), $threats));
+    }
+
+    /** Nothing left to run or to follow with until its next turn */
+    public function isSpent(Monster $monster): bool
+    {
+        return $this->stepsLeft($monster, PlayerFactory::legacy($monster->id)) < 1;
+    }
+
+    private function stepsLeft(Monster $monster, Player $self): int
+    {
+        $steps = $self->getRemaining('mvt');
+        // Fleeing wounded, it limps: the hunter can catch up
+        if ($monster->state === State::Fleeing && Fighter::of($self)->health() * 100 < $this->rules->get(MonsterRules::LIMPS_UNDER)) {
+            $full = (int) $self->caracs->mvt;
+            $steps -= $full - intdiv($full, $this->rules->get(MonsterRules::LIMP));
+        }
+
+        return $steps;
+    }
+
+    public function home(Monster $monster, Player $self): void
+    {
+        $steps = $self->getRemaining('mvt');
+        $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
+        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        $best = null;
+        foreach ($reach as $key => $cell) {
+            $score = [Terrain::gap($cell['x'], $cell['y'], $monster->homeX, $monster->homeY), $cell['steps']];
+            if ($best === null || $score < $best['score']) {
+                $best = ['key' => $key, 'score' => $score];
+            }
+        }
+        $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, $best['key']), 0, $steps), null);
+    }
+
+    /**
+     * The whole path is one move: a move saves and recomputes the character,
+     * too dear for each cell. Ground effects apply where it stops.
+     *
+     * @param list<array{0: int, 1: int}> $path
+     * @param int|null $leash stops at the cell more than this far from its territory; null: no limit
+     * @return bool whether it moved
+     */
+    public function along(Monster $monster, Player $self, Terrain $terrain, array $path, ?int $leash): bool
+    {
+        $walked = [];
+        foreach ($path as $cell) {
+            if ($leash !== null && $this->monsters->distanceToTerritory($monster, $cell[0], $cell[1], $leash) === null) {
+                break;
+            }
+            $walked[] = $cell;
+        }
+        while ($walked !== [] && $this->sealsIn($monster, $terrain, ...$walked[count($walked) - 1])) {
+            array_pop($walked);
+        }
+        if ($walked === []) {
+            return false;
+        }
+        [$x, $y] = $walked[count($walked) - 1];
+        $this->paths[$monster->id] = [...($this->paths[$monster->id] ?? [[$monster->x, $monster->y]]), ...$walked];
+        $self->go((object) ['x' => $x, 'y' => $y, 'z' => $monster->z, 'plan' => $monster->plan, 'coordsId' => $terrain->idOf($x, $y)]);
+        $self->putBonus(['mvt' => -count($walked)]);
+        [$monster->x, $monster->y] = [$x, $y];
+
+        return true;
+    }
+
+    /** Would standing there take a player's last way out, wherever it believes them to be? */
+    private function sealsIn(Monster $monster, Terrain $terrain, int $x, int $y): bool
+    {
+        foreach ($this->monsters->preyAround($monster->plan, $monster->z, $x, $y, 1) as $cell) {
+            if ($terrain->exitsOf($cell['x'], $cell['y']) <= 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

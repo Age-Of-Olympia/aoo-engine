@@ -6,6 +6,7 @@ use App\Action\ActionResults;
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
+use App\Monster\MonsterSenses;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
 use App\Service\PlayerActionsService;
@@ -57,7 +58,7 @@ final class ActionRunService
             return new ActionRunResult(ActionRunResult::FAILED, $e->getMessage(), $target, targetPvBefore: $pvBefore, targetPvAfter: $target->getRemaining('pv'));
         }
         $resultsText = (new ActionResultsView($results))->getActionResults();
-        $this->afterRun($player, $action, $target, $results, $resultsText);
+        $monsterPaths = $this->afterRun($player, $action, $target, $results, $resultsText);
 
         return new ActionRunResult(
             ActionRunResult::RAN,
@@ -68,6 +69,7 @@ final class ActionRunService
             targetPvBefore: $pvBefore,
             targetPvAfter: $executor->getFinalTargetPv(),
             redraw: $action->refreshScreen(),
+            monsterPaths: $monsterPaths,
         );
     }
 
@@ -107,9 +109,12 @@ final class ActionRunService
     /**
      * What follows an action that ran: its event, wherever it was started
      * from; its arena frame unless it was blocked (it changed no pixel);
-     * the cached board dropped when the action changes it.
+     * what the monsters around do about it; the cached board dropped when
+     * the action changes it.
+     *
+     * @return array<int, mixed> the cells the monsters in sight walked
      */
-    private function afterRun(Player $player, Action $action, Player $target, ActionResults $results, string $resultsText): void
+    private function afterRun(Player $player, Action $action, Player $target, ActionResults $results, string $resultsText): array
     {
         ActionEventLogger::write($action, $results, $player, $target, $resultsText);
         if (!$results->isBlocked()) {
@@ -119,11 +124,22 @@ final class ActionRunService
                 error_log('Capture arene impossible : ' . $e->getMessage());
             }
         }
+        // Like a step, an action stirs the monsters that see it; one that survives an attack, landed or not, answers it
+        $monsterPaths = [];
+        if (!$results->isBlocked()) {
+            $attacked = (int) $target->id < 0 && (new ActionTypeRegistry())->isA($action, 'attack') ? (int) $target->id : null;
+            $senses = new MonsterSenses();
+            // Told in the events, shown by their marks
+            $senses->playerActed($player, $attacked);
+            $monsterPaths = $senses->pathsSeenBy($player);
+        }
         if ($action->refreshScreen()) {
             $board = 'datas/private/players/' . $player->id . '.svg';
             if (file_exists($board)) {
                 unlink($board);
             }
         }
+
+        return $monsterPaths;
     }
 }

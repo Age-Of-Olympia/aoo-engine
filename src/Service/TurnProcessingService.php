@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Enum\EntityCategory;
+use App\Monster\MonsterLife;
 use App\Service\Action\EnergieRule;
 use App\Service\TurnScheduleService;
 use App\Tutorial\TutorialHelper;
@@ -268,7 +269,7 @@ class TurnProcessingService
         (new TurnService())->openTurn(
             (int) $player->id,
             $nextTurnTime,
-            (int) ($player->data->lastActionTime + (0.25 * $playerTurn))
+            (int) $player->data->lastActionTime + TurnScheduleService::restAfterAttackSeconds((int) $player->caracs->spd)
         );
 
         $db->exe(
@@ -287,8 +288,10 @@ class TurnProcessingService
                 && !$player->data->email_bonus,
         ];
 
-        // L'événement relisible dans les Évènements.
-        Log::put($player, $player, $this->eventText($recap), type: 'turn', hiddenText: '', logTime: $time);
+        // L'événement relisible dans les Évènements — personne ne lit ceux d'un monstre.
+        if (!MonsterLife::isMonster((int) $player->id)) {
+            Log::put($player, $player, $this->eventText($recap), type: 'turn', hiddenText: '', logTime: $time);
+        }
 
         $player->refresh_data();
         $player->refresh_caracs();

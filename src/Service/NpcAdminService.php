@@ -70,7 +70,7 @@ class NpcAdminService
                 LEFT JOIN accounts a ON a.player_id = p.id
                 LEFT JOIN players_pnjs pp ON pp.pnj_id = p.id
                 LEFT JOIN players owner ON owner.id = pp.player_id
-                WHERE p.player_type = 'npc'
+                WHERE p.player_type = 'npc' AND NOT EXISTS (SELECT 1 FROM monsters m WHERE m.player_id = p.id)
                 GROUP BY p.id, p.name, p.race, g.xp, a.last_login_time
                 ORDER BY p.name ASC";
 

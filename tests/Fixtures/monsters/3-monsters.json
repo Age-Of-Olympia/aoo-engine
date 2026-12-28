@@ -1,0 +1,297 @@
+{
+    "format": "aoo.config-bundle",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-28T14:40:13Z",
+    "objectType": "monster",
+    "objects": [
+        {
+            "name": "monster_settings",
+            "values": {
+                "monster_attack_delay_hours": 3,
+                "monster_max_attackers": 3,
+                "monster_max_attacks": 4,
+                "monster_limit_window_hours": 18,
+                "monster_hunt_hours": 36,
+                "monster_respite_hours": 48,
+                "monster_late_hours": 6,
+                "monster_spawn_distance": 10,
+                "monster_sight_max": 14,
+                "monster_scent_range": 10,
+                "monster_sign_one_in": 4,
+                "monster_misjudgement_percent": 20,
+                "monster_allies_range": 6,
+                "monster_companions_range": 2,
+                "monster_recovery_weight_percent": 50,
+                "monster_daunting_percent": 160,
+                "monster_safe_distance": 6,
+                "monster_runs_one_in": 2,
+                "monster_limps_under_percent": 60,
+                "monster_limp_divisor": 3,
+                "monster_stroll": 3,
+                "monster_pack_spread": 2,
+                "monster_prowl_distance": 3
+            }
+        },
+        {
+            "name": "monster_tempers",
+            "lines": [
+                {
+                    "code": "peureux",
+                    "label": "Peureux",
+                    "hint": "Il n'attaque qu'une proie bien plus faible que lui.",
+                    "attacks_from": 200,
+                    "flees_under": 100,
+                    "hesitation": 130,
+                    "dying_under": 25,
+                    "frightening": 0
+                },
+                {
+                    "code": "prudent",
+                    "label": "Prudent",
+                    "hint": "Il attaque quand il croit avoir sa chance, et s'enfuit quand le combat tourne mal.",
+                    "attacks_from": 35,
+                    "flees_under": 15,
+                    "hesitation": 130,
+                    "dying_under": 25,
+                    "frightening": 0
+                },
+                {
+                    "code": "agressif",
+                    "label": "Agressif",
+                    "hint": "Il attaque presque toujours, et ne fuit qu'à l'agonie.",
+                    "attacks_from": 0,
+                    "flees_under": 0,
+                    "hesitation": 100,
+                    "dying_under": 25,
+                    "frightening": 1
+                },
+                {
+                    "code": "sans_peur",
+                    "label": "Sans peur",
+                    "hint": "Il attaque tout ce qu'il voit et ne fuit jamais.",
+                    "attacks_from": 0,
+                    "flees_under": 0,
+                    "hesitation": 100,
+                    "dying_under": 0,
+                    "frightening": 1
+                }
+            ]
+        },
+        {
+            "name": "monster_notice_chances",
+            "lines": [
+                {
+                    "distance": 1,
+                    "awake": 100,
+                    "asleep": 100
+                },
+                {
+                    "distance": 2,
+                    "awake": 100,
+                    "asleep": 50
+                },
+                {
+                    "distance": 5,
+                    "awake": 40,
+                    "asleep": 20
+                },
+                {
+                    "distance": 10,
+                    "awake": 10,
+                    "asleep": 5
+                }
+            ]
+        },
+        {
+            "name": "monster_types",
+            "lines": [
+                {
+                    "name": "lievre",
+                    "temper": "peureux",
+                    "starts_asleep": false,
+                    "level": 1,
+                    "xp": 5,
+                    "chase_range": 0,
+                    "territory_radius": 6,
+                    "pack_size": 1,
+                    "keeps_to_lair": false,
+                    "fears_fire": true,
+                    "attack_action": "melee",
+                    "attack_text": "griffe",
+                    "sign_text": null,
+                    "loot": [
+                        {
+                            "item": "viande_crue",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 100
+                        }
+                    ]
+                },
+                {
+                    "name": "sanglier",
+                    "temper": "peureux",
+                    "starts_asleep": false,
+                    "level": 1,
+                    "xp": 20,
+                    "chase_range": 2,
+                    "territory_radius": 6,
+                    "pack_size": 1,
+                    "keeps_to_lair": false,
+                    "fears_fire": true,
+                    "attack_action": "melee",
+                    "attack_text": "charge",
+                    "sign_text": "La terre est retournée par un groin",
+                    "loot": [
+                        {
+                            "item": "viande_crue",
+                            "n_min": 2,
+                            "n_max": 3,
+                            "chance": 100
+                        },
+                        {
+                            "item": "cuir",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 70
+                        }
+                    ]
+                },
+                {
+                    "name": "loup",
+                    "temper": "prudent",
+                    "starts_asleep": false,
+                    "level": 2,
+                    "xp": 30,
+                    "chase_range": 3,
+                    "territory_radius": 6,
+                    "pack_size": 3,
+                    "keeps_to_lair": false,
+                    "fears_fire": true,
+                    "attack_action": "melee",
+                    "attack_text": "mord",
+                    "sign_text": "Un hurlement monte",
+                    "loot": [
+                        {
+                            "item": "viande_crue",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 100
+                        },
+                        {
+                            "item": "croc_loup",
+                            "n_min": 1,
+                            "n_max": 2,
+                            "chance": 85
+                        },
+                        {
+                            "item": "fourrure",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 60
+                        }
+                    ]
+                },
+                {
+                    "name": "araignee",
+                    "temper": "agressif",
+                    "starts_asleep": true,
+                    "level": 4,
+                    "xp": 70,
+                    "chase_range": 1,
+                    "territory_radius": 3,
+                    "pack_size": 1,
+                    "keeps_to_lair": true,
+                    "fears_fire": true,
+                    "attack_action": "melee",
+                    "attack_text": "mord",
+                    "sign_text": "De longs fils collants pendent aux branches",
+                    "loot": [
+                        {
+                            "item": "soie",
+                            "n_min": 2,
+                            "n_max": 3,
+                            "chance": 100
+                        },
+                        {
+                            "item": "glande_venin",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 50
+                        }
+                    ]
+                },
+                {
+                    "name": "ours",
+                    "temper": "agressif",
+                    "starts_asleep": false,
+                    "level": 5,
+                    "xp": 160,
+                    "chase_range": 3,
+                    "territory_radius": 6,
+                    "pack_size": 1,
+                    "keeps_to_lair": false,
+                    "fears_fire": false,
+                    "attack_action": "melee",
+                    "attack_text": "griffe",
+                    "sign_text": "L'écorce porte des griffures plus larges que votre main",
+                    "loot": [
+                        {
+                            "item": "fourrure",
+                            "n_min": 2,
+                            "n_max": 2,
+                            "chance": 100
+                        },
+                        {
+                            "item": "viande_crue",
+                            "n_min": 3,
+                            "n_max": 5,
+                            "chance": 100
+                        },
+                        {
+                            "item": "cuir",
+                            "n_min": 1,
+                            "n_max": 2,
+                            "chance": 60
+                        }
+                    ]
+                },
+                {
+                    "name": "troll",
+                    "temper": "agressif",
+                    "starts_asleep": true,
+                    "level": 6,
+                    "xp": 350,
+                    "chase_range": 2,
+                    "territory_radius": 5,
+                    "pack_size": 1,
+                    "keeps_to_lair": true,
+                    "fears_fire": false,
+                    "attack_action": "melee",
+                    "attack_text": "frappe",
+                    "sign_text": "Un ronflement énorme fait trembler le sol",
+                    "loot": [
+                        {
+                            "item": "peau_troll",
+                            "n_min": 2,
+                            "n_max": 3,
+                            "chance": 100
+                        },
+                        {
+                            "item": "viande_crue",
+                            "n_min": 2,
+                            "n_max": 4,
+                            "chance": 100
+                        },
+                        {
+                            "item": "coeur_troll",
+                            "n_min": 1,
+                            "n_max": 1,
+                            "chance": 60
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

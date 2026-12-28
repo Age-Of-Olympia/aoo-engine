@@ -606,7 +606,8 @@
 
         /* Sprites drawn by the server (data-table), and the race borders
          * that follow them. Not #go-img / #destroy-img: the client places them. */
-        $(currentView).find('image[id][data-table], rect[id$="-race"]').each(function () {
+        var paths = {};
+        $(currentView).find('image[id][data-table], rect[id$="-race"], text[id$="-alert"]').each(function () {
             var fresh = freshView.querySelector('[id="' + this.id + '"]');
             if (!fresh) {
                 this.remove();
@@ -620,6 +621,12 @@
                 this.setAttribute('href', freshHref);
                 this.setAttribute('xlink:href', freshHref);
             }
+            var walker = /^players(-?\d+)$/.exec(this.id);
+            if (walker && fresh.getAttribute('data-coords') !== this.getAttribute('data-coords')) {
+                paths[walker[1]] = [this, fresh].map(function (img) {
+                    return img.getAttribute('data-coords').split(',').map(Number);
+                });
+            }
             ['x', 'y', 'width', 'height', 'transform', 'style', 'data-coords'].forEach(function (name) {
                 var value = fresh.getAttribute(name);
                 if (value !== null && value !== this.getAttribute(name)) {
@@ -627,6 +634,20 @@
                 }
             }, this);
         });
+        /* A monster that started hunting: its "!" goes right after it */
+        Array.prototype.forEach.call(freshView.querySelectorAll('text[id$="-alert"]'), function (alert) {
+            var sprite = document.getElementById(alert.id.replace(/-alert$/, ''));
+            if (sprite && !document.getElementById(alert.id)) {
+                sprite.after(document.importNode(alert, true));
+            }
+        });
+        /* An action's answer gives the cells walked; the board alone only tells both ends */
+        var walked = window.hudMonsterPaths || {};
+        delete window.hudMonsterPaths;
+        Object.keys(paths).forEach(function (id) {
+            paths[id] = walked[id] || paths[id];
+        });
+        walkSprites(paths, []);
 
         /* Les images SANS id — éléments posés (sang, traces, ressources…)
          * — apparaissent aussi PENDANT une action : le sang d'une attaque
@@ -787,7 +808,7 @@
         if (projection) {
             projection.beforeRedraw();
         }
-        if (!applyMovedPage(doc)) {
+        if (!applyMovedPage(doc, false, data.paths)) {
             return;
         }
         if (projection) {
@@ -1154,6 +1175,67 @@
         });
     }
 
+    /* Characters that walked while the board was redrawn cover their path
+     * cell by cell, at the pace of the player's own step.
+     * paths: character id => [[x, y], …], from the cell left to the new one;
+     * before: the old board's images, to show one that walks out of sight. */
+    var STEP_MS = 350;
+    var STEP_HOLD = 0.4; /* share of a step spent still on the cell reached */
+
+    function walkSprites(paths, before) {
+        var avatar = document.getElementById('current-player-avatar');
+        var projection = window.levelProjection;
+        var off = false;
+        try {
+            off = localStorage.getItem(ANIMATION_QUALITY_KEY) === 'off';
+        } catch (e) {
+            off = false;
+        }
+        if (!avatar || off || (projection && (projection.isOn() || projection.isStepping()))) {
+            return;
+        }
+        var here = avatar.getAttribute('data-coords').split(',');
+        Object.keys(paths).forEach(function (id) {
+            var path = paths[id];
+            var end = path[path.length - 1];
+            var name = 'players' + id;
+            var sprites = [name, name + '-shadow', name + '-race', name + '-alert'].map(function (one) {
+                return document.getElementById(one);
+            }).filter(Boolean);
+            var gone = !sprites.length;
+            if (gone) {
+                sprites = before.filter(function (img) {
+                    return img.id === name || img.id === name + '-shadow';
+                });
+                sprites.forEach(function (img) {
+                    img.setAttribute('x', Number(avatar.getAttribute('x')) + (end[0] - here[0]) * 50);
+                    img.setAttribute('y', Number(avatar.getAttribute('y')) + (here[1] - end[1]) * 50);
+                    avatar.parentNode.appendChild(img);
+                });
+            }
+            /* A path of two cells may be a straight line over several */
+            var cells = Math.max(path.length - 1, Math.abs(end[0] - path[0][0]), Math.abs(end[1] - path[0][1]));
+            /* Each cell twice: reached, then held a moment before the next step */
+            var frames = [];
+            path.forEach(function (cell, i) {
+                var at = 'translate(' + (cell[0] - end[0]) * 50 + 'px, ' + (end[1] - cell[1]) * 50 + 'px)';
+                if (i > 0) {
+                    frames.push({ transform: at, offset: (i - STEP_HOLD) / (path.length - 1) });
+                }
+                if (i < path.length - 1) {
+                    frames.push({ transform: at, offset: i / (path.length - 1) });
+                }
+            });
+            sprites.forEach(function (sprite) {
+                sprite.animate(frames, { duration: STEP_MS * cells }).onfinish = function () {
+                    if (gone) {
+                        sprite.remove();
+                    }
+                };
+            });
+        });
+    }
+
     /* Swaps in the moved page's board, position, minimap and top bar pills;
      * view.js then asks for the new cell's panel. keepSelection leaves the
      * observed cell's panel and its stored coordinates alone. False when
@@ -1193,7 +1275,7 @@
         }, duration);
     }
 
-    function applyMovedPage(doc, keepSelection) {
+    function applyMovedPage(doc, keepSelection, paths) {
         var freshMap = doc.getElementById('game-map');
         var current = document.getElementById('game-map');
         if (!freshMap || !current) {
@@ -1253,6 +1335,7 @@
         /* Before the slide: the signs are placed from the cells' positions */
         redrawBlockedMarkers();
         slideIn(from && from.split(','), before, layers);
+        walkSprites(paths || {}, before);
         renderIdleSelection();
 
         return true;

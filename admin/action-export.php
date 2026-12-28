@@ -34,6 +34,8 @@ $exportRights = [
     'item' => 'items.edit',
     'recipe' => 'items.recipes',
     'effect' => 'effects.edit',
+    'monster' => 'maps.monsters',
+    'biome' => 'maps.biomes',
 ];
 (new AdminMenuAccessService())->enforce($exportRights[$type] ?? 'dashboard.view');
 $exporter = (new ExporterRegistry())->exporterFor($type);

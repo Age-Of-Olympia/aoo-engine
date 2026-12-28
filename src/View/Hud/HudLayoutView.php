@@ -22,7 +22,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261229c';
+    public const VERSION = '20261230a';
 
 
     public static function stylesheet(): string
