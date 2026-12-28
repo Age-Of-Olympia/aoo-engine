@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postes · Essais de délimitation</title>
+<link rel="icon" href="data:,">
+<style>
+[hidden]{display:none!important}
+#startup{background:#f5e1d6;border-left:4px solid #a6472c;padding:14px}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1e6;color:#302b24;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;padding:clamp(16px,4vw,48px);margin:auto}
+header{border-top:4px double #95744e;padding-top:18px}
+small{font-weight:750;color:#80582d;letter-spacing:.13em;text-transform:uppercase}
+h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.13}
+h1{font-size:clamp(32px,5vw,56px);margin:10px 0}
+h2{font-size:27px;margin:6px 0 15px}
+p{margin:8px 0 16px}
+article{display:grid;grid-template-columns:1fr 1.25fr;gap:24px;align-items:center;padding:24px 0;border-top:1px solid #caba9e}
+figure{margin:0;text-align:center;min-width:0}
+svg{display:block;width:100%;margin:auto;background:#ede5d4;border-radius:6px}
+#fort{max-width:370px}
+figcaption{font-size:14px;color:#625341;margin-top:8px}
+label,select,input[type=range]{display:block;width:100%;font:inherit;accent-color:#216b60}
+label{margin-top:12px}
+select{background:#fffcf6;color:inherit;padding:9px;border:1px solid #a68b66;border-radius:5px;margin:5px 0}
+input[type=range]{margin:5px 0;height:26px}
+input[type=checkbox]{width:19px;height:19px;vertical-align:middle}
+output{display:block;border-left:4px solid #236659;background:#e0ede4;color:#154e41;padding:12px 14px;margin-top:18px}
+button{font:inherit;font-weight:600;background:#17584f;color:white;border:0;border-radius:5px;padding:10px 16px;margin-top:12px;cursor:pointer}button:disabled{opacity:.55;cursor:default}#destroy{background:#923b26}button[hidden]{display:none}output.bad{border-color:#a6472c;background:#f5e1d6;color:#7c2d1b}
+b{font-variant-numeric:tabular-nums}
+footer{padding:14px 0;border-top:1px solid #caba9e;color:#655843;font-size:14px}
+@media(max-width:730px){article{grid-template-columns:1fr;gap:14px}#fort{max-width:300px}h2{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<header><small>Age of Olympia · Étude des Postes</small>
+<h1>Où passe la frontière ?</h1>
+<p>Deux expériences pour tester les règles proposées. Les réglages restent dans cet onglet.</p></header>
+<section id="startup" role="status">
+<noscript><strong>JavaScript est désactivé dans cette fenêtre.</strong></noscript>
+Le simulateur n’a pas démarré. Ouvrez cette page dans votre navigateur habituel, autorisez JavaScript pour ce site et rechargez la page.
+Si vous utilisez les fichiers hors ligne, gardez <code>postes-simulation.js</code> dans le même dossier que le fichier HTML.
+</section>
+<div id="simulator" hidden>
+<article>
+<div>
+<small>01 · Influence</small><h2>Fermer une enceinte</h2>
+<p>Le Poste avancé occupe deux cases. Son influence progresse dans huit directions et doit couvrir de 49 à 91 cases, murs compris.</p>
+<label>État de la muraille
+<select id="shape">
+<option value="closed">Enceinte fermée</option>
+<option value="door" selected>Ouverture droite d’une case</option>
+<option value="breach">Ouverture de deux cases</option>
+<option value="corner">Coin manquant</option>
+<option value="broken">Mur en pointillés</option>
+<option value="gone">Tous les murs retirés</option>
+</select></label>
+<label><input id="allow" type="checkbox" checked> Désigner l’ouverture centrale comme entrée</label>
+<label><input id="walker" type="checkbox"> Placer un personnage dans le passage</label>
+<p>Posez le Poste, puis modifiez la muraille. Seule la destruction du Poste libère le territoire.</p>
+<button type="button" id="place">Poser le Poste</button>
+<button type="button" id="destroy" hidden>Détruire le Poste</button>
+<output id="result" aria-live="polite"></output>
+</div>
+<figure><svg id="fort" role="img" aria-label="Propagation depuis le Poste central" viewBox="0 0 260 260"></svg>
+<figcaption>P · Poste ou emplacement prévu &nbsp; ◆ Entrée &nbsp; ● Personnage<br>Les cases ocre indiquent la propagation hors des murs.</figcaption></figure>
+</article>
+<article>
+<div>
+<small>02 · Proximité</small><h2>Éloigner les Postes suffit-il ?</h2>
+<p>Deux enceintes de 17 × 5 ont leurs Postes aux extrémités opposées. Rapprochez les murs pour comparer les deux mesures.</p>
+<label>Entre les murs · <b id="gapText"></b>
+<input type="range" min="-1" max="8" value="0" id="gap"></label>
+<label>Cases libres exigées par A · <b id="aText"></b>
+<input type="range" min="0" max="8" value="4" id="a"></label>
+<label>Cases libres exigées par B · <b id="bText"></b>
+<input type="range" min="0" max="8" value="4" id="b"></label>
+<output id="verdict" aria-live="polite"></output>
+</div>
+<figure><svg id="pair" role="img" aria-label="Deux territoires allongés et leur séparation" viewBox="0 0 380 400"></svg>
+<figcaption>La bande hachurée indique les rangées libres.<br>En rouge, les murs partagés ou trop proches.</figcaption></figure>
+</article>
+</div>
+<footer>Hypothèses de travail · Les seuils de cette annexe sont modifiables pour comparaison. Le plateau, les recettes et les classements du jeu restent inchangés.</footer>
+</main>
+<script src="./postes-simulation.js"></script>
+</body>
+</html>
