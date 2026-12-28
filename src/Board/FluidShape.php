@@ -196,10 +196,15 @@ final class FluidShape
      * texture does not repeat stamp-like. The choice hangs on the
      * coordinate perpendicular to the flow, so cells that follow each
      * other along it share the shift and the seams stay continuous; a
-     * shifted cell is drawn twice, the period wrapping inside it.
+     * shifted cell is drawn twice, the period wrapping inside it. What does
+     * not flow (fire: no axis) is never shifted.
      */
-    public static function cellPhase(string $flowAxis, int $rotation, int $x, int $y): float
+    public static function cellPhase(?string $flowAxis, int $rotation, int $x, int $y): float
     {
+        if ($flowAxis === null) {
+            return 0;
+        }
+
         // The native flow lands on screen y when the cell is not turned a quarter
         $key = (($flowAxis === 'y') xor ($rotation % 180 !== 0)) ? $x : $y;
 

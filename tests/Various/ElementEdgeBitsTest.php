@@ -77,6 +77,7 @@ class ElementEdgeBitsTest extends TestCase
         $this->assertSame([0.0, 0.5], array_values(array_unique(array_map(fn(int $x) => \App\Board\FluidShape::cellPhase('y', 0, $x, 0), range(0, 8)))), 'columns use both phases');
         // Turned a quarter, the same texture flows horizontally: the choice hangs on the row
         $this->assertCount(1, array_unique(array_map(fn(int $x) => \App\Board\FluidShape::cellPhase('y', 90, $x, 3), range(0, 5))));
+        $this->assertSame([0.0], array_values(array_unique(array_map(fn(int $x) => \App\Board\FluidShape::cellPhase(null, 0, $x, 0), range(0, 8)))), 'what does not flow is never shifted');
     }
 
     public function testALayerTileMayBeAnSvg(): void
