@@ -86,7 +86,8 @@ final class DigLimitService
         }
         $levels = $this->db->fetchFirstColumn(
             'SELECT DISTINCT c.z FROM coords c JOIN map_tiles t ON t.coords_id = c.id
-             JOIN biome_cells bc ON bc.biome_id = ? AND bc.x = c.x AND bc.y = c.y
+             JOIN biomes b ON b.id = ?
+             JOIN biome_cells bc ON bc.plan_id = b.plan_id AND bc.x = c.x AND bc.y = c.y AND bc.biome_id = b.id
              WHERE c.plan = ? ORDER BY c.z DESC',
             [$biomeId, $plan]
         );
