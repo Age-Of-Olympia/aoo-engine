@@ -58,6 +58,19 @@ class ItemRecipeBundleRoundTripTest extends TestCase
         );
     }
 
+    public function testAnItemWithoutRegrowthRateComesBack(): void
+    {
+        $this->conn->insert('items', ['name' => self::ITEM]);
+        $exported = (new ItemExporter())->exportOne(self::ITEM);
+        $this->assertNull($exported['grow_rate']);
+
+        // Older bundles hold an empty text
+        foreach ([$exported, ['grow_rate' => ''] + $exported] as $payload) {
+            $this->assertFalse((new ItemImporter())->import([$payload])->hasRejections());
+            $this->assertNull($this->conn->fetchOne('SELECT grow_rate FROM items WHERE name = ?', [self::ITEM]));
+        }
+    }
+
     public function testItemImportCreatesThenExportRoundTrips(): void
     {
         $payload = [
