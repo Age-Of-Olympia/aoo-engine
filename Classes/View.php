@@ -500,7 +500,7 @@ class View{
              * Une requête, et seulement pendant un tutoriel : hors session,
              * getSessionEnemyIds() rend un tableau vide sans toucher la base. */
             $tutorialEnemyIds = \App\Tutorial\TutorialHelper::getSessionEnemyIds();
-            $monsterStates = \App\Monster\MonsterRepository::statesOn((string) $this->coords->plan);
+            $monsterStates = \App\View\Observe\MonsterMarkView::statesOn((string) $this->coords->plan);
 
             $entitiesInSight = [];
             if (!empty($this->inSightId)) {

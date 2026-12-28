@@ -99,6 +99,9 @@ final class MonsterTurns
             return false;
         }
 
+        if ($monster->state === State::Watching) {
+            $monster->calm($monster->restState());
+        }
         if (!$monster->state->hasTarget()) {
             $this->lookAround($monster, $time);
         }
@@ -115,7 +118,7 @@ final class MonsterTurns
             State::Fleeing => $this->flee($monster, $self, $time),
             State::Returning => $this->returnHome($monster, $self),
             State::Wandering => $this->wander($monster, $self),
-            State::Asleep, State::Dead => null,
+            State::Asleep, State::Watching, State::Dead => null,
         };
         $this->monsters->save($monster);
 
@@ -210,7 +213,9 @@ final class MonsterTurns
 
             return;
         }
-        $this->fight->attack($monster, $self, $time);
+        if ($this->fight->attack($monster, $self, $time) === null) {
+            $this->fight->lurk($monster);
+        }
     }
 
     /** Cornered, it bites. */

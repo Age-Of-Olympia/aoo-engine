@@ -118,7 +118,7 @@ $settings = [
         MonsterRules::MAX_ATTACKS => ['Attaques par joueur', ''],
         MonsterRules::LIMIT_WINDOW => ['Sur une durée de (h)', ''],
         MonsterRules::HUNT_LENGTH => ['Durée d\'une chasse (h)', 'Ensuite, le monstre abandonne.'],
-        MonsterRules::RESPITE => ['Répit après une morsure (h)', 'Aucun autre monstre ne s\'intéresse au joueur.'],
+        MonsterRules::RESPITE => ['Répit après une morsure (h)', 'Les autres monstres ne chassent pas le joueur : ils le suivent des yeux ou s\'enfuient. S\'il en attaque un, ce monstre riposte.'],
         MonsterRules::LATE => ['Retard toléré (h)', 'Au-delà, un joueur qui n\'a pas repris son tour est absent : les monstres le laissent.'],
         MonsterRules::HIDDEN_FROM => ['Apparition loin des joueurs', 'Cases : aucun monstre n\'apparaît plus près.'],
     ],

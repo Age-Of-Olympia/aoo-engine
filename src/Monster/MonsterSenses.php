@@ -126,11 +126,17 @@ final class MonsterSenses
         $alerted = [];
         $moving = [];
         $scared = [];
-        $spared = $this->isSpared((int) $player->id);
         foreach ($around as $monster) {
             // Its pack was just called: this copy of it does not know yet
             if (isset($this->reacted[$monster->id]) || ($monster->inPack && !$monster->state->hasTarget() && isset($alerted[$monster->race]))) {
                 continue;
+            }
+            if ($monster->state === State::Watching && $monster->targetId === (int) $player->id) {
+                if ($this->sight->sees($monster, $x, $y) && $this->isSpared((int) $player->id)) {
+                    continue;
+                }
+                $monster->calm($monster->restState());
+                $this->monsters->save($monster);
             }
             if ($monster->targetId === (int) $player->id) {
                 if ($this->sight->sees($monster, $x, $y)) {
@@ -145,7 +151,7 @@ final class MonsterSenses
             } elseif ($monster->state === State::Fleeing) {
                 // Running from someone else: it runs from this one too, whom it minds most once closer
                 if ($monster->distanceTo($x, $y) < $this->rules->get(MonsterRules::SAFE_DISTANCE) && !$this->walk->isSpent($monster) && $this->notices($monster, $x, $y)) {
-                    if (!$spared && $monster->distanceTo($x, $y) < $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY)) {
+                    if ($monster->distanceTo($x, $y) < $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY)) {
                         $said[] = $this->spot($monster, $player);
                     } elseif ($this->react($monster)) {
                         $moving[$monster->race . $monster->state->value][] = $monster;
@@ -155,10 +161,10 @@ final class MonsterSenses
                 if ($this->losesHeart($monster, $x, $y)) {
                     $scared[$monster->race][] = $monster;
                 }
-            } elseif (!$spared && $this->notices($monster, $x, $y)) {
+            } elseif ($this->notices($monster, $x, $y)) {
                 $line = $this->spot($monster, $player);
-                if ($line !== null) {
-                    $said[] = $line;
+                $said[] = $line;
+                if ($line !== null || $monster->state === State::Watching) {
                     $alerted[$monster->race] = true;
                 }
             }
@@ -171,7 +177,10 @@ final class MonsterSenses
             $said[] = $this->voice->losesHeart($kind, $player);
         }
 
-        return [...array_filter($said), ...$this->strike()];
+        $said = array_values(array_filter($said));
+
+        // One that waits speaks when nothing else happens
+        return [...$said, ...$this->strike(warns: $said === [])];
     }
 
     /** Already after that player, or running from them: it goes on with the movements left in its turn. */
@@ -263,7 +272,7 @@ final class MonsterSenses
             }
         }
         $said = [];
-        if ($monster->targetId !== (int) $attacker->id) {
+        if ($monster->targetId !== (int) $attacker->id || !$monster->state->hasTarget()) {
             $line = $this->spot($monster, $attacker, attacked: true);
             if ($line !== null && $monster->state === State::Fleeing) {
                 $said[] = $line;
@@ -282,11 +291,10 @@ final class MonsterSenses
         $answers = $this->strike();
         // Its silence would look like a fault
         if ($answers === [] && $monster->state === State::Hunting && PlayerFactory::legacy($monster->id)->getRemaining('a') < 1) {
-            $silence = $this->voice->cannotAnswer($monster, $attacker);
-            $answers = $silence === null ? [] : [$silence];
+            $answers = [$this->voice->cannotAnswer($monster)];
         }
 
-        return [...$said, ...$answers];
+        return array_values(array_filter([...$said, ...$answers]));
     }
 
     /** Runs or comes closer; one that hunts, or that has nowhere to run, is then ready to strike. */
@@ -304,9 +312,10 @@ final class MonsterSenses
     /**
      * Those within range of the player use one of the actions left in their turn.
      *
+     * @param bool $warns whether one that cannot strike yet says it is there
      * @return list<string>
      */
-    private function strike(): array
+    private function strike(bool $warns = false): array
     {
         $said = [];
         foreach ($this->ready as $monster) {
@@ -317,6 +326,7 @@ final class MonsterSenses
             $self->get_data();
             $text = $this->fight->attack($monster, $self, time(), atContact: true);
             if ($text === null) {
+                $said[] = $warns ? $this->fight->lurk($monster) : null;
                 continue;
             }
             $said[] = $text;
@@ -328,10 +338,10 @@ final class MonsterSenses
         }
         $this->ready = [];
 
-        return $said;
+        return array_values(array_filter($said));
     }
 
-    /** Bitten lately: until the respite ends, no other monster takes an interest. */
+    /** Bitten lately: until the respite ends, no other monster hunts them. One they walk up to only watches. */
     public function isSpared(int $playerId): bool
     {
         return $this->monsters->attacksOn($playerId, time() - $this->rules->seconds(MonsterRules::RESPITE))['attacks'] > 0;
@@ -368,12 +378,34 @@ final class MonsterSenses
 
             return null;
         }
+        if (!$flees && !$attacked && $this->isSpared((int) $player->id)) {
+            return $this->watch($monster);
+        }
         $monster->state = $flees ? State::Fleeing : State::Hunting;
         $this->monsters->save($monster);
         $others = $this->callPack($monster, $onItsTurn);
         $moved = !$onItsTurn && $this->react($monster);
 
         return $this->voice->spotted($monster, $player, $others, $moved, $onItsTurn ? null : $this->walk->isSpent($monster));
+    }
+
+    /** Awake, it and its pack keep their eyes on the player; asleep, it goes back to sleep. */
+    private function watch(Monster $monster): ?string
+    {
+        $line = $this->voice->watches($monster);
+        if ($monster->state === State::Asleep) {
+            $monster->calm(State::Asleep);
+
+            return $line;
+        }
+        foreach ([$monster, ...$this->mind->alliesOf($monster)] as $one) {
+            if (!$one->state->hasTarget()) {
+                [$one->state, $one->targetId, $one->lastX, $one->lastY] = [State::Watching, $monster->targetId, $monster->lastX, $monster->lastY];
+                $this->monsters->save($one);
+            }
+        }
+
+        return $line;
     }
 
     /** @param non-empty-list<Monster> $kind */

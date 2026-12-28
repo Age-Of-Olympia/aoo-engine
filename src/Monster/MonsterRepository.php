@@ -76,6 +76,15 @@ final class MonsterRepository
         ));
     }
 
+    /** @return list<Monster> the hunting ones of a plan whose target is within reach */
+    public function withinReachOn(string $plan): array
+    {
+        return array_map(Monster::fromRow(...), $this->db->fetchAllAssociative(
+            self::SELECT . ' WHERE c.plan = ? AND m.state = ? AND GREATEST(ABS(c.x - m.last_x), ABS(c.y - m.last_y)) <= t.attack_range',
+            [$plan, State::Hunting->value]
+        ));
+    }
+
     /** @return list<Monster> the living ones within $range cells of a cell */
     public function near(string $plan, int $z, int $x, int $y, int $range): array
     {
@@ -99,12 +108,12 @@ final class MonsterRepository
              JOIN coords c ON c.id = p.coords_id
              JOIN turns t ON t.player_id = m.player_id
              WHERE t.next_turn_time <= ? AND m.state <> ?
-               AND (m.state IN (?, ?, ?) OR EXISTS (
+               AND (m.state IN (?, ?, ?, ?) OR EXISTS (
                    SELECT 1 FROM coords pc JOIN players pp ON pp.coords_id = pc.id JOIN accounts a ON a.player_id = pp.id
                    WHERE pc.plan = c.plan AND pc.z = c.z AND pc.x BETWEEN c.x - ? AND c.x + ? AND pc.y BETWEEN c.y - ? AND c.y + ?
                      AND pp.player_type = \'real\' AND a.last_login_time > ?))
              ORDER BY t.next_turn_time',
-            [$time, State::Dead->value, State::Hunting->value, State::Fleeing->value, State::Returning->value,
+            [$time, State::Dead->value, State::Hunting->value, State::Fleeing->value, State::Returning->value, State::Watching->value,
                 $range, $range, $range, $range, $time - INACTIVE_TIME]
         ));
     }

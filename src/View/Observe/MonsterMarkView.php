@@ -4,6 +4,7 @@ namespace App\View\Observe;
 
 use App\Monster\Fighter;
 use App\Monster\Monster;
+use App\Monster\MonsterFight;
 use App\Monster\MonsterMind;
 use App\Monster\MonsterRepository;
 use App\Monster\State;
@@ -17,20 +18,44 @@ final class MonsterMarkView
         State::Asleep->value => ['z', '#2f6fd0', 'Endormi', false],
         State::Hunting->value => ['!', '#d22', 'En chasse', false],
         State::Fleeing->value => ["\u{e9a9}", '#2b9fd8', 'Apeuré', true],
+        State::Watching->value => ['?!', '#a63fc4', 'Suit quelqu\'un des yeux', false],
         State::Returning->value => ['?', '#d97a00', 'A perdu sa cible', false],
     ];
 
-    /** The mark, at the top right of the cell whose corner is given. */
-    public static function onBoard(string $spriteId, int $x, int $y, ?State $state): string
+    /** One that hunts, its target within reach */
+    private const READY = ['!!', '#d22', 'Prêt à frapper', false];
+
+    /**
+     * The marks of a plan's board, by monster id.
+     *
+     * @return array<int, State|true> true: ready to strike
+     */
+    public static function statesOn(string $plan): array
     {
-        $mark = self::MARKS[$state?->value] ?? null;
+        $states = MonsterRepository::statesOn($plan);
+        if (in_array(State::Hunting, $states, true)) {
+            $fight = new MonsterFight();
+            foreach ((new MonsterRepository())->withinReachOn($plan) as $monster) {
+                if ($fight->isReady($monster)) {
+                    $states[$monster->id] = true;
+                }
+            }
+        }
+
+        return $states;
+    }
+
+    /** The mark, inside the cell whose corner is given, at its top right. */
+    public static function onBoard(string $spriteId, int $x, int $y, State|true|null $state): string
+    {
+        $mark = $state === true ? self::READY : self::MARKS[$state?->value] ?? null;
         if ($mark === null) {
             return '';
         }
         [$glyph, $colour, , $isIcon] = $mark;
 
-        return '<text id="' . $spriteId . '-mark" x="' . ($x + 48) . '" y="' . ($y + 16) . '" text-anchor="end"'
-            . ($isIcon ? ' font-size="15" font-family="RPGAwesome"' : ' font-size="20" font-weight="bold"')
+        return '<text id="' . $spriteId . '-mark" x="' . ($x + 47) . '" y="' . ($y + ($isIcon ? 20 : 17)) . '" text-anchor="end"'
+            . ($isIcon ? ' font-size="19" font-family="RPGAwesome"' : ' font-size="20" font-weight="bold"')
             . ' fill="' . $colour . '" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">' . $glyph . '</text>';
     }
 
@@ -54,10 +79,11 @@ final class MonsterMarkView
     /** The card also tells a hunted reader from a bystander. */
     private static function stateSign(Monster $monster, int $viewerId): string
     {
-        if ($monster->state === State::Hunting) {
+        $isReady = (new MonsterFight())->isReady($monster);
+        if ($monster->state === State::Hunting && !$isReady) {
             return $monster->targetId === $viewerId ? self::icon('ra ra-bleeding-eye', 'Vous chasse') : self::icon('ra ra-eyeball', 'En chasse');
         }
-        $mark = self::MARKS[$monster->state->value] ?? null;
+        $mark = $isReady ? self::READY : self::MARKS[$monster->state->value] ?? null;
         if ($mark === null) {
             return '';
         }

@@ -63,6 +63,19 @@ final class MonsterFight
         return $this->tellAttacks($monster, $tries, $hits, $damage);
     }
 
+    /** What the target reads of one that did not strike: it is there, within reach. */
+    public function lurk(Monster $monster): ?string
+    {
+        return $this->isReady($monster) ? $this->voice->lurks($monster) : null;
+    }
+
+    /** Hunting, with its target within reach */
+    public function isReady(Monster $monster): bool
+    {
+        return $monster->state === State::Hunting
+            && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange;
+    }
+
     /** One line for the whole turn, in the victim's journal and for those who see them. */
     private function tellAttacks(Monster $monster, int $tries, int $hits, int $damage): ?string
     {

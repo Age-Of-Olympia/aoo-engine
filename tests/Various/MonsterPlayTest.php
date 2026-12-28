@@ -16,6 +16,7 @@ use App\Service\Map\BiomeEvents;
 use App\Service\Map\BiomeGrowthService;
 use App\Service\Map\CharacterMoveService;
 use App\Service\PlayerService;
+use App\View\Observe\MonsterMarkView;
 use Classes\Player;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\BundleFixtures;
@@ -68,6 +69,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['Araignée géante vous a repéré et se rapproche, à l\'ouest !'], $said);
         $this->assertSame(1, $this->distance($spider, $player), 'it came closer at once');
         $this->assertSame(State::Hunting, $this->monsters->find($spider)->state);
+        $this->assertSame(['Araignée géante vous guette, tout près.'], $this->senses()->playerStepped($player), 'it waits beside the player');
         $this->assertSame([], $this->senses()->playerStepped($player), 'told once');
 
         $now = time();
@@ -112,6 +114,91 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
 
         $this->play($spider, $later + 18 * self::HOUR);
         $this->assertSame(1, $this->attacksOn($player), 'then it leaves');
+    }
+
+    public function testDuringTheRespiteAMonsterOnlyWatchesWhoeverWalksUpToIt(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $biter = $this->monsterAt('loup', 20, 20);
+        $bear = $this->monsterAt('ours', 0, 0);
+        $this->monsters->recordAttack((int) $player->id, $biter, time());
+
+        $this->assertSame(['Ours vous suit des yeux, sans approcher pour l\'instant.'], $this->senses()->playerStepped($player));
+        $this->assertSame(State::Watching, $this->monsters->find($bear)->state);
+        $this->assertSame(1, $this->attacksOn($player), 'it does not strike');
+        $this->assertSame([], $this->senses()->playerStepped($player), 'told once');
+
+        $this->senses()->playerActed($player, $bear);
+        $this->assertSame(State::Hunting, $this->monsters->find($bear)->state, 'attacked, it answers all the same');
+        $this->assertSame(2, $this->attacksOn($player));
+    }
+
+    public function testAWatchingPackSaysSoOnceAndHuntsWhenTheRespiteEnds(): void
+    {
+        $player = $this->playerAt(2, 0);
+        $biter = $this->monsterAt('ours', 20, 20);
+        $pack = [$this->monsterAt('loup', 0, 0), $this->monsterAt('loup', 0, 1), $this->monsterAt('loup', 1, 1)];
+        $this->monsters->recordAttack((int) $player->id, $biter, time());
+
+        $this->assertCount(1, $this->senses()->playerStepped($player));
+        foreach ($pack as $wolf) {
+            $this->assertSame(State::Watching, $this->monsters->find($wolf)->state);
+        }
+
+        $this->play($pack[0], time());
+        $this->assertNotSame(State::Watching, $this->monsters->find($pack[0])->state, 'its own turn goes on as usual');
+
+        $this->link->update('monster_attacks', ['attacked_at' => time() - 60 * self::HOUR], ['player_id' => $player->id]);
+        $this->senses()->playerStepped($player);
+        $this->assertSame(State::Hunting, $this->monsters->find($pack[1])->state, 'the respite is over');
+    }
+
+    public function testDuringTheRespiteASleeperStaysAsleepAndATimidOneRuns(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $biter = $this->monsterAt('loup', 20, 20);
+        $spider = $this->monsterAt('araignee', 0, 0);
+        $boar = $this->monsterAt('sanglier', 3, 0);
+        $this->monsters->recordAttack((int) $player->id, $biter, time());
+
+        $said = $this->senses()->playerStepped($player);
+
+        $this->assertContains('Araignée géante ouvre un œil, puis se rendort.', $said);
+        $this->assertSame(State::Asleep, $this->monsters->find($spider)->state);
+        $this->assertSame(State::Fleeing, $this->monsters->find($boar)->state);
+    }
+
+    public function testAHunterThatWaitsBesideThePlayerSaysSoOnce(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $bear = $this->monsterAt('ours', 0, 0);
+        $this->spendActions($bear);
+        $this->senses()->spot($this->monsters->find($bear), $player);
+
+        $this->assertSame(['Ours vous guette, tout près.'], $this->senses()->playerActed($player));
+        $this->assertSame([], $this->senses()->playerActed($player), 'told once');
+        $this->assertSame(0, $this->attacksOn($player));
+    }
+
+    public function testAHunterHeldByTheLimitsWarnsOnItsOwnTurn(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $wolf = $this->monsterAt('loup', 20, 20);
+        $bear = $this->monsterAt('ours', 0, 0);
+        $this->spendActions($bear);
+        $this->senses()->spot($this->monsters->find($bear), $player);
+        $this->link->update('monsters', ['spotted_at' => time() - 5 * self::HOUR], ['player_id' => $bear]);
+        foreach (range(1, 4) as $ignored) {
+            $this->monsters->recordAttack((int) $player->id, $wolf, time());
+        }
+
+        $this->play($bear, time());
+
+        $this->assertSame(4, $this->attacksOn($player), 'the player had enough for now');
+        $this->assertSame('Ours vous guette, tout près.', $this->link->fetchOne(
+            "SELECT text FROM players_logs WHERE player_id = ? AND type = 'monster' ORDER BY id DESC LIMIT 1",
+            [$player->id]
+        ));
     }
 
     public function testItsNextTurnIsAFullTurnAway(): void
@@ -239,7 +326,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([], $this->senses()->playerStepped(new Player($player->id)), 'out of its sight: it saves its strength');
 
         (new CharacterMoveService($this->link))->move((int) $player->id, $this->coordsIdOn(self::PLAN, -1, 0), BiomeEvents::None);
-        $this->assertSame(['Sanglier s\'enfuit encore, à l\'ouest.'], $this->senses()->playerStepped(new Player($player->id)));
+        $this->assertSame([], $this->senses()->playerStepped(new Player($player->id)));
         $this->assertSame(['Sanglier s\'enfuit encore, à l\'ouest (à bout de souffle).'], $this->senses()->playerStepped(new Player($player->id)));
     }
 
@@ -422,7 +509,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(2, $this->attacksOn($player));
     }
 
-    public function testAHunterThatFollowsSaysSoUntilItIsSpent(): void
+    public function testAHunterThatFollowsSaysSoOnceItIsSpent(): void
     {
         $player = $this->playerAt(-4, 0);
         $bear = $this->monsterAt('ours', -6, 0);
@@ -433,10 +520,10 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
             array_push($said, ...$this->senses()->playerStepped(new Player($player->id)));
         }
 
-        $said = array_values(array_filter($said, static fn (string $line): bool => str_contains($line, 'suit')));
-        $this->assertSame('Ours vous suit, à l\'ouest.', $said[0]);
-        $this->assertSame('Ours vous suit, à l\'ouest (à bout de souffle).', $said[count($said) - 1]);
-        $this->assertCount(5, $said, 'its 6 movements, one spent on coming closer');
+        $this->assertSame(
+            ['Ours vous suit, à l\'ouest (à bout de souffle).'],
+            array_values(array_filter($said, static fn (string $line): bool => str_contains($line, 'suit')))
+        );
         $this->assertSame(1, (int) $this->link->fetchOne("SELECT COUNT(*) FROM players_logs WHERE player_id = ? AND text LIKE 'Ours vous suit%'", [$player->id]));
         $this->assertGreaterThan(1, $this->distance($bear, $player));
     }
@@ -582,11 +669,15 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
     {
         $this->playerAt(3, 0);
         $spider = $this->monsterAt('araignee', 0, 0);
-        $mark = static fn (): string => \App\View\Observe\MonsterMarkView::onBoard('players1', 0, 0, MonsterRepository::statesOn(self::PLAN)[$spider] ?? null);
-        foreach (['endormi' => '>z<', 'chasse' => '>!<', 'retour' => '>?<', 'fuite' => 'RPGAwesome'] as $state => $sign) {
+        $mark = static fn (): string => MonsterMarkView::onBoard('players1', 0, 0, MonsterMarkView::statesOn(self::PLAN)[$spider] ?? null);
+        foreach (['guet' => '>?!<', 'endormi' => '>z<', 'retour' => '>?<', 'fuite' => 'RPGAwesome'] as $state => $sign) {
             $this->link->update('monsters', ['state' => $state], ['player_id' => $spider]);
             $this->assertStringContainsString($sign, $mark(), $state);
         }
+        $this->link->update('monsters', ['state' => 'chasse', 'last_x' => 3, 'last_y' => 0], ['player_id' => $spider]);
+        $this->assertStringContainsString('>!<', $mark(), 'its prey is three cells away');
+        $this->link->update('monsters', ['last_x' => 1], ['player_id' => $spider]);
+        $this->assertStringContainsString('>!!<', $mark(), 'its prey is within reach');
         $this->link->update('monsters', ['state' => 'balade'], ['player_id' => $spider]);
         $this->assertSame('', $mark(), 'a stroll has none');
     }
