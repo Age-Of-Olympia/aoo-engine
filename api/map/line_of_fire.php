@@ -27,13 +27,9 @@ if (!(new EntityVisibility($player))->seesCell($x, $y, (int) $player->coords->z,
     exit;
 }
 
-$passWall = ($_GET['passWall'] ?? '0') === '1';
-
 $fireReport = (new BuildingService())->lineOfFireReport(
     $player->coords,
-    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan],
-    null,
-    $passWall
+    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan]
 );
 
 echo json_encode([
@@ -44,6 +40,4 @@ echo json_encode([
     'blockerName' => $fireReport['blockerName'],
     'blockers' => $fireReport['blockers'],
     'characters' => $fireReport['characters'],
-    'obstacles' => $fireReport['obstacles'],
-    'passWall' => $fireReport['passWall'],
 ]);

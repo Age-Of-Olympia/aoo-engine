@@ -242,20 +242,20 @@ $(document).ready(function(){
         openObservation(coords, {force: true, entity: entity});
     });
 
-    function requestLineOfFire($case, passWall){
-        passWall = !!passWall;
+    /* The ordinary line, stopped by walls: only the result of an action
+       that crosses them draws the other one. */
+    function requestLineOfFire($case){
         var coords = $case.attr('data-coords');
         if(!coords){
             return;
         }
-        var traceKey = coords + (passWall ? '|pass-wall' : '|blocked-by-wall');
-        if(lofShownFor === traceKey){
+        if(lofShownFor === coords){
             window.clearLineOfFire();
             return;
         }
         var parts = coords.split(',');
         var asked = lofGeneration;
-        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1], passWall: passWall ? 1 : 0}, function(data){
+        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1]}, function(data){
             /* Le damier a changé pendant le vol de la requête (déplacement,
                rafraîchissement) : ce tracé ne parle plus de ce qu'on voit. */
             if(asked !== lofGeneration){
@@ -266,8 +266,8 @@ $(document).ready(function(){
                 window.clearLineOfFire();
                 return;
             }
-            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers, data.characters, data.obstacles, data.passWall);
-            lofShownFor = traceKey;
+            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers, data.characters);
+            lofShownFor = coords;
         });
     }
 
@@ -386,7 +386,7 @@ $(document).ready(function(){
         (obstacles || []).forEach(function(tile){
             var center = tileCenter(tile);
             var key = tile[0] + ',' + tile[1];
-            if(center && !markedObstacleTiles[key]){
+            if(center && passWall && !markedObstacleTiles[key]){
                 events.push({point: projectOnLine(center), color: red, label: '-5'});
                 markedObstacleTiles[key] = true;
             }
@@ -395,7 +395,7 @@ $(document).ready(function(){
             var center = tileCenter(tile);
             var key = tile[0] + ',' + tile[1];
             if(center && !markedObstacleTiles[key]){
-                events.push({point: projectOnLine(center), color: red, label: '-5'});
+                events.push({point: projectOnLine(center), color: red, label: passWall ? '-5' : ''});
                 markedObstacleTiles[key] = true;
             }
         });
@@ -405,7 +405,7 @@ $(document).ready(function(){
             });
             var blockerKey = blocker[0] + ',' + blocker[1];
             if(!hasBlockerMarker && !markedObstacleTiles[blockerKey]){
-                events.push({point: projectOnLine(blockerCenter), color: red, label: '-5'});
+                events.push({point: projectOnLine(blockerCenter), color: red, label: passWall ? '-5' : ''});
             }
         }
         events.sort(function(left, right){
@@ -455,10 +455,7 @@ $(document).ready(function(){
             return;
         }
         openObservation(coords, {done: function(){
-            /* The action buttons are rendered into #ajax-data after the
-               observation; they are not children of the map cell. */
-            var passWall = $('#ajax-data .action[data-pass-wall="1"]').length > 0;
-            requestLineOfFire($case, passWall);
+            requestLineOfFire($case);
         }});
     });
 
