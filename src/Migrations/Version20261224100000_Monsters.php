@@ -63,6 +63,7 @@ final class Version20261224100000_Monsters extends AbstractMigration
             keeps_to_lair TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'its territory is that radius, even in a biome',
             fears_fire TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'spares a player beside a campfire, unless provoked',
             attack_action VARCHAR(255) NOT NULL DEFAULT 'melee' COMMENT 'actions.name',
+            attack_range INT NOT NULL DEFAULT 1 COMMENT 'cells; more than 1: it shoots, and keeps its distance',
             attack_text VARCHAR(30) NOT NULL DEFAULT 'attaque' COMMENT 'the verb of its attacks',
             sign_text VARCHAR(120) NULL COMMENT 'what tells a walker one is near, before it is in sight',
             CONSTRAINT fk_monster_types_race FOREIGN KEY (race_id) REFERENCES races (id) ON DELETE CASCADE

@@ -31,6 +31,10 @@ final class MonsterTurns
 
     private MonsterFight $fight;
 
+    private MonsterMind $mind;
+
+    private MonsterVoice $voice;
+
     public function __construct(
         private readonly MonsterRepository $monsters = new MonsterRepository(),
         private readonly MonsterRules $rules = new MonsterRules(),
@@ -41,6 +45,8 @@ final class MonsterTurns
         $this->walk = new MonsterWalk($this->monsters, $this->rules);
         $this->sight = new MonsterSight($this->rules);
         $this->fight = new MonsterFight($this->monsters, $this->rules);
+        $this->mind = new MonsterMind($this->monsters, $this->rules);
+        $this->voice = new MonsterVoice($this->monsters);
     }
 
     /** @return int how many played */
@@ -146,7 +152,7 @@ final class MonsterTurns
         if ($monster->state === State::Hunting && $isOver && !$this->owesAnAnswer($monster)) {
             // Worth a line only to someone it has bitten
             if ($this->hasAttacked($monster)) {
-                $this->fight->tell($monster, 'se lasse de vous poursuivre.');
+                $this->voice->tellTarget($monster, 'se lasse de vous poursuivre.');
             }
             $monster->calm(State::Returning);
 
@@ -157,10 +163,10 @@ final class MonsterTurns
         $seen = $this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $range)[$monster->targetId] ?? null;
         if ($seen !== null && ($monster->provoked || $this->sight->sees($monster, $seen['x'], $seen['y']))) {
             [$monster->lastX, $monster->lastY] = [$seen['x'], $seen['y']];
-        } elseif ($monster->state === State::Fleeing || $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= 1) {
+        } elseif ($monster->state === State::Fleeing || $this->walk->isInPlace($monster)) {
             // Nobody left to run from, or nobody where it was last seen
             if ($monster->state === State::Hunting && $this->hasAttacked($monster)) {
-                $this->fight->tell($monster, 'a perdu votre trace.');
+                $this->voice->tellTarget($monster, 'a perdu votre trace.');
             }
             $monster->calm(State::Returning);
 
@@ -168,9 +174,9 @@ final class MonsterTurns
         }
 
         $wasHunting = $monster->state === State::Hunting;
-        $monster->state = $this->senses->judge($monster);
-        if ($wasHunting && $monster->provoked && $this->senses->isOutOfReach($monster)) {
-            $this->fight->tell($monster, 'renonce à vous atteindre.');
+        $monster->state = $this->mind->judge($monster);
+        if ($wasHunting && $monster->provoked && $this->mind->isOutOfReach($monster)) {
+            $this->voice->tellTarget($monster, 'renonce à vous atteindre.');
         }
     }
 
@@ -180,7 +186,9 @@ final class MonsterTurns
      */
     private function isAway(int $playerId, int $time): bool
     {
-        return $this->monsters->isAway($playerId, $time - $this->rules->seconds(MonsterRules::LATE));
+        $due = (new TurnService())->nextTurnTime($playerId);
+
+        return $due !== null && $due <= $time - $this->rules->seconds(MonsterRules::LATE);
     }
 
     private function owesAnAnswer(Monster $monster): bool
@@ -228,7 +236,7 @@ final class MonsterTurns
         $reach = $terrain->reach($steps);
         $keys = array_keys($reach);
         // A pack strolls together: only the cells close to another of its own
-        $pack = $this->senses->packOf($monster);
+        $pack = $this->mind->packOf($monster);
         if ($pack !== []) {
             $distance = static fn (string $key): int => min(array_map(
                 static fn (Monster $ally): int => $ally->distanceTo($reach[$key]['x'], $reach[$key]['y']),

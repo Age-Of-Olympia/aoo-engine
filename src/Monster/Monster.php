@@ -5,6 +5,9 @@ namespace App\Monster;
 /** A living monster: its row, its type's behaviour and where it stands. */
 final class Monster
 {
+    /** As its row says */
+    public State $savedState;
+
     public function __construct(
         public readonly int $id,
         public readonly string $race,
@@ -15,6 +18,7 @@ final class Monster
         public readonly bool $sleeper,
         public readonly bool $fearsFire,
         public readonly string $attackAction,
+        public readonly int $attackRange,
         public readonly string $attackText,
         public readonly ?string $signText,
         public readonly int $homeX,
@@ -32,6 +36,7 @@ final class Monster
         public readonly int $z,
         public readonly string $plan,
     ) {
+        $this->savedState = $state;
     }
 
     /** @param array<string, mixed> $row see MonsterRepository::SELECT */
@@ -47,6 +52,7 @@ final class Monster
             (bool) $row['starts_asleep'],
             (bool) $row['fears_fire'],
             (string) $row['attack_action'],
+            max(1, (int) $row['attack_range']),
             (string) $row['attack_text'],
             $row['sign_text'] === null ? null : (string) $row['sign_text'],
             (int) $row['home_x'],

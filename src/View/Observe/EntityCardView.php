@@ -8,13 +8,6 @@ use App\Entity\Action;
 use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
 use App\Interface\ActorInterface;
-use App\Monster\Fighter;
-use App\Monster\Judgement;
-use App\Monster\Monster;
-use App\Monster\MonsterRepository;
-use App\Monster\MonsterRules;
-use App\Monster\MonsterSenses;
-use App\Monster\State;
 use App\Service\Observe\EntityButtons;
 use App\Service\ActionService;
 use App\View\Entity\EntityParts;
@@ -108,7 +101,7 @@ final class EntityCardView
     private static function renderTarget(Player $player, Player $target, $x, $y, object $coords): array
     {
         $profile = new EntityProfile($player, $target);
-        $name = self::monsterIconsHtml($player, (int) $target->id) . self::nameHtml($profile);
+        $name = MonsterMarkView::onCard($player, (int) $target->id) . self::nameHtml($profile);
 
         $data = (object) [
             'bg' => $profile->portraitUrl(),
@@ -228,37 +221,6 @@ final class EntityCardView
         };
 
         return self::statusBadgeHtml($label, $badge['spent']) . $pick;
-    }
-
-    /**
-     * What a glance at a monster tells: what it is busy with, and a skull
-     * when it looks stronger than the reader. The rest is for them to find
-     * out. Goes before the name, whose end is cut on a narrow screen.
-     */
-    private static function monsterIconsHtml(Player $viewer, int $id): string
-    {
-        $monster = $id < 0 ? (new MonsterRepository())->find($id) : null;
-        if ($monster === null) {
-            return '';
-        }
-        // The pack fights with it
-        $pack = [Fighter::ofId($id), ...array_map(static fn (Monster $ally): Fighter => Fighter::ofId($ally->id), (new MonsterSenses())->alliesOf($monster))];
-        $rules = new MonsterRules();
-        $balance = Judgement::balance($pack, [Fighter::of($viewer)], $rules->get(MonsterRules::RECOVERY_WEIGHT));
-        $icons = array_filter([
-            match ($monster->state) {
-                State::Asleep => ['ra-moon-sun', 'Endormi'],
-                State::Fleeing => ['ra-footprint', 'Apeuré'],
-                State::Hunting => $monster->targetId === (int) $viewer->id ? ['ra-bleeding-eye', 'Vous chasse'] : ['ra-eyeball', 'En chasse'],
-                default => null,
-            },
-            $balance * 100 >= $rules->get(MonsterRules::DAUNTING) ? ['ra-skull', 'Dangereux'] : null,
-        ]);
-
-        return $icons === [] ? '' : '<span class="monster-signs">' . implode('', array_map(
-            static fn (array $icon): string => '<span class="ra ' . $icon[0] . '" role="img" title="' . $icon[1] . '" aria-label="' . $icon[1] . '"></span>',
-            $icons
-        )) . '</span> ';
     }
 
     /** Pastille sous la carte — `--closed` grise ce dont on ne tire plus rien. */

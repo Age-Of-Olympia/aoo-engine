@@ -15,6 +15,9 @@ final class MonsterWalk
     /** Cells loaded around it: enough to walk around an obstacle */
     private const TERRAIN_MARGIN = 6;
 
+    /** Each line of fire costs queries: a shooter looks at that many cells */
+    private const SPOTS_TRIED = 12;
+
     /** @var array<int, non-empty-list<array{0: int, 1: int}>> by monster, from the cell it left */
     private array $paths = [];
 
@@ -41,7 +44,7 @@ final class MonsterWalk
         return $monster->state === State::Fleeing ? $this->flee($monster, $self) : $this->approach($monster, $self);
     }
 
-    /** Beside the target if it can, as far as its chase range. */
+    /** Where it can attack from, as far as its chase range. */
     public function approach(Monster $monster, Player $self): bool
     {
         $steps = $self->getRemaining('mvt');
@@ -49,8 +52,30 @@ final class MonsterWalk
             return false;
         }
         $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
-        $best = null;
         $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        $spot = $monster->attackRange > 1 ? $this->shootingSpot($monster, $reach, $steps) : null;
+        $spot ??= self::closestSpot($monster, $terrain, $reach);
+
+        return $spot !== null
+            && $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, $spot), 0, $steps), $monster->chaseRange);
+    }
+
+    /** Near enough to strike whoever stands where it last saw them, with nothing in between */
+    public function isInPlace(Monster $monster): bool
+    {
+        [$x, $y] = [(int) $monster->lastX, (int) $monster->lastY];
+
+        return $monster->distanceTo($x, $y) <= $monster->attackRange && $this->sight->isClear($monster, $monster->x, $monster->y, $x, $y);
+    }
+
+    /**
+     * Beside the target if it can.
+     *
+     * @param array<string, array{x: int, y: int, steps: int, from: ?string}> $reach
+     */
+    private static function closestSpot(Monster $monster, Terrain $terrain, array $reach): ?string
+    {
+        $best = null;
         foreach ($reach as $key => $cell) {
             $gap = Terrain::gap($cell['x'], $cell['y'], (int) $monster->lastX, (int) $monster->lastY);
             // Beside the player only if a way out remains once it stands there
@@ -63,8 +88,34 @@ final class MonsterWalk
             }
         }
 
-        return $best !== null
-            && $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, $best['key']), 0, $steps), $monster->chaseRange);
+        return $best === null ? null : (string) $best['key'];
+    }
+
+    /**
+     * As far from the target as its range allows, with a clear shot; the
+     * cells it can reach at once come first.
+     *
+     * @param array<string, array{x: int, y: int, steps: int, from: ?string}> $reach
+     * @return ?string null when there is none among the best: it comes closer
+     */
+    private function shootingSpot(Monster $monster, array $reach, int $steps): ?string
+    {
+        [$toX, $toY] = [(int) $monster->lastX, (int) $monster->lastY];
+        $scores = [];
+        foreach ($reach as $key => $cell) {
+            $gap = Terrain::gap($cell['x'], $cell['y'], $toX, $toY);
+            if ($gap > 0 && $gap <= $monster->attackRange) {
+                $scores[$key] = [(int) ($cell['steps'] > $steps), $monster->attackRange - $gap, $cell['steps']];
+            }
+        }
+        asort($scores);
+        foreach (array_slice(array_keys($scores), 0, self::SPOTS_TRIED) as $key) {
+            if ($this->sight->isClear($monster, $reach[$key]['x'], $reach[$key]['y'], $toX, $toY)) {
+                return (string) $key;
+            }
+        }
+
+        return null;
     }
 
     /**

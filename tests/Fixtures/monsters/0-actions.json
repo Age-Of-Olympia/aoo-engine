@@ -1,0 +1,83 @@
+{
+    "format": "aoo.config-bundle",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-28T17:00:00Z",
+    "objectType": "action",
+    "objects": [
+        {
+            "name": "test_dard",
+            "type": "distance",
+            "icon": "ra-needle-large",
+            "iconColor": null,
+            "displayName": "Dard de test",
+            "text": "",
+            "level": 1,
+            "race": null,
+            "category": null,
+            "cost": null,
+            "prerequisites": null,
+            "innate": false,
+            "races": [],
+            "conditions": [
+                {
+                    "type": "RequiresDistance",
+                    "executionOrder": 0,
+                    "blocking": true,
+                    "passWall": false,
+                    "parameters": {
+                        "min": 1,
+                        "max": 4
+                    }
+                },
+                {
+                    "type": "TargetType",
+                    "executionOrder": 0,
+                    "blocking": true,
+                    "passWall": false,
+                    "parameters": {
+                        "allowed": [
+                            "character"
+                        ]
+                    }
+                },
+                {
+                    "type": "RequiresTraitValue",
+                    "executionOrder": 3,
+                    "blocking": true,
+                    "passWall": false,
+                    "parameters": {
+                        "a": 1
+                    }
+                },
+                {
+                    "type": "DistanceCompute",
+                    "executionOrder": 10,
+                    "blocking": false,
+                    "passWall": false,
+                    "parameters": {
+                        "actorRollType": "ct",
+                        "targetRollType": "cc/agi"
+                    }
+                }
+            ],
+            "outcomes": [
+                {
+                    "name": "test_dard_damage",
+                    "runsOn": "success",
+                    "onSuccess": true,
+                    "applyTo": "target",
+                    "instructions": [
+                        {
+                            "type": "lifeloss",
+                            "orderIndex": 0,
+                            "parameters": {
+                                "actorDamagesTrait": "f",
+                                "targetDamagesTrait": "e"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

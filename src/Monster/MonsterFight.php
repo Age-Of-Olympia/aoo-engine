@@ -5,21 +5,23 @@ namespace App\Monster;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
-use Classes\Log;
 use Classes\Player;
 
 /** A monster's attacks, through the same engine as the players', and what its target reads of them. */
 final class MonsterFight
 {
+    private MonsterVoice $voice;
+
     public function __construct(
         private readonly MonsterRepository $monsters = new MonsterRepository(),
         private readonly MonsterRules $rules = new MonsterRules(),
     ) {
+        $this->voice = new MonsterVoice($this->monsters);
     }
 
     /**
-     * Bite while it has actions, the target is beside it and the limits allow
-     * it. At contact it bites once: it keeps the rest to answer what comes next.
+     * Strike while it has actions, the target is within its range and the limits
+     * allow it. At contact it strikes once: it keeps the rest to answer what comes next.
      *
      * @param bool $atContact the player just came within its reach or hit it: no waiting time
      * @return string|null what the target reads, null when it did not attack
@@ -32,7 +34,7 @@ final class MonsterFight
             $target = PlayerFactory::legacy((int) $monster->targetId);
             $coords = $target->getCoords();
             if ($coords === null || $coords->plan !== $monster->plan || (int) $coords->z !== $monster->z
-                || $monster->distanceTo((int) $coords->x, (int) $coords->y) > 1 || !$this->mayAttack($monster, $time, $atContact)) {
+                || $monster->distanceTo((int) $coords->x, (int) $coords->y) > $monster->attackRange || !$this->mayAttack($monster, $time, $atContact)) {
                 break;
             }
             $actionsBefore = $self->getRemaining('a');
@@ -68,20 +70,9 @@ final class MonsterFight
             return null;
         }
 
-        return $this->tell($monster, $hits === 0
+        return $this->voice->tellTarget($monster, $hits === 0
             ? 'vous attaque' . ($tries > 1 ? ' ' . $tries . ' fois' : '') . ' et vous manque.'
             : 'vous ' . $monster->attackText . ($tries > 1 ? ' (' . $hits . ' coup' . ($hits > 1 ? 's' : '') . ' sur ' . $tries . ')' : '') . ' : -' . $damage . ' PV.');
-    }
-
-    /** A line about its target, in the target's journal */
-    public function tell(Monster $monster, string $what, string $withOthers = ''): string
-    {
-        $self = PlayerFactory::legacy($monster->id);
-        $self->get_data();
-        $text = $self->data->name . $withOthers . ' ' . $what;
-        Log::put(PlayerFactory::legacy((int) $monster->targetId), $self, $text, MonsterSenses::LOG_TYPE);
-
-        return $text;
     }
 
     /** The waiting time after spotting, then the limits on attackers and attacks; a player who attacked it has neither. */

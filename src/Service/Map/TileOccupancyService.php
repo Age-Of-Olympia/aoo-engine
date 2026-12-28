@@ -246,6 +246,39 @@ final class TileOccupancyService
     }
 
     /**
+     * Natural ground around a cell, where a creature left to itself walks: a
+     * ground tile, not full of rock, nothing that blocks a step, no element
+     * but blood, and no trigger (stairs, teleporters, forbidden cells).
+     *
+     * @return array<string, int> "x,y" => coords id
+     */
+    public function openGroundAround(string $plan, int $z, int $x, int $y, int $range, int $moverId): array
+    {
+        $cells = [];
+        foreach ($this->conn->fetchAllAssociative(
+            "SELECT c.id, c.x, c.y FROM coords c
+             WHERE c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?
+               AND EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0)
+               AND NOT EXISTS (SELECT 1 FROM map_elements e WHERE e.coords_id = c.id AND e.name <> 'sang')
+               AND NOT EXISTS (SELECT 1 FROM map_triggers g WHERE g.coords_id = c.id AND g.name <> 'grow')",
+            [$plan, $z, $x - $range, $x + $range, $y - $range, $y + $range]
+        ) as $row) {
+            $cells[(int) $row['id']] = [(int) $row['x'], (int) $row['y']];
+        }
+        $blocked = $this->blockedForStep(array_keys($cells), $moverId, true);
+        $full = (new SolidGroundService($this->conn))->fullAmong($plan, $z, array_values($cells));
+
+        $open = [];
+        foreach ($cells as $id => [$cellX, $cellY]) {
+            if (!isset($blocked[$id]) && !isset($full["$cellX,$cellY"])) {
+                $open["$cellX,$cellY"] = $id;
+            }
+        }
+
+        return $open;
+    }
+
+    /**
      * Landing question: is the tile EMPTY? Stricter than the step — every
      * trigger counts, and neither hidden mode nor plan visibility applies.
      * Elements do not: one is pushed into water or lava.

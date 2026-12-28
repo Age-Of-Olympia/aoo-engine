@@ -164,8 +164,12 @@ class PlayerService
         }
         $target->refresh_kills(); //clear html cache pour le tué 
 
+        $loot = null;
         if (MonsterLife::isMonster((int) $target->id)) {
-            (new MonsterLife())->die($target);
+            $loot = (new MonsterLife())->die($target);
+            if ($loot !== null) {
+                Log::put($player, $player, $loot, type: 'loot');
+            }
         } else {
             //Retrait de 10xRang XP/PI au personnage tué (param dans constants.php)
             $rank = (int) $target->data->rank;
@@ -179,6 +183,7 @@ class PlayerService
             (int) $distributedXp['xp_to_distribute'],
             (bool) $target->data->isInactive,
             $xpGains,
+            $loot,
         );
     }
 

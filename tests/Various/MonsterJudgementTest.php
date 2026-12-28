@@ -4,7 +4,7 @@ namespace Tests\Various;
 
 use App\Monster\Fighter;
 use App\Monster\Judgement;
-use App\Monster\MonsterSenses;
+use App\Monster\NoticeChances;
 use App\Monster\Temper;
 use PHPUnit\Framework\TestCase;
 
@@ -57,10 +57,11 @@ class MonsterJudgementTest extends TestCase
 
     public function testTheChanceToNoticeSlidesWithTheDistance(): void
     {
-        $this->assertSame([100, 100], [MonsterSenses::chance(self::CHANCES, 1, false), MonsterSenses::chance(self::CHANCES, 1, true)]);
-        $this->assertSame([100, 50], [MonsterSenses::chance(self::CHANCES, 2, false), MonsterSenses::chance(self::CHANCES, 2, true)]);
-        $this->assertSame(80, MonsterSenses::chance(self::CHANCES, 3, false));
-        $this->assertSame([40, 20], [MonsterSenses::chance(self::CHANCES, 5, false), MonsterSenses::chance(self::CHANCES, 5, true)]);
-        $this->assertSame(10, MonsterSenses::chance(self::CHANCES, 12, false));
+        $chances = new NoticeChances(self::CHANCES);
+        $this->assertSame([100, 100], [$chances->at(1, false), $chances->at(1, true)]);
+        $this->assertSame([100, 50], [$chances->at(2, false), $chances->at(2, true)]);
+        $this->assertSame(80, $chances->at(3, false));
+        $this->assertSame([40, 20], [$chances->at(5, false), $chances->at(5, true)]);
+        $this->assertSame(10, $chances->at(12, false));
     }
 }

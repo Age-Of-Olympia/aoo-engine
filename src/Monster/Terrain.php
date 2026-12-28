@@ -2,16 +2,11 @@
 
 namespace App\Monster;
 
-use App\Factory\EntityManagerFactory;
-use App\Service\Map\SolidGroundService;
 use App\Service\Map\TileOccupancyService;
-use Doctrine\DBAL\Connection;
 
 /**
  * The cells around a monster it can walk on, loaded once per turn, and the
- * paths through them. It only steps on natural ground: a cell with a ground
- * tile, no obstacle, no element, no trigger (stairs, teleporters, forbidden
- * cells).
+ * paths through them.
  */
 final class Terrain
 {
@@ -22,29 +17,10 @@ final class Terrain
     {
     }
 
-    public static function around(Monster $monster, int $range, ?Connection $db = null): self
+    public static function around(Monster $monster, int $range): self
     {
-        $db ??= EntityManagerFactory::getEntityManager()->getConnection();
         $terrain = new self($monster->x, $monster->y);
-
-        $cells = [];
-        foreach ($db->fetchAllAssociative(
-            "SELECT c.id, c.x, c.y FROM coords c
-             WHERE c.plan = ? AND c.z = ? AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?
-               AND EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0)
-               AND NOT EXISTS (SELECT 1 FROM map_elements e WHERE e.coords_id = c.id AND e.name <> 'sang')
-               AND NOT EXISTS (SELECT 1 FROM map_triggers g WHERE g.coords_id = c.id AND g.name <> 'grow')",
-            [$monster->plan, $monster->z, $monster->x - $range, $monster->x + $range, $monster->y - $range, $monster->y + $range]
-        ) as $row) {
-            $cells[(int) $row['id']] = [(int) $row['x'], (int) $row['y']];
-        }
-        $blocked = (new TileOccupancyService($db))->blockedForStep(array_keys($cells), $monster->id, true);
-        $full = (new SolidGroundService($db))->fullAmong($monster->plan, $monster->z, array_values($cells));
-        foreach ($cells as $id => [$x, $y]) {
-            if (!isset($blocked[$id]) && !isset($full["$x,$y"])) {
-                $terrain->free["$x,$y"] = $id;
-            }
-        }
+        $terrain->free = (new TileOccupancyService())->openGroundAround($monster->plan, $monster->z, $monster->x, $monster->y, $range, $monster->id);
 
         return $terrain;
     }

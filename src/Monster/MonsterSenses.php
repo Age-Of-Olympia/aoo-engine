@@ -5,10 +5,8 @@ namespace App\Monster;
 use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
-use App\Service\Map\BoardChanges;
 use App\Service\TurnScheduleService;
 use App\Service\TurnService;
-use Classes\Log;
 use Classes\Player;
 
 /**
@@ -18,11 +16,6 @@ use Classes\Player;
  */
 final class MonsterSenses
 {
-    public const LOG_TYPE = 'monster';
-
-    /** No movement left until its next turn: the moment to catch it, or to get away */
-    private const SPENT = ' (à bout de souffle)';
-
     /** @var callable(int, int): int */
     private $random;
 
@@ -32,8 +25,11 @@ final class MonsterSenses
 
     private MonsterFight $fight;
 
-    /** @var array<int, array{0: int, 1: int}>|null */
-    private ?array $chances = null;
+    private MonsterMind $mind;
+
+    private MonsterVoice $voice;
+
+    private ?NoticeChances $chances = null;
 
     /** @var list<Monster> those that reacted, and strike once everything else is told */
     private array $ready = [];
@@ -50,26 +46,8 @@ final class MonsterSenses
         $this->walk = new MonsterWalk($this->monsters, $this->rules);
         $this->sight = new MonsterSight($this->rules);
         $this->fight = new MonsterFight($this->monsters, $this->rules);
-    }
-
-    /**
-     * Percent, sliding between two lines of the table.
-     *
-     * @param array<int, array{0: int, 1: int}> $chances distance => awake, asleep
-     */
-    public static function chance(array $chances, int $distance, bool $asleep): int
-    {
-        $column = $asleep ? 1 : 0;
-        $before = 0;
-        $chance = 100;
-        foreach ($chances as $at => $there) {
-            if ($distance <= $at) {
-                return (int) round($chance + ($there[$column] - $chance) * ($distance - $before) / max(1, $at - $before));
-            }
-            [$before, $chance] = [$at, $there[$column]];
-        }
-
-        return $chance;
+        $this->mind = new MonsterMind($this->monsters, $this->rules);
+        $this->voice = new MonsterVoice($this->monsters);
     }
 
     /**
@@ -159,8 +137,7 @@ final class MonsterSenses
                     $wasFleeing = $monster->state === State::Fleeing;
                     $moved = $this->goesOn($monster, $x, $y);
                     if ($wasFleeing && $monster->state === State::Hunting) {
-                        BoardChanges::cell($monster->coords());
-                        $said[] = $this->tellHeading($monster, $player, ' vous reprend en chasse', ' !');
+                        $said[] = $this->voice->huntsAgain($monster, $player);
                     } elseif ($moved) {
                         $moving[$monster->race . $monster->state->value][] = $monster;
                     }
@@ -188,11 +165,10 @@ final class MonsterSenses
         }
 
         foreach ($moving as $kind) {
-            $said[] = $this->tellMoving($kind, $player);
+            $said[] = $this->voice->moving($kind, $player, $this->areSpent($kind));
         }
         foreach ($scared as $kind) {
-            $this->fight->tell($kind[0], 'renonce à vous chasser.', self::withOthers(count($kind) - 1));
-            $said[] = $this->tellHeading($kind[0], $player, self::withOthers(count($kind) - 1) . ' prend peur en vous voyant', '.');
+            $said[] = $this->voice->losesHeart($kind, $player);
         }
 
         return [...array_filter($said), ...$this->strike()];
@@ -202,7 +178,7 @@ final class MonsterSenses
     private function goesOn(Monster $monster, int $x, int $y): bool
     {
         [$monster->lastX, $monster->lastY] = [$x, $y];
-        $monster->state = $this->judge($monster);
+        $monster->state = $this->mind->judge($monster);
         $this->monsters->save($monster);
         // Far enough: it saves its strength
         $isSafe = $monster->state === State::Fleeing && $monster->distanceTo($x, $y) >= $this->rules->get(MonsterRules::SAFE_DISTANCE);
@@ -213,12 +189,11 @@ final class MonsterSenses
     /** After someone else: one more against it may change its mind, never its target. */
     private function losesHeart(Monster $monster, int $x, int $y): bool
     {
-        if (!$this->isInTheFight($monster, $x, $y) || !$this->notices($monster, $x, $y) || $this->judge($monster) !== State::Fleeing) {
+        if (!$this->mind->isInTheFight($monster, $x, $y) || !$this->notices($monster, $x, $y) || $this->mind->judge($monster) !== State::Fleeing) {
             return false;
         }
         $monster->state = State::Fleeing;
         $this->monsters->save($monster);
-        BoardChanges::cell($monster->coords());
         $this->react($monster);
 
         return true;
@@ -265,19 +240,7 @@ final class MonsterSenses
             return null;
         }
 
-        return $hidden[0]->signText . ', ' . self::heading($hidden[0]->x - $x, $hidden[0]->y - $y) . '.';
-    }
-
-    /** "au nord-est", "à l'ouest" */
-    private static function heading(int $dx, int $dy): string
-    {
-        // A small sideways gap does not change the direction
-        $heading = implode('-', array_filter([
-            2 * abs($dy) >= abs($dx) ? ($dy > 0 ? 'nord' : 'sud') : '',
-            2 * abs($dx) >= abs($dy) ? ($dx > 0 ? 'est' : 'ouest') : '',
-        ]));
-
-        return (in_array($heading[0], ['e', 'o'], true) ? 'à l\'' : 'au ') . $heading;
+        return MonsterVoice::sign($hidden[0], $player);
     }
 
     /**
@@ -308,9 +271,10 @@ final class MonsterSenses
         } else {
             // Each blow starts the hunt afresh: it does not tire in the middle of a fight, and owes another answer
             [$monster->lastX, $monster->lastY, $monster->spottedAt] = [(int) $coords->x, (int) $coords->y, time()];
-            $monster->state = $this->judge($monster);
+            $wasFleeing = $monster->state === State::Fleeing;
+            $monster->state = $this->mind->judge($monster);
             if ($this->react($monster) && $monster->state === State::Fleeing) {
-                $said[] = $this->tellMoving([$monster], $attacker);
+                $said[] = $this->voice->moving([$monster], $attacker, $this->walk->isSpent($monster), $wasFleeing);
             }
         }
         $monster->provoked = true;
@@ -318,7 +282,8 @@ final class MonsterSenses
         $answers = $this->strike();
         // Its silence would look like a fault
         if ($answers === [] && $monster->state === State::Hunting && PlayerFactory::legacy($monster->id)->getRemaining('a') < 1) {
-            $answers[] = $this->fight->tell($monster, 'n\'a plus la force de riposter avant son prochain tour.');
+            $silence = $this->voice->cannotAnswer($monster, $attacker);
+            $answers = $silence === null ? [] : [$silence];
         }
 
         return [...$said, ...$answers];
@@ -337,7 +302,7 @@ final class MonsterSenses
     }
 
     /**
-     * Those beside the player use one of the actions left in their turn.
+     * Those within range of the player use one of the actions left in their turn.
      *
      * @return list<string>
      */
@@ -345,7 +310,7 @@ final class MonsterSenses
     {
         $said = [];
         foreach ($this->ready as $monster) {
-            if ($monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) > 1) {
+            if ($monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) > $monster->attackRange) {
                 continue;
             }
             $self = PlayerFactory::legacy($monster->id);
@@ -366,21 +331,6 @@ final class MonsterSenses
         return $said;
     }
 
-    /** Once it has someone in mind: go on hunting them, or run. */
-    public function judge(Monster $monster): State
-    {
-        $flees = $this->isOutOfReach($monster)
-            || $monster->temper->flees($this->balance($monster), $monster->state === State::Fleeing, $this->health($monster));
-
-        return $flees ? State::Fleeing : State::Hunting;
-    }
-
-    /** Someone who strikes from beyond its reach is not worth the wounds. */
-    public function isOutOfReach(Monster $monster): bool
-    {
-        return $this->monsters->distanceToTerritory($monster, (int) $monster->lastX, (int) $monster->lastY, $monster->chaseRange + 1) === null;
-    }
-
     /** Bitten lately: until the respite ends, no other monster takes an interest. */
     public function isSpared(int $playerId): bool
     {
@@ -392,7 +342,7 @@ final class MonsterSenses
     {
         $this->chances ??= $this->monsters->noticeChances();
 
-        return ($this->random)(1, 100) <= self::chance($this->chances, $monster->distanceTo($x, $y), $monster->state === State::Asleep)
+        return ($this->random)(1, 100) <= $this->chances->at($monster->distanceTo($x, $y), $monster->state === State::Asleep)
             && $this->sight->sees($monster, $x, $y);
     }
 
@@ -410,9 +360,9 @@ final class MonsterSenses
         $monster->provoked = false;
         $error = $this->rules->get(MonsterRules::MISJUDGEMENT);
         $monster->misjudgement = 100 + ($this->random)(-$error, $error);
-        $balance = $this->balance($monster);
+        $balance = $this->mind->balance($monster);
         // One already on the run does not stop to weigh its chances against a newcomer
-        $flees = ($monster->state === State::Fleeing && !$attacked) || $monster->temper->flees($balance, false, $this->health($monster));
+        $flees = ($monster->state === State::Fleeing && !$attacked) || $monster->temper->flees($balance, false, MonsterMind::health($monster));
         if (!$flees && !$attacked && !$monster->temper->attacks($balance)) {
             $monster->calm($monster->state);
 
@@ -420,71 +370,16 @@ final class MonsterSenses
         }
         $monster->state = $flees ? State::Fleeing : State::Hunting;
         $this->monsters->save($monster);
-        BoardChanges::cell($monster->coords());
         $others = $this->callPack($monster, $onItsTurn);
         $moved = !$onItsTurn && $this->react($monster);
 
-        $self = PlayerFactory::legacy($monster->id);
-        $self->get_data();
-        $where = self::heading($monster->x - (int) $coords->x, $monster->y - (int) $coords->y);
-        $spent = !$onItsTurn && $this->walk->isSpent($monster);
-        $text = $self->data->name . self::withOthers($others) . match (true) {
-            $monster->state === State::Fleeing && $moved => ' vous a vu et s\'enfuit, ' . $where . ($spent ? self::SPENT : '') . '.',
-            $monster->state === State::Fleeing => ' vous a vu, ' . $where . ', et prend peur'
-                . ($onItsTurn ? '' : ($spent ? ', mais n\'a plus la force de courir' : ', mais ne trouve pas d\'issue')) . '.',
-            $moved => ' vous a repéré et se rapproche, ' . $where . ($spent ? self::SPENT : '') . ' !',
-            default => ' vous a repéré, ' . $where . ' !',
-        };
-        Log::put($player, $self, $text, self::LOG_TYPE);
-
-        return $text;
+        return $this->voice->spotted($monster, $player, $others, $moved, $onItsTurn ? null : $this->walk->isSpent($monster));
     }
 
-    /**
-     * Said each time they go on following or fleeing; in the journal once a
-     * turn, when they can move no more.
-     *
-     * @param non-empty-list<Monster> $moving of one kind, all hunting or all fleeing
-     */
-    private function tellMoving(array $moving, Player $player): string
+    /** @param non-empty-list<Monster> $kind */
+    private function areSpent(array $kind): bool
     {
-        $coords = $player->getCoords();
-        $first = $moving[0];
-        $self = PlayerFactory::legacy($first->id);
-        $self->get_data();
-        $text = $self->data->name . self::withOthers(count($moving) - 1)
-            . ($first->state === State::Fleeing ? ' s\'enfuit encore, ' : ' vous suit, ')
-            . self::heading($first->x - (int) $coords->x, $first->y - (int) $coords->y);
-        foreach ($moving as $monster) {
-            if (!$this->walk->isSpent($monster)) {
-                return $text . '.';
-            }
-        }
-        $text .= self::SPENT . '.';
-        Log::put($player, $self, $text, self::LOG_TYPE);
-
-        return $text;
-    }
-
-    private function tellHeading(Monster $monster, Player $player, string $what, string $end): string
-    {
-        $coords = $player->getCoords();
-        $self = PlayerFactory::legacy($monster->id);
-        $self->get_data();
-        $text = $self->data->name . $what . ', ' . self::heading($monster->x - (int) $coords->x, $monster->y - (int) $coords->y) . $end;
-        Log::put($player, $self, $text, self::LOG_TYPE);
-
-        return $text;
-    }
-
-    private static function withOthers(int $others): string
-    {
-        return $others < 1 ? '' : ' (avec ' . $others . ' autre' . ($others > 1 ? 's' : '') . ')';
-    }
-
-    public function health(Monster $monster): float
-    {
-        return Fighter::ofId($monster->id)->health();
+        return array_filter($kind, fn (Monster $one): bool => !$this->walk->isSpent($one)) === [];
     }
 
     /**
@@ -495,13 +390,12 @@ final class MonsterSenses
     private function callPack(Monster $monster, bool $onItsTurn): int
     {
         $called = 0;
-        foreach ($this->alliesOf($monster) as $ally) {
+        foreach ($this->mind->alliesOf($monster) as $ally) {
             if (!$ally->state->hasTarget()) {
                 $called++;
                 [$ally->targetId, $ally->lastX, $ally->lastY, $ally->spottedAt] = [$monster->targetId, $monster->lastX, $monster->lastY, $monster->spottedAt];
                 [$ally->state, $ally->misjudgement] = [$monster->state, $monster->misjudgement];
                 $this->monsters->save($ally);
-                BoardChanges::cell($ally->coords());
                 if (!$onItsTurn) {
                     $this->react($ally);
                 }
@@ -509,46 +403,5 @@ final class MonsterSenses
         }
 
         return $called;
-    }
-
-    /** @return list<Monster> those close enough to fight beside it */
-    public function alliesOf(Monster $monster): array
-    {
-        return $this->packOf($monster, $this->rules->get(MonsterRules::ALLIES_RANGE));
-    }
-
-    /** @return list<Monster> those of its kind around, when its kind lives in packs */
-    public function packOf(Monster $monster, ?int $range = null): array
-    {
-        return !$monster->inPack ? [] : array_values(array_filter(
-            $this->monsters->near($monster->plan, $monster->z, $monster->x, $monster->y, $range ?? $this->rules->get(MonsterRules::SIGHT_MAX)),
-            static fn (Monster $ally): bool => $ally->id !== $monster->id && $ally->race === $monster->race
-        ));
-    }
-
-    private function isInTheFight(Monster $monster, int $x, int $y): bool
-    {
-        return min($monster->distanceTo($x, $y), Terrain::gap($x, $y, (int) $monster->lastX, (int) $monster->lastY)) <= $this->rules->get(MonsterRules::COMPANIONS_RANGE);
-    }
-
-    /**
-     * How the fight looks: the players near its target or near itself, the
-     * pack around it. Its misjudgement bends the result.
-     */
-    public function balance(Monster $monster): float
-    {
-        $enemies = [Fighter::ofId((int) $monster->targetId)];
-        $range = $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) + $this->rules->get(MonsterRules::COMPANIONS_RANGE);
-        foreach ($this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $range) as $id => $cell) {
-            if ($id !== $monster->targetId && $this->isInTheFight($monster, $cell['x'], $cell['y'])) {
-                $enemies[] = Fighter::ofId($id);
-            }
-        }
-        $pack = [Fighter::ofId($monster->id)];
-        foreach ($this->alliesOf($monster) as $ally) {
-            $pack[] = Fighter::ofId($ally->id);
-        }
-
-        return Judgement::balance($pack, $enemies, $this->rules->get(MonsterRules::RECOVERY_WEIGHT)) * $monster->misjudgement / 100;
     }
 }

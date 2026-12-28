@@ -66,6 +66,14 @@ final class TurnService
         ]);
     }
 
+    /** The hour of its next turn; null for what plays no turn. */
+    public function nextTurnTime(int $playerId): ?int
+    {
+        $time = $this->conn->fetchOne('SELECT next_turn_time FROM turns WHERE player_id = ?', [$playerId]);
+
+        return $time === false ? null : (int) $time;
+    }
+
     /** Set the hour of the next turn, leaving the turn's counters alone. */
     public function setNextTurnTime(int $playerId, int $nextTurnTime): void
     {

@@ -25,7 +25,7 @@ final class MonsterExporter implements ObjectExporterInterface
             $settings[$name] = $rules->get($name);
         }
         $chances = [];
-        foreach ((new MonsterRepository())->noticeChances() as $distance => [$awake, $asleep]) {
+        foreach ((new MonsterRepository())->noticeChances()->lines as $distance => [$awake, $asleep]) {
             $chances[] = ['distance' => $distance, 'awake' => $awake, 'asleep' => $asleep];
         }
 

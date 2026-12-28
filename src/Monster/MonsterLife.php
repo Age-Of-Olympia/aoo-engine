@@ -9,6 +9,7 @@ use App\Service\Map\BiomeEvents;
 use App\Service\Map\BoardChanges;
 use App\Service\Map\CharacterMoveService;
 use App\Service\Map\EntityLocationService;
+use App\Service\ProgressionService;
 use App\Service\TurnScheduleService;
 use App\Service\TurnService;
 use Classes\Player;
@@ -59,10 +60,7 @@ final class MonsterLife
             'faction' => '',
             'text' => (string) $type['description'],
         ], ['id' => $id]);
-        $this->db->executeStatement(
-            'INSERT INTO progression (player_id, xp, pi, `rank`) VALUES (?, 0, 0, ?) ON DUPLICATE KEY UPDATE `rank` = VALUES(`rank`)',
-            [$id, max(1, (int) $type['level'])]
-        );
+        (new ProgressionService($this->db))->gain($id, 0, 0, max(1, (int) $type['level']));
         $this->db->insert('monsters', [
             'player_id' => $id,
             'state' => ($type['starts_asleep'] ? State::Asleep : State::Wandering)->value,
@@ -80,17 +78,25 @@ final class MonsterLife
         return $id;
     }
 
-    /** It drops its loot and leaves the board. */
-    public function die(Player $monster): void
+    /**
+     * It drops its loot and leaves the board.
+     *
+     * @return ?string what fell and where; null when nothing did
+     */
+    public function die(Player $monster): ?string
     {
-        (new LootSpillService())->spill($monster, holderSurvives: true);
+        $coords = $monster->getCoords();
+        $fallen = (new LootSpillService())->spill($monster, holderSurvives: true);
         $this->remove((int) $monster->id);
+
+        return $fallen === [] || $coords === null ? null
+            : "{$monster->data->name} laisse tomber : " . implode(', ', $fallen) . " (en {$coords->x},{$coords->y}).";
     }
 
     /** Off the board with nothing left behind (an animator takes it away). */
     public function remove(int $id): void
     {
-        $coordsId = (int) $this->db->fetchOne('SELECT coords_id FROM players WHERE id = ?', [$id]);
+        $coordsId = (int) (new EntityLocationService($this->db))->cellOf($id);
         $this->db->transactional(static function (Connection $db) use ($id): void {
             foreach (['players_bonus', 'players_effects', 'players_items', 'players_assists'] as $table) {
                 $db->delete($table, [$table === 'players_assists' ? 'target_id' : 'player_id' => $id]);

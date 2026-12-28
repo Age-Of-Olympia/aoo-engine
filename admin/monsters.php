@@ -99,7 +99,8 @@ foreach ($types as $type) {
         . formField('Meute', formInput('pack_size', (string) $type['pack_size'], 'type="number" min="1"'), 'form-group col-md-1', 'Nés ensemble.')
         . '</div><div class="form-row">'
         . formField('Verbe de l\'attaque', formInput('attack_text', $type['attack_text'], 'maxlength="30" placeholder="mord"'), 'form-group col-md-3', 'Le loup vous <i>mord</i> : -8 PV.')
-        . formField('Action d\'attaque', formSelect('attack_action', $actions, $type['attack_action']), 'form-group col-md-3', 'Jouée au contact.')
+        . formField('Action d\'attaque', formSelect('attack_action', $actions, $type['attack_action']), 'form-group col-md-3', 'Elle doit accepter la portée choisie.')
+        . formField('Portée', formInput('attack_range', (string) $type['attack_range'], 'type="number" min="1"'), 'form-group col-md-2', 'Cases. À partir de 2, il tire et garde ses distances.')
         . formField('Indice de sa présence', formInput('sign_text', (string) $type['sign_text'], 'maxlength="120" placeholder="Un hurlement monte"'), 'form-group col-md-6', 'Lu parfois en marchant, avant de le voir. Le jeu ajoute la direction. Vide : aucun indice.')
         . '</div>' . formCheckbox('starts_asleep', $type['starts_asleep'], 'Endormi à l\'apparition')
         . formCheckbox('keeps_to_lair', $type['keeps_to_lair'], 'Reste autour de son repaire, même dans un biome')
@@ -164,7 +165,7 @@ $temperCard = formCard('Tempéraments', '<form method="post">' . $token
         'dying_under' => ['Fuit toujours sous (% des PV)', $number], 'frightening' => ['Effraie les autres bêtes', $yesNo],
     ], array_values($catalog->tempers()), 1) . '<button class="btn btn-primary" name="tempers_save" value="1">Enregistrer</button></form>');
 $chances = [];
-foreach ((new MonsterRepository())->noticeChances() as $distance => [$awake, $asleep]) {
+foreach ((new MonsterRepository())->noticeChances()->lines as $distance => [$awake, $asleep]) {
     $chances[] = ['distance' => $distance, 'awake' => $awake, 'asleep' => $asleep];
 }
 $chanceCard = formCard('Chances de repérer un joueur', '<form method="post">' . $token

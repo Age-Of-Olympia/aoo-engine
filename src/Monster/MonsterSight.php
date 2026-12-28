@@ -28,9 +28,14 @@ final class MonsterSight
             return false;
         }
 
-        return (new BuildingService())->lineOfFireReport(
-            $monster->coords(),
-            (object) ['x' => $x, 'y' => $y, 'z' => $monster->z, 'plan' => $monster->plan]
-        )['blocker'] === null;
+        return $this->isClear($monster, $monster->x, $monster->y, $x, $y);
+    }
+
+    /** No wall between two cells of its level */
+    public function isClear(Monster $monster, int $x, int $y, int $toX, int $toY): bool
+    {
+        $cell = static fn (int $x, int $y): object => (object) ['x' => $x, 'y' => $y, 'z' => $monster->z, 'plan' => $monster->plan];
+
+        return (new BuildingService())->lineOfFireReport($cell($x, $y), $cell($toX, $toY))['blocker'] === null;
     }
 }

@@ -24,6 +24,9 @@ final class DeathReportView
                 }
                 echo '</div>';
             }
+            if ($report->loot !== null) {
+                echo '<div class="action-details">' . htmlspecialchars($report->loot) . '</div>';
+            }
 
             // The board the viewer sees no longer holds the dead.
             OnHideReloadView::render($viewer);

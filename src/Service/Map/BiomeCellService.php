@@ -172,6 +172,17 @@ final class BiomeCellService
         return $coverage;
     }
 
+    /** Cells between a cell and the closest one of the biome; 0 inside, null when farther than $within. */
+    public function distanceTo(int $biomeId, int $x, int $y, int $within): ?int
+    {
+        $distance = $this->db->fetchOne(
+            'SELECT MIN(GREATEST(ABS(x - ?), ABS(y - ?))) FROM biome_cells WHERE biome_id = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',
+            [$x, $y, $biomeId, $x - $within, $x + $within, $y - $within, $y + $within]
+        );
+
+        return $distance === null || $distance === false ? null : (int) $distance;
+    }
+
     /** A drawn biome, where biomes and level types share a list. */
     public static function biomeKey(int $biomeId): string
     {

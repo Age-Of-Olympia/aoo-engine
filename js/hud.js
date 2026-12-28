@@ -607,7 +607,7 @@
         /* Sprites drawn by the server (data-table), and the race borders
          * that follow them. Not #go-img / #destroy-img: the client places them. */
         var paths = {};
-        $(currentView).find('image[id][data-table], rect[id$="-race"], text[id$="-alert"]').each(function () {
+        $(currentView).find('image[id][data-table], rect[id$="-race"], text[id$="-mark"]').each(function () {
             var fresh = freshView.querySelector('[id="' + this.id + '"]');
             if (!fresh) {
                 this.remove();
@@ -634,11 +634,14 @@
                 }
             }, this);
         });
-        /* A monster that started hunting: its "!" goes right after it */
-        Array.prototype.forEach.call(freshView.querySelectorAll('text[id$="-alert"]'), function (alert) {
-            var sprite = document.getElementById(alert.id.replace(/-alert$/, ''));
-            if (sprite && !document.getElementById(alert.id)) {
-                sprite.after(document.importNode(alert, true));
+        /* What a monster is doing now: its mark goes right after it */
+        Array.prototype.forEach.call(freshView.querySelectorAll('text[id$="-mark"]'), function (fresh) {
+            var sprite = document.getElementById(fresh.id.replace(/-mark$/, ''));
+            var mark = document.getElementById(fresh.id);
+            if (mark && !fresh.isEqualNode(mark)) {
+                mark.replaceWith(document.importNode(fresh, true));
+            } else if (sprite && !mark) {
+                sprite.after(document.importNode(fresh, true));
             }
         });
         /* An action's answer gives the cells walked; the board alone only tells both ends */
@@ -1199,7 +1202,7 @@
             var path = paths[id];
             var end = path[path.length - 1];
             var name = 'players' + id;
-            var sprites = [name, name + '-shadow', name + '-race', name + '-alert'].map(function (one) {
+            var sprites = [name, name + '-shadow', name + '-race', name + '-mark'].map(function (one) {
                 return document.getElementById(one);
             }).filter(Boolean);
             var gone = !sprites.length;

@@ -3,15 +3,20 @@
 namespace App\Monster;
 
 use App\Factory\EntityManagerFactory;
+use App\Factory\PlayerFactory;
 use App\Module\Module;
 use App\Module\Modules;
+use App\Service\Map\BiomeCellService;
+use App\Service\Map\BoardChanges;
 use App\Service\PlayerService;
+use App\Service\TurnScheduleService;
+use App\Service\TurnService;
 use Doctrine\DBAL\Connection;
 
 /** Reads and writes the `monsters` rows, and the players a monster may see. */
 final class MonsterRepository
 {
-    private const SELECT = 'SELECT m.*, p.race, mt.*, t.chase_range, t.territory_radius, t.pack_size, t.starts_asleep, t.fears_fire, t.keeps_to_lair, t.attack_action, t.attack_text, t.sign_text, c.x, c.y, c.z, c.plan
+    private const SELECT = 'SELECT m.*, p.race, mt.*, t.chase_range, t.territory_radius, t.pack_size, t.starts_asleep, t.fears_fire, t.keeps_to_lair, t.attack_action, t.attack_range, t.attack_text, t.sign_text, c.x, c.y, c.z, c.plan
         FROM monsters m
         JOIN players p ON p.id = m.player_id
         JOIN races r ON r.name = p.race
@@ -57,18 +62,18 @@ final class MonsterRepository
         }
     }
 
-    /** @return array<int, true> the monsters hunting on a plan, for the board's "!" */
-    public static function huntingIds(string $plan): array
+    /** @return array<int, State> what each living monster of a plan is doing, for the marks of the board */
+    public static function statesOn(string $plan): array
     {
         if (!Modules::on(Module::Monsters, null, $plan)) {
             return [];
         }
 
-        return array_fill_keys(array_map('intval', EntityManagerFactory::getEntityManager()->getConnection()->fetchFirstColumn(
-            'SELECT m.player_id FROM monsters m JOIN players p ON p.id = m.player_id JOIN coords c ON c.id = p.coords_id
-             WHERE m.state = ? AND c.plan = ?',
-            [State::Hunting->value, $plan]
-        )), true);
+        return array_map(State::from(...), EntityManagerFactory::getEntityManager()->getConnection()->fetchAllKeyValue(
+            'SELECT m.player_id, m.state FROM monsters m JOIN players p ON p.id = m.player_id JOIN coords c ON c.id = p.coords_id
+             WHERE m.state <> ? AND c.plan = ?',
+            [State::Dead->value, $plan]
+        ));
     }
 
     /** @return list<Monster> the living ones within $range cells of a cell */
@@ -141,41 +146,45 @@ final class MonsterRepository
             'provoked' => (int) $monster->provoked,
             'misjudgement' => $monster->misjudgement,
         ], ['player_id' => $monster->id]);
+        if ($monster->state !== $monster->savedState) {
+            // Its mark on the boards changes with it
+            BoardChanges::cell($monster->coords());
+            $monster->savedState = $monster->state;
+        }
+    }
+
+    /** Has the player already read that line about the monster since its turn began? */
+    public function hasRead(int $playerId, int $monsterId, string $line): bool
+    {
+        $self = PlayerFactory::legacy($monsterId);
+        $self->get_caracs();
+        $began = (int) (new TurnService($this->db))->nextTurnTime($monsterId) - TurnScheduleService::turnDurationSeconds((int) $self->caracs->spd);
+
+        return (bool) $this->db->fetchOne(
+            'SELECT 1 FROM players_logs WHERE player_id = ? AND target_id = ? AND type = ? AND time >= ? AND text = ? LIMIT 1',
+            [$playerId, $monsterId, MonsterVoice::LOG_TYPE, $began, $line]
+        );
     }
 
     /** Cells between a cell and the monster's territory; 0 inside, null when farther than $within. */
     public function distanceToTerritory(Monster $monster, int $x, int $y, int $within): ?int
     {
-        if ($monster->biomeId === null) {
-            $distance = max(0, Terrain::gap($x, $y, $monster->homeX, $monster->homeY) - $monster->territoryRadius);
-        } else {
-            $distance = $this->db->fetchOne(
-                'SELECT MIN(GREATEST(ABS(x - ?), ABS(y - ?))) FROM biome_cells WHERE biome_id = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',
-                [$x, $y, $monster->biomeId, $x - $within, $x + $within, $y - $within, $y + $within]
-            );
-            if ($distance === null || $distance === false) {
-                return null;
-            }
+        if ($monster->biomeId !== null) {
+            return (new BiomeCellService($this->db))->distanceTo($monster->biomeId, $x, $y, $within);
         }
+        $distance = max(0, Terrain::gap($x, $y, $monster->homeX, $monster->homeY) - $monster->territoryRadius);
 
-        return (int) $distance <= $within ? (int) $distance : null;
+        return $distance <= $within ? $distance : null;
     }
 
-    /** A player whose turn was already due at that time and who has not come back. */
-    public function isAway(int $playerId, int $time): bool
-    {
-        return (bool) $this->db->fetchOne('SELECT 1 FROM turns WHERE player_id = ? AND next_turn_time <= ?', [$playerId, $time]);
-    }
-
-    /** @return array<int, array{0: int, 1: int}> distance => percent awake, asleep; the closest first */
-    public function noticeChances(): array
+    public function noticeChances(): NoticeChances
     {
         $chances = [];
         foreach ($this->db->fetchAllAssociative('SELECT * FROM monster_notice_chances ORDER BY distance') as $row) {
             $chances[(int) $row['distance']] = [(int) $row['awake'], (int) $row['asleep']];
         }
 
-        return $chances;
+        return new NoticeChances($chances);
     }
 
     public function recordAttack(int $playerId, int $monsterId, int $time): void

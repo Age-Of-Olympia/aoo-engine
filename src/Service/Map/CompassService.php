@@ -47,9 +47,14 @@ final class CompassService
             return null;
         }
         [$distance, $dx, $dy] = $best;
-        $octant = (int) round(atan2($dy, $dx) / (M_PI / 4));
 
-        return ['distance' => $distance, 'direction' => $distance === 0 ? 'ici' : self::DIRECTIONS[($octant + 8) % 8]];
+        return ['distance' => $distance, 'direction' => $distance === 0 ? 'ici' : self::direction($dx, $dy)];
+    }
+
+    /** "au nord-est", "à l'ouest": which way a cell lies, from its offset */
+    public static function direction(int $dx, int $dy): string
+    {
+        return self::DIRECTIONS[((int) round(atan2($dy, $dx) / (M_PI / 4)) + 8) % 8];
     }
 
     /** The cell sheet's line, or null when the cell's biome shows no compass or the level has no way up */
