@@ -3,7 +3,6 @@
 namespace App\Monster;
 
 use App\Factory\EntityManagerFactory;
-use App\Factory\PlayerFactory;
 use App\Service\LootSpillService;
 use App\Service\Map\BiomeEvents;
 use App\Service\Map\BoardChanges;
