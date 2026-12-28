@@ -2,6 +2,7 @@
 
 namespace App\Service\Map;
 
+use App\Enum\EntityCategory;
 use App\Factory\EntityManagerFactory;
 use Doctrine\DBAL\Connection;
 
@@ -111,8 +112,11 @@ final class EntityCellService
             return 0;
         }
 
-        $footprint = ($footprints ?? new EntityTypeFootprintService($this->conn))
-            ->catalogue()[(string) $origin['race']] ?? null;
+        $footprints ??= new EntityTypeFootprintService($this->conn);
+        // The guesses come from the scenery drawn on every map: nothing a character is cut from
+        $footprint = (EntityCategory::fromPlayerType((string) $origin['player_type']) === EntityCategory::Character
+            ? $footprints->declared()
+            : $footprints->catalogue())[(string) $origin['race']] ?? null;
 
         $cells = $footprint === null
             ? [0 => [(int) $origin['x'], (int) $origin['y']]]

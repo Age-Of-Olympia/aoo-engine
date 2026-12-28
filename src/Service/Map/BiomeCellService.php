@@ -2,6 +2,7 @@
 
 namespace App\Service\Map;
 
+use App\Database\QueryCache;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
@@ -141,7 +142,7 @@ final class BiomeCellService
             return $coverage;
         }
 
-        $rows = $this->db->fetchAllAssociative(
+        $rows = QueryCache::remember(['biome_cells', 'biomes', 'biome_types', 'biome_levels', 'plans'], 'biomes:coverage:' . implode(',', [$plan, $z, ...self::bounds($area)]), fn (): array => $this->db->fetchAllAssociative(
             'SELECT c.x, c.y, b.id, b.name, t.color, lt.id AS level_id, lt.label AS level_name, lt.color AS level_color
              FROM biome_cells c
              JOIN plans p ON p.id = c.plan_id
@@ -152,7 +153,7 @@ final class BiomeCellService
              WHERE p.slug = ? AND ' . self::onLevelSql('b', (string) $z) . ' AND c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?
              ORDER BY b.stack_order DESC, b.id DESC',
             [$plan, ...self::bounds($area)]
-        );
+        ));
         foreach ($rows as $row) {
             $cell = $row['x'] . ',' . $row['y'];
             if ($row['level_id'] !== null) {

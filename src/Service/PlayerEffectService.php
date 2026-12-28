@@ -121,14 +121,7 @@ class PlayerEffectService
 
     public function hasEffectByPlayerIdByEffectName(int $playerId, string $name): bool
     {
-        $repo = $this->entityManager->getRepository(PlayerEffect::class);
-
-        $results = $repo->findBy([
-            'player_id' => $playerId,
-            'name' => $name
-        ]);
-
-        return !empty($results);
+        return array_any($this->getEffectsByPlayerId($playerId), static fn (PlayerEffect $effect): bool => $effect->getName() === $name);
     }
 
     public function addEffectByPlayerId(int $playerId, string $name, int $endTime, int $value, bool $stackable, bool $degressive = false): void

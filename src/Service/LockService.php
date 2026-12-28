@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Database\QueryCache;
 use App\Factory\EntityManagerFactory;
 use App\Interface\LockableInterface;
 use Doctrine\DBAL\Connection;
@@ -30,20 +31,18 @@ final class LockService
      */
     public function typeOf(int $entityId): ?LockableInterface
     {
-        $row = $this->conn->fetchAssociative(
+        $row = QueryCache::remember(['players'], 'type:' . $entityId, fn (): array|false => $this->conn->fetchAssociative(
             'SELECT player_type, race FROM players WHERE id = ?',
             [$entityId]
-        );
+        ));
         if ($row === false || (string) $row['race'] === '') {
             return null;
         }
 
-        $em = EntityManagerFactory::getEntityManager();
-        $class = (string) $row['player_type'] === ItemInstanceService::ENTITY_TYPE
-            ? \App\Entity\Item::class
-            : \App\Entity\Race::class;
-
-        $type = $em->getRepository($class)->findOneBy(['name' => (string) $row['race']]);
+        $name = (string) $row['race'];
+        $type = (string) $row['player_type'] === ItemInstanceService::ENTITY_TYPE
+            ? EntityManagerFactory::getEntityManager()->getRepository(\App\Entity\Item::class)->findOneBy(['name' => $name])
+            : (new RaceService())->getRaceByName($name);
 
         return $type instanceof LockableInterface ? $type : null;
     }

@@ -29,6 +29,29 @@ final class BoardChanges
         self::cells((string) $coords->plan, (int) $coords->z, (int) $coords->x, (int) $coords->x, (int) $coords->y, (int) $coords->y);
     }
 
+    /**
+     * A character of this race went from a cell to another (coords: x, y, z,
+     * plan; null, from off the board). Its own size is known: cell() would
+     * widen the change by the largest scenery, which takes reading all
+     * there is of it.
+     */
+    public static function characterMoved(string $race, ?object $from, object $to): void
+    {
+        $footprint = (new EntityTypeFootprintService())->declared()[$race] ?? null;
+        $reach = $footprint === null ? 0 : max($footprint->width(), $footprint->height()) - 1;
+        $around = static fn (object $first, object $last): array => self::seeing(
+            (string) $first->plan,
+            (int) $first->z,
+            min((int) $first->x, (int) $last->x) - $reach,
+            max((int) $first->x, (int) $last->x) + $reach,
+            min((int) $first->y, (int) $last->y) - $reach,
+            max((int) $first->y, (int) $last->y) + $reach
+        );
+        $from ??= $to;
+        $near = $from->plan == $to->plan && $from->z == $to->z && max(abs($from->x - $to->x), abs($from->y - $to->y)) <= 1;
+        self::notify($near ? $around($from, $to) : array_values(array_unique([...$around($from, $from), ...$around($to, $to)])));
+    }
+
     /** Changes on cells known by their coords ids, in one query; unknown ids change nothing. */
     public static function cellId(int ...$coordsIds): void
     {
@@ -63,13 +86,17 @@ final class BoardChanges
     public static function cells(string $plan, int $z, int $minX, int $maxX, int $minY, int $maxY): void
     {
         $reach = self::reach();
-        $res = (new Db())->exe(
+        self::notify(self::seeing($plan, $z, $minX - $reach, $maxX + $reach, $minY - $reach, $maxY + $reach));
+    }
+
+    /** @return list<int> whose board shows a part of the box */
+    private static function seeing(string $plan, int $z, int $minX, int $maxX, int $minY, int $maxY): array
+    {
+        return self::ids((new Db())->exe(
             'SELECT player_id FROM board_views
               WHERE plan = ? AND ' . self::levelsSeeing('z', (string) $z, 'plan') . ' AND x_min <= ? AND x_max >= ? AND y_min <= ? AND y_max >= ?',
-            array($plan, $maxX + $reach, $minX - $reach, $maxY + $reach, $minY - $reach)
-        );
-
-        self::notify(self::ids($res));
+            array($plan, $maxX, $minX, $maxY, $minY)
+        ));
     }
 
     /**

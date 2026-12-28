@@ -67,6 +67,21 @@ final class CellContents
     }
 
     /**
+     * The triggers of a cell.
+     *
+     * @return array<string, string> name => params, the oldest when two share a name
+     */
+    public static function triggers(int $x, int $y, int $z, string $plan): array
+    {
+        return array_column(array_reverse((new Db())->exeCached(
+            ['map_triggers', 'coords'],
+            'SELECT t.name, t.params FROM map_triggers t INNER JOIN coords c ON c.id = t.coords_id
+             WHERE c.x = ? AND c.y = ? AND c.z = ? AND c.plan = ? ORDER BY t.id',
+            [$x, $y, $z, $plan]
+        )->fetch_all()), 'params', 'name');
+    }
+
+    /**
      * The passage on one's own cell (its `tp` trigger), to take it again:
      * the arrival of a stair is its own cell, and no step passes over it
      * again. The way it goes names the button.
@@ -78,16 +93,12 @@ final class CellContents
         ) {
             return null;
         }
-        $row = (new Db())->exe(
-            'SELECT t.params FROM map_triggers t INNER JOIN coords c ON c.id = t.coords_id
-             WHERE c.x = ? AND c.y = ? AND c.z = ? AND c.plan = ? AND t.name = "tp"',
-            [$x, $y, $z, $plan]
-        )->fetch_object();
-        if ($row === null) {
+        $params = self::triggers($x, $y, $z, $plan)['tp'] ?? null;
+        if ($params === null) {
             return null;
         }
         // params « x,y,z,plan »: a numeric z when the destination changes level
-        $destZ = explode(',', (string) $row->params)[2] ?? '';
+        $destZ = explode(',', $params)[2] ?? '';
 
         return is_numeric($destZ) ? ((int) $destZ > $z ? 'Monter' : 'Descendre') : 'Emprunter le passage';
     }

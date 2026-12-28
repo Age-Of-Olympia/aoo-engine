@@ -15,14 +15,14 @@ class AdminSettingsService
     /** Read a setting, or $default when unset. */
     public function get(string $name, string $default = ''): string
     {
-        // Read once per request; again after any write, which may have changed one
-        if (self::$all === null || self::$readAtWrites !== QueryCounter::writes()) {
+        // Read once per request; again once one is written
+        if (self::$all === null || self::$readAtWrites !== QueryCounter::writesTo('admin_settings')) {
             self::$all = [];
             $res = (new Db())->exe('SELECT name, value FROM admin_settings');
             while ($row = $res->fetch_assoc()) {
                 self::$all[$row['name']] = (string) $row['value'];
             }
-            self::$readAtWrites = QueryCounter::writes();
+            self::$readAtWrites = QueryCounter::writesTo('admin_settings');
         }
 
         return self::$all[$name] ?? $default;

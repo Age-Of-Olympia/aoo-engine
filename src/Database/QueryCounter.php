@@ -44,6 +44,13 @@ final class QueryCounter
         }
     }
 
+    /** A transaction was rolled back: whatever was read or written in it no longer holds. */
+    public static function rolledBack(): void
+    {
+        self::$writes++;
+        self::$tableWrites['*'] = (self::$tableWrites['*'] ?? 0) + 1;
+    }
+
     /** Writes run so far: a cache filled at another value is stale. */
     public static function writes(): int
     {

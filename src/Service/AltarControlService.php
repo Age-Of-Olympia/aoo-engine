@@ -12,6 +12,9 @@ use Doctrine\DBAL\Connection;
 /** Shared rules for deciding which plans are controlled by consecrated altars. */
 final class AltarControlService
 {
+    /** The action that gives an altar to a god */
+    public const ACTION = 'consacrer';
+
     private Connection $connection;
 
     public function __construct()
@@ -112,7 +115,7 @@ final class AltarControlService
 
     private function consecrationIsBlockedByPlan(Player $actor): bool
     {
-        $action = (new ActionService())->getActionByName('consacrer');
+        $action = (new ActionService())->getActionByName(self::ACTION);
         if ($action === null) {
             return true;
         }

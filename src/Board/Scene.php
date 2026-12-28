@@ -9,7 +9,9 @@ use App\ReadModel\CharacterPlace;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
+use App\Service\ActionService;
 use App\Service\AdminAuthorizationService;
+use App\Service\AltarControlService;
 use App\Service\Map\BoardChanges;
 use App\Service\Player\CharacterCounters;
 use App\Tutorial\TutorialHelper;
@@ -96,6 +98,10 @@ final class Scene
         try {
             $player = new Player($playerId);
             $at = $player->getCoords();
+            if ($ownCell) {
+                // The altar's status and the card both look at actions: read at once
+                (new ActionService())->preload([AltarControlService::ACTION, ...$player->get_actions()]);
+            }
 
             return [
                 'board' => self::board($player, $projection),

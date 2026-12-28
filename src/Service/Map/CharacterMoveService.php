@@ -33,8 +33,8 @@ final class CharacterMoveService
      */
     public function move(int $characterId, ?int $coordsId, BiomeEvents $biomeEvents = BiomeEvents::Cross): array
     {
-        $from = $this->db->fetchOne('SELECT coords_id FROM players WHERE id = ?', [$characterId]);
-        $moved = ['from' => $from === false || $from === null ? null : (int) $from, 'to' => $coordsId, 'messages' => []];
+        $from = (new EntityLocationService($this->db))->placeOf($characterId)['coords_id'] ?? null;
+        $moved = ['from' => $from === null ? null : (int) $from, 'to' => $coordsId, 'messages' => []];
 
         // A preview (action simulation) never moves anyone
         if (SimulationGuard::blocksWrite()) {

@@ -511,7 +511,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
             id = ?
             ';
 
-        $res = $db->exe($sql, $coordsId);
+        $res = $db->exeCached(['coords'], $sql, $coordsId);
 
         $row = $res->fetch_object();
 
@@ -926,15 +926,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
         }
 
 
-        // The cell left, and the cell reached unless the margin around the
-        // cell left already covers it (a one-cell step on the same level).
-        \App\Service\Map\BoardChanges::cell($this->coords);
-
-        $step = !$zChange && $goCoords->plan == $this->coords->plan
-            && abs($goCoords->x - $this->coords->x) <= 1 && abs($goCoords->y - $this->coords->y) <= 1;
-        if(!$step){
-            \App\Service\Map\BoardChanges::cell($goCoords);
-        }
+        \App\Service\Map\BoardChanges::characterMoved((string) $this->data->race, $oldCoords, $goCoords);
 
         $this->refresh_caracs();
         
@@ -1623,13 +1615,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $db = new Db();
 
         $db->exe(
-            'UPDATE players_followers SET coords_id = ? WHERE player_id = ? AND params = ?',
-            array($coordsId, $this->id, 'on')
-        );
-
-        $db->exe(
-            'UPDATE players_followers SET coords_id = ? WHERE player_id = ? AND params = ?',
-            array($this->data->coords_id, $this->id, 'last')
+            "UPDATE players_followers SET coords_id = CASE params WHEN 'on' THEN ? ELSE ? END WHERE player_id = ? AND params IN ('on', 'last')",
+            array($coordsId, $this->data->coords_id, $this->id)
         );
     }
 

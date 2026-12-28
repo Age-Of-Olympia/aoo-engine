@@ -134,19 +134,10 @@ class PlayerActionsService
      */
     public function getActions(int $playerId): array
     {
-        $return = [];
+        $names = array_map('strval', array_keys($this->getActionsWithType($playerId)));
+        sort($names);
 
-        $db = new Db();
-
-        $res = $db->get_single_player_id('players_actions', $playerId);
-
-        while ($row = $res->fetch_object()) {
-            $return[] = $row->name;
-        }
-
-        sort($return);
-
-        return $return;
+        return $names;
     }
 
     /**
@@ -158,7 +149,7 @@ class PlayerActionsService
     {
         $return = [];
 
-        $res = (new Db())->get_single_player_id('players_actions', $playerId);
+        $res = (new Db())->exeCached(['players_actions'], 'SELECT name, type FROM players_actions WHERE player_id = ?', $playerId);
 
         while ($row = $res->fetch_object()) {
             $return[$row->name] = (string) ($row->type ?? '');

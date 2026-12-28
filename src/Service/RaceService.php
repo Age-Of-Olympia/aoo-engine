@@ -2,8 +2,10 @@
 
 namespace App\Service;
 
-use App\Factory\EntityManagerFactory;
+use App\Database\QueryCache;
 use App\Entity\Race;
+use App\Enum\EntityCategory;
+use App\Factory\EntityManagerFactory;
 use RuntimeException;
 
 /**
@@ -155,14 +157,8 @@ class RaceService
      */
     public function getPassableStructureNames(): array
     {
-        $names = [];
-        foreach ($this->getRacesByKind(\App\Enum\EntityCategory::Structure->value) as $race) {
-            if (!$race->blocksPassage()) {
-                $names[] = $race->getName();
-            }
-        }
-
-        return $names;
+        // A road never blocks, whatever its column says (RouteType)
+        return $this->structuresWhere(static fn (array $type): bool => !$type['blocks_passage'] || $type['type_kind'] === 'route');
     }
 
     /**
@@ -184,14 +180,32 @@ class RaceService
      */
     public function getDoorRaceNames(): array
     {
-        $names = [];
-        foreach ($this->getRacesByKind(\App\Enum\EntityCategory::Structure->value) as $race) {
-            if ($race->isDoor() && $race->isLockable()) {
-                $names[] = $race->getName();
-            }
-        }
+        return $this->structuresWhere(static fn (array $type): bool => $type['structure_nature'] === Race::NATURE_DOOR && $type['lockable']);
+    }
 
-        return $names;
+    /**
+     * Every type's flags, without its entity: each step asks which types
+     * let through, and building them all to tell took a third of it.
+     *
+     * @return array<string, array{kind: string, type_kind: string, structure_nature: string, blocks_passage: int, lockable: int, bgColor: string}> by name
+     */
+    private function flags(): array
+    {
+        return QueryCache::remember(['races'], 'races:flags', fn (): array => $this->entityManager->getConnection()->fetchAllAssociativeIndexed(
+            'SELECT name, kind, type_kind, structure_nature, blocks_passage, lockable, bgColor FROM races ORDER BY BINARY name'
+        ));
+    }
+
+    /**
+     * @param callable(array<string, mixed>): bool $test on flags()
+     * @return list<string>
+     */
+    private function structuresWhere(callable $test): array
+    {
+        return array_map('strval', array_keys(array_filter(
+            $this->flags(),
+            static fn (array $type): bool => $type['kind'] === EntityCategory::Structure->value && $test($type)
+        )));
     }
 
     /**
@@ -332,7 +346,7 @@ class RaceService
     {
         return array_map(
             static fn (Race $race): string => $race->getName(),
-            $this->getRacesByKind(\App\Enum\EntityCategory::Character->value)
+            $this->getRacesByKind(EntityCategory::Character->value)
         );
     }
 
@@ -343,9 +357,7 @@ class RaceService
      */
     public function getBgColorMap(): array
     {
-        // Two columns, no entities: the board asks for this on every request
-        return $this->entityManager->getConnection()
-            ->fetchAllKeyValue('SELECT name, bgColor FROM races');
+        return array_map(static fn (array $type): string => (string) $type['bgColor'], $this->flags());
     }
 
     /**
@@ -357,8 +369,10 @@ class RaceService
     {
         if (self::$imageDirs === null) {
             self::$imageDirs = [];
-            foreach ($this->getAllRaces() as $race) {
-                self::$imageDirs[$race->getName()] = $race->imageDir();
+            $families = $this->entityManager->getClassMetadata(Race::class)->discriminatorMap;
+            $dirs = array_map(static fn (string $family): string => (new $family())->imageDir(), $families);
+            foreach ($this->flags() as $name => $type) {
+                self::$imageDirs[$name] = $dirs[$type['type_kind']];
             }
         }
 

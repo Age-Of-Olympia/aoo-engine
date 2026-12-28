@@ -118,6 +118,28 @@ final class SceneryFootprintDeriver
      */
     public function guessed(): array
     {
+        // Web only, as QueryCache: a cron or a console command reads the map as it is
+        if (PHP_SAPI === 'cli') {
+            return $this->guess();
+        }
+
+        return QueryCache::remember(['map_foregrounds', 'coords'], 'footprints:guessed', fn (): array => (new KeptFootprints(
+            $_SERVER['DOCUMENT_ROOT'] . '/datas/private/footprints.cache'
+        ))->get($this->stamp(), $this->guess(...)));
+    }
+
+    /** Changes with the pieces on the maps, in one light read, and with the scenery's images. */
+    private function stamp(): string
+    {
+        $pieces = $this->conn()->fetchNumeric('SELECT DATABASE(), COUNT(*), MAX(id), SUM(coords_id), SUM(CRC32(name)) FROM map_foregrounds');
+        $images = self::imageDirPath(SceneryType::IMAGE_DIR);
+
+        return implode('|', [...($pieces ?: []), $images === null ? 0 : filemtime($images)]);
+    }
+
+    /** @return array<string, Footprint> */
+    private function guess(): array
+    {
         $catalogue = [];
 
         foreach ($this->derive() as $family => $derived) {

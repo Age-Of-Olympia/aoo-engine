@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Database\QueryCache;
 use App\Database\QueryCounter;
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
@@ -22,6 +23,8 @@ class ActionService
      */
     private static array $byName = [];
     private static int $readAtWrites = -1;
+    /** What an Action is read from */
+    private const TABLES = ['actions', 'action_conditions', 'action_condition_preconditions', 'action_outcomes', 'outcome_instructions'];
 
     public function __construct()
     {
@@ -33,6 +36,10 @@ class ActionService
     public function getActionByName(string $name): ?Action
     {
         $this->forgetIfWritten();
+        // Detached by an EntityManager::clear(): read again
+        if (isset(self::$byName[$name]) && !$this->entityManager->contains(self::$byName[$name])) {
+            self::$byName = [];
+        }
         if (!array_key_exists($name, self::$byName)) {
             self::$byName[$name] = $this->entityManager->getRepository(Action::class)->findOneBy(['name' => $name]);
         }
@@ -68,9 +75,10 @@ class ActionService
 
     private function forgetIfWritten(): void
     {
-        if (self::$readAtWrites !== QueryCounter::writes()) {
+        $writes = QueryCounter::writesTo(...self::TABLES);
+        if (self::$readAtWrites !== $writes) {
             self::$byName = [];
-            self::$readAtWrites = QueryCounter::writes();
+            self::$readAtWrites = $writes;
         }
     }
 
@@ -273,9 +281,9 @@ class ActionService
 
     public function getCatalogMeta(): array
     {
-        $rows = $this->entityManager->createQuery(
+        $rows = QueryCache::remember(['actions'], 'actions:catalog', fn (): array => $this->entityManager->createQuery(
             'SELECT a.name, a.category, a.level, a.innate FROM App\Entity\Action a'
-        )->getArrayResult();
+        )->getArrayResult());
 
         $meta = [];
         foreach ($rows as $row) {
@@ -295,9 +303,10 @@ class ActionService
      */
     public function innateNames(): array
     {
-        self::$innateNames ??= array_column($this->entityManager->createQuery(
-            'SELECT a.name FROM App\Entity\Action a WHERE a.innate = true'
-        )->getArrayResult(), 'name');
+        self::$innateNames ??= array_map('strval', array_keys(array_filter(
+            $this->getCatalogMeta(),
+            static fn (array $action): bool => $action['innate']
+        )));
 
         return self::$innateNames;
     }

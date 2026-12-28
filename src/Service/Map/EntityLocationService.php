@@ -2,6 +2,7 @@
 
 namespace App\Service\Map;
 
+use App\Database\QueryCache;
 use App\Factory\EntityManagerFactory;
 use Doctrine\DBAL\Connection;
 
@@ -146,6 +147,19 @@ final class EntityLocationService
     }
 
     /**
+     * The entity's own row: its cell, and who holds it.
+     *
+     * @return array{coords_id: int|string|null, holder_id: int|string|null}|false
+     */
+    public function placeOf(int $entityId): array|false
+    {
+        return QueryCache::remember(['players'], 'place:' . $entityId, fn (): array|false => $this->conn->fetchAssociative(
+            'SELECT coords_id, holder_id FROM players WHERE id = ?',
+            [$entityId]
+        ));
+    }
+
+    /**
      * The cell this entity is ultimately on, climbing through its holders.
      *
      * Null when nothing in the chain stands anywhere: shelved, or held by
@@ -162,10 +176,7 @@ final class EntityLocationService
             }
             $seen[$entityId] = true;
 
-            $row = $this->conn->fetchAssociative(
-                'SELECT coords_id, holder_id FROM players WHERE id = ?',
-                [$entityId]
-            );
+            $row = $this->placeOf($entityId);
 
             if ($row === false) {
                 return null;

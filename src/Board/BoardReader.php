@@ -42,7 +42,7 @@ final readonly class BoardReader
     public function read(Sight $sight, ?int $viewerId, bool $levelsBelow = false, bool $levelsAbove = false, bool $editor = false): Board
     {
         $below = $levelsBelow ? $this->below($sight, $viewerId) : [];
-        $cells = $this->cells($sight->wider());
+        ['cells' => $cells, 'shaded' => $shaded] = $this->cells($sight->wider());
         $scenery = (new SceneryFiguresInSight($this->db))->forWindow(array_keys($cells));
 
         return new Board(
@@ -55,7 +55,7 @@ final readonly class BoardReader
             $this->weather($sight, (int) $viewerId),
             $levelsAbove && $sight->z >= 0 ? $this->above($sight, $viewerId) : [],
             $below === [] ? [] : (new FallService($this->db))->landingsAround((object) ['plan' => $sight->plan, 'x' => $sight->x, 'y' => $sight->y, 'z' => $sight->z]),
-            $this->shade($sight),
+            self::shade($sight->plan, $shaded),
         );
     }
 
@@ -144,22 +144,19 @@ final readonly class BoardReader
      * level's opacity on the plan, with the ring beyond the sight a step
      * slides in; null where none is.
      *
+     * @param list<array{int, int, int}> $shaded x, y, level
      * @return ?array{color: string, cells: list<array{int, int, float}>}
      */
-    private function shade(Sight $sight): ?array
+    private static function shade(string $plan, array $shaded): ?array
     {
-        $rows = $this->db->fetchAllNumeric(
-            'SELECT c.x, c.y, c.shade FROM coords c WHERE ' . Sight::SQL . ' AND c.shade > 0',
-            $sight->wider()->params()
-        );
-        if ($rows === []) {
+        if ($shaded === []) {
             return null;
         }
         $shades = new CellShadeService();
 
         return [
-            'color' => $shades->forPlan($sight->plan)['color'],
-            'cells' => array_map(static fn (array $row): array => [(int) $row[0], (int) $row[1], $shades->opacityOnPlan($sight->plan, (int) $row[2])], $rows),
+            'color' => $shades->forPlan($plan)['color'],
+            'cells' => array_map(static fn (array $cell): array => [$cell[0], $cell[1], $shades->opacityOnPlan($plan, $cell[2])], $shaded),
         ];
     }
 
@@ -200,15 +197,19 @@ final readonly class BoardReader
         };
     }
 
-    /** @return array<int, array{int, int}> coords id => x, y of every cell of the box */
+    /** @return array{cells: array<int, array{int, int}>, shaded: list<array{int, int, int}>} coords id => x, y of every cell of the box; x, y and level of those darkened by hand */
     private function cells(Sight $sight): array
     {
         $cells = [];
-        foreach ($this->db->fetchAllNumeric('SELECT c.id, c.x, c.y FROM coords c WHERE ' . Sight::SQL, $sight->params()) as [$id, $x, $y]) {
+        $shaded = [];
+        foreach ($this->db->fetchAllNumeric('SELECT c.id, c.x, c.y, c.shade FROM coords c WHERE ' . Sight::SQL, $sight->params()) as [$id, $x, $y, $shade]) {
             $cells[(int) $id] = [(int) $x, (int) $y];
+            if ($shade > 0) {
+                $shaded[] = [(int) $x, (int) $y, (int) $shade];
+            }
         }
 
-        return $cells;
+        return ['cells' => $cells, 'shaded' => $shaded];
     }
 
     /**

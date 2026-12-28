@@ -64,10 +64,7 @@ final readonly class CellObserver
             $z,
             $this->elements($cell),
             $entities,
-            (bool) $this->db->fetchOne(
-                "SELECT 1 FROM map_triggers t JOIN coords c ON c.id = t.coords_id WHERE " . self::CELL . " AND t.name = 'forbidden'",
-                $cell
-            ),
+            isset(CellContents::triggers($x, $y, $z, $plan)['forbidden']),
             $biomes,
             // The way up shows where a biome shows it
             $biomes === [] ? null : (new CompassService())->line($at),
@@ -121,7 +118,7 @@ final readonly class CellObserver
             'god' => $profile->god === null ? null : ['id' => (int) $profile->god->id, 'name' => (string) $profile->god->data->name],
             'portrait' => $profile->portraitUrl(),
             // A multi-cell decor shows whole, not by the corner its portrait names
-            'figure' => (new SceneryPortrait())->figure($entityId),
+            'figure' => $profile->isStructure ? (new SceneryPortrait())->figure($entityId) : null,
             'typeLabel' => $profile->typeLabel(),
             'factions' => EntityFacts::factionCrests($profile),
             'text' => $profile->text(),

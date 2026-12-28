@@ -40,6 +40,12 @@ final class QueryCountingMiddleware implements Middleware
                         return QueryCounter::time(fn(): Result => parent::query($sql), $sql);
                     }
 
+                    public function rollBack(): void
+                    {
+                        parent::rollBack();
+                        QueryCounter::rolledBack();
+                    }
+
                     public function exec(string $sql): int|string
                     {
                         return QueryCounter::time(fn(): int|string => parent::exec($sql), $sql);

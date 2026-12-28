@@ -2,6 +2,7 @@
 
 namespace App\Service\Map;
 
+use App\Database\QueryCache;
 use App\Factory\EntityManagerFactory;
 use App\Module\Module;
 use App\Module\Modules;
@@ -202,8 +203,7 @@ final class BiomeRulesService
      */
     private function typesOver(string $plan, int $z, array $area): array
     {
-        $types = [];
-        foreach ($this->db->fetchAllAssociative(
+        $rows = QueryCache::remember(['biome_cells', 'biomes', 'biome_levels', 'plans'], 'biomes:over:' . implode(',', [$plan, $z, ...array_values($area)]), fn (): array => $this->db->fetchAllAssociative(
             'SELECT bc.x, bc.y, b.id, b.biome_type_id, l.level_type_id
              FROM biome_cells bc
              JOIN plans p ON p.id = bc.plan_id
@@ -212,7 +212,9 @@ final class BiomeRulesService
              WHERE p.slug = ? AND bc.x BETWEEN ? AND ? AND bc.y BETWEEN ? AND ?
              ORDER BY b.stack_order DESC, b.id DESC',
             [$plan, $area['xMin'], $area['xMax'], $area['yMin'], $area['yMax']]
-        ) as $row) {
+        ));
+        $types = [];
+        foreach ($rows as $row) {
             $cell = $row['x'] . ',' . $row['y'];
             if ($row['level_type_id'] !== null) {
                 $types[$cell][] = [(int) $row['level_type_id'], (int) $row['id']];
@@ -226,6 +228,8 @@ final class BiomeRulesService
     /** @return array<int, array<string, mixed>> */
     private function types(): array
     {
-        return $this->types ??= $this->db->fetchAllAssociativeIndexed('SELECT id, allowed_actions, ' . implode(', ', self::COLUMNS) . ' FROM biome_types');
+        return $this->types ??= QueryCache::remember(['biome_types'], 'biomes:rules', fn (): array => $this->db->fetchAllAssociativeIndexed(
+            'SELECT id, allowed_actions, ' . implode(', ', self::COLUMNS) . ' FROM biome_types'
+        ));
     }
 }
