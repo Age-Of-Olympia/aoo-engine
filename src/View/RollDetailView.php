@@ -27,7 +27,7 @@ final class RollDetailView
         $hasReachMalus = $distance || $character || $obstacle;
         $tooltip = $distance . $character . $obstacle . ($hasReachMalus ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
 
-        return 'Jet ' . $detail->name . ' = '
+        return $detail->label . ' ' . $detail->name . ' = '
             . '<span style="text-decoration: underline;" flow="up" tooltip="' . $tooltip . '">' . $detail->total . '</span>';
     }
 
@@ -52,7 +52,7 @@ final class RollDetailView
             ? (string) $detail->rollSum
             : '<span style="text-decoration: underline;" flow="up" tooltip="' . $advantage . '">' . $detail->rollSum . '</span>';
 
-        return 'Jet ' . $detail->name . ' = ' . $rollSum . $other . $malus . $totalTxt;
+        return $detail->label . ' ' . $detail->name . ' = ' . $rollSum . $other . $malus . $totalTxt;
     }
 
     /** Contenu de tooltip avantage/désavantage à concaténer, vide si rien n'a joué. */

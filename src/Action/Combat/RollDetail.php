@@ -25,11 +25,12 @@ final class RollDetail implements \Stringable
         public readonly ?AdvantageRoll $advantage = null,
         public readonly bool $isActor = false,
         public readonly bool $isPure = false,
+        public readonly string $label = 'Jet',
     ) {
     }
 
     public function __toString(): string
     {
-        return 'Jet ' . $this->name . ' = ' . $this->total;
+        return $this->label . ' ' . $this->name . ' = ' . $this->total;
     }
 }

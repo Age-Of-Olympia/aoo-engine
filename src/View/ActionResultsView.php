@@ -49,7 +49,8 @@ class ActionResultsView
         // Dégâts et effets : toujours visibles, hors .action-details.
         $actionsDetails .= $this->renderEffectMessages();
 
-        $conditionMessages = $this->renderConditionMessages();
+        [$shown, $conditionMessages] = $this->renderConditionMessages();
+        $actionsDetails .= $shown;
 
         // Action impossible : la raison du blocage reste visible, pas masquée.
         if ($this->actionResults->isBlocked()) {
@@ -123,19 +124,26 @@ class ActionResultsView
         return $html;
     }
 
-    private function renderConditionMessages(): string
+    /** @return array{string, string} the messages always shown, then those of the details */
+    private function renderConditionMessages(): array
     {
-        $html = '';
+        $shown = '';
+        $details = '';
         foreach ($this->actionResults->getConditionsResultsArray() as $conditionResult) {
             $messages = $this->actionResults->isSuccess()
                 ? $conditionResult->getConditionSuccessMessages()
                 : $conditionResult->getConditionFailureMessages();
             foreach ($messages as $message) {
-                $html .= $this->renderMessage($message) . "<br>";
+                $html = $this->renderMessage($message) . "<br>";
+                if ($message instanceof RuleMessage && $message->isAlwaysShown) {
+                    $shown .= $html;
+                } else {
+                    $details .= $html;
+                }
             }
         }
 
-        return $html;
+        return [$shown, $details];
     }
 
     private function renderMessage(string|RollDetail|RuleMessage $message): string

@@ -5,6 +5,7 @@ use App\Action\Combat\CombatResolver;
 use App\Action\Combat\RollDetail;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
+use App\Action\RuleMessage;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Action\Schema\SchemaSimulationInputs;
@@ -136,16 +137,15 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             + $modifiers['bonus']
             + $modifiers['positiveEffect']
             - $modifiers['negativeEffect']
-            - $modifiers['distanceMalus']
             - $modifiers['lineOfFireMalus'];
-        $threshold = RollReach::triangular($this->distance + 1);
+        $threshold = self::landingThreshold($this->distance);
         $detail = new RollDetail(
             name: $actor->data->name,
+            label: 'Jet de réception',
             rollSum: $rollSum,
             bonus: $modifiers['bonus'],
             positiveEffect: $modifiers['positiveEffect'],
             negativeEffect: $modifiers['negativeEffect'],
-            distanceMalus: $modifiers['distanceMalus'],
             obstacleMalus: $conditionObject->getObstacleMalus(),
             characterMalus: $conditionObject->getCharacterMalus(),
             total: $total,
@@ -153,15 +153,11 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             isActor: true,
             isPure: $this->pure,
         );
-        $message = 'Seuil de réception : ' . $threshold . '.';
-
-        if ($total < $threshold) {
-            $damage = $threshold - $total;
-            $actor->putBonus(['pv' => -$damage]);
-            $message .= ' ' . $actor->data->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.';
-        } else {
-            $message .= ' ' . $actor->data->name . ' se réceptionne parfaitement !';
+        $lostPv = max(0, $threshold - $total);
+        if ($lostPv > 0) {
+            $actor->putBonus(['pv' => -$lostPv]);
         }
+        $message = self::landingMessage($actor->data->name, $result->isSuccess(), $total, $threshold, $lostPv);
 
         $successMessages = $result->getConditionSuccessMessages() ?? [];
         $failureMessages = $result->getConditionFailureMessages() ?? [];
@@ -174,6 +170,28 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         return new ConditionResult($result->isSuccess(), $successMessages, $failureMessages, $result->isBlocking());
+    }
+
+    private static function landingThreshold(int $distance): int
+    {
+        return RollReach::triangular($distance + 1);
+    }
+
+    /** A missed attack leaves the jumper where it was, and it can still get hurt: the sentence says both. */
+    private static function landingMessage(string $jumper, bool $attackHits, int $total, int $threshold, int $lostPv): RuleMessage
+    {
+        $sentence = match (true) {
+            $attackHits && $lostPv === 0 => '{nom} se réceptionne parfaitement',
+            $attackHits => '{nom} se réceptionne mal et perd {pv} PV en tombant',
+            $lostPv === 0 => '{nom} rate son saut et reste sur place, sans se blesser',
+            default => '{nom} rate son saut, glisse et perd {pv} PV en tombant',
+        };
+
+        return new RuleMessage(
+            $sentence . ' (réception : {total}, minimum {seuil}).',
+            ['nom' => $jumper, 'pv' => $lostPv, 'total' => $total, 'seuil' => $threshold],
+            isAlwaysShown: true,
+        );
     }
 
     private function hasJumpInfluence(ActionCondition $condition): bool
@@ -260,11 +278,12 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         );
         $rollSum = array_sum($actorRoll->roll);
         $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $distanceMalus = $this->reach->malus($this->distance, $actor);
         $total = $rollSum
             + $modifiers['bonus']
             + $modifiers['positiveEffect']
             - $modifiers['negativeEffect']
-            - $modifiers['distanceMalus']
+            - $distanceMalus
             - $modifiers['lineOfFireMalus'];
 
         $detail = new RollDetail(
@@ -273,7 +292,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             bonus: $modifiers['bonus'],
             positiveEffect: $modifiers['positiveEffect'],
             negativeEffect: $modifiers['negativeEffect'],
-            distanceMalus: $modifiers['distanceMalus'],
+            distanceMalus: $distanceMalus,
             obstacleMalus: $conditionObject->getObstacleMalus(),
             characterMalus: $conditionObject->getCharacterMalus(),
             total: $total,
@@ -290,11 +309,11 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
     }
 
     /**
-     * The same actor-side modifiers feed the attack total and the jump check.
-     * Distance remains a modifier to the roll; the jump threshold itself is
-     * computed separately from its triangular distance formula.
+     * The actor-side modifiers shared by the attack and the landing after a
+     * jump. The distance malus is not one of them: it weighs on the attack
+     * alone, the landing threshold already grows with the distance.
      *
-     * @return array{bonus: int, positiveEffect: int, negativeEffect: int, distanceMalus: int, lineOfFireMalus: int}
+     * @return array{bonus: int, positiveEffect: int, negativeEffect: int, lineOfFireMalus: int}
      */
     private function actorRollModifiers(ActorInterface $actor, ConditionObject $conditionObject): array
     {
@@ -306,7 +325,6 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             'bonus' => (int) $conditionObject->getActorRollBonus(),
             'positiveEffect' => $effects['pos'],
             'negativeEffect' => $effects['neg'],
-            'distanceMalus' => $this->reach->malus($this->distance, $actor),
             'lineOfFireMalus' => $conditionObject->getLineOfFireMalus(),
         ];
     }

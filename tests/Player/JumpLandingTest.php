@@ -2,6 +2,7 @@
 
 namespace Tests\Player;
 
+use App\Action\ActionResults;
 use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionObject;
 use App\Action\Condition\ConditionResult;
@@ -11,6 +12,7 @@ use App\Entity\ActionCondition;
 use App\Entity\ActionOutcome;
 use App\Enum\RollDefense;
 use App\Enum\RollReach;
+use App\View\ActionResultsView;
 use Classes\Player;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -28,7 +30,8 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
             'on the threshold (6 at two cells)' => [2, 6, 0, 0],
             'two points short' => [2, 4, 0, 2],
             'a crossed character weighs on the landing' => [2, 7, 2, 1],
-            'the distance malus too (6, threshold 10 at three cells)' => [3, 13, 0, 3],
+            'the distance malus does not weigh on it (threshold 10 at three cells)' => [3, 10, 0, 0],
+            'one point short at three cells' => [3, 9, 0, 1],
         ];
     }
 
@@ -43,7 +46,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
         $this->assertTrue($result->isSuccess());
         $this->assertSame($before - $lost, $jumper->getRemaining('pv'));
         $this->assertStringContainsString(
-            $lost === 0 ? 'se réceptionne parfaitement' : 'perd ' . $lost . ' PV en tombant',
+            $lost === 0 ? 'se réceptionne parfaitement' : 'se réceptionne mal et perd ' . $lost . ' PV en tombant',
             implode(' ', array_map('strval', $result->getConditionSuccessMessages()))
         );
     }
@@ -57,6 +60,35 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
 
         $this->assertFalse($result->isSuccess());
         $this->assertSame($before - 2, $jumper->getRemaining('pv'));
+        $this->assertStringContainsString(
+            'rate son saut, glisse et perd 2 PV en tombant (réception : 4, minimum 6).',
+            implode(' ', array_map('strval', $result->getConditionFailureMessages()))
+        );
+    }
+
+    public function testAMissedAttackWithAGoodLandingSaysNobodyMoved(): void
+    {
+        $jumper = $this->jumper();
+        $before = $jumper->getRemaining('pv');
+
+        $result = $this->attack($jumper, 2, [[1], [50], [6]]);
+
+        $this->assertSame($before, $jumper->getRemaining('pv'));
+        $this->assertStringContainsString(
+            'rate son saut et reste sur place, sans se blesser',
+            implode(' ', array_map('strval', $result->getConditionFailureMessages()))
+        );
+    }
+
+    public function testTheLandingIsReadWithTheActionDetailsHidden(): void
+    {
+        $result = $this->attack($this->jumper(), 2, [[1], [50], [4]]);
+
+        $html = (new ActionResultsView(new ActionResults(false, false, [$result], [], [], [], [])))->getActionResults();
+        [$shown, $details] = explode('<div class="action-details">', $html);
+
+        $this->assertStringContainsString('glisse et perd 2 PV', $shown);
+        $this->assertStringContainsString('Jet de réception', $details);
     }
 
     public function testAnOrdinaryBlowRollsNoLanding(): void

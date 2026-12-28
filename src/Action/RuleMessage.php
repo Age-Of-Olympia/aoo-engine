@@ -15,6 +15,7 @@ final class RuleMessage implements \Stringable
      * @param array<string, string|int|float|MessagePart> $values         keyed by placeholder, without the braces
      * @param LineOfFire|null                             $lineOfFire     drawn on the board with the message
      * @param bool                                        $reloadsOnClose the result changed more than the panels show
+     * @param bool                                        $isAlwaysShown  read even by a player who hides the action details
      */
     public function __construct(
         public readonly string $sentence,
@@ -22,6 +23,7 @@ final class RuleMessage implements \Stringable
         public readonly bool $isAlert = false,
         public readonly ?array $lineOfFire = null,
         public readonly bool $reloadsOnClose = false,
+        public readonly bool $isAlwaysShown = false,
     ) {
     }
 
