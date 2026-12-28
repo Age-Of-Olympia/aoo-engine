@@ -175,7 +175,9 @@ final class CookingService
         $perfect = $better !== null && ($this->random)(1, 100) <= $chance;
         $dish = $perfect ? $better : $dish;
 
-        [$dropped, $new] = $this->db->transactional(function (Connection $db) use ($player, $wanted, $dish, $made): array {
+        $mix = array_count_values(array_column($pot, 'name'));
+
+        [$dropped, $new] = $this->db->transactional(function (Connection $db) use ($player, $wanted, $mix, $dish, $made): array {
             $stacks = new ItemStackService($db);
             foreach ($wanted as $itemId => $n) {
                 // Checked as it is taken: two clicks must not share the same meat
@@ -184,7 +186,7 @@ final class CookingService
                 }
             }
 
-            return [GroundLootService::giveOrDrop($player, new Item($dish['id']), $made), (new Cookbook($db, $this->catalog))->write((int) $player->id, $dish['id'], $wanted)];
+            return [GroundLootService::giveOrDrop($player, new Item($dish['id']), $made), (new Cookbook($db, $this->catalog))->write((int) $player->id, $dish['name'], $mix)];
         });
 
         Log::put($player, $player, $player->data->name . ' cuisine : ' . $dish['label'] . '.', self::LOG_TYPE);

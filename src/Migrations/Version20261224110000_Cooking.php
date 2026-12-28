@@ -75,15 +75,15 @@ final class Version20261224110000_Cooking extends AbstractMigration
             UNIQUE KEY uq_cooking_dishes (kind, flavour, strength),
             CONSTRAINT fk_cooking_dishes_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $this->addSql('CREATE TABLE IF NOT EXISTS players_cookbook (
+        $this->addSql("CREATE TABLE IF NOT EXISTS players_discoveries (
             player_id INT NOT NULL,
-            item_id INT NOT NULL,
-            mixes LONGTEXT NOT NULL COMMENT \'JSON list of {item id: count}, the mixes that gave it\',
-            cooked_at INT NOT NULL,
-            PRIMARY KEY (player_id, item_id),
-            CONSTRAINT fk_players_cookbook_player FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE,
-            CONSTRAINT fk_players_cookbook_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+            book VARCHAR(16) NOT NULL COMMENT 'App\\\\Discovery\\\\Book',
+            subject VARCHAR(170) NOT NULL COMMENT 'what was found, by its natural key',
+            notes LONGTEXT NOT NULL COMMENT 'JSON, what the book keeps on it',
+            found_at INT NOT NULL,
+            PRIMARY KEY (player_id, book, subject),
+            CONSTRAINT fk_players_discoveries_player FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         foreach (self::SETTINGS as $name => $value) {
             $this->addSql('INSERT IGNORE INTO admin_settings (name, value) VALUES (?, ?)', [$name, $value]);
@@ -93,7 +93,7 @@ final class Version20261224110000_Cooking extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        foreach (['players_cookbook', 'cooking_places', 'cooking_rules', 'cooking_dishes', 'cooking_dish_kinds', 'cooking_flavours', 'cooking_ingredients', 'cooking_ingredient_kinds'] as $table) {
+        foreach (['players_discoveries', 'cooking_places', 'cooking_rules', 'cooking_dishes', 'cooking_dish_kinds', 'cooking_flavours', 'cooking_ingredients', 'cooking_ingredient_kinds'] as $table) {
             $this->addSql('DROP TABLE IF EXISTS ' . $table);
         }
         $this->addSql('ALTER TABLE craft_recipes DROP COLUMN IF EXISTS cooked');

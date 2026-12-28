@@ -76,7 +76,7 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['test_ragout', true, false], [$dish['name'], $dish['new'], $dish['perfect']]);
         $this->assertSame(1, (int) $this->link->fetchOne('SELECT n FROM players_items WHERE player_id = ? AND item_id = ?', [$cook->id, $meat]));
         $this->assertSame(1, (int) $this->link->fetchOne('SELECT n FROM players_items WHERE player_id = ? AND item_id = ?', [$cook->id, $dish['item']]));
-        $this->assertSame(['Ragoût'], array_column(array_filter((new Cookbook($this->link))->pages($cook), static fn (array $page): bool => $page['known']), 'label'));
+        $this->assertSame(['Ragoût'], array_column((new Cookbook($this->link))->pages($cook), 'title'));
 
         $this->expectExceptionMessage('Vous n\'avez pas ces ingrédients');
         $kitchen->cook(new Player($cook->id), $fire, [$meat => 2]);

@@ -29,13 +29,10 @@ final class CookingView
                 . '<br /><small>' . self::e($one['hint']) . '</small></span></button>';
         }
 
-        $dishes = (new Cookbook())->pages($player);
-        $found = array_filter($dishes, static fn (array $dish): bool => $dish['known']);
-        $left = count($dishes) - count($found);
-        $book = '';
-        foreach ($found as $dish) {
-            $book .= '<li>' . self::image($dish['name']) . '<span><b>' . self::e($dish['label']) . '</b><br /><small>' . self::e($dish['text']) . '<br />' . implode('<br />', array_map(self::e(...), $dish['mixes'])) . '</small></span></li>';
-        }
+        $cookbook = new Cookbook();
+        $found = $cookbook->pages($player);
+        $size = $cookbook->size($player);
+        $left = $size - count($found);
 
         return '<div id="cooking" data-fire="' . $fireId . '" data-max="' . $most . '">'
             . '<h1>Feu de camp</h1>'
@@ -44,7 +41,7 @@ final class CookingView
                 : '<div class="cooking-ingredients">' . $ingredients . '</div>'
                     . '<div class="cooking-pot"></div><p class="cooking-smell" aria-live="polite"></p>'
                     . '<p><button type="button" id="cooking-cook" disabled>Cuisiner</button> <button type="button" id="cooking-empty" disabled>Vider la marmite</button></p>')
-            . '<h2>Livre de cuisine (' . count($found) . '/' . count($dishes) . ')</h2><ul class="cooking-book">' . $book . '</ul>'
+            . '<h2>Livre de cuisine (' . count($found) . '/' . $size . ')</h2>' . DiscoveryPagesView::render($found)
             . ($left > 0 ? '<p>Il vous reste ' . $left . ' recette' . ($left > 1 ? 's' : '') . ' à découvrir.</p>' : '') . '</div>'
             . '<link rel="stylesheet" href="css/cooking.css?v=' . self::VERSION . '" />'
             . '<script src="js/cooking.js?v=' . self::VERSION . '"></script>';
