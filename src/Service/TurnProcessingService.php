@@ -308,6 +308,7 @@ class TurnProcessingService
             foreach ($player->effectService->turnEffects($carried, 'turn_regen') as $regen) {
                 $player->end_effect($regen->getName());
                 $val += $player->caracs->rm;
+                $player->putBonus([$k => $val]);
 
                 return [$k, CARACS[$k], '+' . $val . ' (<span class="ra ' . $regen->getIcon() . '"></span> ' . $regen->getLabel() . ')'];
             }
