@@ -3,6 +3,7 @@
 namespace Tests\Action;
 
 use App\Service\ItemGrantedSpellService;
+use App\Service\WarSchool\SkillForgetting;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
@@ -58,6 +59,21 @@ class ItemGrantedSpellTest extends LegacyPlayerFixtureTestCase
         $this->assertArrayHasKey($spell, $granted, 'the worn item lends its spell');
         $this->assertContains($spell, $player->get_actions(), 'and it shows among usable actions');
         $this->assertSame(1, $player->have_spell($spell), 'have_spell sees a borrowed spell');
+    }
+
+    /** Forgetting takes what was learned: neither the basic actions nor what an item lends. */
+    public function testOnlyALearnedSkillIsForgotten(): void
+    {
+        $spell = $this->spellNameOrSkip();
+        [$player] = $this->bearerWith('zz_bague_' . bin2hex(random_bytes(3)), $spell);
+
+        $this->assertFalse(SkillForgetting::forget($player, SkillForgetting::SPELL, $spell), 'lent');
+        $this->assertFalse(SkillForgetting::forget($player, SkillForgetting::SPELL, 'repos'), 'basic');
+        $this->assertSame(1, (new \App\Service\PlayerActionsService())->hasAction((int) $player->id, 'repos'));
+
+        $player->add_spell($spell);
+        $this->assertTrue(SkillForgetting::forget($player, SkillForgetting::SPELL, $spell), 'learned');
+        $this->assertNotContains($spell, $player->get_spells());
     }
 
     /** The cap counts learned rows; a borrowed spell is not one. */

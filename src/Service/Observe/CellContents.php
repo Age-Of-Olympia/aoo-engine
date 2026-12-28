@@ -11,7 +11,6 @@ use App\Service\LockService;
 use Classes\Db;
 use Classes\Item;
 use Classes\Player;
-use Classes\View;
 
 /**
  * What a cell itself holds, as data: what lies on the ground, the passage

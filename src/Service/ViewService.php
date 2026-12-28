@@ -1454,6 +1454,29 @@ class ViewService {
         return $allPlans;
     }
 
+    /**
+     * The map of the plan (the world's, or its own), its missing layers
+     * drawn first: a new environment has none until someone looks. Without
+     * its base layer all of them are; the buildings, added later, may lack
+     * alone.
+     *
+     * @param list<string> $layers
+     * @return array<string, mixed> as getGlobalMap() and getLocalMap()
+     */
+    public function mapWith(array $layers): array
+    {
+        $world = $this->isWorldPlan();
+        $read = fn (): array => $world ? $this->getGlobalMap() : $this->getLocalMap();
+        $map = $read();
+        $missing = !isset($map['tiles']) ? $layers : (!isset($map['buildings']) ? ['buildings'] : []);
+        if ($missing === []) {
+            return $map;
+        }
+        $world ? $this->generateGlobalMap($missing) : $this->generateLocalMap($missing);
+
+        return $read();
+    }
+
     public function getGlobalMap(): array {
         $layers = ['tiles', 'elements', 'coordinates', 'locations', 'routes', 'buildings', 'player'];
         $mapDir = $_SERVER['DOCUMENT_ROOT'].'/img/maps/world/';

@@ -31,7 +31,7 @@ final class EntityButtons
      * The viewer's actions shown on this target, as buttons. `donner` leads
      * to the exchange screen instead of running.
      *
-     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string}>
+     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string}>
      */
     public static function actions(Player $viewer, Player $target): array
     {
@@ -54,12 +54,13 @@ final class EntityButtons
     {
         $actionService = new ActionService();
         $targeting = new ActionTargeting();
-        $actionService->preload($viewer->get_actions());
+        $names = $viewer->get_actions();
+        $actionService->preload($names);
         $types = (new PlayerActionsService())->getActionsWithType($viewer->getId());
         $prerequisites = SkillPrerequisiteService::forPlayer($viewer->getId());
 
         $shown = [];
-        foreach (self::sortByCategory($viewer, $viewer->get_actions(), $actionService) as $name) {
+        foreach (self::sortByCategory($viewer, $names, $actionService) as $name) {
             $action = $actionService->getActionByName($name);
             if (!$action instanceof Action || !self::isDisplayable($viewer, $target, $action, $targeting)) {
                 continue;
@@ -208,18 +209,46 @@ final class EntityButtons
         return array_merge(array_values(array_intersect($basics, $actions)), $byCategory['offensive'], $byCategory['heal'], $byCategory['utility']);
     }
 
-    /** @return array{name: string, label: string, icon: string, iconColor: ?string, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string} */
+    /**
+     * Giving opens the exchange screen; a proposal waiting for the viewer turns it into Recevoir.
+     *
+     * @return array{label: string, incoming: bool}
+     */
+    public static function giving(Player $viewer, Player $target, Action $action): array
+    {
+        $incoming = (new PlayerExchangeService())->hasIncomingValidatedProposal($viewer, $target);
+
+        return ['label' => $incoming ? 'Recevoir' : $action->getDisplayName(), 'incoming' => $incoming];
+    }
+
+    /**
+     * A gesture carrying a text asks for it, pre-filled with what is written now.
+     *
+     * @return array{label: string, default: string}|null
+     */
+    public static function askText(Action $action, Player $target): ?array
+    {
+        foreach ($action->getConditions() as $condition) {
+            if ($condition->getConditionType() === 'InscriptionText') {
+                return ['label' => 'Inscription :', 'default' => BuildingService::inscriptionOf($target)];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string} */
     private static function button(Player $viewer, Player $target, Action $action, ActionService $actionService, bool $usable): array
     {
-        // Giving opens the exchange screen; a proposal waiting for the viewer turns it into Recevoir
         if ($action->getName() === 'donner') {
-            $incoming = (new PlayerExchangeService())->hasIncomingValidatedProposal($viewer, $target);
+            $giving = self::giving($viewer, $target, $action);
 
             return [
                 'name' => 'donner',
-                'label' => $incoming ? 'Recevoir' : $action->getDisplayName(),
-                'icon' => $incoming ? 'ra-hand-emblem' : $action->getIcon(),
-                'iconColor' => $incoming ? null : $action->getIconColor(),
+                'label' => $giving['label'],
+                'icon' => $giving['incoming'] ? 'ra-hand-emblem' : $action->getIcon(),
+                'iconColor' => $giving['incoming'] ? null : $action->getIconColor(),
+                'incoming' => $giving['incoming'],
                 'costs' => [],
                 'usable' => true,
                 'passWall' => false,
@@ -228,25 +257,16 @@ final class EntityButtons
             ];
         }
 
-        $passWall = false;
-        $askText = null;
-        foreach ($action->getConditions() as $condition) {
-            $passWall = $passWall || $condition->canPassWalls();
-            // A gesture carrying a text asks for it, pre-filled with what is written now
-            if ($condition->getConditionType() === 'InscriptionText') {
-                $askText = ['label' => 'Inscription :', 'default' => BuildingService::inscriptionOf($target)];
-            }
-        }
-
         return [
             'name' => $action->getName(),
             'label' => $action->getDisplayName(),
             'icon' => $action->getIcon(),
             'iconColor' => $action->getIconColor(),
+            'incoming' => false,
             'costs' => array_values($actionService->getCostsArray(null, $action, $viewer)),
             'usable' => $usable,
-            'passWall' => $passWall,
-            'askText' => $askText,
+            'passWall' => $action->canPassWalls(),
+            'askText' => self::askText($action, $target),
             'url' => null,
         ];
     }

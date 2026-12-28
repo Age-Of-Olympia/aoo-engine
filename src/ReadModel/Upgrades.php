@@ -17,10 +17,10 @@ final class Upgrades
      * The table's rows as data, one per carac one may raise: its value
      * bare and with the equipment, the effects that move it, and what its
      * button does: the next rank's price in Pi (upgrade) or in gold
-     * (reassign), and whether it is affordable.
+     * (reassign), whether the purse covers it, and whether it can be pressed.
      *
      * @return list<array{key: string, label: string, tip: string, nude: int|float, value: int|float, tone: string,
-     *     effects: list<array{icon: string, name: string, kind: string}>, cost: int, usable: bool, turn: string, ranks: int}>
+     *     effects: list<array{icon: string, name: string, kind: string}>, cost: int, affordable: bool, usable: bool, turn: string, ranks: int}>
      */
     public static function rows(Player $player, string $mode = self::MODE_UPGRADE): array
     {
@@ -43,6 +43,7 @@ final class Upgrades
             }
             $ranks = (int) ($player->upgrades->$k ?? 0);
             $cost = $reassign ? $caracsService->reassignCost($k, $ranks) : $caracsService->returnCost($k, $player->upgrades->$k);
+            $affordable = $cost <= $purse;
             $rows[] = [
                 'key' => $k,
                 'label' => $label,
@@ -52,7 +53,8 @@ final class Upgrades
                 'tone' => $value > $nude ? 'bonus' : ($value < $nude ? 'fail' : ''),
                 'effects' => $effects,
                 'cost' => $cost,
-                'usable' => $cost <= $purse && (!$reassign || $ranks >= 1),
+                'affordable' => $affordable,
+                'usable' => $affordable && (!$reassign || $ranks >= 1),
                 'turn' => isset($player->turn->$k) ? (string) $player->turn->$k : '',
                 'ranks' => $ranks,
             ];

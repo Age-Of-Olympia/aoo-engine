@@ -3,7 +3,6 @@
 namespace App\View;
 
 use App\ReadModel\Upgrades;
-use App\Service\PlayerCaracsService;
 use Classes\Player;
 use Classes\Str;
 
@@ -20,17 +19,6 @@ use Classes\Str;
  */
 final class UpgradesView
 {
-
-
-    /**
-     * @param bool $hudPanel HUD panel rendering: the « Reste » column
-     *                       goes (the top band pills already show it) and
-     *                       « Coût » merges with the +1 into an
-     *                       « Améliorer (X Pi) » button. The legacy page
-     *                       (upgrades.php) keeps the six columns.
-     * @param string $mode   Upgrades::MODE_UPGRADE or Upgrades::MODE_REASSIGN
-     */
-
     /**
      * @param bool $hudPanel HUD panel rendering: the « Reste » column
      *                       goes (the top band pills already show it) and
@@ -83,7 +71,7 @@ final class UpgradesView
 
                 // The Pi come back, the rank's price is paid in gold.
                 $ranks = $row['ranks'];
-                $color = $cost > (int) $player->get_gold() ? 'red' : 'green';
+                $color = $row['affordable'] ? 'green' : 'red';
                 $label = $ranks > 0
                     ? 'Réassigner (<font color="' . $color . '">' . $cost . ' Po</font>)'
                     : 'Réassigner';

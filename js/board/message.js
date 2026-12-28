@@ -95,7 +95,7 @@ export function actionReport(report) {
     return nodes;
 }
 
-/** Whether a result rolled dice: one of its lines is a roll (RollDetailView). */
+/** Whether a result rolled dice: one of its lines is a roll (App\ReadModel\RollMessage). */
 export const rollsDice = (report) => [...report.shown, ...report.details].some((message) => /^Jet /.test(message.parts[0] ?? ''));
 
 /** The line of fire an action's result carries (a shot), or null. */

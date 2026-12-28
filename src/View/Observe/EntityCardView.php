@@ -10,7 +10,6 @@ use App\Factory\PlayerFactory;
 use App\Interface\ActorInterface;
 use App\Service\Observe\EntityButtons;
 use App\Service\ActionService;
-use App\Service\PlayerExchangeService;
 use App\View\Entity\EntityParts;
 use App\ReadModel\EntityProfile;
 use App\ReadModel\Matricule;
@@ -236,13 +235,12 @@ final class EntityCardView
     private static function buildActionToDisplay(ActorInterface $target, Action $action, ActionService $actionService, ?string $nameOverride = null, ?ActorInterface $actor = null, bool $usable = true): string
     {
         if ($action->getName() === 'donner' && $target instanceof Player && $actor instanceof Player) {
-            $incomingProposal = (new PlayerExchangeService())->hasIncomingValidatedProposal($actor, $target);
+            ['label' => $label, 'incoming' => $incomingProposal] = EntityButtons::giving($actor, $target, $action);
             $iconView = new \App\View\Action\ActionIconView();
             $icon = $incomingProposal
                 ? $iconView->render('ra-hand-emblem', null, 'span', ['player-exchange-incoming-icon'])
                 : $iconView->forAction($action, 'span');
             $buttonClass = $incomingProposal ? 'action player-exchange-incoming' : 'action';
-            $label = $incomingProposal ? 'Recevoir' : $action->getDisplayName();
 
             return '<a href="give.php?targetId=' . (int) $target->id . '"><button class="' . $buttonClass . '">'
                 . $icon . ' <span class="action-name">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>'
@@ -260,13 +258,9 @@ final class EntityCardView
 
         /* A gesture carrying a text (InscriptionText): the button asks for
          * it, pre-filled with what is written now (js/observe.js). */
-        $askText = '';
-        foreach ($action->getConditions() as $condition) {
-            if ($condition->getConditionType() === 'InscriptionText' && $target instanceof \Classes\Player) {
-                $askText = ' data-ask-text="Inscription :" data-text-default="'
-                    . htmlspecialchars(\App\Service\BuildingService::inscriptionOf($target), ENT_QUOTES, 'UTF-8', false) . '"';
-            }
-        }
+        $asked = $target instanceof Player ? EntityButtons::askText($action, $target) : null;
+        $askText = $asked === null ? '' : ' data-ask-text="' . $asked['label'] . '" data-text-default="'
+            . htmlspecialchars($asked['default'], ENT_QUOTES, 'UTF-8', false) . '"';
 
         return '<button
                 class="action' . ($usable ? '' : ' action--unusable') . '"

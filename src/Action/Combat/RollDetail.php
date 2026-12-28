@@ -5,7 +5,7 @@ namespace App\Action\Combat;
 /**
  * The structured breakdown of one side's opposed roll: the dice sum plus every
  * modifier that fed the total. A compute condition returns it among its
- * messages, and RollDetailView writes its HTML; read as a string, it gives the
+ * messages, and RollMessage writes its HTML; read as a string, it gives the
  * total alone.
  */
 final class RollDetail implements \Stringable

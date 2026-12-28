@@ -13,7 +13,7 @@ final class HtmlTree
 {
     /** Tag => the attributes it keeps */
     private const ALLOWED = [
-        'b' => [], 'i' => [], 'u' => [], 'em' => [], 'del' => [], 'br' => [], 'sup' => [],
+        'b' => [], 'i' => ['class'], 'u' => [], 'em' => [], 'del' => [], 'br' => [], 'sup' => [],
         'strong' => ['class', 'title'],
         'div' => ['class', 'style'],
         'span' => ['class', 'style', 'flow', 'tooltip', 'title'],

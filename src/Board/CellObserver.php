@@ -101,14 +101,12 @@ final readonly class CellObserver
 
         $at = $target->getCoords();
         $actionService = new ActionService();
-        // Each action's icon as data; giving turns into receiving when a proposal waits for the viewer
+        // Each action's icon as data
         $actions = array_map(static function (array $button) use ($actionService): array {
             $action = $actionService->getActionByName($button['name']);
-            $button['incoming'] = $button['name'] === 'donner' && $button['label'] === 'Recevoir';
             $button['icon'] = $action instanceof Action && !$button['incoming']
                 ? ActionIcon::of($action)
                 : ['glyph' => $button['icon'], 'color' => null, 'plate' => null];
-            $button['passWall'] = $action instanceof Action && $action->canPassWalls();
 
             return $button;
         }, EntityButtons::actions($viewer, $target));

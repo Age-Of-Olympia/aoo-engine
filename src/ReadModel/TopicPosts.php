@@ -40,6 +40,7 @@ final class TopicPosts
      * by the moderation is left out for whoever may not moderate. Read-only
      * (under a reply) drops the gift, edit, moderation and cookies.
      *
+     * @param bool $ownEditable whether readers may edit their own posts from here
      * @param array<int, object> $posts post refs keyed by their index in the topic
      * @return array{0: array<int, array<string, mixed>>, 1: int|string}
      */
@@ -50,7 +51,8 @@ final class TopicPosts
         \Classes\Player $player,
         PlayerService $playerService,
         bool $canModerate,
-        bool $readOnly = false
+        bool $readOnly = false,
+        bool $ownEditable = true
     ): array {
         $services = [new RaceService(), new FactionService(), new ReputationService()];
         $cookies = !$readOnly && ($topJson->forum_id != 'Missives' || (new ReputationSettingsService())->missiveCookies());
@@ -62,7 +64,7 @@ final class TopicPosts
             if (!$canModerate && !empty($postJson->deleted->hidden)) {
                 continue;
             }
-            $rows[$postN] = self::post($postN, $postJson, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly, $services)
+            $rows[$postN] = self::post($postN, $postJson, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly, $ownEditable, $services)
                 + ['cookies' => $cookies ? PostCookies::of($postJson, $player) : null];
         }
 
@@ -73,7 +75,7 @@ final class TopicPosts
      * @param array{0: RaceService, 1: FactionService, 2: ReputationService} $services
      * @return array<string, mixed>
      */
-    private static function post(int $postN, object $postJson, object $topJson, object $forumJson, \Classes\Player $player, PlayerService $playerService, bool $canModerate, bool $readOnly, array $services): array
+    private static function post(int $postN, object $postJson, object $topJson, object $forumJson, \Classes\Player $player, PlayerService $playerService, bool $canModerate, bool $readOnly, bool $ownEditable, array $services): array
     {
         [$races, $factions, $reputation] = $services;
         $author = $playerService->GetPlayer($postJson->author);
@@ -135,7 +137,7 @@ final class TopicPosts
             'rewards' => $rewards,
             // What the reader may do: give a reward to another's post, edit their own (or anyone's, as super admin), moderate
             'gift' => !$readOnly && !$own,
-            'edit' => !$readOnly && ($own ? !isset($_GET['hideMenu']) : \App\Service\AdminAuthorizationService::isSuperAdmin()),
+            'edit' => !$readOnly && ($own ? $ownEditable : \App\Service\AdminAuthorizationService::isSuperAdmin()),
             'moderation' => $canModerate && !$readOnly
                 ? (empty($postJson->deleted) ? ['delete' => 'Supprimer', 'hide' => 'Masquer'] : ['restore' => 'Restaurer'])
                 : [],

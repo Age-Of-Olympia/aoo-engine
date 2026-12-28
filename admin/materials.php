@@ -14,7 +14,6 @@ use App\Service\CsrfProtectionService;
 use App\Service\Map\BoardChanges;
 use App\Service\Map\MaterialService;
 use App\Service\TileAssetService;
-use Classes\View;
 
 /** The choice of an item left to the game's default */
 const DEFAULT_ITEM = '__default__';

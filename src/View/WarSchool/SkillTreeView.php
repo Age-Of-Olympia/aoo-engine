@@ -123,9 +123,10 @@ final class SkillTreeView
     public function overview(Player $player): string
     {
         $html = '';
-        foreach (self::tabs() as $category => $tab) {
+        $prereqs = SkillPrerequisiteService::forPlayer($player->getId());
+        foreach (self::tabs() as $tab) {
             $html .= '<details class="ws-legend ws-overview"><summary><h3>' . $this->esc($tab->title) . '</h3></summary>'
-                . $this->overviewTree($player, $category)
+                . $this->tree($tab, $player, $prereqs, null)
                 . '</details>';
         }
 

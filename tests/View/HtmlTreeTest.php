@@ -50,6 +50,15 @@ class HtmlTreeTest extends TestCase
             . '<iframe src="https://evil.example/"></iframe><script>alert(1)</script>texte'));
     }
 
+    /** A spell's cost shows the effect it rests on (ActionCostView). */
+    public function testAnIconKeepsItsClassAndNothingElse(): void
+    {
+        $this->assertSame(
+            ['4x(', ['tag' => 'i', 'attrs' => ['class' => 'ra ra-player-teleport']], '+1) PM'],
+            HtmlTree::of('4x(<i class="ra ra-player-teleport" onclick="x()"></i>+1) PM')
+        );
+    }
+
     public function testTheGamesMarkupGetsNoLinkNorPicture(): void
     {
         $this->assertSame(['clic'], HtmlTree::of('<a href="https://example.org/">clic</a><img src="x.png" />'));

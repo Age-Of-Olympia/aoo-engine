@@ -263,7 +263,7 @@ class TopicView
         bool $canModerate,
         bool $readOnly = false
     ): int|string {
-        [$rows, $lastRenderedPost] = TopicPosts::posts($posts, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly);
+        [$rows, $lastRenderedPost] = TopicPosts::posts($posts, $topJson, $forumJson, $player, $playerService, $canModerate, $readOnly, !isset($_GET['hideMenu']));
 
         foreach ($rows as $postN => $row) {
 

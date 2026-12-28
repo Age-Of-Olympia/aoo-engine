@@ -49,7 +49,7 @@ export function actionIcon(icon, incoming = false) {
     return badge;
 }
 
-/** A multi-cell decor shows whole: its composed picture, or its pieces laid out (SceneryPortraitView). */
+/** A multi-cell decor shows whole: its composed picture, or its pieces laid out (App\ReadModel\SceneryPortrait). */
 function figurePortrait(figure) {
     const box = element('span', 'card-portrait card-portrait--figure');
     box.style.cssText = `position:relative;display:block;width:100%;height:auto;aspect-ratio:${figure.w} / ${figure.h};`;

@@ -638,11 +638,6 @@ class Item{
 
 
     /**
-     * Attributes of an item picture outside the inventory (craft, market):
-     * a click opens its sheet in the HUD (js/hud.js initItemSheet), a hover
-     * shows its caracs and description.
-     */
-    /**
      * An item's sheet as data, as a click on its picture shows it: its
      * name, its description (a rich text tree), its picture and its
      * characteristics (caracs()).
@@ -659,6 +654,11 @@ class Item{
         ];
     }
 
+    /**
+     * Attributes of an item picture outside the inventory (craft, market):
+     * a click opens its sheet in the HUD (js/hud.js initItemSheet), a hover
+     * shows its caracs and description.
+     */
     public static function sheetAttributes(object $data): string
     {
         $caracs = implode(', ', self::get_item_carac($data));

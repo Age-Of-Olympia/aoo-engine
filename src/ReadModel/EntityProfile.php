@@ -140,10 +140,6 @@ final class EntityProfile
     }
 
     /**
-     * The words on the plaque: a character's message within Perception,
-     * a thing's inscription where it can be read; the reason otherwise.
-     */
-    /**
      * What the entity says, as data: its rich text (Str::richTextTree), or
      * a notice when the viewer is too far to read it; null when it says
      * nothing.
@@ -172,6 +168,10 @@ final class EntityProfile
             : ['notice' => BuildingService::OUT_OF_REACH_NOTICE];
     }
 
+    /**
+     * The words on the plaque: a character's message within Perception,
+     * a thing's inscription where it can be read; the reason otherwise.
+     */
     public function textHtml(): string
     {
         if (!$this->isStructure) {

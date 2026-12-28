@@ -5,7 +5,6 @@ namespace App\View\Inventory;
 use App\ReadModel\Crafting;
 use App\Factory\PlayerFactory;
 use Classes\Item;
-use App\Service\RecipeService;
 use Classes\Ui;
 use Classes\Str;
 
@@ -17,7 +16,6 @@ class CraftView
 
         $player = PlayerFactory::active();
         $player->get_data();
-        $recipeService = new RecipeService();
         ob_start();
 
 

@@ -17,7 +17,8 @@ final class SkillForgetting
     /** True when the skill was had, and is forgotten. */
     public static function forget(Player $player, string $kind, string $name): bool
     {
-        if ($kind === self::SPELL && $player->have_spell($name)) {
+        // Learned skills only: have_spell() also knows the basic actions and the borrowed spells
+        if ($kind === self::SPELL && in_array($name, $player->get_spells(), true) && !SkillPrerequisiteService::isInnate($name)) {
             $player->end_spell($name);
 
             return true;

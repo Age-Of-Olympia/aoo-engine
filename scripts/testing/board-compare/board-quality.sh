@@ -14,7 +14,7 @@ trap 'rm -rf "$WORK"; docker exec "$WEB" rm -rf /tmp/board-quality' EXIT
 
 # The current board: its drawing, its pages, the HUD scripts that drive it
 OLD=(Classes/View.php src/View/LowerLevelView.php src/View/AnimatedLayersView.php src/View/MainView.php
-     go.php action.php observe.php scripts/map/triggers src/View/Observe src/View/Hud
+     go.php action.php observe.php src/View/Observe src/View/Hud
      js/view.js js/hud.js js/observe.js js/blocked-tiles.js js/level-projection.js js/zoom-gestures.js)
 # The new board, and the services both boards now share
 NEW=(src/Board api/board board.php js/board src/Service/Map/Step src/Service/Observe

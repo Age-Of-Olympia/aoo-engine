@@ -35,21 +35,8 @@ final class Minimap
 
             $viewService = new ViewService(new Db(), $coords->x, $coords->y, $coords->z, $player->id, $planId, $player->traitBonus('vue'));
             if ($viewService->isWorldPlan()) {
-                $mapResult = $viewService->getGlobalMap();
                 $layers = self::WORLD_LAYERS;
                 $href = 'map.php?world';
-                /* Couches jamais générées (environnement neuf : rien ne
-                 * les crée avant la première visite de map.php) : la
-                 * couche de base manquante déclenche une génération
-                 * unique — les hits suivants repassent par le glob. */
-                if (!isset($mapResult['tiles'])) {
-                    $viewService->generateGlobalMap($layers);
-                    $mapResult = $viewService->getGlobalMap();
-                } elseif (!isset($mapResult['buildings'])) {
-                    // seule la nouvelle couche manque : ne régénérer qu'elle
-                    $viewService->generateGlobalMap(['buildings']);
-                    $mapResult = $viewService->getGlobalMap();
-                }
             } else {
                 /* Plan sans carte locale configurée (pas de z_levels dans
                  * son JSON — instances de tutoriel notamment) : même repli
@@ -57,18 +44,10 @@ final class Minimap
                 if (!$viewService->isLocalMapAvailable()) {
                     throw new \RuntimeException('plan sans carte locale');
                 }
-                $mapResult = $viewService->getLocalMap();
                 $layers = self::LOCAL_LAYERS;
                 $href = 'map.php?local=1';
-                if (!isset($mapResult['tiles'])) {
-                    $viewService->generateLocalMap($layers);
-                    $mapResult = $viewService->getLocalMap();
-                } elseif (!isset($mapResult['buildings'])) {
-                    // seule la nouvelle couche manque : ne régénérer qu'elle
-                    $viewService->generateLocalMap(['buildings']);
-                    $mapResult = $viewService->getLocalMap();
-                }
             }
+            $mapResult = $viewService->mapWith($layers);
 
             $images = [];
             $aspect = '';

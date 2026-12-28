@@ -86,25 +86,23 @@ class BuildingInscriptionTest extends LegacyPlayerFixtureTestCase
 
     /**
      * La carte de la case rendait le texte brut de l'entité : l'épitaphe
-     * s'y lisait en entier à côté d'un bouton « Trop loin pour lire », et
-     * les milliers de murs du monde y réclamaient qu'on les frappe. Elle
-     * doit passer par la même lecture que la fiche.
+     * s'y lisait en entier à côté d'un bouton « Trop loin pour lire ». Les
+     * deux plateaux lisent le profil, qui dit la distance à la place.
      */
-    public function testTheTileCardDoesNotShowTheRawEntityText(): void
+    public function testTooFarAwayTheCardTellsTheDistanceNotTheInscription(): void
     {
-        $source = file_get_contents(__DIR__ . '/../../src/View/Observe/EntityCardView.php');
-        $this->assertIsString($source);
+        $this->requireBuildingsOrSkip();
+        [$x, $y] = $this->farTile();
+        $id = $this->placeStructure('palissade', $x, $y);
+        $this->link->executeStatement('UPDATE players SET text = ? WHERE id = ?', ['Ci-gît le secret.', $id]);
+        \App\Service\Map\BoardChanges::viewer($id);
+        $viewer = $this->loadedCharacter((int) $this->createRealPlayer('GmLecteur')->id);
 
-        $this->assertStringNotContainsString(
-            "'text' => Str::richText(\$target->data->text)",
-            $source,
-            'la carte ne sert plus le texte brut de l\'entité'
-        );
-        $this->assertStringContainsString(
-            'BuildingService::inscriptionOf($target)',
-            $source,
-            'elle lit l\'inscription par la même porte que la fiche'
-        );
+        $profile = \App\ReadModel\EntityProfile::of($viewer, $id);
+
+        $this->assertStringContainsString(BuildingService::OUT_OF_REACH_NOTICE, $profile->textHtml());
+        $this->assertStringNotContainsString('secret', $profile->textHtml());
+        $this->assertSame(['notice' => BuildingService::OUT_OF_REACH_NOTICE], $profile->text());
     }
 
     /**
