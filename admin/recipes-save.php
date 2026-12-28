@@ -77,6 +77,8 @@ if ($workshop !== '') {
     }
 }
 
+$cooked = (int) !empty($_POST['cooked']);
+
 if ($ingredients === [] || $results === []) {
     setFlash('warning', 'Une recette exige au moins un ingrédient et un résultat.');
     redirectTo('/admin/recipes.php');
@@ -90,7 +92,7 @@ if ($action === 'create') {
         setFlash('warning', "Une recette « {$name} » existe déjà.");
         redirectTo('/admin/recipes.php?action=new');
     }
-    $db->exe('INSERT INTO craft_recipes (name, workshop) VALUES (?, ?)', [$name, $workshop !== '' ? $workshop : null]);
+    $db->exe('INSERT INTO craft_recipes (name, workshop, cooked) VALUES (?, ?, ?)', [$name, $workshop !== '' ? $workshop : null, $cooked]);
     $id = $db->insertId();
 } else {
     $id = (int) ($_POST['id'] ?? 0);
@@ -99,7 +101,7 @@ if ($action === 'create') {
         setFlash('warning', 'Recette introuvable.');
         redirectTo('/admin/recipes.php');
     }
-    $db->exe('UPDATE craft_recipes SET name = ?, workshop = ? WHERE id = ?', [$name, $workshop !== '' ? $workshop : null, $id]);
+    $db->exe('UPDATE craft_recipes SET name = ?, workshop = ?, cooked = ? WHERE id = ?', [$name, $workshop !== '' ? $workshop : null, $cooked, $id]);
 }
 
 foreach (['craft_recipes_ingredients', 'craft_recipes_results', 'race_recipes'] as $table) {

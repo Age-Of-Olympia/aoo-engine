@@ -1,0 +1,385 @@
+{
+    "format": "aoo.config-bundle",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-28T14:40:13Z",
+    "objectType": "cooking",
+    "objects": [
+        {
+            "name": "cooking_settings",
+            "values": {
+                "cooking_max_ingredients": 5,
+                "cooking_mixes_kept": 5,
+                "cooking_intro": "Un seul goût à la fois : deux goûts différents s'annulent, sauf dans quelques recettes à découvrir. Une plante et un morceau de monstre font un élixir ; un morceau de monstre dans la viande gâche le plat."
+            }
+        },
+        {
+            "name": "cooking_flavours",
+            "lines": [
+                {
+                    "code": "adresse",
+                    "hint": "Rend plus adroit"
+                },
+                {
+                    "code": "cuirasse",
+                    "hint": "Endurcit la peau"
+                }
+            ]
+        },
+        {
+            "name": "cooking_ingredient_kinds",
+            "lines": [
+                {
+                    "code": "aliment",
+                    "label": "Aliment",
+                    "hint": "Nourrit",
+                    "strong_hint": "",
+                    "position": 1
+                },
+                {
+                    "code": "plante",
+                    "label": "Plante",
+                    "hint": "Sans goût particulier",
+                    "strong_hint": "goût prononcé",
+                    "position": 2
+                },
+                {
+                    "code": "epice",
+                    "label": "Épice",
+                    "hint": "Relève tous les goûts",
+                    "strong_hint": "",
+                    "position": 3
+                },
+                {
+                    "code": "monstre",
+                    "label": "Morceau de monstre",
+                    "hint": "Renforce un élixir",
+                    "strong_hint": "puissant",
+                    "position": 4
+                },
+                {
+                    "code": "combustible",
+                    "label": "Combustible",
+                    "hint": "Donne un goût de fumée",
+                    "strong_hint": "",
+                    "position": 5
+                }
+            ]
+        },
+        {
+            "name": "cooking_ingredients",
+            "lines": [
+                {
+                    "name": "test_viande",
+                    "kind": "aliment",
+                    "food": 2,
+                    "flavour": null,
+                    "strength": 0
+                },
+                {
+                    "name": "test_coco",
+                    "kind": "aliment",
+                    "food": 1,
+                    "flavour": null,
+                    "strength": 0
+                },
+                {
+                    "name": "test_menthe",
+                    "kind": "plante",
+                    "food": 0,
+                    "flavour": "adresse",
+                    "strength": 1
+                },
+                {
+                    "name": "test_pavot",
+                    "kind": "plante",
+                    "food": 0,
+                    "flavour": "cuirasse",
+                    "strength": 1
+                },
+                {
+                    "name": "test_sel",
+                    "kind": "epice",
+                    "food": 1,
+                    "flavour": null,
+                    "strength": 1
+                },
+                {
+                    "name": "test_coeur",
+                    "kind": "monstre",
+                    "food": 0,
+                    "flavour": null,
+                    "strength": 3
+                }
+            ]
+        },
+        {
+            "name": "cooking_dish_kinds",
+            "lines": [
+                {
+                    "code": "plat",
+                    "label": "Plat",
+                    "position": 1
+                },
+                {
+                    "code": "elixir",
+                    "label": "Élixir",
+                    "position": 2
+                },
+                {
+                    "code": "rate",
+                    "label": "Raté",
+                    "position": 3
+                }
+            ]
+        },
+        {
+            "name": "cooking_dishes",
+            "lines": [
+                {
+                    "name": "test_rate",
+                    "kind": "rate",
+                    "flavour": "",
+                    "strength": 0
+                },
+                {
+                    "name": "test_poelee",
+                    "kind": "plat",
+                    "flavour": "",
+                    "strength": 0
+                },
+                {
+                    "name": "test_ragout",
+                    "kind": "plat",
+                    "flavour": "",
+                    "strength": 4
+                },
+                {
+                    "name": "test_festin",
+                    "kind": "plat",
+                    "flavour": "",
+                    "strength": 8
+                },
+                {
+                    "name": "test_plat_adresse_1",
+                    "kind": "plat",
+                    "flavour": "adresse",
+                    "strength": 1
+                },
+                {
+                    "name": "test_plat_adresse_3",
+                    "kind": "plat",
+                    "flavour": "adresse",
+                    "strength": 3
+                },
+                {
+                    "name": "test_elixir_adresse_2",
+                    "kind": "elixir",
+                    "flavour": "adresse",
+                    "strength": 2
+                },
+                {
+                    "name": "test_elixir_adresse_4",
+                    "kind": "elixir",
+                    "flavour": "adresse",
+                    "strength": 4
+                },
+                {
+                    "name": "test_plat_cuirasse_1",
+                    "kind": "plat",
+                    "flavour": "cuirasse",
+                    "strength": 1
+                },
+                {
+                    "name": "test_plat_cuirasse_3",
+                    "kind": "plat",
+                    "flavour": "cuirasse",
+                    "strength": 3
+                },
+                {
+                    "name": "test_elixir_cuirasse_2",
+                    "kind": "elixir",
+                    "flavour": "cuirasse",
+                    "strength": 2
+                },
+                {
+                    "name": "test_elixir_cuirasse_4",
+                    "kind": "elixir",
+                    "flavour": "cuirasse",
+                    "strength": 4
+                }
+            ]
+        },
+        {
+            "name": "cooking_rules",
+            "lines": [
+                {
+                    "name": "Épice seule",
+                    "position": 1,
+                    "needs": "epice",
+                    "refuses": "aliment,plante,monstre,combustible",
+                    "flavours": null,
+                    "at_least": 1,
+                    "dish_kind": null,
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Du sel tout seul ne fait pas un repas : gardez-le pour relever un plat."
+                },
+                {
+                    "name": "Plat simple",
+                    "position": 2,
+                    "needs": "aliment",
+                    "refuses": "monstre",
+                    "flavours": "aucun",
+                    "at_least": 1,
+                    "dish_kind": "plat",
+                    "strength_from": "nourriture",
+                    "strength": 0,
+                    "perfect_chance": 10,
+                    "note": ""
+                },
+                {
+                    "name": "Plat aux goûts contraires",
+                    "position": 3,
+                    "needs": "aliment",
+                    "refuses": "monstre",
+                    "flavours": "plusieurs",
+                    "at_least": 1,
+                    "dish_kind": "plat",
+                    "strength_from": "nourriture",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Les goûts se contrarient et s'annulent."
+                },
+                {
+                    "name": "Plat parfumé",
+                    "position": 4,
+                    "needs": "aliment",
+                    "refuses": "monstre",
+                    "flavours": "un",
+                    "at_least": 1,
+                    "dish_kind": "plat",
+                    "strength_from": "force",
+                    "strength": 0,
+                    "perfect_chance": 10,
+                    "note": ""
+                },
+                {
+                    "name": "Plantes salées",
+                    "position": 5,
+                    "needs": "plante,epice",
+                    "refuses": "aliment,monstre",
+                    "flavours": "un",
+                    "at_least": 2,
+                    "dish_kind": "plat",
+                    "strength_from": "fixe",
+                    "strength": 1,
+                    "perfect_chance": 0,
+                    "note": "Sans viande ni morceau de monstre, le sel ne change rien."
+                },
+                {
+                    "name": "Plantes seules",
+                    "position": 6,
+                    "needs": "plante",
+                    "refuses": "aliment,monstre,epice",
+                    "flavours": "un",
+                    "at_least": 2,
+                    "dish_kind": "plat",
+                    "strength_from": "fixe",
+                    "strength": 1,
+                    "perfect_chance": 0,
+                    "note": "Avec de la viande, le plat serait plus nourrissant et plus fort."
+                },
+                {
+                    "name": "Plantes aux goûts contraires",
+                    "position": 7,
+                    "needs": "plante",
+                    "refuses": "aliment,monstre",
+                    "flavours": "plusieurs",
+                    "at_least": 1,
+                    "dish_kind": "plat",
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Les goûts se contrarient et s'annulent."
+                },
+                {
+                    "name": "Trop peu de plantes",
+                    "position": 8,
+                    "needs": "plante",
+                    "refuses": "aliment,monstre",
+                    "flavours": null,
+                    "at_least": 1,
+                    "dish_kind": "plat",
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Une seule plante ne donne pas assez de goût."
+                },
+                {
+                    "name": "Élixir",
+                    "position": 9,
+                    "needs": "monstre",
+                    "refuses": "aliment",
+                    "flavours": "un",
+                    "at_least": 1,
+                    "dish_kind": "elixir",
+                    "strength_from": "force",
+                    "strength": 0,
+                    "perfect_chance": 10,
+                    "note": ""
+                },
+                {
+                    "name": "Viande gâchée",
+                    "position": 10,
+                    "needs": "monstre,aliment",
+                    "refuses": "",
+                    "flavours": null,
+                    "at_least": 1,
+                    "dish_kind": "rate",
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Le morceau de monstre a gâché la nourriture."
+                },
+                {
+                    "name": "Élixir aux goûts contraires",
+                    "position": 11,
+                    "needs": "monstre",
+                    "refuses": "aliment",
+                    "flavours": "plusieurs",
+                    "at_least": 1,
+                    "dish_kind": "rate",
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Les goûts se contrarient et s'annulent."
+                },
+                {
+                    "name": "Élixir sans goût",
+                    "position": 12,
+                    "needs": "monstre",
+                    "refuses": "aliment",
+                    "flavours": "aucun",
+                    "at_least": 1,
+                    "dish_kind": "rate",
+                    "strength_from": "fixe",
+                    "strength": 0,
+                    "perfect_chance": 0,
+                    "note": "Il manque une plante pour donner un effet à ce bouillon."
+                }
+            ]
+        },
+        {
+            "name": "cooking_places",
+            "lines": [
+                {
+                    "reach": 1,
+                    "any_biome": 1,
+                    "repels_beasts": 1,
+                    "name": "feu_test"
+                }
+            ]
+        }
+    ]
+}

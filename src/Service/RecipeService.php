@@ -7,6 +7,8 @@ use App\Factory\EntityManagerFactory;
 use App\Entity\Race;
 use App\Entity\Recipe;
 use App\Entity\Item;
+use App\Module\Module;
+use App\Module\Modules;
 use Classes\Db;
 use Exception;
 
@@ -51,7 +53,18 @@ class RecipeService
         $query = $qb->getQuery();
         //$sql = $query->getSQL();
         $results = $query->getResult();
-        return $results;
+
+        return $this->isCookingOn($player)
+            ? array_values(array_filter($results, static fn (Recipe $recipe): bool => !$recipe->isCooked()))
+            : $results;
+    }
+
+    /** Then the cooked recipes are found in the pot, not crafted. */
+    private function isCookingOn(ActorInterface $player): bool
+    {
+        $plan = $player->getCoords()?->plan;
+
+        return Modules::on(Module::Cooking, (int) $player->getId(), $plan === null ? null : (string) $plan);
     }
 
     public function adminGetAllRecipes(): array
@@ -171,6 +184,10 @@ class RecipeService
             $auditService = new AuditService();
             $auditService->addAuditLog("Tentative de triche craft");
             $message = "Vous ne pouvez pas créer cette recette.";
+            return false;
+        }
+        if ($recipe->isCooked() && $this->isCookingOn($player)) {
+            $message = 'Cette recette se cuisine sur un feu.';
             return false;
         }
         if (!$this->workshopReached($recipe, $player, $message)) {

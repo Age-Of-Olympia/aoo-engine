@@ -18,7 +18,7 @@ final class ExporterRegistry
      */
     public function __construct(?array $exporters = null)
     {
-        foreach ($exporters ?? [new ActionExporter(), new PassiveExporter(), new ActionTypeConfigExporter(), new RaceExporter(), new FactionExporter(), new PlanExporter(), new DialogExporter(), new ItemExporter(), new RecipeExporter(), new EffectExporter(), new MonsterExporter(), new BiomeExporter()] as $exporter) {
+        foreach ($exporters ?? [new ActionExporter(), new PassiveExporter(), new ActionTypeConfigExporter(), new RaceExporter(), new FactionExporter(), new PlanExporter(), new DialogExporter(), new ItemExporter(), new RecipeExporter(), new EffectExporter(), new CookingExporter(), new MonsterExporter(), new BiomeExporter()] as $exporter) {
             $this->register($exporter);
         }
     }

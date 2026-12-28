@@ -1,0 +1,116 @@
+{
+    "format": "aoo.config-bundle",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-28T14:40:13Z",
+    "objectType": "item",
+    "objects": [
+        {
+            "name": "test_viande",
+            "label": "Viande",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_coco",
+            "label": "Coco",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_menthe",
+            "label": "Menthe",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_pavot",
+            "label": "Pavot",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_sel",
+            "label": "Sel",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_coeur",
+            "label": "Coeur",
+            "type": "matiere",
+            "price": 1
+        },
+        {
+            "name": "test_rate",
+            "label": "Raté",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_poelee",
+            "label": "Poêlée",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_ragout",
+            "label": "Ragoût",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_festin",
+            "label": "Festin",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_plat_adresse_1",
+            "label": "Plat adresse 1",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_plat_adresse_3",
+            "label": "Plat adresse 3",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_elixir_adresse_2",
+            "label": "Elixir adresse 2",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_elixir_adresse_4",
+            "label": "Elixir adresse 4",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_plat_cuirasse_1",
+            "label": "Plat cuirasse 1",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_plat_cuirasse_3",
+            "label": "Plat cuirasse 3",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_elixir_cuirasse_2",
+            "label": "Elixir cuirasse 2",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_elixir_cuirasse_4",
+            "label": "Elixir cuirasse 4",
+            "type": "consommable",
+            "price": 1
+        }
+    ]
+}

@@ -34,6 +34,7 @@ $exportRights = [
     'item' => 'items.edit',
     'recipe' => 'items.recipes',
     'effect' => 'effects.edit',
+    'cooking' => 'items.recipes',
     'monster' => 'maps.monsters',
     'biome' => 'maps.biomes',
 ];

@@ -61,13 +61,13 @@ déploiement.
   ne démarre pas**, rien d'autre. Le code ne garde pas de valeur par
   défaut en double : si un réglage manque, il lève une erreur.
 - **Le contenu vit dans `aoo-game-data`**, dossier `bundles/` : objets,
-  recettes, créatures et leurs images. Il
+  recettes, créatures, plats, règles de mélange et leurs images. Il
   s'importe depuis l'admin. Les tests ont leur propre contenu, dans
   `tests/Fixtures/`.
 - **Un comportement propre à un élément est une colonne**, jamais un
   test sur son nom (`if ($type === 'feu_camp')`).
 
-Exemple : `src/Monster/MonsterRules.php`.
+Exemples : `src/Cooking/` et `src/Monster/MonsterRules.php`.
 
 ## Accès aux données
 

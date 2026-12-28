@@ -1,0 +1,51 @@
+{
+    "format": "aoo.config-bundle",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-28T14:40:13Z",
+    "objectType": "race",
+    "objects": [
+        {
+            "name": "feu_test",
+            "label": "Feu de test",
+            "description": "",
+            "playable": false,
+            "hidden": true,
+            "kind": "structure",
+            "structureNature": "obstacle",
+            "bleeds": "",
+            "wound_color": "",
+            "blocks_passage": true,
+            "blocks_projectiles": false,
+            "bgColor": "#FFFFFF",
+            "color": "black",
+            "faction": "",
+            "plan": "",
+            "caracs": {
+                "a": 0,
+                "mvt": 0,
+                "p": 0,
+                "pv": 10,
+                "cc": 0,
+                "ct": 0,
+                "f": 0,
+                "e": 0,
+                "agi": 0,
+                "pm": 0,
+                "fm": 0,
+                "pui": 0,
+                "res": 0,
+                "r": 0,
+                "rm": 0,
+                "spd": 0,
+                "ae": 0,
+                "ac": 0,
+                "sac": 0
+            },
+            "build_work": 0,
+            "footprint": null,
+            "repair": [],
+            "starterActions": [],
+            "spells": []
+        }
+    ]
+}

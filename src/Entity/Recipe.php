@@ -32,6 +32,9 @@ class Recipe
     #[ORM\Column(type: "string", length: 255, nullable: true)]
     private ?string $workshop = null;
 
+    /** Made in a cooking pot, by finding its exact mix, wherever the Cooking module is on. */
+    #[ORM\Column(type: "boolean", options: ["default" => false])]
+    private bool $cooked = false;
 
     #[ORM\ManyToMany(targetEntity: Race::class, mappedBy: "recipes")]
     protected Collection $races;
@@ -76,6 +79,14 @@ class Recipe
     public function setWorkshop(?string $workshop): void
     {
         $this->workshop = $workshop === '' ? null : $workshop;
+    }
+    public function isCooked(): bool
+    {
+        return $this->cooked;
+    }
+    public function setCooked(bool $cooked): void
+    {
+        $this->cooked = $cooked;
     }
       /**
      * @return Collection<int, Race>

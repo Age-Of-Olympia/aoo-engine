@@ -6,6 +6,8 @@ use App\Factory\EntityManagerFactory;
 use App\Interface\ObjectExporterInterface;
 use App\Interface\ObjectImporterInterface;
 use App\Service\ImportExport\BundleEnvelope;
+use App\Service\ImportExport\CookingExporter;
+use App\Service\ImportExport\CookingImporter;
 use App\Service\ImportExport\MonsterExporter;
 use App\Service\ImportExport\MonsterImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -24,13 +26,14 @@ class SectionBundleTest extends TestCase
         } catch (\Throwable $e) {
             $this->markTestSkipped('Base indisponible : ' . $e->getMessage());
         }
-        BundleFixtures::load('monsters');
+        BundleFixtures::load('monsters', 'cooking');
     }
 
     /** @return array<string, array{0: ObjectExporterInterface, 1: ObjectImporterInterface, 2: string, 3: string, 4: string}> section, column and setting to change */
     public static function bundles(): array
     {
         return [
+            'cooking' => [new CookingExporter(), new CookingImporter(), 'cooking_ingredient_kinds', 'label', 'cooking_max_ingredients'],
             'monsters' => [new MonsterExporter(), new MonsterImporter(), 'monster_tempers', 'label', 'monster_stroll'],
         ];
     }
@@ -67,7 +70,11 @@ class SectionBundleTest extends TestCase
 
     public function testListsThatDoNotHoldTogetherAreRefusedInThePreview(): void
     {
-        $before = (new MonsterExporter())->exportAll();
+        $before = [(new CookingExporter())->exportAll(), (new MonsterExporter())->exportAll()];
+
+        $flavours = (new CookingImporter())->preview([['name' => 'cooking_flavours', 'lines' => []]]);
+        $this->assertStringContainsString('Encore utilisé', $flavours->rejected()[0]['reason']);
+        $this->assertNotSame([], $flavours->warnings(), 'The lines that would go are listed.');
 
         $monsters = new MonsterImporter();
         $temper = ['code' => 'autre', 'label' => 'Autre', 'hint' => '', 'attacks_from' => 1, 'flees_under' => 1, 'hesitation' => 100, 'dying_under' => 1, 'frightening' => 0];
@@ -76,7 +83,7 @@ class SectionBundleTest extends TestCase
         $this->assertTrue($monsters->preview([['name' => 'players', 'lines' => []]])->hasRejections());
         $this->assertTrue($monsters->preview([['name' => 'monster_types', 'lines' => ['x']]])->hasRejections());
 
-        $this->assertSame($before, (new MonsterExporter())->exportAll());
+        $this->assertSame($before, [(new CookingExporter())->exportAll(), (new MonsterExporter())->exportAll()]);
     }
 
     /** All the types may move to new tempers in the bundle that removes the old ones. */

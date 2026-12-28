@@ -103,6 +103,10 @@ final class RecipeImporter extends AbstractDbalImporter
             'UPDATE craft_recipes SET workshop = ? WHERE id = ?',
             [$workshop !== '' ? $workshop : null, $id]
         );
+        // A bundle older than cooking says nothing of it: the recipe keeps its setting
+        if (isset($payload['cooked'])) {
+            $conn->executeStatement('UPDATE craft_recipes SET cooked = ? WHERE id = ?', [(int) (bool) $payload['cooked'], $id]);
+        }
 
         foreach (['craft_recipes_ingredients', 'craft_recipes_results', 'race_recipes'] as $table) {
             $conn->executeStatement("DELETE FROM {$table} WHERE recipe_id = ?", [$id]);

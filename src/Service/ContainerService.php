@@ -275,11 +275,7 @@ final class ContainerService
         return $lock->mayActOn($containerId, $actorId) && $lock->rankRefusal($containerId, $actorId) === null;
     }
 
-    /**
-     * One guarded stack move. The giver's row is debited only while it
-     * still holds enough — never read then written — and an emptied row
-     * leaves the table, as the bag's own writers keep it.
-     */
+    /** One guarded stack move: both ends, or neither. */
     private function moveStack(int $fromId, int $toId, int $itemId, int $n, string $refusal): void
     {
         if ($n <= 0) {
@@ -287,26 +283,11 @@ final class ContainerService
         }
 
         $this->conn->transactional(function (Connection $conn) use ($fromId, $toId, $itemId, $n, $refusal): void {
-            $debited = $conn->executeStatement(
-                "UPDATE players_items SET n = n - ?
-                  WHERE player_id = ? AND item_id = ? AND slot = '' AND equiped = '' AND n >= ?",
-                [$n, $fromId, $itemId, $n]
-            );
-            if ($debited !== 1) {
+            $stacks = new ItemStackService($conn);
+            if (!$stacks->take($fromId, $itemId, $n)) {
                 throw new RuntimeException($refusal);
             }
-
-            $conn->executeStatement(
-                "INSERT INTO players_items (player_id, item_id, n, equiped, slot)
-                 VALUES (?, ?, ?, '', '')
-                 ON DUPLICATE KEY UPDATE n = n + VALUES(n)",
-                [$toId, $itemId, $n]
-            );
-
-            $conn->executeStatement(
-                "DELETE FROM players_items WHERE player_id = ? AND item_id = ? AND slot = '' AND n <= 0",
-                [$fromId, $itemId]
-            );
+            $stacks->put($toId, $itemId, $n);
         });
     }
 

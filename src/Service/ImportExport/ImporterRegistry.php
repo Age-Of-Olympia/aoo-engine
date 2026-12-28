@@ -18,7 +18,7 @@ final class ImporterRegistry
      */
     public function __construct(?array $importers = null)
     {
-        foreach ($importers ?? [new ActionImporter(), new PassiveImporter(), new ActionTypeConfigImporter(), new RaceImporter(), new FactionImporter(), new PlanImporter(), new DialogImporter(), new ItemImporter(), new RecipeImporter(), new EffectImporter(), new MonsterImporter(), new BiomeImporter()] as $importer) {
+        foreach ($importers ?? [new ActionImporter(), new PassiveImporter(), new ActionTypeConfigImporter(), new RaceImporter(), new FactionImporter(), new PlanImporter(), new DialogImporter(), new ItemImporter(), new RecipeImporter(), new EffectImporter(), new CookingImporter(), new MonsterImporter(), new BiomeImporter()] as $importer) {
             $this->register($importer);
         }
     }

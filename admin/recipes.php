@@ -61,7 +61,7 @@ function recipe_render_list(string $csrfToken): string
 {
     $db = new Db();
     $res = $db->exe(
-        'SELECT r.id, r.name, r.workshop,
+        'SELECT r.id, r.name, r.workshop, r.cooked,
             (SELECT GROUP_CONCAT(CONCAT(COALESCE(NULLIF(i.label, ""), i.name), " x", ri.count) SEPARATOR ", ")
              FROM craft_recipes_ingredients ri JOIN items i ON i.id = ri.item_id WHERE ri.recipe_id = r.id) AS ingredients,
             (SELECT GROUP_CONCAT(CONCAT(COALESCE(NULLIF(i.label, ""), i.name), " x", rr.count) SEPARATOR ", ")
@@ -78,7 +78,8 @@ function recipe_render_list(string $csrfToken): string
             . '<td>' . e((string) ($r->ingredients ?? '—')) . '</td>'
             . '<td>' . e((string) ($r->results ?? '—')) . '</td>'
             . '<td>' . ($r->races ? e($r->races) : '<span class="text-muted">toutes</span>') . '</td>'
-            . '<td>' . ($r->workshop ? e($r->workshop) : '<span class="text-muted">partout</span>') . '</td>'
+            . '<td>' . ($r->workshop ? e($r->workshop) : '<span class="text-muted">partout</span>')
+            . ($r->cooked ? ' <span class="badge badge-info">se cuisine</span>' : '') . '</td>'
             . '<td class="text-nowrap">'
             . '<a class="btn btn-sm btn-outline-primary" href="/admin/recipes.php?action=edit&id=' . (int) $r->id . '">Éditer</a> '
             . '<a class="btn btn-sm btn-outline-secondary" title="Exporter le bundle JSON"'
@@ -166,6 +167,8 @@ function recipe_render_form(?object $recipe, string $csrfToken): string
             '— aucune : recette de base —',
             'class="form-control"'
         ) . '</div>'
+        . formCheckbox('cooked', $isEdit && $recipe->cooked, 'Se cuisine : le joueur la trouve en mettant ces ingrédients exacts dans la marmite.'
+            . ' Elle quitte alors l\'artisanat, tant que le module Cuisine est activé.')
         . '<div class="row"><div class="col-md-4"><h5>Ingrédients</h5>' . $ingredientRows . '</div>'
         . '<div class="col-md-4"><h5>Résultats</h5>' . $resultRows . '</div>'
         . '<div class="col-md-4"><h5>Races <small class="text-muted">(aucune = toutes)</small></h5>' . $raceBoxes . '</div></div>'

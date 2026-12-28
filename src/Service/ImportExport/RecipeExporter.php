@@ -62,6 +62,7 @@ final class RecipeExporter implements ObjectExporterInterface
         return [
             'name' => $name,
             'workshop' => $this->workshopOf($id),
+            'cooked' => (bool) $conn->fetchOne('SELECT cooked FROM craft_recipes WHERE id = ?', [$id]),
             'ingredients' => $conn->fetchAllAssociative(
                 'SELECT i.name AS item, ri.count FROM craft_recipes_ingredients ri
                  JOIN items i ON i.id = ri.item_id WHERE ri.recipe_id = ? ORDER BY i.name',

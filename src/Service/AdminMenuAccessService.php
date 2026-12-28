@@ -83,7 +83,7 @@ class AdminMenuAccessService
         'npcs.sheet'               => ['PNJ · Fiche, compétences, retrait de rang et console player', 'PNJ', self::LEVEL_ADMIN],
 
         'items.edit'               => ['Objets', 'Divers', self::LEVEL_SUPERADMIN],
-        'items.recipes'            => ['Objets · Recettes', 'Divers', self::LEVEL_SUPERADMIN],
+        'items.recipes'            => ['Objets · Recettes et cuisine', 'Divers', self::LEVEL_SUPERADMIN],
         'landing.edit'             => ['Page d\'accueil', 'Divers', self::LEVEL_SUPERADMIN],
         // NPC and story text is the animateur's daily work
         'dialogs.edit'             => ['Dialogues', 'Divers', self::LEVEL_ADMIN],
@@ -230,6 +230,7 @@ class AdminMenuAccessService
         'item-owners.php'          => 'items.edit',
         'recipes.php'              => 'items.recipes',
         'recipes-save.php'         => 'items.recipes',
+        'cooking.php'              => 'items.recipes',
         'landing.php'              => 'landing.edit',
         'landing-save.php'         => 'landing.edit',
         'dialogs.php'              => 'dialogs.edit',

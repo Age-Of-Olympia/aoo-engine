@@ -514,6 +514,8 @@ class BuildingService
             ? [[(int) $origin->x, (int) $origin->y]]
             : $footprint->cellsAround((int) array_key_first($footprint->offsets()), (int) $origin->x, (int) $origin->y);
 
+        $anyBiome = (new \App\Cooking\CookingPlaces($conn))->isBuiltInAnyBiome($type);
+
         foreach ($cells as [$cellX, $cellY]) {
             $cellCoordsId = (int) View::get_coords_id((object) [
                 'x' => $cellX, 'y' => $cellY, 'z' => (int) $origin->z, 'plan' => (string) $origin->plan,
@@ -522,7 +524,7 @@ class BuildingService
 
             // An animator composes the map: only a player has to dig first
             $cell = (object) ['x' => $cellX, 'y' => $cellY, 'z' => $origin->z, 'plan' => $origin->plan];
-            $refusal = $overScenery ? null : $rules->buildRefusal($cell)
+            $refusal = $overScenery ? null : ($anyBiome ? null : $rules->buildRefusal($cell))
                 ?? ($solidGround->isSolid($cell) ? \App\Service\Map\SolidGroundService::REFUSAL : null);
             $refusal ??= $occupancy->buildRefusal($cellCoordsId, $overScenery);
             if ($refusal !== null) {

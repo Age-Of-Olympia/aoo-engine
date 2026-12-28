@@ -9,6 +9,7 @@ use App\Service\Action\ActionTypeRegistry;
 use App\Service\ActionService;
 use App\Service\BuildingService;
 use App\Service\ContainerService;
+use App\Service\CookingService;
 use App\Service\DialogService;
 use App\Service\EntityVisibility;
 use App\Service\LockService;
@@ -113,6 +114,11 @@ final class EntityButtons
             } catch (\RuntimeException) {
                 // Too far, shut, or not one of its people: no way in from here
             }
+        }
+
+        // A campfire within reach: the way into the cooking pot
+        if ((new CookingService())->mayCookAt($viewer, (int) $target->id)) {
+            $links[] = self::link('Cuisiner', 'ra-campfire', 'cooking.php?targetId=' . (int) $target->id);
         }
 
         $talk = self::talk($viewer, $target, $details, $closure, $counters !== []);

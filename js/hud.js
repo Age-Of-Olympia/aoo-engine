@@ -2321,6 +2321,9 @@
         if (/^container\.php\?targetId=\d+$/.test(href)) {
             return href.replace(/^container\.php/, 'load_container.php');
         }
+        if (/^cooking\.php\?targetId=\d+$/.test(href)) {
+            return href.replace(/^cooking\.php/, 'load_cooking.php');
+        }
         if (/^give\.php\?targetId=-?\d+(&exchangeId=\d+)?$/.test(href)) {
             return href.replace(/^give\.php/, 'load_give.php');
         }

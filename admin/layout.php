@@ -85,6 +85,7 @@ function admin_nav_tree(): array
             ['Objets', [
                 ['Objets', '/admin/items.php', ['item-owners.php']],
                 ['Recettes', '/admin/recipes.php'],
+                ['Cuisine', '/admin/cooking.php'],
             ]],
             ['Compétences', [
                 ['Actions', '/admin/action-workbench.php', ['actions.php']],
