@@ -2,8 +2,9 @@
 
 namespace App\Service\ImportExport;
 
-use App\Factory\EntityManagerFactory;
 use App\Entity\Race;
+use App\Factory\EntityManagerFactory;
+use App\Interface\HarvestableInterface;
 use App\Service\ActionService;
 use App\Service\FactionService;
 use App\Service\RaceService;
@@ -88,7 +89,7 @@ final class RaceImporter extends AbstractObjectImporter
         $race->setKind(($plan['kind'] ?? $race->getKind()) === 'structure' ? 'structure' : 'character');
         $nature = (string) ($plan['structureNature'] ?? $race->getStructureNature());
         $race->setStructureNature(
-            in_array($nature, [Race::NATURE_OBSTACLE, Race::NATURE_DOOR], true) ? $nature : Race::NATURE_EDIFICE
+            in_array($nature, Race::NATURES, true) ? $nature : Race::NATURE_EDIFICE
         );
         $race->setBleeds((string) ($plan['bleeds'] ?? $race->getBleeds()));
         $race->setWoundColor((string) ($plan['wound_color'] ?? $race->getWoundColor()));
@@ -128,6 +129,15 @@ final class RaceImporter extends AbstractObjectImporter
          * key decides, empty included (the type no longer mends). */
         if (is_array($plan['repair'] ?? null)) {
             (new \App\Service\TypeRepairService())->declareAll($name, $plan['repair']);
+        }
+
+        /* What it yields: an older bundle says nothing of it, the type keeps its own. */
+        $harvest = $plan['harvest'] ?? null;
+        if ($race instanceof HarvestableInterface && is_array($harvest)) {
+            $rate = static fn (mixed $value): ?int => is_numeric($value) ? max(0, (int) $value) : null;
+            $race->setHarvestItem((string) ($harvest['item'] ?? ''))
+                ->setHarvestExhaust($rate($harvest['exhaust'] ?? null))
+                ->setHarvestRegrow($rate($harvest['regrow'] ?? null));
         }
 
         // Flush intermédiaire (dans la transaction du lot) : les listes

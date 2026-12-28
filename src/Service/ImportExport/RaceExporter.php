@@ -2,6 +2,7 @@
 
 namespace App\Service\ImportExport;
 
+use App\Interface\HarvestableInterface;
 use App\Interface\ObjectExporterInterface;
 use App\Factory\EntityManagerFactory;
 use App\Entity\Race;
@@ -70,6 +71,9 @@ final class RaceExporter implements ObjectExporterInterface
              * stay home, the target install derives its own. */
             'footprint'      => $this->footprintOf($entity->getName()),
             'repair'         => (new \App\Service\TypeRepairService())->recipesOf($entity->getName()),
+            'harvest'        => $entity instanceof HarvestableInterface
+                ? ['item' => $entity->getHarvestItem(), 'exhaust' => $entity->getHarvestExhaust(), 'regrow' => $entity->getHarvestRegrow()]
+                : null,
             'starterActions' => $entity->getStarterActionNames(),
             'spells'         => $entity->getSpellNames(),
         ];
