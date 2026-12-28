@@ -2,7 +2,9 @@
 
 namespace App\Service;
 
+use App\Factory\EntityManagerFactory;
 use Classes\Db;
+use Doctrine\DBAL\Connection;
 
 /**
  * Computes a player's "nude" caracs — base stats built from the race's
@@ -33,6 +35,12 @@ class PlayerCaracsService
 {
     /** admin_settings flag: '1' makes reassignment free (season start). */
     public const SETTING_FREE_REASSIGN = 'reassign_free';
+
+    /** The bag, in lines: granted by an admin, never bought nor given back. */
+    public const BAG = 'sac';
+
+    /** One row per granted line: the ceiling keeps a typo from writing thousands. */
+    public const MAX_GRANTED_BAG_LINES = 100;
 
     private AdminSettingsService $settings;
 
@@ -122,6 +130,28 @@ class PlayerCaracsService
         }
 
         return $counts;
+    }
+
+    /**
+     * Bag lines this character has on top of their race's, as free ranks:
+     * whatever reads the upgrades counts them, and they weigh nothing in PI.
+     */
+    public function grantBagLines(int $playerId, int $lines): void
+    {
+        if ($lines < 0 || $lines > self::MAX_GRANTED_BAG_LINES) {
+            throw new \InvalidArgumentException(
+                'Le nombre de lignes de sac en plus doit être compris entre 0 et ' . self::MAX_GRANTED_BAG_LINES . '.'
+            );
+        }
+
+        EntityManagerFactory::getEntityManager()->getConnection()->transactional(
+            static function (Connection $conn) use ($playerId, $lines): void {
+                $conn->delete('players_upgrades', ['player_id' => $playerId, 'name' => self::BAG]);
+                for ($line = 0; $line < $lines; $line++) {
+                    $conn->insert('players_upgrades', ['player_id' => $playerId, 'name' => self::BAG, 'cost' => 0]);
+                }
+            }
+        );
     }
 
     /**
