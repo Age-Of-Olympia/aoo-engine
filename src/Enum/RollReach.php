@@ -75,6 +75,11 @@ enum RollReach
         };
     }
 
+    public function hasThreshold(): bool
+    {
+        return $this !== self::None && $this !== self::Melee;
+    }
+
     public function thresholdAtContact(): bool
     {
         return $this === self::Spell;

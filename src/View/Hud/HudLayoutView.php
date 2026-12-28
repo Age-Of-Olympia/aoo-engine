@@ -21,7 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261221a';
+    public const VERSION = '20261228a';
 
     public static function render(Player $player): void
     {
@@ -89,6 +89,7 @@ final class HudLayoutView
             'hideBoardCoords'  => 'Masquer les coordonnées du bord',
             'hideBuildingsLayer' => 'Masquer les bâtiments (cartes)',
             'hideStructureBorders' => 'Masquer la bordure des décors',
+            'reachRadar'       => 'Radar de portée',
         ];
         echo '<div id="hud-layers">'
             . '<button id="hud-layers-btn" title="Options d\'affichage du plateau" aria-label="Options d\'affichage du plateau"></button>'
@@ -123,6 +124,7 @@ final class HudLayoutView
         echo '</div>';
 
         echo '<script src="js/zoom-gestures.js?v=' . self::VERSION . '"></script>';
+        echo '<script src="js/reach-radar.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/hud.js?v=' . self::VERSION . '"></script>';
         if ($projection) {
             echo '<script src="js/level-projection.js?v=' . self::VERSION . '"></script>';

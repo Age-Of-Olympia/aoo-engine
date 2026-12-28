@@ -2,6 +2,7 @@
 namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
+use App\Action\Combat\ReachForecast;
 use App\Action\Combat\RollDetail;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
@@ -29,6 +30,8 @@ use Classes\View;
  */
 class ComputeCondition extends BaseCondition implements HasParameterSchemaInterface, DeclaresSimulationInputsInterface
 {
+    private const DICE_FACES = 3;
+
     /** Shields that let couverture take over the ranged defence. */
     // Contact until check() measures it: BuffCompute never does.
     protected int $distance = 1;
@@ -107,8 +110,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             $condition->getAction()->addAutomaticOutcomeInstruction(new MalusOutcomeInstruction());
         }
 
-        if (in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
-            $result = $this->appendJumpDistanceResult($result, $actor, $target, $condition, $conditionObject);
+        if ($this->isJump($condition)) {
+            $result = $this->appendJumpDistanceResult($result, $actor, $target, $conditionObject);
         }
 
         return $result;
@@ -118,16 +121,14 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         ConditionResult $result,
         ActorInterface $actor,
         ?ActorInterface $target,
-        ActionCondition $condition,
         ConditionObject $conditionObject,
     ): ConditionResult {
-        if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated() || !$this->hasJumpInfluence($condition)) {
+        if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated()) {
             return $result;
         }
 
-        $rollTrait = intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2);
         $jumpRoll = (new CombatResolver($this->dice))->rollDetailed(
-            $rollTrait,
+            self::landingDice($actor),
             (bool) $conditionObject->getActorAdvantage(),
             (bool) $conditionObject->getActorDisadvantage()
         );
@@ -172,6 +173,50 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         return new ConditionResult($result->isSuccess(), $successMessages, $failureMessages, $result->isBlocking());
     }
 
+    /**
+     * What the actor's dice can reach at each distance: the landing for a
+     * jump, else the threshold of the roll. Null for a roll that has none.
+     */
+    public function reachForecast(ActorInterface $actor, ActionCondition $condition): ?ReachForecast
+    {
+        $isJump = $this->isJump($condition);
+        if (!$isJump && !$this->reach->hasThreshold()) {
+            return null;
+        }
+
+        $action = $condition->getAction();
+        $params = $condition->getParameters();
+        $this->actorRollTrait = $params['actorRollType'];
+        $conditionObject = (new ConditionObject())->setAction($action)->setActorRollBonus($params['actorRollBonus'] ?? 0);
+        $this->applyActorPassives($actor, $conditionObject);
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $modifier = $modifiers['bonus'] + $modifiers['positiveEffect'] - $modifiers['negativeEffect'];
+
+        $dice = $isJump ? self::landingDice($actor) : max(0, (int) $actor->caracs->{$this->actorRollTrait});
+        $level = (int) ($action?->getLevel() ?? 0);
+
+        return new ReachForecast(
+            $dice + $modifier,
+            $dice * self::DICE_FACES + $modifier,
+            $isJump
+                ? self::landingThreshold(...)
+                : fn (int $distance): int => $this->reachesWithoutRolling($distance)
+                    ? PHP_INT_MIN
+                    : $this->reach->threshold($distance, $actor, $level) + $this->reach->malus($distance, $actor),
+            $isJump,
+        );
+    }
+
+    private function reachesWithoutRolling(int $distance): bool
+    {
+        return $distance <= 1 && !$this->reach->thresholdAtContact();
+    }
+
+    private static function landingDice(ActorInterface $actor): int
+    {
+        return max(0, intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2));
+    }
+
     private static function landingThreshold(int $distance): int
     {
         return RollReach::triangular($distance + 1);
@@ -194,8 +239,13 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         );
     }
 
-    private function hasJumpInfluence(ActionCondition $condition): bool
+    /** A melee roll whose action jumps on the target. */
+    private function isJump(ActionCondition $condition): bool
     {
+        if (!in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
+            return false;
+        }
+
         foreach ($condition->getAction()?->getOutcomes() ?? [] as $outcome) {
             foreach ($outcome->getInstructions() as $instruction) {
                 if ($instruction instanceof LifeLossOutcomeInstruction
@@ -242,7 +292,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
 
     private function computeAttack(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject, int $actionLevel): ConditionResult
     {
-        $dice = $this->dice ?? new Dice(3);
+        $dice = $this->dice ?? new Dice(self::DICE_FACES);
 
         [, $actorTotal, $actorDetail] = $this->computeActor($actor, $dice, $conditionObject);
         $conditionDetailsSuccess[0] = $actorDetail;
@@ -252,7 +302,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         $threshold = $this->reach->threshold($this->distance, $actor, $actionLevel);
-        $reachesTarget = ($this->distance <= 1 && !$this->reach->thresholdAtContact()) || $actorTotal >= $threshold;
+        $reachesTarget = $this->reachesWithoutRolling($this->distance) || $actorTotal >= $threshold;
 
         $rollResult = (new CombatResolver())->resolve($actorTotal, $targetTotal, $reachesTarget);
         $success = !AUTO_FAIL && $rollResult->hit;

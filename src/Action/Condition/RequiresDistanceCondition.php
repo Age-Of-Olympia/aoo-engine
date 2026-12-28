@@ -28,6 +28,22 @@ class RequiresDistanceCondition extends BaseCondition implements HasParameterSch
         return [new SimulationField(SimulationField::KIND_DISTANCE, SimulationField::SIDE_SHARED, 'distance', 'Distance (cases)')];
     }
 
+    /**
+     * Zero and null both mean "no limit" for the minimum; without a minimum,
+     * no maximum means the actor's own cell.
+     *
+     * @param array{min?: ?int, max?: ?int} $params
+     */
+    public static function accepts(array $params, int $distance): bool
+    {
+        $min = $params['min'] ?? null;
+        $max = $params['max'] ?? null;
+
+        return $min == null
+            ? $distance <= (int) $max
+            : $distance >= $min && ($max == null || $distance <= $max);
+    }
+
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
         $result = new ConditionResult(true, array(), array());
@@ -44,22 +60,22 @@ class RequiresDistanceCondition extends BaseCondition implements HasParameterSch
          * any of its cells. */
         $distance = View::get_distance_to_entity($actor->getCoords(), $target->getId(), $target->getCoords());
 
-        if ($minDist == null && $distance > $maxDist) {
+        if (self::accepts($params, $distance)) {
+            return $result;
+        }
+
+        if ($minDist == null) {
             $errorMessage[0] = "La cible est trop loin ! (distance $distance > max $maxDist)";
             return new ConditionResult(false, array(), $errorMessage);
         }
 
-        if ($maxDist == null && $distance < $minDist) {
+        if ($maxDist == null) {
             $errorMessage[0] = "La cible est trop proche ! (distance $distance < min $minDist)";
             return new ConditionResult(false, array(), $errorMessage);
         }
 
-        if ($maxDist != null && $minDist != null && ($distance < $minDist || $distance > $maxDist)) {
-            $errorMessage[0] = "La cible n'est pas à la bonne distance ! (distance $distance < min $minDist ou distance $distance > max $maxDist)";
-            return new ConditionResult(false, array(), $errorMessage);
-        }
-
-        return $result;
+        $errorMessage[0] = "La cible n'est pas à la bonne distance ! (distance $distance < min $minDist ou distance $distance > max $maxDist)";
+        return new ConditionResult(false, array(), $errorMessage);
     }
 
 }
