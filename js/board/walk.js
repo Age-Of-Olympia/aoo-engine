@@ -15,10 +15,11 @@ import { tutorialFollows, tutorialHolds } from './tutorial-hooks.js';
 export class Walk {
     /**
      * `asks()`: what each request tells of the page; `tell(result)`: what
-     * the server said; `arrived(result)`: moved, dead of it, or a turn started.
+     * the server said; `arrived(result)`: moved, dead of it, or a turn started;
+     * `lost()`: the page no longer knows where the character stands.
      */
-    constructor(stage, { asks, tell, arrived }) {
-        Object.assign(this, { stage, asks, tell, arrived });
+    constructor(stage, { asks, tell, arrived, lost }) {
+        Object.assign(this, { stage, asks, tell, arrived, lost });
         this.moving = false;
     }
 
@@ -48,6 +49,12 @@ export class Walk {
                 request[result.question.field] = answer;
                 ({ result, slid } = await this.attempt(request, [dx, dy]));
             }
+            if (result.status === 'invalid') {
+                // The character is no longer where the page shows it (another tab, a teleport)
+                this.tell({ message: 'Votre personnage n\'est plus à cet endroit : le plateau a été relu.' });
+                this.lost();
+                return;
+            }
             this.tell(result);
             if (result.status === 'moved' || result.status === 'died' || result.turn) {
                 // The new board, no sooner than the slide's end
@@ -56,8 +63,8 @@ export class Walk {
             }
         } catch (error) {
             this.tell({ message: failure(error) });
-            // Slid or not, the board goes back to what the server knows
-            stage.missed = true;
+            // Walked or not, the page goes back to what the server knows
+            this.lost();
         } finally {
             this.moving = false;
             stage.release();

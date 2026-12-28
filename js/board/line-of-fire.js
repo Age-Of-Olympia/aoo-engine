@@ -7,6 +7,7 @@
  * (RuleMessage::lineOfFire).
  */
 
+import { latest } from './latest.js';
 import { TILE, cellLeft, cellTop, node } from './svg.js';
 
 const GREEN = 'rgba(60, 170, 60, 0.85)';
@@ -71,7 +72,7 @@ function penalties(trace, from, to) {
 }
 
 /** The line of fire's marks for `trace` ({from, to, blocker, blockers, characters, obstacles, passWall}). */
-export function lineOfFire(trace) {
+function lineOfFire(trace) {
     const [from, to] = [center(trace.from), center(trace.to)];
     const marks = node('g', { class: 'board-line-of-fire', 'pointer-events': 'none' });
     let cursor = from;
@@ -89,12 +90,13 @@ export function lineOfFire(trace) {
 /**
  * The line of fire on `svg`: show(trace) draws one in place of the last,
  * ask(x, y, passWall) asks the server for the one to a cell (again on the
- * same cell: cleared), through the walls or not, clear() takes it away. An answer arriving after the board
- * changed is dropped.
+ * same cell: cleared), through the walls or not (or a promise of it),
+ * clear() takes it away. Of several asked, only the last is drawn, and
+ * none once the board changed.
  */
 export function mountLineOfFire(svg) {
     let shownFor = null;
-    let generation = 0;
+    const asked = latest();
     const clear = () => {
         svg.querySelector('.board-line-of-fire')?.remove();
         shownFor = null;
@@ -106,18 +108,22 @@ export function mountLineOfFire(svg) {
     return {
         show,
         clear() {
-            generation++;
+            asked();
             clear();
         },
         async ask(x, y, passWall = false) {
+            const isLast = asked();
             if (shownFor === `${x},${y}`) {
                 clear();
                 return;
             }
-            const asked = generation;
-            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}&passWall=${passWall ? 1 : 0}`);
+            const through = await passWall;
+            if (!isLast()) {
+                return;
+            }
+            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}&passWall=${through ? 1 : 0}`);
             const trace = response.ok ? await response.json() : null;
-            if (asked !== generation) {
+            if (!isLast()) {
                 return;
             }
             // No tiles: a cell next to the character

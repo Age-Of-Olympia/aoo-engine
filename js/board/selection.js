@@ -248,5 +248,10 @@ export function renderActions(card, panel, act) {
         grid.append(button);
     }
     card.links.forEach((link) => grid.append(linkButton(link)));
+    // Drawn again under the keyboard's focus: the same action keeps it
+    const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     panel.replaceChildren(grid);
+    if (focused) {
+        grid.querySelector(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
+    }
 }

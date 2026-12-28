@@ -6,11 +6,12 @@
  * second click takes the step.
  */
 
+import { actionArmed } from './action-hint.js';
 import { showAdminCoords } from './admin-coords.js';
 import { failure, postAction, postTurn, refusedOutright } from './api.js';
 import { BuildPicker } from './build-picker.js';
 import { refreshCounters, showCharacter } from './counters.js';
-import { askText } from './dialog.js';
+import { askText, confirm } from './dialog.js';
 import { element } from './dom.js';
 import { mountGestures } from './gestures.js';
 import { tutorialRuns } from './page-state.js';
@@ -35,6 +36,7 @@ class BoardPlay {
             asks: () => this.asks(),
             tell: (result) => this.tell(result),
             arrived: (result) => this.arrived(result),
+            lost: () => this.readAll(),
         });
         this.selection = createSelection(panels, {
             act: (card, action) => this.act(card, action),
@@ -59,6 +61,14 @@ class BoardPlay {
     redraw() {
         refreshCounters();
         return this.stage.refresh();
+    }
+
+    // The whole page around the character, wherever they now stand; during a step, once it is over
+    async readAll() {
+        await this.redraw();
+        this.hooks.onMoved();
+        this.hooks.onChanged();
+        this.selection.look(...this.stage.here());
     }
 
     // All that a step or an action changed, come with its result (Scene::after)
@@ -115,14 +125,12 @@ class BoardPlay {
         } else {
             groundNews('', result);
             // Moved, but the server could not tell the rest: asked for once the step is over
-            this.redraw().then(() => {
-                tutorialMoved(this.stage.board.sight);
-                this.hooks.onMoved();
-                this.hooks.onChanged();
-                this.selection.look(...this.stage.here());
-            });
+            this.readAll().then(() => tutorialMoved(this.stage.board.sight));
         }
         this.tellTurn(result.turn);
+        if (result.fishBites && await confirm('Ça mord !\nPêcher ?')) {
+            location.href = 'fish.php';
+        }
     }
 
     /* An action from the card: its text first when it carries one; the
@@ -217,6 +225,8 @@ class BoardPlay {
         this.picker?.leave();
         const { stage } = this;
         stage.aim(null);
+        // The cell is chosen on the flat board
+        stage.projection?.close();
         const layer = node('g', { id: 'board-build-picker' });
         stage.svg.append(layer);
         this.picker = new BuildPicker(pending, stage.board, layer, (x, y) => this.perform({
@@ -255,7 +265,7 @@ class BoardPlay {
             return;
         }
         // The arrow, unless the step would be refused
-        stage.aim(Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !stage.blocked(cell) && !stage.tilted() ? cell : null);
+        stage.aim(stage.steppable(cell) ? cell : null);
         this.selection.look(...cell);
     }
 
@@ -278,9 +288,8 @@ class BoardPlay {
                 this.hooks.onChanged();
             });
         }
-        const card = await this.selection.look(...cell);
         // Through the walls when an action on the target passes them
-        await lineOfFire.ask(...cell, card?.actions.some((action) => action.passWall));
+        await lineOfFire.ask(...cell, this.selection.look(...cell).then((card) => card?.actions.some((action) => action.passWall)));
     }
 }
 
@@ -310,7 +319,10 @@ export async function loadBoard(svg, status, panels, {
     const followed = async (drawn) => {
         await drawn;
         onChanged();
-        await play.selection.lookAgain();
+        // An action awaits its second click: the card stays as it is
+        if (!actionArmed()) {
+            await play.selection.lookAgain();
+        }
     };
 
     return {

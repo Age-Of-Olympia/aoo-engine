@@ -142,6 +142,25 @@ class StepServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame($plan, $this->whereIs($walker)[3]);
     }
 
+    public function testStillWaterWithARodInHandAsksToFishAndPrintsNothing(): void
+    {
+        $walker = $this->walker();
+        $pond = $this->coordsIdOn(self::PLAN, 1, 0);
+        $this->link->insert('map_elements', ['name' => 'eau', 'coords_id' => $pond, 'endTime' => 0]);
+        $this->link->insert('players_items', [
+            'player_id' => $walker->id,
+            'item_id' => (int) $this->link->fetchOne("SELECT id FROM items WHERE name = 'canne_a_peche'"),
+            'n' => 1,
+            'equiped' => 'main1',
+            'slot' => '',
+        ]);
+
+        // Printed, it would spoil the JSON of a step already taken
+        $this->expectOutputString('');
+        $this->assertTrue($this->step($walker, 1, 0)->fishBites);
+        $this->assertFalse($this->step($walker, 2, 0)->fishBites, 'dry land');
+    }
+
     public function testATriggerWhoseCodeIsGoneLetsTheStepThrough(): void
     {
         $walker = $this->walker();

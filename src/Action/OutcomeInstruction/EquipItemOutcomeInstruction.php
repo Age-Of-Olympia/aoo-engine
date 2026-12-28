@@ -65,6 +65,10 @@ class EquipItemOutcomeInstruction extends OutcomeInstruction implements HasParam
             return new OutcomeResult(true, outcomeSuccessMessages: ['Vous déséquipez ' . $item->data->name . '.'], outcomeFailureMessages: array());
         }
 
-        return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: [$item->data->name . ' ne peut pas être équipé.']);
+        return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: [match ($return) {
+            EquipResult::Cursed => 'Objet maudit !',
+            EquipResult::OtherRace => 'Objet exotique d\'une autre race, impossible à équiper !',
+            default => $item->data->name . ' ne peut pas être équipé.',
+        }]);
     }
 }

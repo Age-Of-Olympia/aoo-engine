@@ -3,6 +3,7 @@
 namespace App\Board;
 
 use App\Service\TurnProcessingService;
+use App\View\DeathView;
 use Classes\Player;
 
 /**
@@ -19,12 +20,21 @@ final class DueTurn
     public static function start(int $playerId, TurnProcessingService $turns = new TurnProcessingService()): ?array
     {
         // Read anew: the gesture changed the character
-        $recap = $turns->processIfDue(new Player($playerId));
-        if ($recap === null) {
+        $player = new Player($playerId);
+        try {
+            $died = DeathView::isPending($player);
+            $recap = $died ? null : $turns->processIfDue($player);
+        } catch (\Throwable $e) {
+            // The gesture is done, and must not be told as failed: the turn waits for the next one
+            error_log('[turn] ' . $e);
+
             return null;
         }
-        if (!empty($recap->death)) {
+        if ($died || !empty($recap->death)) {
             return ['died' => true, 'next' => '', 'lines' => []];
+        }
+        if ($recap === null) {
+            return null;
         }
 
         $lines = [];

@@ -8,6 +8,7 @@
 
 use App\Action\Condition\ItemPickCondition;
 use App\Board\BoardRequest;
+use App\Board\RequestRefused;
 use App\Service\InventoryService;
 use Classes\Item;
 
@@ -17,6 +18,9 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $request->mustPost();
     $request->player->get_data();
     $item = new Item($request->int('itemId'));
+    if ($item->row === null) {
+        throw RequestRefused::invalid();
+    }
     $item->get_data();
     InventoryService::dropItem($request->player, $item, $request->int('n'), ItemPickCondition::numericId($request->get('instanceId')));
 

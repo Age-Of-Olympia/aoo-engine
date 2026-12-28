@@ -69,13 +69,22 @@ const travel = (frames) => frames.slice(1).reduce((sum, [x, y], i) => sum + Math
 function loop(element, keyframes, seconds, timing) {
     element.style.willChange = 'transform';
     const animation = element.animate(keyframes, { duration: seconds * 1000, iterations: Infinity, easing: timing });
-    if (quality() === 'off' || reducedMotion()) {
+    if (motionOff()) {
         // Always the same still picture
         animation.pause();
         animation.currentTime = 0;
     } else {
         // Counted from the page's start: a board drawn again goes on where the last one was
         animation.startTime = 0;
+    }
+}
+
+/** Ends the loops within `root`, about to leave the page: running, they would keep it in memory and go on costing. */
+export function endLoops(root) {
+    for (const animation of root.getAnimations({ subtree: true })) {
+        if (animation.effect.getTiming().iterations === Infinity) {
+            animation.cancel();
+        }
     }
 }
 

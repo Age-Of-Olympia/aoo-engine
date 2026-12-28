@@ -38,6 +38,23 @@ final class TurnService
     }
 
     /**
+     * Takes the turn due at `$now`: of two requests at once, one gets true.
+     * The clock already shows the next turn, the counters follow with openTurn().
+     */
+    public function claim(int $playerId, int $nextTurnTime, int $now): bool
+    {
+        $this->ensureRow($playerId);
+
+        $taken = (int) $this->conn->executeStatement(
+            'UPDATE turns SET next_turn_time = ? WHERE player_id = ? AND next_turn_time <= ?',
+            [$nextTurnTime, $playerId, $now]
+        ) === 1;
+
+        // Without a clock of its own, there is nobody to race
+        return $taken || $this->conn->fetchOne('SELECT 1 FROM turns WHERE player_id = ?', [$playerId]) === false;
+    }
+
+    /**
      * Move the next turn inside its window, and spend the right to do so:
      * one reschedule per turn cycle, cleared when the turn refreshes.
      */

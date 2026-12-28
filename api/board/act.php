@@ -28,7 +28,6 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $act = ActRequest::from($request->body) ?? throw RequestRefused::invalid();
     $run = (new ActionRunService())->run($player, $act->action, $act->targetId, $act->seenAt($plan), $act->input($plan));
     $ran = $run->status === ActionRunResult::RAN;
-    $maxPv = (int) ($run->target?->caracs->pv ?? 0);
     $succumbed = in_array(DeathReport::SUCCUMBED, array_column($run->deathReports, 'outcome'), true);
     $turn = $run->status === ActionRunResult::INVALID || $succumbed ? null : DueTurn::start((int) $player->id);
 
@@ -37,7 +36,6 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'message' => $run->message,
         'report' => $ran ? (new ActionReport($run->results))->data() : null,
         'deathReports' => $ran ? $run->deathReports : [],
-        'targetPvPct' => $maxPv > 0 ? (int) floor($run->targetPvAfter / $maxPv * 100) : null,
         'turn' => $turn,
         'scene' => $ran || $turn !== null ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,
     ];

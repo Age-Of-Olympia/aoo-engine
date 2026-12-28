@@ -61,16 +61,8 @@ class DeathView
             return;
         }
 
-        if (!$player->have_option(self::PENDING_OPTION)) {
-            return;
-        }
-
-        $player->getCoords();
-        $currentPlan = $player->coords->plan ?? null;
-        $deathPlan = plans()->deathPlan();
-
-        if (!self::shouldDisplay(true, $currentPlan, $deathPlan, !empty($_SESSION[self::SEEN_KEY]))) {
-            if ($currentPlan !== $deathPlan) {
+        if (!self::isPending($player)) {
+            if ($player->have_option(self::PENDING_OPTION) && ($player->getCoords()->plan ?? null) !== plans()->deathPlan()) {
                 // Out of the underworld with the page still armed (e.g. walked
                 // out by an admin session): the announcement is stale, drop it.
                 $player->end_option(self::PENDING_OPTION);
@@ -149,6 +141,17 @@ class DeathView
         if ((int) ($_SESSION['playerId'] ?? 0) === (int) $player->id && empty($_SESSION['nonewturn'])) {
             unset($_SESSION[self::SEEN_KEY]);
         }
+    }
+
+    /** The player has yet to see this page: nothing starts for them before. */
+    public static function isPending(Player $player): bool
+    {
+        return !TutorialHelper::isInTutorial() && self::shouldDisplay(
+            (bool) $player->have_option(self::PENDING_OPTION),
+            $player->getCoords()->plan ?? null,
+            plans()->deathPlan(),
+            !empty($_SESSION[self::SEEN_KEY])
+        );
     }
 
     /** The page only shows to the freshly killed, still in the underworld, and not twice. */

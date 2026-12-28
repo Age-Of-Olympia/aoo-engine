@@ -100,10 +100,11 @@ class MessageForm {
 
     async send() {
         const text = this.input.value.trim();
-        if (!text) {
+        const button = this.form.querySelector('button');
+        // Disabled: a first Enter is on its way
+        if (!text || button.disabled) {
             return;
         }
-        const button = this.form.querySelector('button');
         button.disabled = true;
         try {
             const response = await fetch('account.php?mdj', {
@@ -128,6 +129,7 @@ class MessageForm {
      * Shift) Enter breaks the line and the button sends; Escape leaves an edit */
     key(event) {
         if (event.key === 'Escape' && this.editId) {
+            event.preventDefault();
             this.edit(null);
         }
         if (event.key === 'Enter' && !event.shiftKey && !matchMedia('(pointer: coarse)').matches) {

@@ -29,7 +29,9 @@ function hide() {
     restore();
     sheet.hidden = true;
     sheet.style.display = 'none';
-    before?.isConnected && before.focus({ preventScroll: true });
+    // The action's button may have been drawn again under the sheet
+    const opener = before?.isConnected ? before : document.querySelector(`#hud-actions [data-action="${before?.dataset?.action}"]`);
+    opener?.focus({ preventScroll: true });
     before = null;
     // A result that changed more than the panels show (a consecration)
     if (sheet.querySelector('.hud-reload-on-close')) {
@@ -66,7 +68,8 @@ function open() {
             replay?.();
         });
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !sheet.hidden) {
+            // A window over it (a new turn) closes alone
+            if (event.key === 'Escape' && !sheet.hidden && !document.querySelector('dialog[open]')) {
                 hide();
             }
         });

@@ -73,6 +73,28 @@ class ActionRunServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(ActionRunResult::INVALID, $this->runAs($actor, 'fouiller', $target, null)->status, 'a real target needs the cell it was seen on');
     }
 
+    public function testATargetGoneSinceItWasSeenIsRefused(): void
+    {
+        $actor = $this->placed('GmRunActor', 0, 0);
+
+        $run = (new ActionRunService())->run($actor, 'attaquer', 999999999, $this->seenAt(1, 0));
+
+        $this->assertSame([ActionRunResult::REFUSED, 'Votre cible a disparu.'], [$run->status, $run->message]);
+    }
+
+    /** What the item says goes with the result, not printed before it. */
+    public function testACursedItemSaysSoInTheResult(): void
+    {
+        $actor = $this->placed('GmRunCursed', 0, 0);
+        $item = (int) $this->link->fetchOne("SELECT id FROM items WHERE name = 'baton_marche' AND cursed = 1");
+        $this->link->insert('players_items', ['player_id' => $actor->id, 'item_id' => $item, 'n' => 1, 'equiped' => 'main1', 'slot' => '']);
+
+        $this->expectOutputString('');
+        $run = (new ActionRunService())->run($this->loadedCharacter((int) $actor->id), 'equiper', null, null, ['itemId' => $item]);
+
+        $this->assertStringContainsString('Objet maudit', $run->message . $run->resultsText);
+    }
+
     public function testHealingSomeoneUnhurtIsRefused(): void
     {
         $this->actionOrSkip('soins/barbier');

@@ -212,7 +212,12 @@ export async function showTopic(content, url, panel) {
     // The posts are in: the recipients' block may grey their rewards as on the game's page
     if (topic.missive) {
         const fragment = await fetch(`load_forum.php?recipients=${topic.name}`);
-        injectLegacyFragment(recipients, fragment.ok ? await fragment.text() : '');
+        const html = fragment.ok ? await fragment.text() : '';
+        // The panel may have gone to another screen meanwhile
+        if (!content.isConnected) {
+            return;
+        }
+        injectLegacyFragment(recipients, html);
         recipients.replaceWith(...recipients.childNodes);
     }
     if (anchor) {

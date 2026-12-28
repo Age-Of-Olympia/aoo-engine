@@ -8,7 +8,7 @@
  * the game's screens.
  */
 
-import { getJson } from './api.js';
+import { getJson, postForm } from './api.js';
 import { askText, tell } from './dialog.js';
 import { element, make as node } from './dom.js';
 import { openLegacyConsole } from './legacy-bridge.js';
@@ -74,9 +74,7 @@ async function toggle(box, option) {
         box.checked = true;
         return;
     }
-    if (!(await post('account.php', { option })).ok) {
-        return;
-    }
+    await postForm('account.php', { option });
     box.checked = !box.checked;
     if (!applyBoardOption(option, box.checked)) {
         await tell('Changement effectué.');

@@ -91,6 +91,18 @@ if ($step->dugBareHanded) {
     echo '<script>aooAlert("Creuser sans Pioche, qu\'est-ce que ça fatigue !").then(function(){document.location.reload();});</script>';
 }
 
+if ($step->fishBites) {
+    echo '<script>
+        $(document).ready(function(){
+            if(!confirm("Ça mord!\nPêcher?")){
+                document.location.reload();
+                return false;
+            }
+            document.location = "fish.php";
+        });
+    </script>';
+}
+
 // The step's messages as this page shows them
 $html = static fn (array $messages): array => array_map((new \App\View\RuleMessageView())->render(...), $messages);
 

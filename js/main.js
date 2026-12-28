@@ -385,7 +385,10 @@ $(document).ready(function(){
             return false;
         }
 
-        $('#ui-card').hide();
+        // In the HUD, #ui-card is the selection's own card
+        if(!document.getElementById('hud')){
+            $('#ui-card').hide();
+        }
         $('#ui-dialog').hide();
         $('#console-wrapper').hide();
         $('#input-line').val('');

@@ -12,6 +12,7 @@ final readonly class StepResult
      * @param list<RuleMessage> $notices what the ground or a fall tells the player
      * @param list<RuleMessage> $biomeNotices the biomes entered and left
      * @param list<DeathReport> $deathReports who died of it (digging can kill)
+     * @param bool $fishBites the page asks whether to fish (fish.php)
      */
     private function __construct(
         public StepStatus $status,
@@ -21,6 +22,7 @@ final readonly class StepResult
         public array $biomeNotices = [],
         public array $deathReports = [],
         public bool $dugBareHanded = false,
+        public bool $fishBites = false,
     ) {
     }
 
@@ -44,9 +46,9 @@ final readonly class StepResult
      * @param list<RuleMessage> $biomeNotices
      * @param list<DeathReport> $deathReports
      */
-    public static function moved(array $notices, array $biomeNotices, array $deathReports = [], bool $dugBareHanded = false): self
+    public static function moved(array $notices, array $biomeNotices, array $deathReports = [], bool $dugBareHanded = false, bool $fishBites = false): self
     {
-        return new self(StepStatus::Moved, notices: $notices, biomeNotices: $biomeNotices, deathReports: $deathReports, dugBareHanded: $dugBareHanded);
+        return new self(StepStatus::Moved, notices: $notices, biomeNotices: $biomeNotices, deathReports: $deathReports, dugBareHanded: $dugBareHanded, fishBites: $fishBites);
     }
 
     /** @param list<DeathReport> $deathReports */

@@ -9,6 +9,7 @@
 
 use App\ReadModel\Crafting;
 use App\Board\BoardRequest;
+use App\Board\RequestRefused;
 use App\Factory\PlayerFactory;
 use App\ReadModel\InventoryRows;
 use Classes\Item;
@@ -21,6 +22,10 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $player->get_data();
     if (empty($request->get('item'))) {
         return ['rows' => InventoryRows::rows(Crafting::ingredients($player)), 'notice' => Crafting::ADVANCED_NOTICE];
+    }
+
+    if ((new Item($request->int('item')))->row === null) {
+        throw RequestRefused::invalid();
     }
 
     // The item's read model goes as its sheet: what a click on its picture shows

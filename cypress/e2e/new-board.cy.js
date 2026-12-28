@@ -167,7 +167,7 @@ describe('Nouveau plateau', () => {
 
   it('shows an action\'s result in the sheet', () => {
     cy.intercept('POST', '**/api/board/act.php', {
-      status: 'ran', message: '', deathReports: [], targetPvPct: null, scene: null,
+      status: 'ran', message: '', deathReports: [], scene: null,
       report: { outcome: 'success', headline: 'Réussite !', shown: [{ parts: ['Résultat de test'], alert: false, reloadsOnClose: false, lineOfFire: null }], details: [], xp: { actor: 0, target: 0 } }
     }).as('act');
     cy.visit('/board.php');

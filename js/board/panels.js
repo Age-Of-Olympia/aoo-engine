@@ -17,7 +17,7 @@
 import { settings as store, tutorialRuns } from './page-state.js';
 import { covered } from './sheet.js';
 import { element } from './dom.js';
-import { injectLegacyFragment, refreshLegacyMailBadges } from './legacy-bridge.js';
+import { injectLegacyFragment, legacyScreenReads, refreshLegacyMailBadges } from './legacy-bridge.js';
 
 /* A full page's fragment, or null when it has none (normal navigation) */
 function panelUrl(href) {
@@ -73,10 +73,6 @@ function panelTitle(href) {
 
 const HISTORY_MAX = 10;
 
-/**
- * Brings the panel to life. Returns what the rest of the page (and the
- * legacy screens, through legacy-bridge.js) may ask of it.
- */
 /* Legacy fragments carry chrome the panel's head already gives: a first
  * heading repeating the title goes, and a row of link buttons holding the
  * current page is a tab row, its current tab marked */
@@ -140,6 +136,7 @@ class PanelRouter {
 
     async load(url) {
         const content = this.freshContent();
+        legacyScreenReads(url);
         const screen = this.screens.find(([pattern]) => pattern.test(url))?.[1];
         try {
             if (screen) {
@@ -154,7 +151,7 @@ class PanelRouter {
                 if (content !== this.content) {
                     return;
                 }
-                injectLegacyFragment(content, html, url);
+                injectLegacyFragment(content, html);
                 tidy(content, url, this.current?.title ?? '');
             }
             if (content !== this.content) {
@@ -323,10 +320,10 @@ export function mountPanels(hud, screens = []) {
     });
     document.addEventListener('click', (event) => router.followLink(event));
     document.addEventListener('submit', (event) => router.sendForm(event));
-    // Escape closes what covers the panel first (a dialog, the result's sheet), or leaves a message being edited
+    // Escape closes what covers the panel first (a dialog, the result's sheet); a field that used it for itself says so (preventDefault)
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && router.current && !event.defaultPrevented
-            && !covered() && !document.querySelector('.hud-mdj-form--editing')) {
+            && !covered()) {
             router.close();
         }
     });

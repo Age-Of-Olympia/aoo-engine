@@ -11,6 +11,9 @@ const narrow = () => matchMedia('(max-width: 1023px)').matches;
 const LONG_PRESS_SHOWN = 1600;
 const ARMED = 'hud-action--armed';
 
+/** A first click waits for its confirmation. */
+export const actionArmed = () => document.querySelector(`.${ARMED}`) !== null;
+
 /** No button armed any more, no hint left. */
 export function disarmActions() {
     document.querySelector(`.${ARMED}`)?.classList.remove(ARMED);

@@ -279,7 +279,12 @@ export async function showInventory(content, panel) {
         const assets = element('div');
         content.append(assets);
         const fragment = await fetch('load_inventory.php?assets');
-        injectLegacyFragment(assets, await fragment.text(), 'load_inventory.php?assets');
+        const html = fragment.ok ? await fragment.text() : '';
+        // The panel may have gone to another screen meanwhile
+        if (!content.isConnected) {
+            return;
+        }
+        injectLegacyFragment(assets, html);
         // In the panel itself, as on the game's page
         assets.replaceWith(...assets.childNodes);
     }

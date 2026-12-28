@@ -6,6 +6,7 @@
  * under the same keys as the game's page, so both pages share them.
  */
 
+import { postForm } from './api.js';
 import { settings as store } from './page-state.js';
 import { mountMinimap } from './minimap.js';
 
@@ -15,11 +16,6 @@ const PAN_KEY = 'hudDamierPan';
 
 const phone = () => matchMedia('(max-width: 1023px)').matches && matchMedia('(pointer: coarse)').matches;
 
-/**
- * Mounts the frame's controls around `svg`, in `frame` (#game-map), the
- * buttons in `hud`. Returns `recenter()`, for after a step: the
- * character's new cell is the centre again.
- */
 /** The board's frame: its size, zoom, theatre mode and pan. */
 class BoardFrame {
     constructor(svg, frame, hud) {
@@ -94,11 +90,12 @@ class BoardFrame {
         }));
     }
 
-    restorePan() {
+    // Undefined: none, the centre
+    savedPan() {
         try {
-            this.center(JSON.parse(store()?.get(PAN_KEY) ?? 'null') ?? undefined);
+            return JSON.parse(store()?.get(PAN_KEY) ?? 'null') ?? undefined;
         } catch {
-            this.center();
+            return undefined;
         }
     }
 }
@@ -132,10 +129,13 @@ export function mountMapControls(svg, frame, hud) {
     controls.append(chatHandle(hud), board.theaterButton, board.zoomIn, board.zoomOut);
     hud.append(controls);
 
+    const pan = board.savedPan();
+    let drawn = false;
     let panTimer = null;
     frame.addEventListener('scroll', () => {
         clearTimeout(panTimer);
-        panTimer = setTimeout(() => board.savePan(), 150);
+        // What scrolls before the board is drawn is not the player
+        panTimer = setTimeout(() => drawn && board.savePan(), 150);
     });
     new ResizeObserver(() => board.fit()).observe(frame);
     // The window resized or turned: the character in the middle again
@@ -148,15 +148,20 @@ export function mountMapControls(svg, frame, hud) {
     if (store()?.get('hudTheater') === '1') {
         board.setTheater(true);
     }
-    board.setZoom(board.zoom);
-    board.restorePan();
+    // The zoom's limits wait for the board's size: refit()
+    board.fit();
+    board.center(pan);
 
     return {
         recenter() {
             store()?.remove(PAN_KEY);
             board.center();
         },
-        refit: () => board.setZoom(board.zoom),
+        refit() {
+            board.setZoom(board.zoom);
+            board.center(pan);
+            drawn = true;
+        },
         zoom: { get: () => board.zoom, set: (value) => board.setZoom(value), step: ZOOM_STEP },
     };
 }
@@ -232,10 +237,7 @@ function mountLayers() {
         if (!layer) {
             return;
         }
-        const response = await fetch('account.php', { method: 'POST', body: new URLSearchParams({ option: layer.dataset.option }) });
-        if (!response.ok) {
-            return;
-        }
+        await postForm('account.php', { option: layer.dataset.option });
         applyBoardOption(layer.dataset.option, !layer.classList.contains('hud-layer--on'));
     });
 }

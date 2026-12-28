@@ -10,7 +10,7 @@
 import { drawLevelsBelow } from './below.js';
 import { drawEntities, drawPlaced, sunkMask } from './layers.js';
 import { drawArrow, drawBlocked, drawGrid, drawRulers, drawShade, drawWeather } from './overlays.js';
-import { motionOff } from './motion.js';
+import { endLoops, motionOff } from './motion.js';
 import { TILE, imageSize, node, pattern, ringBox, sightBox } from './svg.js';
 
 const GROUND_LAYERS = ['ground', 'material', 'element'];
@@ -55,6 +55,7 @@ export async function drawBoard(svg, board, options) {
         drawRulers(board.sight, options),
         ...drawArrow(),
     );
+    endLoops(svg);
     svg.replaceChildren(...content);
 }
 

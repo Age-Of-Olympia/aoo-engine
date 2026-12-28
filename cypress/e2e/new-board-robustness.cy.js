@@ -109,10 +109,13 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
     cy.intercept('POST', '**/api/board/act.php', { forceNetworkError: true });
     cy.visit('/board.php');
     drawn();
+    cy.wait(500);
+    cy.intercept('**/api/board/observe.php*').as('cell');
     cy.get('body').type('{rightarrow}');
     cy.get('#board-status').should('contain', 'erreur 500');
     cy.get('#svg-view').should(([svg]) => expect(boardSlides(svg)).to.equal(false));
-    cy.intercept('**/api/board/observe.php*').as('cell');
+    // The page is read again, the cell last
+    cy.wait('@cell');
     cy.get('#svg-view').click('center');
     cy.wait('@cell');
     cy.intercept('GET', '**/api/board/character.php').as('reread');
@@ -259,7 +262,7 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
       cy.get('dialog').should('not.exist');
     };
     cy.intercept('POST', '**/api/board/turn.php', cy.spy().as('asked'));
-    cy.intercept('POST', '**/api/board/act.php', { status: 'refused', message: 'Test : trop loin.', report: null, deathReports: [], targetPvPct: null, scene: null, turn });
+    cy.intercept('POST', '**/api/board/act.php', { status: 'refused', message: 'Test : trop loin.', report: null, deathReports: [], scene: null, turn });
     cy.visit('/board.php');
     drawn();
     cy.intercept('**/api/board/observe.php*').as('cell');
@@ -322,7 +325,7 @@ describe('Nouveau plateau, quand tout ne va pas droit', () => {
 
   it('says a result on the card in a tutorial, where the sheet would cover the next step', () => {
     cy.intercept('POST', '**/api/board/act.php', {
-      status: 'ran', message: '', deathReports: [], targetPvPct: null, scene: null,
+      status: 'ran', message: '', deathReports: [], scene: null,
       report: { outcome: 'success', headline: 'Réussite !', shown: [], details: [], xp: { actor: 0, target: 0 } }
     });
     cy.visit('/board.php');

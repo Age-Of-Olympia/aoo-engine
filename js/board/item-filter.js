@@ -111,7 +111,8 @@ class ItemFilter {
                 this.choose(items[active].textContent);
             }
             event.preventDefault();
-        } else if (event.key === 'Escape') {
+        } else if (event.key === 'Escape' && !this.suggestions.hidden) {
+            event.preventDefault();
             this.suggestions.hidden = true;
         }
     }

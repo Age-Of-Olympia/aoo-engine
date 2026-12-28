@@ -12,12 +12,15 @@ import { RULER_BAND, rulerParts } from './overlays.js';
 import { node } from './svg.js';
 
 /**
- * A screen's HTML into `element`, through jQuery as on the game's page so
- * its scripts run in order. They read their parameters (targetId…) from
- * window.hudPanelQuery: the page's URL does not carry them.
+ * The open panel's URL: the legacy screens read their parameters
+ * (targetId…) from window.hudPanelQuery, at any click.
  */
-export function injectLegacyFragment(element, html, url = '') {
+export function legacyScreenReads(url) {
     window.hudPanelQuery = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+}
+
+/** A screen's HTML into `element`, through jQuery as on the game's page so its scripts run in order. */
+export function injectLegacyFragment(element, html) {
     window.jQuery ? window.jQuery(element).html(html) : element.replaceChildren(document.createRange().createContextualFragment(html));
 }
 

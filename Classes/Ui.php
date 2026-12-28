@@ -24,7 +24,7 @@ class Ui{
          */
 
         $theme = self::theme();
-        // Run once the page is there, in this order, before its modules
+        // Run once the page is there, in this order, before its modules: main.js calls console.js as soon as it may
         $defer = $newBoard ? ' defer' : '';
 
         ob_start();
@@ -44,8 +44,8 @@ class Ui{
                 <title>Age of Olympia - ' . $title . '</title>
                 <link rel="icon" type="image/x-icon" href="/img/ui/favicons/favicon.png">
                 <script src="js/jquery.js"' . $defer . '></script>
-                <script src="js/main.js?v=20261215"' . $defer . '></script>
                 <script src="js/console.js?v=20260614"' . $defer . '></script>
+                <script src="js/main.js?v=20261228"' . $defer . '></script>
                 ' . self::characterStoreTag($defer) . '
                 <link href="css/theme.css?v=20261204b" rel="stylesheet">
                 <link href="css/main.min.css?v=20261219" rel="stylesheet">

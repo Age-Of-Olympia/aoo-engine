@@ -5,6 +5,7 @@ namespace Tests\Board;
 use App\Board\DueTurn;
 use App\Service\Map\EntityCellService;
 use App\Service\TurnProcessingService;
+use App\Service\TurnService;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\PlanFixtureTrait;
@@ -75,6 +76,41 @@ class DueTurnTest extends LegacyPlayerFixtureTestCase
 
         $this->assertNull(DueTurn::start($id));
         $this->assertSame($due, $this->nextTurn($id));
+    }
+
+    public function testATurnWaitsForTheDeathScreenToBeSeen(): void
+    {
+        $id = $this->walker(-60);
+        $due = $this->nextTurn($id);
+        $this->link->executeStatement('UPDATE players SET coords_id = ? WHERE id = ?', [$this->coordsIdOn(plans()->deathPlan(), 0, 0), $id]);
+        $player = new \Classes\Player($id);
+        $player->add_option('deathScreenPending');
+
+        $this->assertTrue(DueTurn::start($id)['died']);
+        $this->assertSame($due, $this->nextTurn($id), 'still due');
+
+        $player->end_option('deathScreenPending');
+        $this->assertFalse(DueTurn::start($id)['died']);
+    }
+
+    public function testOfTwoRequestsAtOnceOneTakesTheTurn(): void
+    {
+        $id = $this->walker(-60);
+        $turns = new TurnService();
+
+        $this->assertTrue($turns->claim($id, time() + 3600, time()));
+        $this->assertFalse($turns->claim($id, time() + 3600, time()));
+    }
+
+    /** The step or the action is done: a turn that breaks must not tell it failed. */
+    public function testATurnThatBreaksWaitsForTheNextGesture(): void
+    {
+        $broken = $this->createMock(TurnProcessingService::class);
+        $broken->method('processIfDue')->willThrowException(new \RuntimeException('test'));
+        $log = (string) ini_set('error_log', '/dev/null');
+
+        $this->assertNull(DueTurn::start($this->walker(-60), $broken));
+        ini_set('error_log', $log);
     }
 
     public function testATurnThatKillsSaysSo(): void

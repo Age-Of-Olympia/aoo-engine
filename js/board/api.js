@@ -43,6 +43,15 @@ export const postJson = async (url, body) => json(await fetch(url, {
     body: JSON.stringify(body),
 }), url);
 
+/** A form sent to one of the game's pages; a failure throws, as with the JSON requests. */
+export async function postForm(url, fields) {
+    const response = await fetch(url, { method: 'POST', body: new URLSearchParams(fields) });
+    if (!response.ok) {
+        throw new HttpError(response.status, url);
+    }
+    return response;
+}
+
 /**
  * A board's placed things come by groups of one image (Placed::grouped):
  * spread back to one record per cell, in the same order, for the drawing.

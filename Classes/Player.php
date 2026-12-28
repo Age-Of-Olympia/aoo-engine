@@ -31,6 +31,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
     public $coords;
     /** @var list<\App\Action\RuleMessage> what the biomes crossed by the last go() changed, for the banner (go() returns the ground's) */
     public array $biomeNotices = [];
+    /** The last cell walked onto has a fish to catch (go()): the page asks whether to fish */
+    public bool $fishBites = false;
     public $nude;
     public $raceData;
     public $debuffs;
@@ -851,6 +853,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
          * pose lui-même les nouvelles ($this->coords = $goCoords). */
         $crossed = (new \App\Service\Map\CharacterMoveService())->move((int) $this->id, $coordsId, $biomeEvents)['messages'];
         $this->biomeNotices = $crossed;
+        $this->fishBites = false;
         $notices = [];
 
         $db = new Db();
@@ -890,18 +893,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
                     $this->end_option('alreadyFished');
 
-                    echo '
-                    <script>
-                        $(document).ready(function(){
-                            if(!confirm("Ça mord!\nPêcher?")){
-
-                                document.location.reload();
-                                return false;
-                            };
-                            document.location = "fish.php";
-                        });
-                    </script>
-                    ';
+                    $this->fishBites = true;
                 }
             }
 
@@ -1704,7 +1696,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
             // item is cursed
             if($item->row->cursed){
 
-                echo '<div id="data">Objet Maudit !</div>';
                 return EquipResult::Cursed;
             }
 
@@ -1767,8 +1758,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
             // item is exo from another race
             if(!empty($item->row->exotique)){
                 if($item->row->exotique != $this->data->race){
-                    echo '<div id="data">Objet exotique d\'une autre race, impossible à équiper !</div>';
-                    return EquipResult::DoNothing;
+                    return EquipResult::OtherRace;
                 }
             }
 
@@ -1817,7 +1807,6 @@ class Player implements ActorInterface, HasMatriculeInterface {
 
             if($row->n){
 
-                echo '<div id="data">Objet Maudit!</div>';
                 return EquipResult::Cursed;
             }
 

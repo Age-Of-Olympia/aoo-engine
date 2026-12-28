@@ -291,6 +291,6 @@ final class StepService
             (new StructureDecayService())->touchAndHeal($roadId);
         }
 
-        return StepResult::moved($notices, $player->biomeNotices, $before['deathReports'], $before['dugBareHanded']);
+        return StepResult::moved($notices, $player->biomeNotices, $before['deathReports'], $before['dugBareHanded'], $player->fishBites);
     }
 }

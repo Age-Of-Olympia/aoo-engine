@@ -98,7 +98,7 @@ class TurnProcessingService
      * faction member, another member a minute later — spends from the same one
      * and spent is spent until this runs.
      */
-    private function restartPool(Player $entity, int $time): object
+    private function restartPool(Player $entity, int $time): ?object
     {
         $entity->get_caracs();
 
@@ -107,6 +107,9 @@ class TurnProcessingService
             TurnScheduleService::turnDurationSeconds((int) $entity->caracs->spd),
             $time
         );
+        if (!(new TurnService())->claim((int) $entity->id, $nextTurnTime, $time)) {
+            return null;
+        }
 
         (new Db())->exe(
             'DELETE FROM players_bonus WHERE player_id = ? AND name IN("ae","ac","a","mvt")',
@@ -142,19 +145,38 @@ class TurnProcessingService
         return $next;
     }
 
-    private function process(Player $player, int $time): object
+    /** Null when another request took this turn first. */
+    private function process(Player $player, int $time): ?object
     {
-        $db = new Db();
-        /** @var list<array{0: ?string, 1: string, 2: string}> $rows */
-        $rows = [];
-
         $player->get_caracs();
 
         // Cadence fixe ancrée sur l'horaire du tour précédent ; le joueur
         // décale lui-même son prochain tour via api/player/set_next_turn.php
         // (ex « DLA glissante », remplacée par ce décalage manuel).
         $playerTurn = TurnScheduleService::turnDurationSeconds($player->caracs->spd);
-        $nextTurnTime = $this->nextSlot((int) $player->data->nextTurnTime, $playerTurn, $time);
+        $due = (int) $player->data->nextTurnTime;
+        $nextTurnTime = $this->nextSlot($due, $playerTurn, $time);
+        $turns = new TurnService();
+        if (!$turns->claim((int) $player->id, $nextTurnTime, $time)) {
+            return null;
+        }
+        $recap = null;
+        try {
+            return $recap = $this->recover($player, $time, $nextTurnTime, $playerTurn);
+        } finally {
+            // Not given (dead of the last one's losses, or a failure): still due
+            if ($recap === null || !empty($recap->death)) {
+                $turns->setNextTurnTime((int) $player->id, $due);
+            }
+        }
+    }
+
+    /** What the turn takes, then gives; `death` alone when the last one's losses kill. */
+    private function recover(Player $player, int $time, int $nextTurnTime, int $playerTurn): object
+    {
+        $db = new Db();
+        /** @var list<array{0: ?string, 1: string, 2: string}> $rows */
+        $rows = [];
 
         foreach ($player->effectService->getHiddenNames() as $effect) {
             $player->end_effect($effect);

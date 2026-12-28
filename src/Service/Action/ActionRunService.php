@@ -4,6 +4,7 @@ namespace App\Service\Action;
 
 use App\Action\ActionResults;
 use App\Entity\Action;
+use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
 use App\Service\ActionService;
@@ -34,6 +35,10 @@ final class ActionRunService
         // The conditions read the actor's cell (PlanCondition…): loaded before anything runs
         $player->getCoords();
         $target = PlayerFactory::legacy($targetId ?? (int) $player->id);
+        // Gone since it was seen (a building destroyed…): get_data() would end the page
+        if ($targetId !== null && EntityManagerFactory::getEntityManager()->getConnection()->fetchOne('SELECT 1 FROM players WHERE id = ?', [$targetId]) === false) {
+            return new ActionRunResult(ActionRunResult::REFUSED, 'Votre cible a disparu.');
+        }
         $target->get_data();
         $target->get_caracs();
         $pvBefore = $target->getRemaining('pv');

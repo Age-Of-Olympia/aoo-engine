@@ -34,6 +34,8 @@ final readonly class BoardRequest
         chdir($_SERVER['DOCUMENT_ROOT']);
         header('Content-Type: application/json; charset=utf-8');
         $player ??= new Player(TutorialHelper::getActivePlayerId());
+        // The older code still prints here and there: it would spoil the JSON of what is already done
+        ob_start();
         try {
             if (!empty($_SESSION['banned'])) {
                 throw new RequestRefused(403, 'Accès refusé');
@@ -48,6 +50,10 @@ final readonly class BoardRequest
         } catch (RequestRefused $refused) {
             http_response_code($refused->status);
             $result = ['error' => $refused->getMessage()];
+        }
+        $printed = trim((string) ob_get_clean());
+        if ($printed !== '') {
+            error_log('[board] ' . $_SERVER['SCRIPT_NAME'] . ' printed: ' . mb_substr($printed, 0, 200));
         }
         EchoCompressedJson(json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }

@@ -122,6 +122,8 @@ export class Stage {
             this.over?.(this.board);
             this.svg.setAttribute('viewBox', viewBoxOf(this.board.sight, this.options).join(' '));
             this.projection?.afterRedraw(this.board);
+            // The mark is drawn hidden: shown again where the player aimed, if the step still can be
+            this.aim(this.aimed && this.steppable(this.aimed) ? this.aimed : null);
         });
         return this.painted;
     }
@@ -145,6 +147,12 @@ export class Stage {
     /** Whether a step to that cell is known to be refused. */
     blocked([x, y]) {
         return this.board.blocked.some(([bx, by]) => bx === x && by === y);
+    }
+
+    /** Whether a click there may step: a cell around the character, not known to be refused. */
+    steppable(cell) {
+        const [x, y] = this.here();
+        return Math.max(Math.abs(cell[0] - x), Math.abs(cell[1] - y)) === 1 && !this.blocked(cell) && !this.tilted();
     }
 
     /** Only a view: no step from a tilted board. */

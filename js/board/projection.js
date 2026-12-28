@@ -15,6 +15,7 @@
 import { LEVEL_SCALE, drawLevel, levelFilters } from './below.js';
 import { tell } from './dialog.js';
 import { drawEntities, drawPlaced } from './layers.js';
+import { endLoops } from './motion.js';
 import { cellPath, node, sightBox } from './svg.js';
 
 const KEY = 'aooLevelProjection';
@@ -331,6 +332,7 @@ class Projection {
         this.svg.classList.remove('level-projection-top', 'level-projection-air');
         placeholder.before(this.svg);
         placeholder.remove();
+        endLoops(view);
         view.remove();
         const { frame } = this;
         [frame.scrollLeft, frame.scrollTop] = entryScroll ?? [(frame.scrollWidth - frame.clientWidth) / 2, (frame.scrollHeight - frame.clientHeight) / 2];
@@ -489,11 +491,15 @@ export function mountProjection(svg, frame, zoom, reload) {
         document.addEventListener('board:zoomed', () => projection.zoomed());
     }
 
+    let scrolled = null;
     return {
         // Tilted or folding back: only a view, no step from it
         tilted: () => Boolean(projection.built || projection.folding),
+        // Folded back, for what needs the flat board
+        close: () => projection.built && projection.toggle(),
         // Before the board is drawn again: back to flat at once
         beforeRedraw() {
+            scrolled = projection.built && [frame.scrollLeft, frame.scrollTop];
             projection.leave();
         },
         // On, or being switched on: the board is asked for with the levels around
@@ -502,6 +508,10 @@ export function mountProjection(svg, frame, zoom, reload) {
         afterRedraw(board) {
             projection.board = board.projection ? board : null;
             projection.apply(!projection.opening);
+            // Drawn again, not opened: where the player had scrolled it
+            if (scrolled && projection.built) {
+                [frame.scrollLeft, frame.scrollTop] = scrolled;
+            }
         },
     };
 }

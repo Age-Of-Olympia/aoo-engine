@@ -2,6 +2,8 @@
 
 import { element } from './dom.js';
 
+let opened = 0;
+
 /**
  * A modal dialog with a text (or its nodes), its buttons [value, label] and, when
  * `initial` is given, a text field. The button of value `focused` answers
@@ -26,6 +28,9 @@ function openDialog(text, buttons, initial = undefined, focused = undefined) {
     }
     form.append(row);
     const said = element('p');
+    // Its text names it, and its field, to a screen reader
+    said.id = `board-dialog-text-${++opened}`;
+    [dialog, field].forEach((named) => named?.setAttribute('aria-labelledby', said.id));
     said.append(...[text].flat());
     dialog.append(said, form);
     document.body.append(dialog);

@@ -72,7 +72,7 @@ const EDGE = { N: ['NW', 'NE'], E: ['NE', 'SE'], S: ['SW', 'SE'], W: ['NW', 'SW'
  * the masked shape's own units: opaque on its side, fading out across the
  * mitre. Its id names the side and the bend's outer corner: elem-half-ESW.
  */
-export function halfMask(defs, id) {
+function halfMask(defs, id) {
     if (!defs.querySelector(`#${id}`)) {
         const [side, outer] = [id.slice(10, 11), id.slice(11)];
         const inner = OPPOSITE[outer];
