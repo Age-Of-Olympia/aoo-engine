@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\Action\Mock\ScriptedDice;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
-/** After a jump attack, a landing roll below its threshold costs the missing points in PV. */
+/** After a jump attack, a landing roll below its threshold costs the missing points in PV, one per cell jumped at most. */
 #[Group('action')]
 class JumpLandingTest extends LegacyPlayerFixtureTestCase
 {
@@ -32,6 +32,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
             'a crossed character weighs on the landing' => [2, 7, 2, 1],
             'the distance malus does not weigh on it (threshold 10 at three cells)' => [3, 10, 0, 0],
             'one point short at three cells' => [3, 9, 0, 1],
+            'far below, one PV per cell jumped at most' => [3, 1, 10, 3],
         ];
     }
 

@@ -153,7 +153,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             isActor: true,
             isPure: $this->pure,
         );
-        $lostPv = max(0, $threshold - $total);
+        $lostPv = min($this->distance, max(0, $threshold - $total));
         if ($lostPv > 0) {
             $actor->putBonus(['pv' => -$lostPv]);
         }
