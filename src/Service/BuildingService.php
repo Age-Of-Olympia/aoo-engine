@@ -182,12 +182,14 @@ class BuildingService
             $blockersByTile[$key]['solid:' . $key] = '';
         }
 
+        // An invisible character is neither reported nor counted: the malus alone would give it away.
         $charactersByTile = [];
         $characters = $conn->fetchAllAssociative(
             'SELECT c.x, c.y, p.id, p.name
                FROM players p
                JOIN coords c ON c.id = p.coords_id
-              WHERE ' . $tileFilter . " AND (p.player_type IN ('real', 'tutorial', 'npc') OR p.player_type IS NULL)",
+              WHERE ' . $tileFilter . " AND (p.player_type IN ('real', 'tutorial', 'npc') OR p.player_type IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM players_options o WHERE o.player_id = p.id AND o.name = 'invisibleMode')",
             $tileParams
         );
         foreach ($characters as $character) {

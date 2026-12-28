@@ -70,7 +70,7 @@ enum RollReach
         return match ($this) {
             self::Ranged => (int) ceil($distance * 2.5),
             self::Technique => 4 * ($distance - 1) - $actor->traitBonus('seuil'),
-            self::Spell => 3 * max(0, $level) + self::triangular(max(0, $distance - 1)),
+            self::Spell => 3 * max(0, $level) + self::triangular(max(0, $distance - 1)) - $actor->traitBonus('seuil'),
             self::None, self::Melee => 0,
         };
     }

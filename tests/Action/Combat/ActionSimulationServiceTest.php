@@ -9,6 +9,7 @@ use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Entity\ActionCondition;
 use App\Enum\RollDefense;
 use App\Enum\RollReach;
+use App\Interface\ActorInterface;
 use Tests\Action\Mock\PlayerMock;
 use App\Entity\ActionConditionPrecondition;
 use App\Entity\ActionOutcome;
@@ -191,6 +192,16 @@ class ActionSimulationServiceTest extends TestCase
         $this->assertSame(3, RollReach::Ranged->malus(3, $armed('jet')));
         $this->assertSame(5, RollReach::Ranged->malus(4, $armed('jet')));
         $this->assertSame(10, RollReach::Ranged->threshold(4, new PlayerMock()));
+    }
+
+    /** The « Retrait » passive lowers the threshold of a spell, as it does for a technique. */
+    public function testAThresholdPassiveLowersTheSpellThreshold(): void
+    {
+        $caster = $this->createStub(ActorInterface::class);
+        $caster->method('traitBonus')->willReturnCallback(static fn (string $trait): int => $trait === 'seuil' ? 6 : 0);
+
+        $this->assertSame(18, RollReach::Spell->threshold(4, new PlayerMock(), 4));
+        $this->assertSame(12, RollReach::Spell->threshold(4, $caster, 4));
     }
 
     /* --- the real engine, driven through SimulatedPlayer (the fix) --- */
