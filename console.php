@@ -99,7 +99,7 @@ if (isset($_POST['cmdLine']) && !isset($_POST['completion'])) {
         }
 
         // Convertir $result en ligne CSV et l'écrire dans le fichier
-        fputcsv($fileHandle, array('mainPlayerId','playerId','time','Y/m/d','H:i:s','cmdLine','result'));
+        fputcsv($fileHandle, array('mainPlayerId','playerId','time','Y/m/d','H:i:s','cmdLine','result'), escape: '\\');
 
         // Fermer le fichier
         fclose($fileHandle);
