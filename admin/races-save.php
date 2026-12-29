@@ -254,6 +254,10 @@ $applyForm = static function (Race $race) use ($face, $action): array {
     if (isset($_POST['build_work'])) {
         $race->setBuildWork(max(0, min(999, (int) $_POST['build_work'])));
     }
+    // Emptied, it keeps its figure: 0 would mean "never decays".
+    if (is_numeric($_POST['decay_lifespan'] ?? null)) {
+        $race->setDecayLifespan((int) $_POST['decay_lifespan']);
+    }
     // Same guard: only the building form carries the "Se ferme" box.
     if (isset($_POST['lockable_shown'])) {
         $race->setLockable(booleanCheckbox('lockable'));

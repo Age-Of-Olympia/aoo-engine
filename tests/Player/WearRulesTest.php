@@ -74,6 +74,30 @@ class WearRulesTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(99, $this->remainingLifeOf($worn['epee']), 'un coup, un point');
     }
 
+    /** A seed can be thrown, but it is no equipment: neither blows nor death wear it. */
+    public function testWhatIsNotEquipmentNeverWears(): void
+    {
+        [$player, $worn] = $this->wearing('GmSemeur', [
+            'noix' => ['type' => 'graine', 'emplacement' => 'main1', 'wear_profile' => 'weapon', 'wear_triggers' => 'move'],
+        ]);
+
+        $wear = new WearService();
+        $wear->wearWeaponOnAttack((int) $player->id);
+        $wear->wearEverythingOnDeath((int) $player->id);
+        $wear->arm((int) $player->id, 'move');
+        $wear->applyNewTurnWear((int) $player->id);
+
+        $this->assertSame(100, $this->remainingLifeOf($worn['noix']));
+    }
+
+    public function testOnlyWornEquipmentShowsAsWearing(): void
+    {
+        $this->assertTrue(WearService::canWear('equipement', 'main1'));
+        $this->assertFalse(WearService::canWear('equipement', 'munition'), 'a quiver stays a stack');
+        $this->assertFalse(WearService::canWear('consommable', ''));
+        $this->assertFalse(WearService::canWear('graine', 'main1'));
+    }
+
     /** Two blows, two points: the pace is the blows', not the turns'. */
     public function testEachStrikeCosts(): void
     {

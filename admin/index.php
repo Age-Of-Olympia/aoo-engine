@@ -136,12 +136,21 @@ $settingForms = [
 
         return 'Chutes : réglages enregistrés.';
     },
-    'decay_rate_default' => function () use ($decayDefaults): string {
-        $decayDefaults->setRate((int) $_POST['decay_rate_default']);
-        $decayDefaults->setGraceTurns((int) ($_POST['decay_grace_turns'] ?? 0));
+    'decay_perfect_turns' => function () use ($decayDefaults): string {
+        // An emptied field keeps its figure: read as 0, it would make constructions collapse at once.
+        $posted = static fn (string $field, int $current): int =>
+            is_numeric($_POST[$field] ?? null) ? (int) $_POST[$field] : $current;
+        $curve = $decayDefaults->curve();
+        $decayDefaults->setCurve(new \App\Service\Decay\DecayCurve(
+            $posted('decay_perfect_turns', $curve->perfect),
+            $posted('decay_slow_turns', $curve->slow),
+            $posted('decay_steady_turns', $curve->steady),
+            $posted('decay_blocked_turns', $curve->blocked)
+        ));
+        $decayDefaults->setGraceTurns($posted('decay_grace_turns', $decayDefaults->graceTurns()));
+        $decayDefaults->setRate($posted('decay_rate_default', $decayDefaults->rate()));
 
-        return 'Décrépitude : ' . $decayDefaults->rate() . ' PV par tour après '
-            . $decayDefaults->graceTurns() . ' tour(s) sans usage.';
+        return 'Décrépitude : réglages enregistrés.';
     },
     'tiled_min_extension' => function () use ($tiledExtension): string {
         $tiledExtension->setMinimum((string) $_POST['tiled_min_extension']);
@@ -244,6 +253,8 @@ ob_start();
     $card = static fn (string $title, string $body): string => '<div class="card settings-card"><div class="card-header py-2"><strong>' . e($title) . '</strong></div>'
         . '<div class="card-body py-2">' . $body . '</div></div>';
     $group = static fn (string $title): string => '<p class="settings-group">' . e($title) . '</p>';
+    $decayCurve = $decayDefaults->curve();
+    $phaseBounds = 'min="0" max="' . \App\Service\Decay\DecayDefaultsService::MAX_PHASE . '"';
     $repair = static fn (string $name): int => (int) $repairSettings->get($name, (string) \App\Service\RepairService::SETTINGS[$name]);
     ?>
     <form method="post" action="index.php" class="admin-batch mt-3">
@@ -306,9 +317,17 @@ ob_start();
         <?= $card('Ressources et artisanat',
             $row('PV d\'une ressource', $number('harvest_default_pv', $harvestDefaults->pv(), '', 'min="1" max="10000"'),
                 'Valeur proposée quand on crée un type récoltable.', 'Nombre de coups pour abattre un arbre. Un type existant garde sa valeur.')
-            . $row('Décrépitude', $number('decay_rate_default', $decayDefaults->rate(), 'PV par tour, après', 'min="1" max="1000"') . ' ' . $number('decay_grace_turns', $decayDefaults->graceTurns(), 'tours sans usage'),
-                'Seulement les constructions des joueurs.',
-                'Celles posées avec Tiled ne s\'usent pas. Utiliser une construction repousse le début de l\'usure ; marcher sur une route la répare. Un type peut avoir ses propres valeurs. À zéro PV, la construction disparaît. Le jeu relit ces valeurs à chaque usage.')
+            . $group('Décrépitude des constructions')
+            . $row('Parfait état', $number('decay_perfect_turns', $decayCurve->perfect, 'tours', $phaseBounds),
+                'Seulement les constructions des joueurs. Un tour dure 18 h.',
+                'Celles posées avec Tiled ne s\'usent pas. Utiliser ou réparer une construction intacte relance cette période. La longévité de chaque type (bois, pierre, fer), sur sa fiche, multiplie ces quatre durées.')
+            . $row('De 100 à 50 % des PV', $number('decay_slow_turns', $decayCurve->slow, 'tours', $phaseBounds))
+            . $row('De 50 à 10 % des PV', $number('decay_steady_turns', $decayCurve->steady, 'tours', $phaseBounds))
+            . $row('À 10 % des PV', $number('decay_blocked_turns', $decayCurve->blocked, 'tours, puis la construction disparaît', $phaseBounds))
+            . $row('Pause après usage', $number('decay_grace_turns', $decayDefaults->graceTurns(), 'tours'),
+                'Pour une construction abîmée ou une route.')
+            . $row('Usure des routes', $number('decay_rate_default', $decayDefaults->rate(), 'PV par tour', 'min="1" max="1000"'),
+                '', 'Marcher sur une route la répare.')
             . $group('Atelier')
             . $row('Réparation', $number('repair_full_share', $repair('repair_full_share'), '% de la valeur, pour un objet à 1 PV'),
                 '', 'Le prix suit les PV qui manquent. Prix des ressources : le prix de chaque objet. Le jeu relit ces valeurs à chaque devis.')

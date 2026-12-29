@@ -636,6 +636,13 @@ HTML;
                 . checked($isEdit && $race->isTiledHidden())
                 . ' title="Retire ce type des palettes de tiled et de Tiled ; les exemplaires déjà posés restent affichés."> Masqué dans Tiled</label> '
             : '')
+        . ($face->isStructure() && !$face->isRoute()
+            ? '<label class="mr-3">Longévité '
+                . '<input type="number" class="form-control form-control-sm d-inline-block" style="width:80px" name="decay_lifespan"'
+                . ' min="0" max="' . \App\Entity\Race::MAX_DECAY_LIFESPAN . '" value="' . ($isEdit ? $race->getDecayLifespan() : 100) . '"'
+                . ' title="Durée de la décrépitude, en % des durées réglées dans l\'administration. 200 : deux fois plus longue. 0 : ne se dégrade jamais.">'
+                . ' <small class="text-muted">% (bois 100, pierre 150, fer 200, 0 = éternel)</small></label> '
+            : '')
         . '<label><input type="checkbox" name="hidden" '
         . checked(!$isEdit || $race->getHidden()) . '> Cachée</label>'
         . '<small class="form-text text-muted">Cachée : la race n\'est pas proposée à l\'inscription, même jouable.'

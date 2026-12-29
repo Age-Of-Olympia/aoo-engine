@@ -5,9 +5,10 @@ namespace App\Service\Decay;
 use App\Service\AdminSettingsService;
 
 /**
- * The two global dials of structure decay, on the `harvest_default_pv`
- * model: a figure in `admin_settings`, edited from the admin dashboard
- * rather than by a developer and a deployment.
+ * The global dials of structure decay, on the `harvest_default_pv` model:
+ * the phases of the curve for constructions, a flat rate for roads, and the
+ * grace a use gives to either. Figures in `admin_settings`, edited from the
+ * admin dashboard rather than by a developer and a deployment.
  *
  * Unlike HarvestDefaultsService, these are READ at use, not copied into
  * each type at creation. A harvestable's PV is a starting stock, so raising
@@ -15,15 +16,31 @@ use App\Service\AdminSettingsService;
  * the team will tune while watching players, and turning the dial has to
  * move the world.
  *
- * In practice a new grace takes effect from each construction's next use,
- * since `decay_from` is set to now + grace — progressive, no migration.
+ * In practice a new grace or perfect period takes effect from each
+ * construction's next use, since `decay_from` is set to now + grace —
+ * progressive, no migration.
  */
 final class DecayDefaultsService
 {
     public const SETTING_RATE = 'decay_rate_default';
     public const SETTING_GRACE = 'decay_grace_turns';
 
-    /** Placeholders: the real figures are an admin decision, taken later. */
+    public const SETTING_PERFECT = 'decay_perfect_turns';
+    public const SETTING_SLOW = 'decay_slow_turns';
+    public const SETTING_STEADY = 'decay_steady_turns';
+    public const SETTING_BLOCKED = 'decay_blocked_turns';
+
+    /** The phases of DecayCurve and their default length, in turns. */
+    private const DEFAULT_PHASES = [
+        self::SETTING_PERFECT => 40,
+        self::SETTING_SLOW => 100,
+        self::SETTING_STEADY => 40,
+        self::SETTING_BLOCKED => 40,
+    ];
+
+    /** Bounded so that now + the longest perfect period still fits `decay_from`, an INT. */
+    public const MAX_PHASE = 400;
+
     public const DEFAULT_RATE = 1;
     public const DEFAULT_GRACE_TURNS = 3;
 
@@ -42,6 +59,42 @@ final class DecayDefaultsService
         $this->settings = $settings ?? new AdminSettingsService();
     }
 
+    public function curve(): DecayCurve
+    {
+        return new DecayCurve(
+            $this->perfectTurns(),
+            $this->phaseTurns(self::SETTING_SLOW),
+            $this->phaseTurns(self::SETTING_STEADY),
+            $this->phaseTurns(self::SETTING_BLOCKED)
+        );
+    }
+
+    public function perfectTurns(): int
+    {
+        return $this->phaseTurns(self::SETTING_PERFECT);
+    }
+
+    public function setCurve(DecayCurve $curve): void
+    {
+        $turns = [
+            self::SETTING_PERFECT => $curve->perfect,
+            self::SETTING_SLOW => $curve->slow,
+            self::SETTING_STEADY => $curve->steady,
+            self::SETTING_BLOCKED => $curve->blocked,
+        ];
+        foreach ($turns as $setting => $value) {
+            $this->settings->set($setting, (string) max(0, min($value, self::MAX_PHASE)));
+        }
+    }
+
+    private function phaseTurns(string $setting): int
+    {
+        $stored = $this->settings->get($setting, (string) self::DEFAULT_PHASES[$setting]);
+
+        return is_numeric($stored) ? max(0, min((int) $stored, self::MAX_PHASE)) : self::DEFAULT_PHASES[$setting];
+    }
+
+    /** PV a road loses each turn. */
     public function rate(): int
     {
         $stored = (int) $this->settings->get(self::SETTING_RATE, (string) self::DEFAULT_RATE);

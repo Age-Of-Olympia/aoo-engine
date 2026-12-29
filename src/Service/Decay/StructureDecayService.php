@@ -2,9 +2,11 @@
 
 namespace App\Service\Decay;
 
+use App\Entity\Race;
 use App\Factory\EntityManagerFactory;
 use App\Service\BuildingService;
 use App\Service\TurnScheduleService;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -22,18 +24,21 @@ use Doctrine\DBAL\Connection;
  *
  * `decay_from` means "decay is owed from this instant". Using a building
  * pushes it to now + grace ({@see touch()}); the pass advances it by the
- * WHOLE turns it applied, so the turn grid never drifts. Keeping a separate
+ * time it billed, so nothing is lost or billed twice. Keeping a separate
  * last-used stamp instead would let the catch-up bill the turns during
  * which the building was in use.
+ *
+ * # Two rules
+ *
+ * Constructions age in phases ({@see DecayCurve}), at a pace their type can
+ * stretch (races.decay_lifespan, in percent; 0 = never). Roads lose a flat
+ * figure each turn, in one set-based statement.
  *
  * # Every decay is really applied
  *
  * An abandoned wall must READ as abandoned to anyone who looks — the map,
  * the sheet, a fight. So nothing is computed at read time; the deficit in
- * `players_bonus` is always current. What the design avoids is not the
- * ticks but the LOOP: {@see applyDue()} is one set-based statement whose
- * catch-up gives the exact result of having ticked every turn, and the only
- * PHP loop is over what actually collapsed.
+ * `players_bonus` is always current, and a late pass catches up exactly.
  */
 final class StructureDecayService
 {
@@ -53,19 +58,23 @@ final class StructureDecayService
     /** Whole turns this construction owes. */
     private const OWED = 'FLOOR((:now - d.decay_from) / ' . self::TURN . ')';
 
-    /** Its own figure when it has one, the global dial otherwise. */
-    private const RATE = 'COALESCE(r.decay_rate, :rate)';
+    /** The family, not structure_nature: production files its roads under 'edifice'. */
+    private const ROUTE = "r.type_kind = '" . Race::FAMILY_ROUTE . "'";
 
-    /**
-     * The constructions that owe a turn: enrolled (so player-built), not
-     * still a building site, and past their horizon.
-     */
-    private const DUE_FROM = "FROM players e
+    /** What is enrolled (so player-built), standing, not a building site, and of a type that ages. */
+    private const AGING_FROM = "FROM players e
                 JOIN races r        ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
                 JOIN entity_decay d ON d.player_id = e.id
                 LEFT JOIN players_bonus b ON b.player_id = e.id AND b.name = 'pv'
                WHERE NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
-                 AND d.decay_from <= :now - " . self::TURN;
+                 AND r.decay_lifespan > 0
+                 AND r.pv + COALESCE(b.n, 0) > 0";
+
+    /** The roads that owe a turn. */
+    private const DUE_ROADS = self::AGING_FROM . ' AND ' . self::ROUTE . ' AND d.decay_from <= :now - ' . self::TURN;
+
+    /** Rows per write statement. */
+    private const WRITE_CHUNK = 500;
 
     private Connection $conn;
 
@@ -82,7 +91,7 @@ final class StructureDecayService
      *
      * Called at PLACEMENT, the one moment provenance is known — a finished
      * site cannot tell how it was raised. A site therefore carries its row
-     * while still being built, and {@see applyDue()} leaves it alone until
+     * while still being built, and {@see run()} leaves it alone until
      * the last stone.
      */
     public function enrol(int $entityId, ?int $now = null): void
@@ -99,16 +108,17 @@ final class StructureDecayService
     /**
      * Someone used it: the horizon moves, nothing is healed.
      *
-     * A construction used once per grace period is never due, so the pass
-     * never reads it. Silently does nothing for anything not enrolled —
-     * walking through a Tiled arch must not enrol it.
+     * A construction used once per grace period is never due. The horizon
+     * only moves forward: using a wall early in its perfect period must not
+     * cut that period short. Silently does nothing for anything not
+     * enrolled — walking through a Tiled arch must not enrol it.
      */
     public function touch(int $entityId, ?int $now = null): void
     {
         $now ??= time();
 
         $this->conn->executeStatement(
-            'UPDATE entity_decay SET decay_from = ? WHERE player_id = ?',
+            'UPDATE entity_decay SET decay_from = GREATEST(decay_from, ?) WHERE player_id = ?',
             [$now + $this->graceSecondsOf($entityId), $entityId]
         );
     }
@@ -133,8 +143,9 @@ final class StructureDecayService
     }
 
     /**
-     * Apply every turn owed to every enrolled construction, then destroy
-     * what this pass — and only this pass — brought to zero.
+     * Apply everything owed to every enrolled construction and road, then
+     * destroy what this pass — and only this pass — brought to zero. A
+     * building already at zero from a siege is left « en ruine ».
      *
      * @return array{decayed: int, collapsed: list<int>}
      */
@@ -142,90 +153,160 @@ final class StructureDecayService
     {
         $now ??= time();
 
-        /* Who this pass will finish off, asked BEFORE applying, and only
-           among those still STANDING: a building already at zero from a
-           siege is none of decay's business — the game leaves it « en
-           ruine », and felling it here would quietly change how sieges
-           end.
-           No ceiling on this list. Capping it stranded whatever fell past
-           the cap: those rows still decayed to zero, and the next run could
-           not see them again, since it only looks at what is standing. The
-           set is empty on almost every run and bounded by how many things
-           can die at once. */
-        $doomed = $this->conn->fetchFirstColumn(
-            'SELECT e.id ' . self::DUE_FROM . '
-                AND r.pv + COALESCE(b.n, 0) > 0
-                AND r.pv + COALESCE(b.n, 0) - ' . self::RATE . ' * ' . self::OWED . ' <= 0
-              ORDER BY e.id',
-            $this->bindings($now)
-        );
+        $this->holdAgelessTypes($now);
 
-        $decayed = $this->applyDue($now);
+        $roads = $this->applyRoads($now);
+        $constructions = $this->applyConstructions($now);
 
         $building = new BuildingService();
         $collapsed = [];
 
-        foreach ($doomed as $id) {
+        foreach ([...$roads['doomed'], ...$constructions['doomed']] as $id) {
             /* remove() cascades the entity_decay row away with the entity. */
-            if ($building->remove((int) $id)) {
-                $collapsed[] = (int) $id;
+            if ($building->remove($id)) {
+                $collapsed[] = $id;
             }
         }
 
-        return ['decayed' => $decayed, 'collapsed' => $collapsed];
+        return ['decayed' => $roads['decayed'] + $constructions['decayed'], 'collapsed' => $collapsed];
+    }
+
+    /** A type that never ages owes nothing: lifting the exemption later must not bill the past. */
+    private function holdAgelessTypes(int $now): void
+    {
+        $this->conn->executeStatement(
+            'UPDATE entity_decay d
+               JOIN players e ON e.id = d.player_id
+               JOIN races r   ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
+                SET d.decay_from = :now
+              WHERE r.decay_lifespan = 0 AND d.decay_from < :now',
+            ['now' => $now]
+        );
     }
 
     /**
-     * The pass. Two set-based writes, whatever the size of the world: the
-     * deficit, then the clock.
+     * Age every construction past its horizon along the curve.
      *
-     * An INSERT rather than an UPDATE because an untouched construction has
-     * no deficit row at all — joining one would have let anything still at
-     * full life escape decay for ever.
+     * The clock advances by the time the lost PV cost, so a type with few
+     * PV keeps its progress towards the next one from pass to pass. Both
+     * writes are relative: a blow or a repair landing meanwhile is kept.
      *
-     * `FLOOR(elapsed / turn)` is the catch-up: normally 1, more after a run
-     * that did not happen. It also makes the pass idempotent — running it
-     * twice in one turn changes nothing the second time.
-     *
-     * @return int constructions the pass took life from
+     * @return array{decayed: int, doomed: list<int>}
      */
-    public function applyDue(int $now): int
+    private function applyConstructions(int $now): array
     {
-        return (int) $this->conn->transactional(function (Connection $conn) use ($now): int {
-            $applied = (int) $conn->executeStatement(
+        $due = $this->conn->fetchAllAssociative(
+            'SELECT e.id, r.pv AS max_life, r.pv + COALESCE(b.n, 0) AS life,
+                    :now - d.decay_from AS elapsed, r.spd, r.decay_lifespan '
+            . self::AGING_FROM . ' AND NOT ' . self::ROUTE . ' AND d.decay_from < :now',
+            ['now' => $now]
+        );
+
+        $curve = $this->defaults->curve();
+        $losses = [];
+        $spent = [];
+        $worn = [];
+        $doomed = [];
+
+        foreach ($due as $row) {
+            $id = (int) $row['id'];
+            $life = (int) $row['life'];
+            $maxLife = (int) $row['max_life'];
+            $after = $curve->wear($life, $maxLife, (int) $row['elapsed'], self::agingTurnSeconds($row));
+            if ($after['life'] === $life) {
+                continue;
+            }
+
+            $losses[$id] = $after['life'] - $life;
+            $spent[$id] = $after['spent'];
+            if ($after['life'] === 0) {
+                $doomed[] = $id;
+            } elseif ($after['life'] <= $maxLife / 2) {
+                $worn[] = $id;
+            }
+        }
+
+        $this->conn->transactional(function () use ($losses, $spent): void {
+            $this->addToEach("INSERT INTO players_bonus (player_id, n, name) VALUES %s
+                              ON DUPLICATE KEY UPDATE n = n + VALUES(n)", "(?, ?, 'pv')", $losses);
+            $this->addToEach('INSERT INTO entity_decay (player_id, decay_from) VALUES %s
+                              ON DUPLICATE KEY UPDATE decay_from = decay_from + VALUES(decay_from)', '(?, ?)', $spent);
+        });
+
+        // Below half its life a construction shows its damaged image.
+        $building = new BuildingService();
+        foreach ($worn as $id) {
+            $building->refreshWoundSprite($id);
+        }
+
+        return ['decayed' => count($losses), 'doomed' => $doomed];
+    }
+
+    /**
+     * Write one amount per entity, many rows a statement.
+     *
+     * @param array<int, int> $amounts entity id => amount
+     */
+    private function addToEach(string $sql, string $rowMarks, array $amounts): void
+    {
+        foreach (array_chunk($amounts, self::WRITE_CHUNK, true) as $chunk) {
+            $values = [];
+            foreach ($chunk as $id => $amount) {
+                array_push($values, $id, $amount);
+            }
+            $this->conn->executeStatement(
+                sprintf($sql, implode(', ', array_fill(0, count($chunk), $rowMarks))),
+                $values
+            );
+        }
+    }
+
+    /**
+     * Roads: a flat loss per whole turn owed, two set-based writes whatever
+     * their number. INSERT rather than UPDATE because an intact road has no
+     * deficit row to update. Running it twice in a turn changes nothing.
+     *
+     * @return array{decayed: int, doomed: list<int>}
+     */
+    private function applyRoads(int $now): array
+    {
+        return $this->conn->transactional(function (Connection $conn) use ($now): array {
+            // Read before the writes: afterwards the doomed look like any other ruin.
+            $isDoomedById = $conn->fetchAllKeyValue(
+                'SELECT e.id, r.pv + COALESCE(b.n, 0) - :rate * ' . self::OWED . ' <= 0 ' . self::DUE_ROADS,
+                $this->bindings($now)
+            );
+            if ($isDoomedById === []) {
+                return ['decayed' => 0, 'doomed' => []];
+            }
+
+            $conn->executeStatement(
                 "INSERT INTO players_bonus (player_id, name, n)
-                 SELECT e.id, 'pv',
-                        GREATEST(-r.pv, COALESCE(b.n, 0) - " . self::RATE . ' * ' . self::OWED . ')
-                 ' . self::DUE_FROM . '
+                 SELECT e.id, 'pv', GREATEST(-r.pv, COALESCE(b.n, 0) - :rate * " . self::OWED . ')
+                 ' . self::DUE_ROADS . '
                  ON DUPLICATE KEY UPDATE n = VALUES(n)',
                 $this->bindings($now)
             );
 
             /* The clock moves by WHOLE turns, never to now: the turn grid
-               must not drift. Second statement because INSERT … SELECT
-               cannot also write the satellite. */
+               must not drift. */
             $conn->executeStatement(
                 'UPDATE entity_decay d
                    JOIN players e ON e.id = d.player_id
                    JOIN races r   ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
                     SET d.decay_from = d.decay_from + ' . self::TURN . ' * ' . self::OWED . '
-                  WHERE NOT EXISTS (SELECT 1 FROM construction_sites cs WHERE cs.player_id = e.id)
-                    AND d.decay_from <= :now - ' . self::TURN,
-                $this->bindings($now)
+                  WHERE d.player_id IN (:due)',
+                ['due' => array_keys($isDoomedById)] + $this->bindings($now),
+                ['due' => ArrayParameterType::INTEGER]
             );
 
-            return $applied;
+            return ['decayed' => count($isDoomedById), 'doomed' => array_keys(array_filter($isDoomedById))];
         });
     }
 
     /**
-     * Every value the three statements can ask for, by NAME.
-     *
-     * They were positional, and the fragments below are reused in different
-     * ORDERS: the projection writes its WHERE before its arithmetic, the
-     * INSERT the other way round. One list served both, so the decay rate
-     * was handed to a turn length and nothing ever collapsed. Naming them
-     * removes the ordering entirely — an unused name costs nothing.
+     * Every value the road statements can ask for, by NAME: the fragments
+     * above are reused in different orders, and an unused name costs nothing.
      *
      * @return array<string, int>
      */
@@ -241,25 +322,36 @@ final class StructureDecayService
     }
 
     /**
-     * The grace of a type, in seconds: its own figure when it has one, the
-     * global dial otherwise, times that type's own turn length.
+     * A turn of this type as its material feels it: twice as long at 200 %.
+     *
+     * @param array<string, mixed> $type spd and decay_lifespan
+     */
+    private static function agingTurnSeconds(array $type): float
+    {
+        return TurnScheduleService::turnDurationSeconds((int) $type['spd']) * (int) $type['decay_lifespan'] / 100;
+    }
+
+    /**
+     * How long it holds from now, in seconds: the perfect period for a
+     * construction at full life, the short grace for a worn one or a road.
      */
     private function graceSecondsOf(int $entityId): int
     {
         $row = $this->conn->fetchAssociative(
-            'SELECT r.decay_grace, r.spd
+            "SELECT r.spd, r.decay_lifespan, NOT " . self::ROUTE . " AND COALESCE(b.n, 0) >= 0 AS pristine
                FROM players e
                JOIN races r ON CONVERT(r.name USING utf8mb4) = CONVERT(e.race USING utf8mb4)
-              WHERE e.id = ?',
+               LEFT JOIN players_bonus b ON b.player_id = e.id AND b.name = 'pv'
+              WHERE e.id = ?",
             [$entityId]
         );
 
-        $turns = $row !== false && $row['decay_grace'] !== null
-            ? (int) $row['decay_grace']
-            : $this->defaults->graceTurns();
+        if ($row !== false && $row['pristine']) {
+            return (int) round($this->defaults->perfectTurns() * self::agingTurnSeconds($row));
+        }
 
         $spd = $row !== false ? (int) $row['spd'] : TurnScheduleService::SPD_BASELINE;
 
-        return $turns * TurnScheduleService::turnDurationSeconds($spd);
+        return $this->defaults->graceTurns() * TurnScheduleService::turnDurationSeconds($spd);
     }
 }

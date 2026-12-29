@@ -148,6 +148,10 @@ final class ItemWikiRenderer implements WikiSheetRendererInterface
      */
     private function wearLabel(array $item): string
     {
+        if (!\App\Service\WearService::canWear((string) ($item['type'] ?? ''), (string) ($item['emplacement'] ?? ''))) {
+            return '—';
+        }
+
         $durability = ', durabilité ' . (int) ($item['durability_max'] ?? 100);
         $profile = (string) ($item['wear_profile'] ?? '');
 

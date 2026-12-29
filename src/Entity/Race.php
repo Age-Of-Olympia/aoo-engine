@@ -135,6 +135,13 @@ abstract class Race implements OwnsCaracsInterface, LockableInterface, Obstructs
     #[ORM\Column(name: "build_work", type: "integer", options: ["default" => 0])]
     private int $buildWork = 0;
 
+    /** Longest lifespan a type may be given, in percent. */
+    public const MAX_DECAY_LIFESPAN = 500;
+
+    /** How long a construction of this type lasts unused, in percent of the decay phases; 0 = never decays. */
+    #[ORM\Column(name: "decay_lifespan", type: "integer", options: ["default" => 100])]
+    private int $decayLifespan = 100;
+
     #[ORM\Column(type: "boolean")]
     private bool $hidden;
 
@@ -350,6 +357,16 @@ abstract class Race implements OwnsCaracsInterface, LockableInterface, Obstructs
     public function setBuildWork(int $buildWork): void
     {
         $this->buildWork = max(0, $buildWork);
+    }
+
+    public function getDecayLifespan(): int
+    {
+        return $this->decayLifespan;
+    }
+
+    public function setDecayLifespan(int $percent): void
+    {
+        $this->decayLifespan = max(0, min(self::MAX_DECAY_LIFESPAN, $percent));
     }
 
     public function setLabel(string $label): void
