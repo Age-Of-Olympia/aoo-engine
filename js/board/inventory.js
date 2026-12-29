@@ -1,166 +1,49 @@
 /*
- * The inventory in the HUD's panel, drawn from api/board/inventory.php
- * with the game's panel markup (Ui::print_inventory, as the browser builds
- * it): the preview of the line clicked, the equipment and consumable
- * counters, the filter, then what is worn and the bag, each line with its
- * buttons. The chests, doors and buildings one owns follow, still the
- * game's HTML (load_inventory.php?assets, through legacy-bridge.js).
+ * The inventory in the HUD's panel, drawn from api/board/inventory.php as
+ * the current board's (InventoryView::gridHtml, css/inventory.css): what is
+ * worn, then a block per bag, one square per item; the card shows the one
+ * picked and the gestures it allows. The chests, doors and buildings one
+ * owns follow, still the game's HTML (load_inventory.php?assets, through
+ * legacy-bridge.js).
  */
 
 import { getJson, postDrop } from './api.js';
 import { ask, askCount, confirm, tell } from './dialog.js';
-import { element } from './dom.js';
+import { element, make } from './dom.js';
 import { mountItemFilter } from './item-filter.js';
 import { injectLegacyFragment } from './legacy-bridge.js';
 
-const cellOf = (row, ...children) => {
-    const td = element('td');
-    td.append(...children);
-    row.append(td);
-    return td;
-};
+/* A bag this small shows its free lines, one empty square each */
+const SHOWS_FREE_LINES_UP_TO = 12;
+
 const label = (row) => (row.customName !== null ? `« ${row.customName} » (${row.name})` : row.name);
 
-/**
- * The table the game's panel lays out (Ui::print_inventory): preview,
- * counters and filter, then the list. Crafting's first screen
- * (craft.js) gives `intro`, its text in place of the preview, and no
- * counters.
- */
-export function inventoryFrame(data, intro = null) {
-    const table = Object.assign(element('table', 'marbre'), { border: '1', align: 'center' });
-    const [top, middle, bottom] = [table.insertRow(), table.insertRow(), table.insertRow()];
-    const container = element('div', 'inventory-container');
-    const preview = element('div', 'inventory-preview');
-    let shown = null;
-    if (intro) {
-        // As the game's script left it: its text in place of the preview, shown as a block
-        preview.append(...intro);
-        preview.style.display = 'block';
-    } else {
-        const left = element('div', 'preview-left');
-        const image = Object.assign(element('img'), { src: `img/items/${data.preview.name}.webp`, width: 150, height: 150 });
-        const imageBox = element('div', 'preview-img');
-        imageBox.append(image);
-        left.append(element('div', 'preview-n', `x${data.preview.n}`), imageBox);
-        const text = element('div', 'preview-text', data.preview.text);
-        text.append(element('div', 'preview-state'));
-        preview.append(left, text);
-        shown = { image, n: left.firstChild, text };
-    }
-    container.append(preview);
-    cellOf(top, container);
-
-    const counters = cellOf(middle);
-    counters.align = 'right';
-    for (const pool of data.pools ?? []) {
-        const span = element('span', `inventory-${pool.key}`, `${pool.label} : ${pool.left}/${pool.max}`);
-        span.style.cssText = 'float: left; line-height: 28px; margin-right: 12px;';
-        span.setAttribute('flow', 'right');
-        span.setAttribute('tooltip', pool.tip);
-        counters.append(span);
-    }
-    const filterBar = element('div', 'item-filter-bar');
-    counters.append(filterBar);
-
-    const list = element('div', 'item-list');
-    const listTable = Object.assign(element('table'), { border: '1' });
-    const rows = element('tbody');
-    listTable.append(rows);
-    list.append(listTable);
-    cellOf(bottom, list);
-    return { table, rows, filterBar, preview: shown };
-}
-
-// What a line says under its name: characteristics, state, keeping, the slots it fills
-function describe(cell, row) {
-    cell.append(label(row), element('br'));
-    row.caracs.forEach((carac, index) => {
-        if (index) {
-            cell.append(', ');
-        }
-        const shown = carac.tone === 'magic' ? Object.assign(element('font', '', carac.text), { color: 'green' }) : element('span', `tx-${carac.tone}`);
-        if (carac.tone !== 'magic') {
-            shown.append(carac.struck ? element('del', '', carac.text) : carac.text);
-        }
-        cell.append(shown);
+/** An item's characteristics, separated by commas, each in its tone. */
+export function caracs(row) {
+    return row.caracs.flatMap((carac, index) => {
+        const shown = carac.tone === 'magic' ? make('font', { color: 'green' }, carac.text)
+            : make('span', { className: `tx-${carac.tone}` }, carac.struck ? element('del', '', carac.text) : carac.text);
+        return index ? [', ', shown] : [shown];
     });
-    if (row.state) {
-        const state = Object.assign(element('font'), { color: row.state.tone });
-        state.append(row.state.broken ? element('b', '', row.state.text) : row.state.text);
-        cell.append(element('br'), state);
-    }
-    if (row.kept) {
-        const kept = element('div', 'item-kept');
-        kept.append(element('span', 'ra ra-ankh'), ` ${row.kept}`);
-        cell.append(kept);
-    }
-    if (row.slots.length) {
-        const slots = element('div', 'emplacement');
-        slots.append(...row.slots.map((slot) => Object.assign(element('img'), { src: `img/ui/inventory/${slot}.jpeg` })));
-        cell.append(slots);
-    }
 }
 
-function rowButton(action, title, icon, extra = '') {
-    const button = Object.assign(element('button', `row-action${extra}`), { title });
-    button.dataset.action = action;
-    button.append(element('span', `ra ${icon}`));
-    return button;
-}
+/** Under the name of an exemplar kept at a counter: which one. */
+export const keptLine = (row) => (row.kept ? [make('div', { className: 'item-kept' }, element('span', 'ra ra-ankh'), ` ${row.kept}`)] : []);
 
-/** An inventory line; `withActions`: its buttons (use, drop, craft), the inventory's own. */
-export function inventoryLine(row, withActions = true) {
-    const tr = element('tr', 'item-case');
-    tr.id = row.instanceId !== null ? `i${row.instanceId}` : String(row.id);
-    tr.dataset.filterText = row.filterText;
-    tr.dataset.itemType = row.type;
-    // The tutorial points at a line by it
-    tr.dataset.name = row.name;
-    const mini = element('div');
-    mini.append(Object.assign(element('img'), { src: row.mini, height: 50, loading: 'lazy' }));
-    cellOf(tr, mini).width = '50';
-    const name = cellOf(tr);
-    Object.assign(name, { align: 'left', className: 'item-name' });
-    describe(name, row);
-    cellOf(tr, `x${row.n}`).width = '50';
-    if (!withActions) {
-        return tr;
-    }
-    const actions = cellOf(tr);
-    actions.className = 'item-actions';
-    const use = rowButton('use', row.use.title, row.use.icon, row.equipped ? ' row-action--worn' : '');
-    use.disabled = !row.use.usable;
-    // A space sets « use » apart from dropping and crafting, as on the game's page
-    actions.append(use, ' ');
-    if (row.drop) {
-        actions.append(rowButton('drop', 'Jeter', 'ra-underhand'));
-    }
-    if (row.craft) {
-        actions.append(rowButton('craft', 'Artisanat', 'ra-forging'));
-    }
-    return tr;
-}
-
-function sectionTitle(title) {
-    const tr = element('tr', 'inventory-section');
-    const td = cellOf(tr, title);
-    td.colSpan = 9;
-    td.style.cssText = 'text-align:center; font-weight:bold; padding: 6px 4px;';
-    return tr;
-}
-
-/* « Use »: what the line's button says the gesture is, as the game's
- * preview button did — its verb and cost make the confirmation */
+/* « Use »: what the card's button says the gesture is; its verb and
+ * cost make the confirmation */
 function useLabel(row, freeSlot) {
     if (row.equipped) {
         return 'Déséquiper';
     }
-    if (row.useKind === 'equip' && row.type === 'equipement' && !freeSlot && !['munition', 'doigt'].includes(row.emplacement)) {
+    if (row.useKind === 'equip' && row.type === 'equipement' && !freeSlot && !row.offLimit && !['munition', 'doigt'].includes(row.emplacement)) {
         return 'Équiper (Max.)';
     }
     if (row.useKind === 'equip') {
         return `${row.type === 'equipement' ? 'Équiper' : 'Utiliser'} (1 Ae)`;
+    }
+    if (row.build) {
+        return 'Construire (1 A)';
     }
     return 'Utiliser (1 Ac)';
 }
@@ -173,7 +56,7 @@ function confirmation(row, freeSlot) {
     return `${verb} ${label(row)}${slot}${cost ? ` ${cost}` : ''} ?`;
 }
 
-/** The inventory's gestures, on the line `row`. */
+/** The inventory's gestures, on the item `row`. */
 class InventoryGestures {
     constructor(data, panel) {
         this.data = data;
@@ -238,21 +121,99 @@ class InventoryGestures {
     }
 }
 
-// A click shows the line in the preview; its buttons do their gesture
-function clicked(event, row, preview, gestures) {
-    preview.n.textContent = `x${row.n}`;
-    preview.image.src = row.sprite;
-    preview.text.replaceChildren(row.text, element('div', 'preview-state', row.stateTitle));
-    if (row.kept) {
-        const kept = element('div', 'item-kept');
-        kept.append(element('span', 'ra ra-ankh'), ` ${row.kept}`);
-        preview.text.append(kept);
+const slotIcon = ({ name, label: title }) => {
+    const icon = make('span', { className: 'slot-icon', title });
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', title);
+    icon.style.backgroundImage = `url(img/ui/inventory/${encodeURIComponent(name)}.jpeg)`;
+    return icon;
+};
+
+const wornOn = (row, slots) => slots.find((slot) => slot.name === (row.slots.length > 1 ? 'deuxmains' : row.slots[0]))?.label ?? '';
+
+/* An item's square: its picture, how many, its wear, its name, and for what is worn, where */
+function square(row, slots) {
+    const cell = make('button', { type: 'button', className: 'item-case item-cell' });
+    cell.id = row.instanceId !== null ? `i${row.instanceId}` : String(row.id);
+    // The tutorial points at an item by its name
+    Object.assign(cell.dataset, { name: row.name, filterText: row.filterText, itemType: row.type });
+    cell.setAttribute('aria-pressed', 'false');
+    if (row.wear !== null) {
+        const wear = element('span', 'item-cell-wear');
+        wear.style.setProperty('--left', `${row.wear}%`);
+        cell.append(wear);
     }
-    const button = event.target.closest('.row-action');
-    if (button && !button.disabled) {
-        gestures[button.dataset.action](row);
+    if (row.slots.length) {
+        cell.append(make('span', { className: 'item-cell-slot' },
+            ...row.slots.map((name) => slotIcon(slots.find((slot) => slot.name === name) ?? { name, label: name })), element('b', '', wornOn(row, slots))));
     }
+    const picture = make('span', { className: 'item-cell-img' }, make('img', { src: row.mini, alt: '', loading: 'lazy' }));
+    if (row.n > 1) {
+        picture.append(element('span', 'item-cell-n', row.n < 10000 ? String(row.n) : `${Math.floor(row.n / 1000)}k`));
+    }
+    cell.append(picture, element('span', 'item-cell-name', label(row).replaceAll('_', ' ')));
+    return cell;
 }
+
+/* What is worn, or a bag: its title, its gauge, its squares, then its free lines or the free slots */
+function block(section, cells, slots) {
+    const title = make('h2', {}, ...(section.icon ? [make('img', { src: section.icon, alt: '' })] : []), section.title,
+        ...(section.purpose ? [' ', element('small', '', section.purpose)] : []));
+    if (section.lines !== null) {
+        title.append(make('b', {
+            className: section.used >= section.lines ? 'is-full' : '',
+            title: section.worn ? 'Objets équipés. Les bagues, les munitions, les trophées et certains sacs ne comptent pas.' : 'Lignes occupées',
+        }, `${section.used}/${section.lines}`));
+    }
+    const squares = make('div', { className: 'inventory-cells' }, ...cells);
+    const box = make('section', { className: 'inventory-bag' }, title, squares);
+    if (section.worn) {
+        const taken = section.rows.flatMap((row) => row.slots);
+        const free = slots.filter((slot) => slot.name !== 'deuxmains' && !taken.includes(slot.name));
+        if (free.length) {
+            box.append(make('div', { className: 'inventory-slots' }, element('span', '', 'Libres :'), ' ', ...free.map(slotIcon)));
+        }
+    } else if (section.lines !== null && section.lines <= SHOWS_FREE_LINES_UP_TO) {
+        squares.append(...Array.from({ length: Math.max(0, section.lines - section.used) }, () => element('div', 'inventory-free')));
+    }
+    return box;
+}
+
+/* The picked item on the card, with only the buttons that would do something */
+function showOnCard(card, row, data, gestures) {
+    const button = (action, text, usable = true, title = '') => {
+        const made = make('button', { className: 'action', disabled: !usable, title }, text);
+        made.dataset.action = action;
+        made.addEventListener('click', () => gestures[action](row));
+        return made;
+    };
+    const hasUse = row.equipped || row.useKind !== '' || row.build !== null;
+    card.replaceChildren(
+        make('div', { className: 'preview-img' }, make('img', { src: row.sprite, alt: '' })),
+        element('h3', 'inventory-card-name', label(row).replaceAll('_', ' ')),
+        element('div', 'preview-n', row.equipped ? `Porté : ${wornOn(row, data.slots)}` : `x${row.n}`),
+        make('div', { className: 'inventory-card-stats' }, ...caracs(row)),
+        make('div', { className: 'preview-text' }, row.text, element('div', 'preview-state', row.stateTitle), ...keptLine(row)),
+        make('div', { className: 'preview-action' },
+            ...(hasUse ? [button('use', useLabel(row, data.freeSlot), row.use.usable, row.use.usable ? '' : row.use.title)] : []),
+            // What is worn comes off first; crafting only takes from a pile
+            ...(row.equipped ? [] : [button('drop', 'Jeter')]),
+            ...(row.equipped || !row.craft ? [] : [button('craft', 'Artisanat')])),
+    );
+}
+
+function pools(data) {
+    return data.pools.map((pool) => {
+        const span = element('span', `inventory-${pool.key}`, `${pool.label} : ${pool.left}/${pool.max}`);
+        span.style.cssText = 'line-height: 28px; margin-right: 12px;';
+        span.setAttribute('flow', 'right');
+        span.setAttribute('tooltip', pool.tip);
+        return span;
+    });
+}
+
+/* After an action the panel is drawn again: it stays on the same item, even once it has changed bag */
+let last = null;
 
 /**
  * Draws the inventory in `content`. `panel` is what the panel and the
@@ -261,20 +222,30 @@ function clicked(event, row, preview, gestures) {
  */
 export async function showInventory(content, panel) {
     const data = await getJson('api/board/inventory.php');
-    const { table, rows, filterBar, preview } = inventoryFrame(data);
     const gestures = new InventoryGestures(data, panel);
-    const lines = [];
-    for (const section of data.sections.filter((part) => part.rows.length)) {
-        rows.append(sectionTitle(section.title));
-        for (const row of section.rows) {
-            const tr = inventoryLine(row);
-            tr.addEventListener('click', (event) => clicked(event, row, preview, gestures));
-            rows.append(tr);
-            lines.push(tr);
-        }
-    }
-    content.replaceChildren(table);
-    mountItemFilter('inventory-filter', filterBar, lines);
+    const card = element('aside', 'inventory-card');
+    card.setAttribute('aria-live', 'polite');
+    const cells = new Map();
+    const pick = (cell) => {
+        const row = cells.get(cell);
+        cells.forEach((other, one) => one.setAttribute('aria-pressed', String(one === cell)));
+        last = { cell: cell.id, item: row.id };
+        showOnCard(card, row, data, gestures);
+    };
+    const bags = make('div', { className: 'inventory-bags' }, ...data.sections.map((section) => block(section, section.rows.map((row) => {
+        const cell = square(row, data.slots);
+        cells.set(cell, row);
+        cell.addEventListener('click', () => pick(cell));
+        return cell;
+    }), data.slots)));
+    const filterBar = element('div', 'item-filter-bar');
+    content.replaceChildren(make('div', { className: 'inventory-grid' },
+        make('div', { className: 'inventory-bar' }, ...pools(data), filterBar),
+        make('div', { className: 'inventory-columns' }, bags, card)));
+    const all = [...cells.keys()];
+    mountItemFilter('inventory-filter', filterBar, all);
+    const again = all.find((cell) => cell.id === last?.cell) ?? all.find((cell) => cells.get(cell).id === last?.item) ?? all[0];
+    again ? pick(again) : card.remove();
     if (data.hasAssets) {
         const assets = element('div');
         content.append(assets);

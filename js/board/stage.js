@@ -11,6 +11,7 @@ import { CHARACTERS, drawBoard, slideBoard } from './draw.js';
 import { latest } from './latest.js';
 import { mountLineOfFire } from './line-of-fire.js';
 import { motionOff } from './motion.js';
+import { prepareWalks } from './monsters.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { TILE, cellLeft, cellTop, imageSize } from './svg.js';
 import { addTutorialHooks } from './tutorial-hooks.js';
@@ -90,21 +91,26 @@ export class Stage {
         return true;
     }
 
-    /** A board come with what changed it, a step or an action: older ones still on their way are dropped. */
-    async show(next) {
+    /** A board come with what changed it, a step or an action: older ones still on their way are dropped. `walked`: the cells the monsters went through. */
+    async show(next, walked = {}) {
         this.asked();
-        await this.draw(next);
+        await this.draw(next, walked);
     }
 
-    async draw(next) {
+    async draw(next, walked = {}) {
         const first = !this.board;
         if (first) {
             await picturesOf(next);
         }
         this.lineOfFire.clear();
+        await this.settled();
+        const walk = prepareWalks(this.svg, this.board, next, walked, first ? 0 : this.viewerId());
         this.board = next;
         this.options = new Set(next.options);
         await this.paint();
+        if (!this.tilted()) {
+            walk();
+        }
         if (first && !motionOff()) {
             // Its frame, as the moving layers lie beside the svg
             this.svg.closest('#svg-container').animate({ opacity: [0, 1] }, APPEAR_MS);

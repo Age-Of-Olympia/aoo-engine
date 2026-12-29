@@ -35,8 +35,9 @@ class ItemFilter {
         this.suggestions.setAttribute('role', 'listbox');
         bar.append(this.field, this.suggestions);
         // « No result » after the last row, only while nothing matches: even hidden, a row counts in the table's borders
-        this.empty = element('tr', 'item-filter-empty');
-        this.empty.append(Object.assign(element('td', '', 'Aucun résultat'), { colSpan: 99 }));
+        const inTable = rows[0]?.nodeName === 'TR';
+        this.empty = element(inTable ? 'tr' : 'div', 'item-filter-empty');
+        this.empty.append(inTable ? Object.assign(element('td', '', 'Aucun résultat'), { colSpan: 99 }) : 'Aucun résultat');
         this.types = [...new Set(rows.map((row) => row.dataset.itemType).filter(Boolean))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
         if (!this.types.includes(this.state.type)) {
             this.state.type = '';

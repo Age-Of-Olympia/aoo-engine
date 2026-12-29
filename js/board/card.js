@@ -98,6 +98,25 @@ function cardImage(card) {
     return image;
 }
 
+/** What a glance at a monster tells (App\ReadModel\MonsterSigns), before its name, whose end is cut on a narrow screen. */
+function monsterSigns(signs) {
+    if (!signs.length) {
+        return [];
+    }
+    const box = element('span', 'monster-signs');
+    for (const { icon, glyph: text, color, label } of signs) {
+        const sign = element('span', icon, text);
+        sign.title = label;
+        sign.setAttribute('role', 'img');
+        sign.setAttribute('aria-label', label);
+        if (color) {
+            sign.style.cssText = `color:${color};font-weight:bold`;
+        }
+        box.append(sign);
+    }
+    return [box, ' '];
+}
+
 /** The name, linked to the sheet, with the effects and, for an altar, its god. */
 function cardName(card) {
     const sheet = `infos.php?targetId=${card.id}`;
@@ -108,7 +127,7 @@ function cardName(card) {
         icon.title = effect.title;
         effects.append(' ', icon);
     }
-    name.append(link(sheet, card.name), effects);
+    name.append(...monsterSigns(card.signs), link(sheet, card.name), effects);
     if (card.god) {
         name.append(' ', link(`infos.php?targetId=${card.god.id}`, `(${card.god.name})`));
     }

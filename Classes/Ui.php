@@ -455,7 +455,7 @@ class Ui{
                 data-n="'. $row['n'] .'"
                 data-text="'. $row['text'] .'"
                 data-emplacement="'. $row['emplacement'] .'"
-                data-off-limit="'. (int) !empty($rows[$key]->off_limit) .'"
+                data-off-limit="'. (int) $row['offLimit'] .'"
                 data-price="'. $row['price'] .'"
                 data-type="'. $row['type'] .'"
                 data-item-type="'. $esc($row['type']) .'"

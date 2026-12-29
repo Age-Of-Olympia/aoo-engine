@@ -9,6 +9,7 @@
 
 import { drawLevelsBelow } from './below.js';
 import { drawEntities, drawPlaced, sinkingCells } from './layers.js';
+import { drawMarks } from './monsters.js';
 import { drawArrow, drawBlocked, drawGrid, drawRulers, drawShade, drawWeather } from './overlays.js';
 import { endLoops, motionOff } from './motion.js';
 import { TILE, imageSize, node, pattern, ringBox, sightBox } from './svg.js';
@@ -44,6 +45,7 @@ export async function drawBoard(svg, board, options) {
         drawPlaced(placedIn(LYING_LAYERS), defs, 'board-lying', look),
         drawEntities(entities((type) => CHARACTERS.includes(type)), look),
         drawEntities(entities((type) => !WALKED_ON.includes(type) && !CHARACTERS.includes(type)), look),
+        drawMarks(board.entities),
         drawPlaced(placedIn(['foreground']), defs, 'board-front', look),
         ...(board.shade ? [drawShade(board.shade)] : []),
         // The map editor's triggers and dialogs, never drawn in play: nothing may hide them

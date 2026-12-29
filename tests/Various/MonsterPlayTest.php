@@ -18,6 +18,15 @@ use App\Service\Map\BiomeEvents;
 use App\Service\Map\BiomeGrowthService;
 use App\Service\Map\CharacterMoveService;
 use App\Service\PlayerService;
+use App\Board\CellObserver;
+use App\Board\EntityReader;
+use App\Board\Sight;
+use App\Service\Action\ActionRunResult;
+use App\Service\Action\ActionRunService;
+use App\Service\Map\Step\StepRequest;
+use App\Service\Map\Step\StepService;
+use App\Service\Map\Step\StepStatus;
+use App\ReadModel\MonsterSigns;
 use App\View\Observe\MonsterMarkView;
 use App\View\Entity\EntityParts;
 use App\ReadModel\EntityProfile;
@@ -370,7 +379,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->play($spider, time() + 5 * self::HOUR);
         $this->assertSame(0, $this->attacksOn($player));
         $this->assertGreaterThan($keeps + 1, $fromFire(), 'nobody steps out, strikes it and steps back');
-        $this->assertStringContainsString('RPGAwesome', MonsterMarkView::onBoard('players1', 0, 0, MonsterMarkView::statesOn(self::PLAN)[$spider]));
+        $this->assertStringContainsString('RPGAwesome', MonsterMarkView::onBoard('players1', 0, 0, MonsterSigns::statesOn(self::PLAN)[$spider]));
 
         // The player walks out of the light: it does not come during their turn, only during its own
         (new CharacterMoveService($this->link))->move((int) $player->id, $this->coordsIdOn(self::PLAN, 2, 3), BiomeEvents::None);
@@ -736,6 +745,39 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('Ne craint pas le feu', $card);
     }
 
+    public function testTheNewBoardShowsWhatAMonsterIsDoing(): void
+    {
+        $player = $this->playerAt(3, 0);
+        $troll = $this->monsterAt('troll', 0, 0);
+        $this->hunts($troll, $player);
+        $markSeenBy = function (?int $viewerId) use ($troll): ?array {
+            $seen = (new EntityReader($this->link))->inSight(Sight::around(self::PLAN, 3, 0, 0, 4), $viewerId, ring: true);
+
+            return array_column($seen, 'mark', 'id')[$troll];
+        };
+
+        $this->assertNotNull($markSeenBy((int) $player->id));
+        $this->assertNull($markSeenBy(null), 'not in the map editor');
+        $this->assertContains('Plus fort que vous', array_column((new CellObserver($this->link))->observe($player, 0, 0)->card['signs'] ?? [], 'label'));
+    }
+
+    /** Both boards go through these two services: the monsters answer there. */
+    public function testAStepOrABlowStirsTheMonsters(): void
+    {
+        $player = $this->playerAt(2, 0);
+        $this->hunts($this->monsterAt('troll', 0, 0), $player);
+
+        $step = (new StepService())->step(new Player($player->id), new StepRequest(1, 0));
+        $this->assertContains($step->status, [StepStatus::Moved, StepStatus::Died]);
+        $this->assertNotFalse($this->link->fetchOne("SELECT 1 FROM players_logs WHERE player_id = ? AND type = 'monster'", [$player->id]), 'the hunter strikes on arrival');
+
+        $sleeper = $this->monsterAt('troll', 0, 3);
+        $this->link->update('monsters', ['state' => State::Asleep->value], ['player_id' => $sleeper]);
+        $run = (new ActionRunService())->run($this->playerAt(1, 3), 'melee', $sleeper, $this->tile(0, 3, self::PLAN));
+        $this->assertSame(ActionRunResult::RAN, $run->status, $run->message);
+        $this->assertNotSame(State::Asleep, $this->monsters->find($sleeper)?->state, 'the blow wakes it');
+    }
+
     public function testASleeperDoesNotAnswerTheBlowThatWakesIt(): void
     {
         $player = $this->playerAt(1, 0);
@@ -900,7 +942,11 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
             $this->assertSame('Approchez-vous pour la dépecer.', $e->getMessage());
         }
 
+        $told = fn (Player $by): ?array => (new CellObserver($this->link))->observe($by, 0, 0)?->carcass;
+        $this->assertSame(['withinReach' => false, 'entries' => []], $told($this->playerAt(3, 0)), 'from afar, only that there is one');
+
         $hunter = $this->playerAt(1, 1);
+        $this->assertCount(count($loot), $told($hunter)['entries'] ?? []);
         $this->assertTrue($carcasses->butcher($hunter, $cell));
         foreach ($loot as $stack) {
             $this->assertSame($stack['n'], (int) $this->link->fetchOne('SELECT n FROM players_items WHERE player_id = ? AND item_id = ?', [$hunter->id, $stack['item_id']]));
@@ -1224,7 +1270,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
     {
         $this->playerAt(3, 0);
         $spider = $this->monsterAt('araignee', 0, 0);
-        $mark = static fn (): string => MonsterMarkView::onBoard('players1', 0, 0, MonsterMarkView::statesOn(self::PLAN)[$spider] ?? null);
+        $mark = static fn (): string => MonsterMarkView::onBoard('players1', 0, 0, MonsterSigns::statesOn(self::PLAN)[$spider] ?? null);
         foreach (['guet' => '>?!<', 'endormi' => '>z<', 'fuite' => 'RPGAwesome'] as $state => $sign) {
             $this->link->update('monsters', ['state' => $state], ['player_id' => $spider]);
             $this->assertStringContainsString($sign, $mark(), $state);

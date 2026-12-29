@@ -120,6 +120,28 @@ function containerLine(container) {
     return caseInfos(text);
 }
 
+/* A carcass beside the character: what is left on it, and the button to butcher it */
+function carcassLine(carcass, butcher) {
+    const text = element('div', 'text');
+    if (!carcass.withinReach) {
+        text.append(element('sup', '', 'Approchez-vous pour dépecer la carcasse.'));
+        return caseInfos(text);
+    }
+    text.append(element('b', '', 'Sur la carcasse :'), element('br'));
+    for (const entry of carcass.entries) {
+        const row = element('div', 'ground-line');
+        row.append(picture(entry.image, { small: true }), ` ${entry.label}`);
+        text.append(row);
+    }
+    const button = actionButton('action action--direct butcher', glyph('ra-bone-knife'), 'Dépecer');
+    button.addEventListener('click', () => {
+        button.disabled = true;
+        butcher();
+    });
+    text.append(button);
+    return caseInfos(text);
+}
+
 // What the ground says: blocked, its biomes and the way up, the line of fire
 function groundLines(cell) {
     const biomes = cell.biomes.length ? `🗺️ ${cell.biomes.length > 1 ? 'Biomes' : 'Biome'} : ${cell.biomes.join(' / ')}` : null;
@@ -131,13 +153,14 @@ function groundLines(cell) {
     ].filter(Boolean).map((line) => caseInfos(line));
 }
 
-function tileLines(cell, { look, pick, takePassage }) {
+function tileLines(cell, { look, pick, takePassage, butcher }) {
     return [
         ...cell.elements.map(elementLine),
         ...cell.entities.filter((entity) => entity.id !== cell.card?.id).map((other) => otherLine(other, look)),
         ...(cell.loot ? [lootInfos(cell.loot, pick)] : []),
         ...(cell.passage ? [passageLine(cell.passage, takePassage)] : []),
         ...cell.containers.map(containerLine),
+        ...(cell.carcass ? [carcassLine(cell.carcass, () => butcher(cell.x, cell.y))] : []),
         ...groundLines(cell),
     ];
 }

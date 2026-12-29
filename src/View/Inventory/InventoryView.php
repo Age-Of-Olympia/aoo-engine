@@ -2,11 +2,10 @@
 
 namespace App\View\Inventory;
 
-use App\Board\BoardImages;
 use App\Factory\PlayerFactory;
+use App\ReadModel\Inventory;
 use App\Service\ContainerService;
 use App\Service\EquipmentSlotService;
-use App\Service\WornBagService;
 use App\Tutorial\TutorialHelper;
 use App\View\AssetTableView;
 use Classes\Item;
@@ -14,7 +13,7 @@ use Classes\Ui;
 
 class InventoryView
 {
-    private const VERSION = '20261229';
+    private const VERSION = '20261230';
 
     /** A bag this small shows its free lines, one empty square each. */
     private const SHOWS_FREE_LINES_UP_TO = 12;
@@ -27,7 +26,7 @@ class InventoryView
     {
         $player = PlayerFactory::legacy(TutorialHelper::getActivePlayerId());
         $itemList = Item::get_item_list($player->id);
-        $sections = self::sections((int) $player->id, $itemList);
+        $sections = Inventory::sections((int) $player->id, $itemList);
 
         /* Compteurs d'Actions d'Équipement et de Consommable : ces caracs
          * n'apparaissent pas dans le nouveau HUD (pilules et page
@@ -56,44 +55,6 @@ window.hasFaction = ' . ((string) ($player->get_data(false)->faction ?? '') !== 
         echo '<script src="js/progressive_loader.js?v=20260716"></script>'
             . '<script src="js/inventory.js?v=20261229"></script>'
             . ($grid ? '<script src="js/inventory-grid.js?v=' . self::VERSION . '"></script>' : '');
-    }
-
-    /**
-     * What is worn, then each bag worn on top of the player's own, then that one.
-     * ContainerService counts the lines: it is also what refuses one too many.
-     *
-     * @param array<object> $itemList
-     * @return list<array{worn: bool, title: string, purpose: string, icon: string, used: int, lines: int|null, rows: array<object>}>
-     */
-    private static function sections(int $playerId, array $itemList): array
-    {
-        $wornBags = new WornBagService();
-        $container = new ContainerService();
-        $bags = $wornBags->layout($playerId)['bags'];
-        $purposes = $bags === [] ? [] : $wornBags->choices();
-
-        $worn = array_filter($itemList, static fn (object $row): bool => !empty($row->equiped));
-        $rest = array_diff_key($itemList, $worn);
-        $order = array_flip(ITEM_EMPLACEMENT_FORMAT);
-        uasort($worn, static fn (object $a, object $b): int => ($order[$a->equiped] ?? 99) <=> ($order[$b->equiped] ?? 99));
-        $limited = array_filter($worn, static fn (object $row): bool => Item::countsTowardEquipLimit((string) $row->equiped, !empty($row->off_limit)));
-        $sections = [
-            ['worn' => true, 'title' => 'Équipé', 'purpose' => '', 'icon' => '', 'used' => count($limited), 'lines' => ITEM_LIMIT, 'rows' => $worn],
-        ];
-        foreach ($bags as $bag) {
-            $rows = array_filter($rest, static fn (object $row): bool => !isset($row->instance_id) && in_array((int) $row->id, $bag['items'], true));
-            $rest = array_diff_key($rest, $rows);
-            $sections[] = [
-                'worn' => false, 'title' => $bag['label'], 'purpose' => $purposes[$bag['holds']] ?? '', 'icon' => BoardImages::exemplarSprite($bag['name'], $bag['label']),
-                'used' => count($bag['items']), 'lines' => $bag['lines'], 'rows' => $rows,
-            ];
-        }
-        $sections[] = [
-            'worn' => false, 'title' => 'Dans votre sac', 'purpose' => '', 'icon' => '',
-            'used' => $container->lineCountOf($playerId), 'lines' => $container->capacityOf($playerId), 'rows' => $rest,
-        ];
-
-        return $sections;
     }
 
     /**

@@ -23,6 +23,8 @@ final readonly class Entity
         public ?string $raceColor = null,
         // A wall, a chest…: the race hint on it is the player's choice (hideStructureBorders)
         public bool $structure = false,
+        /** @var ?array{glyph: string, color: string, isIcon: bool} what a monster is doing (MonsterSigns) */
+        public ?array $mark = null,
     ) {
     }
 

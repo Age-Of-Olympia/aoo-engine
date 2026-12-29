@@ -4,6 +4,7 @@ namespace App\Board;
 
 use App\Entity\BuildingDetails;
 use App\Enum\EntityCategory;
+use App\ReadModel\MonsterSigns;
 use App\Service\BuildingService;
 use App\Service\Map\EntitySpriteService;
 use App\Service\Map\EntityTypeFootprintService;
@@ -55,6 +56,8 @@ final class EntityReader
         $charactersVisible = TileOccupancyService::charactersVisibleOn(plans()->read($sight->plan) ?: null);
         $footprints = $this->footprints ??= (new EntityTypeFootprintService())->catalogue();
         $sprites = new EntitySpriteService();
+        // On the player's own level, not in the map editor
+        $marks = $ring && $viewerId !== null ? MonsterSigns::statesOn($sight->plan) : [];
 
         $entities = [];
         foreach ($rows as $row) {
@@ -88,6 +91,7 @@ final class EntityReader
                 $spans ? $footprint->height() : 1,
                 in_array($type, ['plant', 'route', 'scenery'], true) || !$sight->has((int) $row['x'], (int) $row['y']) ? null : RaceService::getRaceColor($race),
                 EntityCategory::fromPlayerType($type)->isStructure(),
+                MonsterSigns::mark($marks[$id] ?? null),
             );
         }
 

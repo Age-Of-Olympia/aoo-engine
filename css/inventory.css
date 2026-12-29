@@ -87,6 +87,10 @@
     transform: none;
 }
 
+.inventory-grid .item-cell[hidden] {
+    display: none;
+}
+
 .inventory-grid .item-cell:hover {
     border-color: var(--bronze);
 }

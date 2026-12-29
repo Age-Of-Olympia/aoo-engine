@@ -21,9 +21,9 @@ use Classes\Item;
  *
  * @phpstan-type Row array{
  *     id: int, instanceId: ?int, equipped: bool, slots: list<string>, useKind: string,
- *     name: string, customName: ?string, n: int, text: string, emplacement: string, price: int,
+ *     name: string, customName: ?string, n: int, text: string, emplacement: string, offLimit: bool, price: int,
  *     type: string, filterText: string, bankable: bool, lockable: bool,
- *     state: ?array{text: string, tone: string, broken: bool}, stateTitle: string, kept: string,
+ *     state: ?array{text: string, tone: string, broken: bool}, stateTitle: string, wear: ?int, kept: string,
  *     caracs: list<array{text: string, tone: string, struck: bool}>, mini: string, sprite: string,
  *     build: ?array{action: string, footprint: ?list<mixed>, ghost: string},
  *     use: array{title: string, icon: string, usable: bool}, drop: bool, craft: bool
@@ -88,6 +88,8 @@ final class InventoryRows
             'n' => (int) $row->n,
             'text' => $item->data->text . ($cookingHint === '' ? '' : ' En cuisine : ' . htmlspecialchars(lcfirst($cookingHint), ENT_QUOTES, 'UTF-8') . '.'),
             'emplacement' => (string) ($item->data->emplacement ?? ''),
+            // Worn, it does not count in the equipment limit
+            'offLimit' => !empty($row->off_limit),
             'price' => (int) $item->data->price,
             'type' => $type,
             'filterText' => html_entity_decode(strip_tags($label), ENT_QUOTES, 'UTF-8'),
@@ -97,6 +99,9 @@ final class InventoryRows
             'stateTitle' => $state === null ? '' : ($state['broken']
                 ? 'Brisé : ses bonus ne s\'appliquent plus. À recycler.'
                 : 'Durabilité ' . (int) $row->durability . '/' . (int) $row->durability_max),
+            // Percent left of an exemplar that has worn
+            'wear' => $isInstance && (int) ($row->durability_max ?? 0) > (int) ($row->durability ?? 0)
+                ? max(0, (int) round(100 * (int) $row->durability / (int) $row->durability_max)) : null,
             'kept' => $isInstance ? ($keptMarks[(int) $row->instance_id] ?? '') : '',
             'caracs' => Item::caracs($item->data, $strike),
             'mini' => file_exists($mini) ? $mini : $sprite,

@@ -9,7 +9,6 @@
  * character died of it: the death screen comes first.
  */
 
-use App\Action\DeathReport;
 use App\Board\ActRequest;
 use App\Board\BoardRequest;
 use App\Board\DueTurn;
@@ -18,6 +17,8 @@ use App\Board\Scene;
 use App\ReadModel\ActionReport;
 use App\Service\Action\ActionRunResult;
 use App\Service\Action\ActionRunService;
+use App\View\DeathView;
+use Classes\Player;
 
 require_once($_SERVER['DOCUMENT_ROOT'] . '/config.php');
 
@@ -28,14 +29,17 @@ BoardRequest::answer(static function (BoardRequest $request): array {
     $act = ActRequest::from($request->body) ?? throw RequestRefused::invalid();
     $run = (new ActionRunService())->run($player, $act->action, $act->targetId, $act->seenAt($plan), $act->input($plan));
     $ran = $run->status === ActionRunResult::RAN;
-    $succumbed = in_array(DeathReport::SUCCUMBED, array_column($run->deathReports, 'outcome'), true);
-    $turn = $run->status === ActionRunResult::INVALID || $succumbed ? null : DueTurn::start((int) $player->id);
+    // Of its own effects, or of what a monster answered
+    $died = $ran && DeathView::isPending(new Player((int) $player->id));
+    $turn = $run->status === ActionRunResult::INVALID || $died ? null : DueTurn::start((int) $player->id);
 
     return [
         'status' => $run->status,
         'message' => $run->message,
         'report' => $ran ? (new ActionReport($run->results))->data() : null,
         'deathReports' => $ran ? $run->deathReports : [],
+        'died' => $died,
+        'monsterPaths' => (object) $run->monsterPaths,
         'turn' => $turn,
         'scene' => $ran || $turn !== null ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,
     ];

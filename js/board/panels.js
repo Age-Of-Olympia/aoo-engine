@@ -37,6 +37,8 @@ function panelUrl(href) {
         [/^classements\.php/, 'load_classements.php'],
         [/^faction\.php(?=\?faction=)/, 'load_faction.php'],
         [/^container\.php(?=\?targetId=\d+$)/, 'load_container.php'],
+        [/^cooking\.php(?=\?targetId=\d+$)/, 'load_cooking.php'],
+        [/^notebook\.php(?=$|\?chapter=\w+(&page=\d+)?$)/, 'load_notebook.php'],
         [/^give\.php(?=\?targetId=-?\d+(&exchangeId=\d+)?$)/, 'load_give.php'],
         [/^logs\.php/, 'load_logs.php'],
         [/^pnjs\.php$/, 'load_pnjs.php'],
@@ -66,7 +68,7 @@ function panelTitle(href) {
     if (href === 'forum.php' || href.includes('lastPosts')) {
         return 'Forum';
     }
-    const rest = [['faction', 'Faction'], ['container', 'Contenant'], ['logs', 'Évènements'], ['pnjs', 'Personnages'],
+    const rest = [['faction', 'Faction'], ['cooking', 'Cuisine'], ['notebook', 'Carnet'], ['container', 'Contenant'], ['logs', 'Évènements'], ['pnjs', 'Personnages'],
         ['forum', 'Missives'], ['topic', 'Missives'], ['map', 'Carte']].find(([part]) => href.includes(part));
     return rest ? rest[1] : '';
 }

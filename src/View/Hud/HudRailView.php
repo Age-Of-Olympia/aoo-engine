@@ -2,6 +2,8 @@
 
 namespace App\View\Hud;
 
+use App\Module\Module;
+use App\Module\Modules;
 use Classes\Player;
 
 /**
@@ -25,6 +27,9 @@ final class HudRailView
             ['map.php', '', 'Carte', 'ra-scroll-unfurled'],
             ['forum.php?forum=Missives', '', 'Missives', 'ra-quill-ink'],
         ];
+        if (Modules::on(Module::Notebook, (int) $player->id)) {
+            $links[] = ['notebook.php', 'show-notebook', 'Carnet', 'ra-book'];
+        }
         $faction = (string) ($player->data->faction ?? '');
         if ($faction !== '') {
             $links[] = null;

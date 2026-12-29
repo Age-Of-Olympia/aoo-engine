@@ -73,8 +73,15 @@ export function deathReports(reports) {
         }
         const shared = element('div', 'action-details', `Partage de ${report.xpShared}Xp${report.xpShared === 0 && report.victimInactive ? ' (joueur inactif)' : ''}:`);
         shared.append(element('br'), ...report.xpGains.flatMap((gain) => [`${gain.name} +${gain.xp}Xp${gain.bonus ? ' bonus' : ''}`, element('br')]));
-        return [headline, shared];
+        return [headline, shared, ...(report.loot ? [element('div', 'action-details', report.loot)] : [])];
     });
+}
+
+/** The character died of what they did: closing the result opens the death screen (js/board/sheet.js). */
+export function ownDeath() {
+    const line = element('p', 'hud-reload-on-close');
+    line.append(element('b', '', 'Vous êtes mort.'));
+    return line;
 }
 
 /**

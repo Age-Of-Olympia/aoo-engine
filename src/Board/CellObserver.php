@@ -2,6 +2,7 @@
 
 namespace App\Board;
 
+use App\Discovery\CreatureBook;
 use App\ReadModel\EntityFacts;
 use App\ReadModel\FamilyStatus;
 use App\ReadModel\EquipmentSlots;
@@ -20,6 +21,7 @@ use App\Service\RaceService;
 use App\ReadModel\ActionIcon;
 use App\ReadModel\EntityProfile;
 use App\ReadModel\Matricule;
+use App\ReadModel\MonsterSigns;
 use App\ReadModel\SceneryPortrait;
 use Classes\Player;
 use Classes\Ui;
@@ -73,6 +75,7 @@ final readonly class CellObserver
             CellContents::loot($viewer, $x, $y, $z, $plan),
             CellContents::passage($viewer, $x, $y, $z, $plan),
             CellContents::containers($viewer, $x, $y, $z, $plan),
+            CellContents::carcass($viewer, $x, $y, $z, $plan),
         );
     }
 
@@ -92,6 +95,7 @@ final readonly class CellObserver
     {
         $profile = EntityProfile::of($viewer, $entityId);
         $target = $profile->target;
+        (new CreatureBook())->see($viewer, $target);
         $missive = EntityButtons::missive($viewer, $target);
         $races = new RaceService();
         $race = $races->getRaceData((string) $target->data->race);
@@ -113,6 +117,8 @@ final readonly class CellObserver
             // Where it stands (its anchor cell): what an action names as the target's cell
             'at' => ['x' => (int) $at->x, 'y' => (int) $at->y, 'z' => (int) $at->z],
             'name' => $profile->name(),
+            // What a glance at a monster tells
+            'signs' => MonsterSigns::onCard($viewer, $entityId),
             'effects' => EntityFacts::effectIcons($profile),
             // An altar shows whose it is
             'god' => $profile->god === null ? null : ['id' => (int) $profile->god->id, 'name' => (string) $profile->god->data->name],

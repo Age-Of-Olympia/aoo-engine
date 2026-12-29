@@ -3,6 +3,7 @@
 namespace App\Service\Observe;
 
 use App\Factory\EntityManagerFactory;
+use App\Monster\Carcasses;
 use App\Service\ContainerService;
 use App\Service\EntityVisibility;
 use App\Service\GroundLootService;
@@ -143,6 +144,29 @@ final class CellContents
         }
 
         return $containers;
+    }
+
+    /**
+     * The carcass there: what is left on it, told to whoever may butcher it, from beside it.
+     *
+     * @return ?array{withinReach: bool, entries: list<array{image: string, label: string}>}
+     */
+    public static function carcass(Player $viewer, int $x, int $y, int $z, string $plan): ?array
+    {
+        $cell = (object) ['x' => $x, 'y' => $y, 'z' => $z, 'plan' => $plan];
+        $carcasses = new Carcasses();
+        $carcass = $carcasses->at($cell);
+        if ($carcass === null) {
+            return null;
+        }
+        $isWithinReach = Carcasses::isWithinReach($viewer->coords, $cell);
+
+        return [
+            'withinReach' => $isWithinReach,
+            'entries' => $isWithinReach ? array_map(static fn (array $stack): array => [
+                'image' => \App\Board\BoardImages::exemplarSprite($stack['name'], $stack['name']), 'label' => Carcasses::label($stack),
+            ], $carcasses->contentsOf($carcass['id'])) : [],
+        ];
     }
 
     /** An item's thumbnail: the preferred picture when it exists, else the exemplar chain (items art, walls sprite, initials). */

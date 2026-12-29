@@ -8,7 +8,7 @@
 
 import { actionArmed } from './action-hint.js';
 import { showAdminCoords } from './admin-coords.js';
-import { failure, postAction, postTurn, refusedOutright } from './api.js';
+import { failure, postAction, postJson, postTurn, refusedOutright } from './api.js';
 import { BuildPicker } from './build-picker.js';
 import { refreshCounters, showCharacter } from './counters.js';
 import { askText, confirm } from './dialog.js';
@@ -16,7 +16,7 @@ import { element } from './dom.js';
 import { mountGestures } from './gestures.js';
 import { tutorialRuns } from './page-state.js';
 import { biomeShown, groundNews, turnNews } from './ground-news.js';
-import { actionReport, deathReports, rollsDice, traceOf } from './message.js';
+import { actionReport, deathReports, ownDeath, rollsDice, traceOf } from './message.js';
 import { createSelection } from './selection-control.js';
 import { covered, showResult, withDice } from './sheet.js';
 import { Stage } from './stage.js';
@@ -42,6 +42,7 @@ class BoardPlay {
             act: (card, action) => this.act(card, action),
             // What lies on one's own cell, picked up (pickup.php answers a sentence)
             pick: (fields) => this.pick(fields),
+            butcher: (x, y) => this.butcher(x, y),
             takePassage: () => this.step(0, 0),
         }, () => this.stage.board?.weather?.label ?? '');
     }
@@ -72,8 +73,8 @@ class BoardPlay {
     }
 
     // All that a step or an action changed, come with its result (Scene::after)
-    async showScene({ board, character, cell, feedChanged }) {
-        await this.stage.show(board);
+    async showScene({ board, character, cell, feedChanged }, walked = {}) {
+        await this.stage.show(board, walked);
         showCharacter(character);
         if (feedChanged) {
             this.hooks.onEvents();
@@ -118,7 +119,7 @@ class BoardPlay {
         }
         const biomeBefore = biomeShown();
         if (result.scene) {
-            await this.showScene(result.scene);
+            await this.showScene(result.scene, result.monsterPaths);
             groundNews(biomeShown() === biomeBefore ? '' : biomeShown(), result);
             tutorialMoved(this.stage.board.sight);
             this.hooks.onMoved();
@@ -162,6 +163,7 @@ class BoardPlay {
         let ran = false;
         let trace = null;
         let scene = null;
+        let walked = {};
         let turn = null;
         let unsure = false;
         const nodes = await withDice(async () => {
@@ -178,10 +180,10 @@ class BoardPlay {
                 return refused('Pas de réponse du serveur. Votre action est peut-être passée : regardez vos compteurs et les évènements avant de recommencer.');
             }
             ran = result.status === 'ran';
-            ({ scene, turn } = result);
+            ({ scene, turn, monsterPaths: walked } = result);
             trace = ran ? traceOf(result.report) : null;
             return ran
-                ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report)], rolls: rollsDice(result.report) }
+                ? { nodes: [...deathReports(result.deathReports), ...actionReport(result.report), ...(result.died ? [ownDeath()] : [])], rolls: rollsDice(result.report) }
                 : refused(result.message);
         });
         this.said = nodes;
@@ -195,7 +197,7 @@ class BoardPlay {
         }
         if (ran || turn) {
             // During a step, the board is read again once it is over
-            await (this.walk.moving || !scene ? this.redraw() : this.showScene(scene));
+            await (this.walk.moving || !scene ? this.redraw() : this.showScene(scene, walked));
             // A shot's line of fire, once the board is drawn again
             if (trace) {
                 this.stage.lineOfFire.show(trace);
@@ -214,6 +216,21 @@ class BoardPlay {
             return;
         }
         await this.acted();
+        await this.selection.lookAgain(0);
+    }
+
+    /* A carcass beside the character: its loot goes to the bags, the events
+     * tell it; only what did not fit is said */
+    async butcher(x, y) {
+        try {
+            const { error, result } = await postJson('api/monster/butcher.php', { x, y });
+            this.tell({ message: error ?? result?.message ?? '' });
+        } catch (failed) {
+            this.tell({ message: failure(failed) });
+            return;
+        }
+        await this.acted();
+        this.hooks.onChanged();
         await this.selection.lookAgain(0);
     }
 

@@ -10,7 +10,7 @@
 import { getJson } from './api.js';
 import { itemSheet } from './card.js';
 import { element, make as node } from './dom.js';
-import { inventoryFrame, inventoryLine } from './inventory.js';
+import { caracs, keptLine } from './inventory.js';
 import { mountItemFilter } from './item-filter.js';
 import { showSheet } from './sheet.js';
 
@@ -37,14 +37,41 @@ const notes = ({ batch, workshop }) => [
     ...(workshop !== null ? [node('small', {}, `À fabriquer près de : ${workshop}`), element('br')] : []),
 ];
 
+/* The table the game's panel lays out (Ui::print_inventory): the intro, the filter, then the list */
+function ingredientsFrame(intro) {
+    const table = node('table', { className: 'marbre', border: '1', align: 'center' });
+    const [top, middle, bottom] = [table.insertRow(), table.insertRow(), table.insertRow()];
+    const text = node('div', { className: 'inventory-preview' }, ...intro);
+    text.style.display = 'block';
+    top.append(node('td', {}, node('div', { className: 'inventory-container' }, text)));
+    const filterBar = element('div', 'item-filter-bar');
+    middle.append(node('td', { align: 'right' }, filterBar));
+    const rows = element('tbody');
+    bottom.append(node('td', {}, node('div', { className: 'item-list' }, node('table', { border: '1' }, rows))));
+    return { table, rows, filterBar };
+}
+
+function ingredientLine(row) {
+    const tr = node('tr', { className: 'item-case', id: row.instanceId !== null ? `i${row.instanceId}` : String(row.id) });
+    Object.assign(tr.dataset, { name: row.name, filterText: row.filterText, itemType: row.type });
+    const state = row.state ? [element('br'), node('font', { color: row.state.tone }, row.state.broken ? element('b', '', row.state.text) : row.state.text)] : [];
+    tr.append(
+        node('td', { width: '50' }, node('div', {}, node('img', { src: row.mini, height: 50, loading: 'lazy' }))),
+        node('td', { align: 'left', className: 'item-name' }, row.customName !== null ? `« ${row.customName} » (${row.name})` : row.name, element('br'),
+            ...caracs(row), ...state, ...keptLine(row)),
+        node('td', { width: '50' }, `x${row.n}`),
+    );
+    return tr;
+}
+
 // The items one carries that a recipe uses; a click opens what one makes with it
 async function showIngredients(content, panel) {
     const data = await getJson('api/board/craft.php');
     const intro = ['Voici les objets dans votre inventaire susceptibles d\'être utilisés dans l\'Artisanat.', element('br'),
         'Cliquez sur l\'un d\'eux pour voir les recettes associées.', element('br'), data.notice];
-    const { table, rows, filterBar } = inventoryFrame(data, intro);
+    const { table, rows, filterBar } = ingredientsFrame(intro);
     const lines = data.rows.map((row) => {
-        const tr = inventoryLine(row, false);
+        const tr = ingredientLine(row);
         tr.addEventListener('click', () => panel.open(`load_inventory.php?craft&itemId=${row.id}`, 'Artisanat'));
         return tr;
     });
