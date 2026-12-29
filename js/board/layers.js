@@ -87,17 +87,31 @@ function halfMask(defs, id) {
     return `url(#${id})`;
 }
 
-/* What stands in an element sinks into it: opaque at the top, gone at the
- * bottom (main.css .transparent-gradient) */
-const SUNK = 'url(#board-sunk)';
+/**
+ * What stands in an element sinks into it: opaque at the top, fading to the
+ * bottom by as much as the element's type says, all the way unless told
+ * (main.css .transparent-gradient). One mask per depth; of two elements on a
+ * cell, the deeper wins.
+ *
+ * @returns {Map<string, string>} "x,y" of each cell where one sinks => its mask
+ */
+export function sinkingCells(elements, defs) {
+    const depths = new Map();
+    for (const { x, y, sinks = 100 } of elements) {
+        depths.set(`${x},${y}`, Math.max(sinks, depths.get(`${x},${y}`) ?? 0));
+    }
+    const sinking = [...depths].filter(([, depth]) => depth > 0);
+    new Set(sinking.map(([, depth]) => depth)).forEach((depth) => defs.append(...sunkMask(depth)));
+    return new Map(sinking.map(([cell, depth]) => [cell, `url(#board-sunk-${depth})`]));
+}
 
-/** The mask that sinks what stands in an element. */
-export function sunkMask(defs) {
-    const fade = node('linearGradient', { id: 'board-sunk-fade', x1: 0, y1: 0, x2: 0, y2: 1 });
-    fade.append(node('stop', { offset: 0, 'stop-color': '#fff' }), node('stop', { offset: 1, 'stop-color': '#000' }));
-    const mask = node('mask', { id: 'board-sunk', maskContentUnits: 'objectBoundingBox' });
-    mask.append(node('rect', { width: 1, height: 1, fill: 'url(#board-sunk-fade)' }));
-    defs.append(fade, mask);
+function sunkMask(depth) {
+    const id = `board-sunk-${depth}`;
+    const fade = node('linearGradient', { id: `${id}-fade`, x1: 0, y1: 0, x2: 0, y2: 1 });
+    fade.append(node('stop', { offset: 0, 'stop-color': '#fff' }), node('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 1 - depth / 100 }));
+    const mask = node('mask', { id, maskContentUnits: 'objectBoundingBox' });
+    mask.append(node('rect', { width: 1, height: 1, fill: `url(#${id}-fade)` }));
+    return [fade, mask];
 }
 
 /* A group's cells in connected patches (touching by a side or a corner):
@@ -163,7 +177,7 @@ function movingLayers(cells, defs, idPrefix) {
  * the element there, an image of its own; marks (footprints, blood) stay
  * on its surface.
  */
-export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = new Set() } = {}) {
+export function drawPlaced(placed, defs, idPrefix, { shores = false, sunkAt = new Map() } = {}) {
     const layer = node('g', { class: 'board-placed' });
     const fluid = new Set(shores ? placed.filter((cell) => cell.fluid) : []);
     const moving = placed.filter((cell) => cell.motion && !fluid.has(cell));
@@ -181,9 +195,9 @@ function stillCells(cells, defs, idPrefix, sunkAt) {
     const drawn = [];
     const paths = new Map();
     for (const cell of cells) {
-        const sinks = cell.layer !== 'mark' && sunkAt.has(`${cell.x},${cell.y}`);
-        if (cell.rotation || sinks || cell.clip) {
-            drawn.push(cellImage(cell, defs, sinks));
+        const sunk = cell.layer === 'mark' ? undefined : sunkAt.get(`${cell.x},${cell.y}`);
+        if (cell.rotation || sunk || cell.clip) {
+            drawn.push(cellImage(cell, defs, sunk));
             continue;
         }
         const shift = cell.shift ?? [0, 0];
@@ -203,12 +217,12 @@ function stillCells(cells, defs, idPrefix, sunkAt) {
 
 /* One cell's image, turned, sinking into its element, or a bend's faded
  * half: the half's mask goes around the turned image, on it it would turn too */
-function cellImage(cell, defs, sinks) {
+function cellImage(cell, defs, sunk) {
     const [cx, cy] = [cellLeft(cell.x) + TILE / 2, cellTop(cell.y) + TILE / 2];
     const image = node('image', {
         href: cell.image, x: cellLeft(cell.x), y: cellTop(cell.y), width: TILE, height: TILE, opacity: cell.opacity,
         ...(cell.rotation ? { transform: `rotate(${cell.rotation} ${cx} ${cy})` } : {}),
-        ...(sinks ? { mask: SUNK } : {}),
+        ...(sunk ? { mask: sunk } : {}),
     });
     if (!cell.clip) {
         return image;
@@ -237,14 +251,15 @@ function fluidShores(fluid, defs, idPrefix) {
  * structures) and its grey shadow, both marked as its own (data-of);
  * what stands in an element sinks.
  */
-export function drawEntities(entities, { sunkAt = new Set(), options = new Set() } = {}) {
+export function drawEntities(entities, { sunkAt = new Map(), options = new Set() } = {}) {
     const layer = node('g', { class: 'board-entities' });
     for (const entity of entities) {
         if (!entity.avatar) {
             continue;
         }
         const box = { x: cellLeft(entity.x), y: cellTop(entity.y), width: entity.width * TILE, height: entity.height * TILE };
-        const sinks = sunkAt.has(`${entity.x},${entity.y}`) ? { mask: SUNK } : {};
+        const sunk = sunkAt.get(`${entity.x},${entity.y}`);
+        const sinks = sunk ? { mask: sunk } : {};
         const spanned = entity.width !== 1 || entity.height !== 1 ? { preserveAspectRatio: 'none' } : {};
         if (entity.raceColor && options.has('raceHint') && !(entity.structure && options.has('hideStructureBorders'))) {
             layer.append(node('rect', {

@@ -8,7 +8,7 @@
  */
 
 import { drawLevelsBelow } from './below.js';
-import { drawEntities, drawPlaced, sunkMask } from './layers.js';
+import { drawEntities, drawPlaced, sinkingCells } from './layers.js';
 import { drawArrow, drawBlocked, drawGrid, drawRulers, drawShade, drawWeather } from './overlays.js';
 import { endLoops, motionOff } from './motion.js';
 import { TILE, imageSize, node, pattern, ringBox, sightBox } from './svg.js';
@@ -37,8 +37,7 @@ export async function drawBoard(svg, board, options) {
     }
     const placedIn = (layers) => board.placed.filter((cell) => layers.includes(cell.layer));
     const entities = (test) => board.entities.filter((entity) => test(entity.type));
-    sunkMask(defs);
-    const look = { sunkAt: new Set(placedIn(['element']).map((cell) => `${cell.x},${cell.y}`)), options };
+    const look = { sunkAt: sinkingCells(placedIn(['element']), defs), options };
     content.push(
         drawPlaced(placedIn(GROUND_LAYERS), defs, 'board', { shores: true }),
         drawEntities(entities((type) => WALKED_ON.includes(type)), look),

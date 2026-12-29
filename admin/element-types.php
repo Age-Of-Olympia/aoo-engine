@@ -38,6 +38,7 @@ if (isset($_POST['element_type'])) {
         $elements->setGlows($name, isset($_POST['glows']));
         $opacity = trim((string) ($_POST['opacity'] ?? ''));
         $elements->setOpacity($name, $opacity === '' ? null : (int) $opacity);
+        $elements->setSinks($name, (int) ($_POST['sinks'] ?? MapElementService::SINKS_FULLY));
         $elements->setLabel($name, trim((string) ($_POST['label'] ?? '')));
         $elements->setEffectStrength($name, (int) ($_POST['effect_duration'] ?? 1), (int) ($_POST['effect_value'] ?? 1), isset($_POST['effect_degressive']));
         $elements->setSpill($name, (int) ($_POST['lifetime_turns'] ?? 2), (int) ($_POST['spill_chance'] ?? 100));
@@ -125,6 +126,9 @@ foreach ($names as $name) {
             . ' placeholder="' . ($image !== null && str_ends_with($image, '.webp') ? 50 : 100) . '"'
             . ' value="' . ($elements->opacityOf($name) ?? '') . '"'
             . ' title="Opacité sur la carte, en % ; vide = 50 pour une texture webp, 100 sinon">')
+        . $field('Enfoncement %', '<input type="number" name="sinks" min="0" max="100" required class="form-control form-control-sm" style="width:5em"'
+            . ' value="' . $elements->sinksOf($name) . '"'
+            . ' title="Sur le nouveau plateau, ce qui se tient dessus s\'efface vers le bas : 100 = les pieds disparaissent, 0 = rien ne s\'efface">')
         . $field('Niveau', '<select name="depth" class="form-control form-control-sm" style="width:auto"'
             . ' title="Place sur le damier : les nappes dessous, les traces au-dessus, les volumes et effets tout en haut">'
             . implode('', array_map(

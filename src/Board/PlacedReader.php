@@ -165,6 +165,7 @@ final class PlacedReader
             $row['opacity'] ?? $this->opacity($layer, $image, $name),
             $layer === Layer::Element && $this->elements->glows($name),
             $layer === Layer::Element && $this->elements->isFluid($name),
+            sinks: $layer === Layer::Element ? $this->elements->sinksOf($name) : MapElementService::SINKS_FULLY,
         );
     }
 
@@ -197,6 +198,7 @@ final class PlacedReader
             $still->fluid ? self::shift($image, $half['rotation'], $still->x, $still->y) : [0.0, 0.0],
             $motion,
             $half['clip'],
+            $still->sinks,
         ), $halves);
     }
 

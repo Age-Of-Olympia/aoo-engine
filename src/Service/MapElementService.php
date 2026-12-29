@@ -53,7 +53,10 @@ class MapElementService
         self::DEPTH_VOLUME => 'Volume ou effet',
     ];
 
-    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int, glows: bool}>|null element_types, read once per request */
+    /** What an element does to what stands on it unless its type says otherwise */
+    public const SINKS_FULLY = 100;
+
+    /** @var array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int, glows: bool, sinks: int}>|null element_types, read once per request */
     private static ?array $types = null;
 
     /** Placeable elements that do apply an effect on step. @return list<string> */
@@ -175,6 +178,24 @@ class MapElementService
         BoardChanges::world();
     }
 
+    /** How far what stands on the element sinks into it, in percent: at 100 its bottom is gone, at 0 it stays whole. */
+    public function sinksOf(string $element): int
+    {
+        return self::types()[$element]['sinks'] ?? self::SINKS_FULLY;
+    }
+
+    public function setSinks(string $element, int $percent): void
+    {
+        (new Db())->exe(
+            'INSERT INTO element_types (name, effect_name, sinks)
+             SELECT ?, (SELECT name FROM effects WHERE name = ?), ?
+             ON DUPLICATE KEY UPDATE sinks = VALUES(sinks)',
+            [$element, $element, max(0, min(self::SINKS_FULLY, $percent))]
+        );
+        self::clearCache();
+        BoardChanges::world();
+    }
+
     /** Stacking level of the element on the board (DEPTH_*); a type without a row is a volume. */
     public function depthOf(string $element): int
     {
@@ -232,26 +253,16 @@ class MapElementService
         self::clearCache();
     }
 
-    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int, glows: bool}> */
+    /** @return array<string, array{effect: ?string, fluid: bool, opacity: ?int, depth: int, label: string, duration: int, value: int, degressive: bool, lifetime: int, chance: int, glows: bool, sinks: int}> */
     private static function types(): array
     {
         if (self::$types === null) {
             self::$types = [];
-            $columns = 'name, effect_name, fluid, opacity, label, effect_duration, effect_value, effect_degressive';
-            /* Until element_types.depth (and the spill columns) exist, a fluid
-             * type is a sheet and the others volumes: fire already stands
-             * over lava. */
-            try {
-                $res = (new Db())->exe('SELECT ' . $columns . ', depth, lifetime_turns, spill_chance, glows FROM element_types');
-            } catch (\Throwable) {
-                try {
-                    $res = (new Db())->exe('SELECT ' . $columns . ' FROM element_types');
-                } catch (\Throwable) {
-                    // A code deploy can precede the degressive-effects migration.
-                    $legacyColumns = str_replace(', effect_degressive', '', $columns);
-                    $res = (new Db())->exe('SELECT ' . $legacyColumns . ' FROM element_types');
-                }
-            }
+            /* Every column there is: a code deploy can precede the migration
+             * that adds one, each then has its default below. Without depth, a
+             * fluid type is a sheet and the others volumes: fire already
+             * stands over lava. */
+            $res = (new Db())->exe('SELECT * FROM element_types');
             while ($row = $res->fetch_object()) {
                 $fluid = (bool) $row->fluid;
                 self::$types[(string) $row->name] = ['effect' => $row->effect_name, 'fluid' => $fluid,
@@ -261,7 +272,8 @@ class MapElementService
                     'value' => (int) $row->effect_value, 'degressive' => (bool) ($row->effect_degressive ?? false),
                     'lifetime' => isset($row->lifetime_turns) ? (int) $row->lifetime_turns : 2,
                     'chance' => isset($row->spill_chance) ? (int) $row->spill_chance : 100,
-                    'glows' => (bool) ($row->glows ?? false)];
+                    'glows' => (bool) ($row->glows ?? false),
+                    'sinks' => (int) ($row->sinks ?? self::SINKS_FULLY)];
             }
         }
 

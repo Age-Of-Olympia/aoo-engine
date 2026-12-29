@@ -2,6 +2,8 @@
 
 namespace App\Board;
 
+use App\Service\MapElementService;
+
 /** A tile, material or element on a cell, with the image the client draws. */
 final readonly class Placed
 {
@@ -27,6 +29,8 @@ final readonly class Placed
         public ?array $motion = null,
         // the second half of a fluid's bend, faded across the mitre (Classes\View::elementHalfDefs): its mask id
         public string $clip = '',
+        // how far what stands on an element sinks into it, in percent
+        public int $sinks = MapElementService::SINKS_FULLY,
     ) {
     }
 
@@ -37,7 +41,7 @@ final readonly class Placed
      * one.
      *
      * @param list<self> $placed
-     * @return list<array{layer: string, name: string, image: string, opacity: float, glows: bool, fluid: bool, motion?: array<string, mixed>, clip?: string, cells: list<list<int|float>>}>
+     * @return list<array{layer: string, name: string, image: string, opacity: float, glows: bool, fluid: bool, motion?: array<string, mixed>, clip?: string, sinks?: int, cells: list<list<int|float>>}>
      */
     public static function grouped(array $placed): array
     {
@@ -49,6 +53,7 @@ final readonly class Placed
                 'opacity' => $thing->opacity, 'glows' => $thing->glows, 'fluid' => $thing->fluid,
                 ...($thing->motion === null ? [] : ['motion' => $thing->motion]),
                 ...($thing->clip === '' ? [] : ['clip' => $thing->clip]),
+                ...($thing->sinks === MapElementService::SINKS_FULLY ? [] : ['sinks' => $thing->sinks]),
                 'cells' => [],
             ];
             $plain = $thing->rotation === 0 && $thing->shift === [0.0, 0.0];

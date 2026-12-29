@@ -42,6 +42,8 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
         // The characters first: purgePlan removes entities, not real players
         parent::tearDown();
         $this->purgePlan($link, self::PLAN);
+        $link->executeStatement("DELETE FROM element_types WHERE name LIKE 'test\\_%'");
+        MapElementService::clearCache();
     }
 
     private function reader(): BoardReader
@@ -275,6 +277,22 @@ class BoardReaderTest extends LegacyPlayerFixtureTestCase
             $phase = \App\Board\FluidShape::cellPhase(\App\Board\FluidShape::textureFlowAxis($p->image), 0, 1, 0) * View::TILE_PX;
             $this->assertSame($p->fluid ? [0.0, (float) $phase] : [0.0, 0.0], $p->shift, 'half the cells shifted along the flow, as the old board');
         }
+    }
+
+    public function testAnElementSaysHowFarOneSinksIntoItOnlyWhenNotAllTheWay(): void
+    {
+        $here = $this->coordsIdOn(self::PLAN, 1, 0);
+        $elements = new MapElementService();
+        foreach (['test_boue' => 40, 'test_sang' => 0, 'test_lac' => 100] as $name => $sinks) {
+            $elements->setSinks($name, $sinks);
+            $this->link->insert('map_elements', ['name' => $name, 'coords_id' => $here, 'rotation' => 0, 'endTime' => 0]);
+        }
+
+        $groups = array_column(Placed::grouped($this->reader()->read($this->sight(), null)->placed), null, 'name');
+
+        $this->assertSame(40, $groups['test_boue']['sinks']);
+        $this->assertSame(0, $groups['test_sang']['sinks']);
+        $this->assertArrayNotHasKey('sinks', $groups['test_lac'], 'all the way is what the client does untold');
     }
 
     public function testAFluidBendIsTwoHalvesTheSecondFadedAcrossTheMitre(): void

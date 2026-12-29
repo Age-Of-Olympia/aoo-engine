@@ -171,6 +171,18 @@ class ElementTypeEffectTest extends LegacyPlayerFixtureTestCase
         $this->assertNull($elements->opacityOf('glu_test'));
     }
 
+    public function testOneSinksFullyIntoAnElementUnlessItsTypeSaysOtherwise(): void
+    {
+        $elements = new MapElementService();
+        $this->assertSame(100, $elements->sinksOf('glu_test'), 'no row: all the way');
+
+        $elements->setSinks('glu_test', 40);
+        $this->assertSame(40, $elements->sinksOf('glu_test'));
+
+        $elements->setSinks('glu_test', -5);
+        $this->assertSame(0, $elements->sinksOf('glu_test'));
+    }
+
     public function testTheLabelFallsBackOnTheCode(): void
     {
         $elements = new MapElementService();

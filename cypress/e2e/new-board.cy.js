@@ -127,6 +127,29 @@ describe('Nouveau plateau', () => {
     cy.get('#svg-view').should(([svg]) => expect(slidBy(svg)).to.equal(null));
   });
 
+  it('sinks a character into an element by as much as its type says', () => {
+    const element = { layer: 'element', name: 'test', image: 'img/elements/eau.png', opacity: 1, glows: false, fluid: false };
+    const drawnOn = (elements) => {
+      cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue(({ body }) => {
+        const { x, y } = body.sight;
+        body.placed = [...body.placed.filter(({ layer }) => layer !== 'element'), ...elements.map((more) => ({ ...element, ...more, cells: [[x, y]] }))];
+      }));
+      cy.visit('/board.php');
+      cy.get('#svg-view image[data-id]').should('exist');
+    };
+    const bottomOpacity = (svg, mask) => svg.querySelector(`${mask.slice(4, -1)}-fade stop:last-child`).getAttribute('stop-opacity');
+    const viewerMask = (svg) => {
+      const { x, y, width, height } = svg.getBoundingClientRect();
+      return svg.ownerDocument.elementsFromPoint(x + width / 2, y + height / 2).find((node) => node.dataset.id).getAttribute('mask');
+    };
+    drawnOn([{}]);
+    cy.get('#svg-view').should(([svg]) => expect(bottomOpacity(svg, viewerMask(svg)), 'untold: its feet are gone').to.equal('0'));
+    drawnOn([{ sinks: 0 }, { sinks: 40 }]);
+    cy.get('#svg-view').should(([svg]) => expect(bottomOpacity(svg, viewerMask(svg)), 'the deeper of two').to.equal('0.6'));
+    drawnOn([{ sinks: 0 }]);
+    cy.get('#svg-view').should(([svg]) => expect(viewerMask(svg), 'blood: whole').to.equal(null));
+  });
+
   it('keeps the character, its shadow and its race hint in place while the board slides', () => {
     answerStep('refused');
     // The viewer's race hint shown, whatever its options
