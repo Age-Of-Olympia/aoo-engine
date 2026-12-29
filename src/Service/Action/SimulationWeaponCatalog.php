@@ -48,6 +48,7 @@ final class SimulationWeaponCatalog
         $result = (new Db())->exe("SELECT * FROM items WHERE type = 'equipement'");
         while ($row = $result->fetch_object()) {
             $items[(string) $row->name] = (new Item((int) $row->id, $row))->get_data();
+            $items[(string) $row->name]->off_limit = (int) $row->off_limit;
         }
 
         return $items;

@@ -79,6 +79,14 @@ final class ItemImporter extends AbstractDbalImporter
             $set[] = '`capacity` = ?';
             $params[] = is_numeric($payload['capacity']) ? max(0, (int) $payload['capacity']) : null;
         }
+        if (array_key_exists('holds', $payload)) {
+            $set[] = '`holds` = ?';
+            $params[] = (string) $payload['holds'];
+        }
+        if (array_key_exists('off_limit', $payload)) {
+            $set[] = '`off_limit` = ?';
+            $params[] = (int) !empty($payload['off_limit']);
+        }
         $set[] = '`label` = ?';
         $params[] = mb_substr(trim((string) ($payload['label'] ?? '')), 0, 100);
         // Un objet importé est par définition sourcé en base : sans ce

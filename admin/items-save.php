@@ -397,7 +397,7 @@ foreach (\Classes\Item::FLAG_KEYS as $flag) {
 
 $set = array_merge($set, [
     'spell = ?', 'exotique = ?',
-    'wear_triggers = ?', 'wear_profile = ?', 'wear_rate = ?', 'durability_max = ?', 'capacity = ?', 'requires_building = ?',
+    'wear_triggers = ?', 'wear_profile = ?', 'wear_rate = ?', 'durability_max = ?', 'capacity = ?', 'holds = ?', 'requires_building = ?',
     'label = ?', 'text = ?', 'price = ?', 'emplacement = ?', 'type = ?', 'subtype = ?', 'race = ?',
     'munitions = ?', 'forbid = ?', 'extra = ?',
     'stats_in_db = 1',
@@ -411,6 +411,7 @@ $params = array_merge($params, [
     max(1, (int) ($_POST['durability_max'] ?? 100)),
     // '' = unlimited (NULL); a number is the content-line ceiling.
     trim((string) ($_POST['capacity'] ?? '')) === '' ? null : max(0, (int) $_POST['capacity']),
+    isset((new \App\Service\WornBagService())->choices()[$_POST['holds'] ?? '']) ? (string) $_POST['holds'] : '',
     trim((string) ($_POST['requires_building'] ?? '')) ?: null,
     mb_substr(trim((string) ($_POST['label'] ?? '')), 0, 100),
     trim((string) ($_POST['text'] ?? '')),

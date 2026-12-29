@@ -74,6 +74,8 @@ final class ItemExporter implements ObjectExporterInterface
             'wear_rate' => (int) ($entity->wear_rate ?? 0),
             'durability_max' => (int) ($entity->durability_max ?? 100),
             'capacity' => isset($entity->capacity) ? (int) $entity->capacity : null,
+            'holds' => (string) ($entity->holds ?? ''),
+            'off_limit' => (int) ($entity->off_limit ?? 0),
             'stats_in_db' => (int) ($entity->stats_in_db ?? 0),
         ];
 

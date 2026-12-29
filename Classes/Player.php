@@ -1774,7 +1774,7 @@ class Player implements ActorInterface, HasMatriculeInterface {
             }
 
             if(!Item::get_free_emplacement($this)){
-                if($item->data->emplacement != 'munition' && $item->data->emplacement != 'doigt'){
+                if($item->data->emplacement != 'munition' && $item->data->emplacement != 'doigt' && empty($item->row->off_limit)){
                     return EquipResult::NoRoom;
                 }
             }

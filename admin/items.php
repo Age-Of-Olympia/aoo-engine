@@ -47,6 +47,7 @@ const ITEM_FLAG_LABELS = [
     'lockable' => 'Se ferme (posé : coffre avec serrure)',
     'blocks_passage' => 'Posé, bloque le passage',
     'blocks_projectiles' => 'Posé, bloque les tirs',
+    'off_limit' => 'Porté en plus des ' . ITEM_LIMIT . ' objets autorisés, comme une bague',
 ];
 
 /** 0/1 columns of Item::SPECIAL_KEYS (seeder, bundles) ticked with the flags; saved by the specials loop. */
@@ -760,7 +761,10 @@ function items_render_edit(object $row, string $csrfToken): string
      * chest wears nothing, so « Usure » stays shut and hid the field. */
     $contenant = formField('Contenance (lignes)',
         formInput('capacity', $row->capacity === null ? '' : (string) (int) $row->capacity, 'type="number" min="0"'),
-        'form-group', 'Nombre de lignes de contenu (une pile d\'un objet = une ligne, un exemplaire = une ligne). Vide = illimité (valeur des objets qui ne sont pas des contenants). Sur un objet porté : lignes réservées à la viande et aux restes de monstres, comme la gibecière.')
+        'form-group', 'Nombre de lignes de contenu (une pile d\'un objet = une ligne, un exemplaire = une ligne). Vide = illimité (valeur des objets qui ne sont pas des contenants). Sur un objet porté : lignes qu\'il ajoute, pour ce qui est choisi ci-dessous.')
+        . formField('Réservé à (objet porté)',
+            formSelect('holds', array_map(ucfirst(...), (new \App\Service\WornBagService())->choices()), (string) ($row->holds ?? ''), '— ne réserve rien —'),
+            'form-group', 'Ce que garde le sac une fois porté, comme la gibecière pour les restes de monstres. L\'inventaire l\'affiche à part, avec ses propres lignes.')
         . formField('Bâtiment requis pour le construire',
             formSelect('requires_building', building_type_names(), (string) ($row->requires_building ?? ''), '— aucun —'),
             'form-group', 'Ce bâtiment doit être achevé sur le plan pour que l\'objet s\'y construise (la banque pour les coffres).');
@@ -846,7 +850,7 @@ function items_render_edit(object $row, string $csrfToken): string
             items_wear_digest($wearProfile, $wearRate, $triggers, (int) ($row->durability_max ?? 100)),
             $wearRate > 1 || $triggers !== [] || $wearProfile !== '', $usure, 'equipement',
             ($wearRate > 1 || $triggers !== [] || $wearProfile !== '') && $typeValue !== 'equipement')
-        . items_edit_section('Contenant <small class="text-muted">(coffres)</small>',
+        . items_edit_section('Contenant <small class="text-muted">(coffres et sacs portés)</small>',
             $row->capacity !== null ? (int) $row->capacity . ' lignes' : 'sans limite',
             $row->capacity !== null, $contenant)
         /* Placed storage mends like a building type, by the item's name. */
@@ -984,6 +988,7 @@ if ($action === 'new') {
     $blank->wear_rate = 1;
     $blank->durability_max = 100;
     $blank->capacity = null;
+    $blank->holds = '';
     $blank->lootChance = null;
     $title = 'Nouvel objet';
     $options = ['back' => ['/admin/items.php', 'Objets']];

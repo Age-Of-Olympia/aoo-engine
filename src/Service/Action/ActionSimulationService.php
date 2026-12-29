@@ -275,7 +275,7 @@ final class ActionSimulationService
             }
             // Exempt slots (ring/munition/trophee) and the non-real main-hand
             // (Poing/legacy type) are always kept and don't count toward the cap.
-            if (!Item::countsTowardEquipLimit($slot) || ($slot === 'main1' && !$weaponIsReal)) {
+            if (!Item::countsTowardEquipLimit($slot, !empty($emplacements->{$slot}->data->off_limit)) || ($slot === 'main1' && !$weaponIsReal)) {
                 $kept->{$slot} = $emplacements->{$slot};
                 continue;
             }

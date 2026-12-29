@@ -29,7 +29,7 @@ class Item{
         'esquive', 'pr', 'pf', 'malus', 'spellMalus', 'fixedF', 'mDamage',
         'demolition', 'lootChance', 'grow_rate', 'xp',
     ];
-    public const FLAG_KEYS = ['cursed', 'vorpal', 'is_bankable', 'is_deprecated', 'vanish_on_break', 'fragile', 'magique', 'lockable', 'blocks_passage', 'blocks_projectiles'];
+    public const FLAG_KEYS = ['cursed', 'vorpal', 'is_bankable', 'is_deprecated', 'vanish_on_break', 'fragile', 'magique', 'lockable', 'blocks_passage', 'blocks_projectiles', 'off_limit'];
     /**
      * The events the PER-TURN engine still covers. `attack` and `defense`
      * left it: striking and taking a hit now wear immediately, by the
@@ -778,12 +778,13 @@ class Item{
 
     /**
      * Whether an emplacement counts toward the ITEM_LIMIT cap. A ring (doigt),
-     * a munition and a trophee are worn on top of the limit. Shared so the
-     * simulator applies the same equip rule as the game.
+     * a munition and a trophee are worn on top of the limit, as is an item
+     * whose `off_limit` says so. Shared so the simulator applies the same
+     * equip rule as the game.
      */
-    public static function countsTowardEquipLimit(string $emplacement): bool
+    public static function countsTowardEquipLimit(string $emplacement, bool $offLimit = false): bool
     {
-        return !in_array($emplacement, self::EQUIP_LIMIT_EXEMPT, true);
+        return !$offLimit && !in_array($emplacement, self::EQUIP_LIMIT_EXEMPT, true);
     }
 
     public static function get_free_emplacement($player) : int{
@@ -804,11 +805,13 @@ class Item{
         // count emplacements — piles héritées ET instances
         $sql = '
         SELECT
-        (SELECT COUNT(*) FROM players_items
-         WHERE player_id = ? AND equiped IN('. Db::print_in($values) .'))
+        (SELECT COUNT(*) FROM players_items AS pi
+         INNER JOIN items AS i ON i.id = pi.item_id AND i.off_limit = 0
+         WHERE pi.player_id = ? AND pi.equiped IN('. Db::print_in($values) .'))
         +
         (SELECT COUNT(*) FROM players AS e
          INNER JOIN item_instances AS ii ON ii.entity_id = e.id
+         INNER JOIN items AS i ON i.id = ii.item_id AND i.off_limit = 0
          WHERE e.holder_id = ? AND e.slot IN('. Db::print_in($values) .'))
         AS n
         ';

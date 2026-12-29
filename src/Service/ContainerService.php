@@ -30,9 +30,6 @@ final class ContainerService
     /** Within reach: on the container's cell or the one next to it. */
     private const REACH = 1;
 
-    /** What a worn pouch holds: the meat and parts that monsters drop */
-    private const IS_GAME = 'it.id IN (SELECT item_id FROM monster_loot)';
-
     /**
      * Joins keeping only chests standing on a cell: `p` is the entity,
      * `c` its cell, `i` its catalogue item.
@@ -42,6 +39,8 @@ final class ContainerService
                JOIN coords c ON c.id = p.coords_id AND p.slot = '" . EntityLocationService::SLOT_INSTALLED . "'";
 
     private Connection $conn;
+
+    private WornBagService $wornBags;
 
     /**
      * A standing chest or door, as the asset tables show it.
@@ -80,6 +79,7 @@ final class ContainerService
     public function __construct(?Connection $conn = null)
     {
         $this->conn = $conn ?? EntityManagerFactory::getEntityManager()->getConnection();
+        $this->wornBags = new WornBagService($this->conn);
     }
 
     /**
@@ -362,8 +362,8 @@ final class ContainerService
 
     /**
      * How many lines a holder carries — the coin and what is equipped
-     * count for nothing, exactly what capacityOf() limits. What monsters
-     * drop fills the worn pouch first; only the overflow takes bag lines.
+     * count for nothing, exactly what capacityOf() limits. A worn bag takes
+     * its own sort of stack first; only the overflow counts here.
      */
     public function lineCountOf(int $holderId): int
     {
@@ -373,42 +373,8 @@ final class ContainerService
               WHERE e.holder_id = ? AND e.slot = '' AND ii.destroyed = 0",
             [$holderId]
         );
-        [$ordinary, $game] = $this->stackLines($holderId);
 
-        return $exemplars + $ordinary + max(0, $game - $this->pouchLines($holderId));
-    }
-
-    /** @return array{int, int} the holder's ordinary stacks, then its stacks of what monsters drop */
-    private function stackLines(int $holderId): array
-    {
-        $row = $this->conn->fetchNumeric(
-            'SELECT COALESCE(SUM(NOT ' . self::IS_GAME . '), 0), COALESCE(SUM(' . self::IS_GAME . "), 0)
-               FROM players_items pi JOIN items it ON it.id = pi.item_id
-              WHERE pi.player_id = ? AND pi.slot = '' AND pi.equiped = '' AND pi.n > 0 AND it.name <> ?",
-            [$holderId, GoldService::ITEM]
-        );
-
-        return $row === false ? [0, 0] : [(int) $row[0], (int) $row[1]];
-    }
-
-    /** Lines the worn items keep for what monsters drop: their `items.capacity`. */
-    private function pouchLines(int $holderId): int
-    {
-        return (int) $this->conn->fetchOne(
-            "SELECT COALESCE(SUM(it.capacity), 0) FROM items it WHERE it.capacity > 0 AND it.emplacement <> '' AND (
-                EXISTS (SELECT 1 FROM players_items pi WHERE pi.item_id = it.id AND pi.player_id = ? AND pi.equiped <> '')
-                OR EXISTS (SELECT 1 FROM players e JOIN item_instances ii ON ii.entity_id = e.id
-                    WHERE ii.item_id = it.id AND e.holder_id = ? AND e.slot = it.emplacement AND ii.destroyed = 0))",
-            [$holderId, $holderId]
-        );
-    }
-
-    /** @return array{used: int, lines: int}|null how full the worn pouch is; null without one */
-    public function pouchGauge(int $holderId): ?array
-    {
-        $lines = $this->pouchLines($holderId);
-
-        return $lines === 0 ? null : ['used' => min($lines, $this->stackLines($holderId)[1]), 'lines' => $lines];
+        return $exemplars + $this->stackLinesOf($holderId);
     }
 
     /** May one more line enter — or is the holder at its ceiling? */
@@ -421,7 +387,7 @@ final class ContainerService
 
     /**
      * Would this stack need a NEW line in that holder's bag? The coin
-     * never does, nor does a stack joining its existing line or going into the pouch.
+     * never does, nor does a stack joining its existing line or going into a worn bag.
      */
     public function stackNeedsRoom(int $holderId, int $itemId): bool
     {
@@ -435,7 +401,7 @@ final class ContainerService
      */
     public function newLinesFor(int $holderId, array $itemIds): int
     {
-        return $this->linesChangedBy($holderId, $itemIds, arriving: true);
+        return $itemIds === [] ? 0 : max(0, $this->stackLinesOf($holderId, arriving: $itemIds) - $this->stackLinesOf($holderId));
     }
 
     /**
@@ -445,32 +411,18 @@ final class ContainerService
      */
     public function linesFreedBy(int $holderId, array $itemIds): int
     {
-        return $this->linesChangedBy($holderId, $itemIds, arriving: false);
+        return $itemIds === [] ? 0 : max(0, $this->stackLinesOf($holderId) - $this->stackLinesOf($holderId, leaving: $itemIds));
     }
 
-    /** @param list<int> $itemIds */
-    private function linesChangedBy(int $holderId, array $itemIds, bool $arriving): int
+    /**
+     * Lines of the holder's own bag that its stacks take, had these arrived or left.
+     *
+     * @param list<int> $arriving
+     * @param list<int> $leaving
+     */
+    private function stackLinesOf(int $holderId, array $arriving = [], array $leaving = []): int
     {
-        if ($itemIds === []) {
-            return 0;
-        }
-        $row = $this->conn->fetchNumeric(
-            'SELECT COALESCE(SUM(NOT ' . self::IS_GAME . '), 0), COALESCE(SUM(' . self::IS_GAME . "), 0)
-               FROM items it
-              WHERE it.id IN (?) AND it.name <> ? AND " . ($arriving ? 'NOT ' : '') . "EXISTS (
-                SELECT 1 FROM players_items pi WHERE pi.player_id = ? AND pi.item_id = it.id AND pi.slot = '' AND pi.equiped = '')",
-            [$itemIds, GoldService::ITEM, $holderId],
-            [\Doctrine\DBAL\ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::INTEGER]
-        );
-        [$ordinary, $game] = $row === false ? [0, 0] : [(int) $row[0], (int) $row[1]];
-        if ($game === 0) {
-            return $ordinary;
-        }
-        $pouch = $this->pouchLines($holderId);
-        $before = $this->stackLines($holderId)[1];
-        $after = $before + ($arriving ? $game : -$game);
-
-        return $ordinary + abs(max(0, $after - $pouch) - max(0, $before - $pouch));
+        return count($this->wornBags->layout($holderId, $arriving, $leaving)['rest']);
     }
 
     /**

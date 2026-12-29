@@ -911,7 +911,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $parts = array_map('intval', $this->link->fetchFirstColumn('SELECT DISTINCT item_id FROM monster_loot ORDER BY item_id LIMIT 3'));
         $this->assertCount(3, $parts);
         $pouch = (int) $this->link->fetchOne("SELECT MIN(id) FROM items WHERE name = 'torche'");
-        $this->link->update('items', ['capacity' => 2, 'emplacement' => 'taille'], ['id' => $pouch]);
+        $this->link->update('items', ['capacity' => 2, 'emplacement' => 'taille', 'holds' => 'monster_loot'], ['id' => $pouch]);
         $this->assertSame(3, $bag->newLinesFor($id, $parts), 'without a pouch each part takes a line');
 
         $this->link->insert('players_items', ['player_id' => $id, 'item_id' => $pouch, 'n' => 1, 'equiped' => 'taille']);
@@ -921,7 +921,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
             $this->link->insert('players_items', ['player_id' => $id, 'item_id' => $part, 'n' => 1]);
         }
         $this->assertSame(1, $bag->lineCountOf($id));
-        $this->assertSame(['used' => 2, 'lines' => 2], $bag->pouchGauge($id));
+        $this->assertCount(2, (new \App\Service\WornBagService())->layout($id)['bags'][0]['items']);
         $this->assertSame(1, $bag->linesFreedBy($id, [$parts[0]]), 'the overflow moves into the pouch');
         $this->assertSame(1, $bag->linesFreedBy($id, $parts));
 
@@ -929,14 +929,68 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(4, $bag->lineCountOf($id), 'in the bag, it holds nothing');
     }
 
+    public function testEachWornBagKeepsItsOwnSortOfThing(): void
+    {
+        $id = (int) $this->playerAt(1, 0)->id;
+        $item = fn (string $name): int => (int) $this->link->fetchOne('SELECT MIN(id) FROM items WHERE name = ?', [$name]);
+        [$loot, $herbs, $material] = [$item('torche'), $item('pioche'), $item('bois')];
+        $part = (int) $this->link->fetchOne('SELECT MIN(item_id) FROM monster_loot');
+        $plant = $item('menthe');
+        $this->link->executeStatement("REPLACE INTO cooking_ingredients (item_id, kind, food, strength) VALUES (?, 'plante', 0, 1), (?, 'monstre', 0, 1)", [$plant, $part]);
+        $this->link->update('items', ['type' => 'matiere'], ['id' => $material]);
+        $this->link->update('items', ['capacity' => 1, 'emplacement' => 'taille', 'holds' => 'cooking'], ['id' => $loot]);
+        $this->link->update('items', ['capacity' => 1, 'emplacement' => 'dos', 'holds' => 'cooking:plante'], ['id' => $herbs]);
+        foreach ([$part => '', $plant => '', $material => '', $loot => 'taille', $herbs => 'dos'] as $itemId => $slot) {
+            $this->link->insert('players_items', ['player_id' => $id, 'item_id' => $itemId, 'n' => 1, 'equiped' => $slot]);
+        }
+
+        $layout = (new \App\Service\WornBagService())->layout($id);
+        $inBags = array_column($layout['bags'], 'items', 'holds');
+        ksort($inBags);
+        $this->assertSame(['cooking' => [$part], 'cooking:plante' => [$plant]], $inBags, 'the part has one bag to go to: it is placed first');
+        $this->assertSame([$material], $layout['rest']);
+        $this->assertSame(1, (new \App\Service\ContainerService())->lineCountOf($id));
+    }
+
+    public function testABagCanBeWornOnTopOfTheEquipmentLimit(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $id = (int) $player->id;
+        $gear = [];
+        foreach (['torche' => 'tete', 'pioche' => 'main1', 'gladius' => 'tronc', 'arc' => 'taille'] as $name => $slot) {
+            $this->link->update('items', ['emplacement' => $slot, 'type' => 'equipement'], ['name' => $name]);
+            $gear[$name] = \Classes\Item::get_item_by_name($name);
+            $gear[$name]->add_item($player, 1);
+        }
+        $wear = function (string $name) use ($id): \App\Enum\EquipResult {
+            $player = new \Classes\Player($id);
+            $player->get_data();
+            $player->get_caracs();
+            $item = new \Classes\Item((int) \Classes\Item::get_item_by_name($name)->id);
+            $item->get_data();
+
+            return $player->equip($item);
+        };
+        foreach (['torche', 'pioche', 'gladius'] as $name) {
+            $this->assertSame(\App\Enum\EquipResult::Equip, $wear($name));
+        }
+        $this->assertSame(\App\Enum\EquipResult::NoRoom, $wear('arc'));
+
+        $this->link->update('items', ['off_limit' => 1], ['name' => 'arc']);
+        $this->assertSame(\App\Enum\EquipResult::Equip, $wear('arc'));
+        $this->assertSame(0, \Classes\Item::get_free_emplacement(new \Classes\Player($id)));
+        $this->link->update('items', ['off_limit' => 1], ['name' => 'torche']);
+        $this->assertSame(1, \Classes\Item::get_free_emplacement(new \Classes\Player($id)), 'it gives its place back');
+    }
+
     public function testAnItemsLinesTravelInABundleAndAnOlderOneLeavesThem(): void
     {
         $capacity = fn (): mixed => $this->link->fetchOne("SELECT capacity FROM items WHERE name = 'torche'");
         $importer = (new \App\Service\ImportExport\ImporterRegistry())->importerFor('item');
-        $this->link->update('items', ['capacity' => 6], ['name' => 'torche']);
+        $this->link->update('items', ['capacity' => 6, 'holds' => 'type:matiere'], ['name' => 'torche']);
         $torch = (new \App\Service\ImportExport\ItemExporter($this->link))->exportOne('torche');
         $torch = $torch[0] ?? $torch;
-        $this->assertSame(6, $torch['capacity']);
+        $this->assertSame([6, 'type:matiere'], [$torch['capacity'], $torch['holds']]);
 
         $this->assertSame([], $importer->import([['capacity' => 4] + $torch])->rejected());
         $this->assertEquals(4, $capacity());
