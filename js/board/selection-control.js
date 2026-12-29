@@ -50,7 +50,7 @@ export function createSelection(panels, handlers, weather) {
         store()?.set('hudSelCoords', `${x},${y}`);
         cell.card ? store()?.set('hudSelEntity', String(cell.card.id)) : store()?.remove('hudSelEntity');
         renderSelection(cell, panels.strip, { ...handlers, showNodes, look: (id) => look(x, y, id) });
-        renderActions(cell.card, panels.actions, handlers.act);
+        renderActions(cell, panels.actions, handlers);
         return cell.card;
     }
 

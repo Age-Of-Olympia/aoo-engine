@@ -701,7 +701,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
         $takes = array_filter($this->effectService->lossesOf($effect, $value)) !== [];
         $notice = $this->effectService->landingNotice($effect, $duration, $value, $ended);
         if ($notice->sentence !== '' && (!$alreadyOn || $takes || $ended !== [])) {
-            $notices[] = $notice->under(new MessagePart($label, style: TextStyle::Bold));
+            // "Effet Sang" on a cell of blood: once is enough
+            $notices[] = $label === $this->effectService->getLabel($effect) ? $notice : $notice->under(new MessagePart($label, style: TextStyle::Bold));
         }
     }
 

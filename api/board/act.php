@@ -36,6 +36,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'message' => $run->message,
         'report' => $ran ? (new ActionReport($run->results))->data() : null,
         'deathReports' => $ran ? $run->deathReports : [],
+        'repeatable' => $run->repeatable,
         'turn' => $turn,
         'scene' => $ran || $turn !== null ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,
     ];

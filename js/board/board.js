@@ -160,6 +160,7 @@ class BoardPlay {
      */
     async perform(body, replay) {
         let ran = false;
+        let repeatable = false;
         let trace = null;
         let scene = null;
         let turn = null;
@@ -178,6 +179,7 @@ class BoardPlay {
                 return refused('Pas de réponse du serveur. Votre action est peut-être passée : regardez vos compteurs et les évènements avant de recommencer.');
             }
             ran = result.status === 'ran';
+            repeatable = ran && result.repeatable;
             ({ scene, turn } = result);
             trace = ran ? traceOf(result.report) : null;
             return ran
@@ -185,7 +187,7 @@ class BoardPlay {
                 : refused(result.message);
         });
         this.said = nodes;
-        showResult(nodes, ran ? replay : null);
+        showResult(nodes, repeatable ? replay : null);
         if (unsure) {
             this.redraw();
             this.hooks.onChanged();

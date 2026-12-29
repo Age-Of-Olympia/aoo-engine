@@ -3,6 +3,7 @@
 namespace App\Service\Action;
 
 use App\Action\Combat\ReachForecast;
+use App\Action\Condition\AntiSpellCondition;
 use App\Action\Condition\ComputeCondition;
 use App\Action\Condition\ConditionRegistry;
 use App\Action\Condition\RequiresDistanceCondition;
@@ -29,6 +30,7 @@ final class ReachRadarService
             return null;
         }
 
+        $refusal = $this->magicRefusal($actor, $condition);
         $from = $actor->getCoords();
         $to = View::get_nearest_cell_of($from, $target->getId(), $target->getCoords());
         $passWall = $condition->canPassWalls();
@@ -43,7 +45,7 @@ final class ReachRadarService
             $obstacles = count(array_keys($line['obstacles'], $cell, true));
             $isBlocked = $isBlocked || ($obstacles > 0 && !$passWall);
             $distance = max(abs($cell[0] - $fromCell[0]), abs($cell[1] - $fromCell[1]));
-            $outlook = $isBlocked || !$this->isAllowedAt($action, $distance)
+            $outlook = $refusal !== null || $isBlocked || !$this->isAllowedAt($action, $distance)
                 ? ReachOutlook::Impossible
                 : $forecast->outlook($distance, $malus);
             $cells[] = ['x' => $cell[0], 'y' => $cell[1], 'outlook' => $outlook->value];
@@ -52,7 +54,21 @@ final class ReachRadarService
                 + count(array_keys($line['characters'], $cell, true)) * BuildingService::CHARACTER_MALUS;
         }
 
-        return ['cells' => $cells, 'label' => $isBlocked ? 'un obstacle bloque la ligne de tir' : $outlook->label($forecast->isLanding)];
+        return ['cells' => $cells, 'label' => $refusal ?? ($isBlocked ? 'un obstacle bloque la ligne de tir' : $outlook->label($forecast->isLanding))];
+    }
+
+    /** What the actor wears may forbid magic, wherever the target stands (AntiSpell, a precondition of the roll). */
+    private function magicRefusal(Player $actor, ActionCondition $condition): ?string
+    {
+        foreach ((new ConditionPreconditionResolver())->resolve($condition->getConditionType()) as $precondition) {
+            if ($precondition->handler() instanceof AntiSpellCondition) {
+                $refusals = AntiSpellCondition::refusals($actor);
+
+                return $refusals === [] ? null : rtrim($refusals[0], '.');
+            }
+        }
+
+        return null;
     }
 
     /** @return array{ActionCondition, ReachForecast}|null */

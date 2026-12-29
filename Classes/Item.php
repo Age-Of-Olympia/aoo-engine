@@ -736,8 +736,10 @@ class Item{
         }
 
         // Special effects: one starting with a minus helps
+        $effects = new \App\Service\EffectService();
         foreach ($itemJson->effet ?? [] as $effet) {
-            $return[] = $carac($effet, str_starts_with($effet, '-') ? 'bonus' : 'fail');
+            $isCure = str_starts_with($effet, '-');
+            $return[] = $carac(($isCure ? '-' : '') . $effects->getLabel(ltrim($effet, '-')), $isCure ? 'bonus' : 'fail');
         }
         if (!empty($itemJson->pf)) {
             array_push($return, ...$signed('PF', $itemJson->pf));
@@ -763,7 +765,7 @@ class Item{
             $strikeEffects = (new \App\Service\ItemEffectService())->listForItems([(int) $itemJson->id]);
         }
         foreach ($strikeEffects ?? [] as $effect) {
-            $return[] = $carac('+'. $effect->name . ($effect->outcome === 'miss' ? ' (raté)' : ''));
+            $return[] = $carac('+'. $effects->getLabel($effect->name) . ($effect->outcome === 'miss' ? ' (raté)' : ''));
         }
         if (!empty($itemJson->pr)) {
             $return[] = $carac('Pr+'. $itemJson->pr);

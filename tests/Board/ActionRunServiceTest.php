@@ -95,6 +95,30 @@ class ActionRunServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('Objet maudit', $run->message . $run->resultsText);
     }
 
+    public function testARefusedActionIsNotToldAsDone(): void
+    {
+        $actor = $this->placed('GmRunFar', 0, 0);
+        $target = $this->placed('GmRunAway', 3, 0);
+
+        $result = $this->runAs($actor, 'melee', $target, $this->seenAt(3, 0));
+
+        $this->assertTrue($result->results?->isBlocked());
+        $told = $this->link->fetchFirstColumn('SELECT text FROM players_logs WHERE player_id IN (?, ?)', [$actor->id, $target->id]);
+        $this->assertCount(1, $told, 'the target reads nothing: nothing happened to it');
+        $this->assertStringContainsString(' n\'a pas pu utiliser ', $told[0]);
+        $this->assertStringNotContainsString(' a attaqué ', $told[0]);
+    }
+
+    public function testTheSameActionIsOfferedAgainWhileTheActorCanPay(): void
+    {
+        $actor = $this->placed('GmRunAgain', 0, 0);
+        $target = $this->placed('GmRunStruck', 1, 0);
+        $actor->putBonus(['a' => 2 - $actor->getRemaining('a')]);
+
+        $this->assertTrue($this->runAs($actor, 'melee', $target, $this->seenAt(1, 0))->repeatable, 'one action left');
+        $this->assertFalse($this->runAs($actor, 'melee', $target, $this->seenAt(1, 0))->repeatable, 'none left');
+    }
+
     public function testHealingSomeoneUnhurtIsRefused(): void
     {
         $this->actionOrSkip('soins/barbier');

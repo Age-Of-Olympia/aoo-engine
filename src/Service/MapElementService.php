@@ -234,12 +234,12 @@ class MapElementService
         return $cases === '' ? (string) self::DEPTH_VOLUME : 'CASE ' . $nameColumn . $cases . ' ELSE ' . self::DEPTH_VOLUME . ' END';
     }
 
-    /** Name shown to players: the type's label, else its code. */
+    /** Name shown to players: the type's label, else its code as a word. */
     public function labelOf(string $element): string
     {
         $label = self::types()[$element]['label'] ?? '';
 
-        return $label !== '' ? $label : $element;
+        return $label !== '' ? $label : ucfirst(str_replace('_', ' ', $element));
     }
 
     public function setLabel(string $element, string $label): void

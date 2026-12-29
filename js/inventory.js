@@ -199,7 +199,7 @@ $(document).ready(function(){
             /* Équiper / déséquiper / consommer : confirmation — le
              * clic direct sans validation causait des erreurs
              * (retours joueurs juillet 2026). Message composé du
-             * libellé d'aperçu : « Équiper gladius en main1 (1 Ae) ? » */
+             * libellé d'aperçu : « Équiper gladius (1 Ae) ? » */
             var askConfirm = Promise.resolve(true);
 
             if(action == 'use'){
@@ -208,12 +208,6 @@ $(document).ready(function(){
                 var cost = label.substring(verb.length).trim();
 
                 var msg = verb + ' ' + window.name;
-                if(verb == 'Équiper' && window.emplacement){
-                    var emplacementLabel = window.emplacement == 'deuxmains'
-                        ? 'main1 et main2'
-                        : window.emplacement;
-                    msg += ' en ' + emplacementLabel;
-                }
                 if(cost){
                     msg += ' ' + cost;
                 }

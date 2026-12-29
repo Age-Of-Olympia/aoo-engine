@@ -57,6 +57,20 @@ class ReachRadarTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([self::MAYBE, self::NEVER], array_slice($outlooks, 4));
     }
 
+    public function testAWeaponThatForbidsMagicSaysSoBeforeTheClick(): void
+    {
+        $spell = $this->action([$this->condition('SpellCompute', ['actorRollType' => 'fm', 'targetRollType' => 'fm'])]);
+        $actor = $this->actor(['fm' => 40]);
+        $target = $this->targetAt($actor, 2);
+        $actor->emplacements->main1->data->spellMalus = 1;
+        $actor->emplacements->main1->data->name = 'Gladius';
+
+        $radar = $this->radar($spell, $actor, $target);
+
+        $this->assertSame('Gladius empêche la magie', $radar['label'] ?? null);
+        $this->assertSame([self::NEVER], array_values(array_unique(self::outlooks($radar))));
+    }
+
     public function testABlowWithoutThresholdHasNoRadar(): void
     {
         $blow = $this->action([$this->condition('MeleeCompute', ['actorRollType' => 'cc', 'targetRollType' => 'cc'])]);

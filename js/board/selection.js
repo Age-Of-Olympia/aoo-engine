@@ -176,7 +176,7 @@ export function renderSelection(cell, strip, handlers) {
         selection.append(tile);
     }
     selection.append(coords);
-    strip.replaceChildren(selection, ...[cell.card && pickHint(cell.card, handlers.pick)].filter(Boolean));
+    strip.replaceChildren(selection, ...[cell.card && pickHint(cell.card)].filter(Boolean));
 }
 
 /** At rest, the strip names the place and its weather (js/hud.js renderIdleSelection). */
@@ -209,9 +209,26 @@ function linkButton(link) {
     return anchor;
 }
 
-/** The actions grid (#hud-actions): Missive, the viewer's actions on the card, then its links. */
-export function renderActions(card, panel, act) {
+/* What the cell itself offers, done in one click: a plant under the character's feet */
+function cellGestures(cell, { pick }) {
+    const gesture = (icon, name, run) => {
+        const button = actionButton('action action--direct', glyph(icon), name);
+        button.setAttribute('aria-label', name);
+        button.addEventListener('click', () => {
+            button.disabled = true;
+            run();
+        });
+        return button;
+    };
+    return [
+        ...(cell?.pickable ? [gesture('ra-hand', 'Cueillir', () => pick({ plants: 1 }))] : []),
+    ];
+}
+
+/** The actions grid (#hud-actions): Missive, the viewer's actions on the card, its links, then what the cell offers. */
+export function renderActions(cell, panel, handlers) {
     disarmActions();
+    const card = cell?.card;
     if (!card) {
         panel.replaceChildren();
         return;
@@ -245,10 +262,11 @@ export function renderActions(card, panel, act) {
             grid.append(anchor);
             continue;
         }
-        button.addEventListener('click', () => act(card, action));
+        button.addEventListener('click', () => handlers.act(card, action));
         grid.append(button);
     }
     card.links.forEach((link) => grid.append(linkButton(link)));
+    grid.append(...cellGestures(cell, handlers));
     // Drawn again under the keyboard's focus: the same action keeps it
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     panel.replaceChildren(grid);

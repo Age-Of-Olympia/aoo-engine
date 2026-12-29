@@ -3294,6 +3294,8 @@ body:has(#hud) #debug-flags {
         gap: 8px;
         padding-right: 120px;
         min-width: 0;
+        /* as tall as the thumbnail, that the plaque below would cover */
+        min-height: 46px;
     }
 
     #hud #ajax-data .hud-sel-main .card-name {

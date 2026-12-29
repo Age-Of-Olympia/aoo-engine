@@ -73,6 +73,7 @@ final readonly class CellObserver
             CellContents::loot($viewer, $x, $y, $z, $plan),
             CellContents::passage($viewer, $x, $y, $z, $plan),
             CellContents::containers($viewer, $x, $y, $z, $plan),
+            pickable: $x === (int) $here->x && $y === (int) $here->y && in_array('plant', array_column($entities, 'type'), true),
         );
     }
 

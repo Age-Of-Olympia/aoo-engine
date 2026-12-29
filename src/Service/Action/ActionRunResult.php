@@ -31,6 +31,8 @@ final readonly class ActionRunResult
         public int $targetPvAfter = 0,
         // The action redraws the board (its refreshScreen flag)
         public bool $redraw = false,
+        // The same request again would not be refused at once: the target still stands, the actor can still pay
+        public bool $repeatable = false,
     ) {
     }
 }

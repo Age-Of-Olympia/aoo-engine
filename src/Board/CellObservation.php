@@ -29,6 +29,8 @@ final readonly class CellObservation
         public ?array $loot = null,
         public ?string $passage = null,
         public array $containers = [],
+        // A plant under the viewer's feet
+        public bool $pickable = false,
     ) {
     }
 }

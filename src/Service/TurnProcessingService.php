@@ -209,13 +209,9 @@ class TurnProcessingService
             }
         }
 
-        $gainXpTxt = '';
-        if ($gainXp > 25) {
-            $gainXpTxt = ' ( calculé:' . $gainXp . 'xp)';
-            $gainXp = 25;
-        }
+        $gainXp = min(25, $gainXp);
 
-        $rows[] = ['xp', 'Xp', '+' . $gainXp . $gainXpTxt];
+        $rows[] = ['xp', 'Xp', '+' . $gainXp];
         $rows[] = ['pi', 'Pi', '+' . $gainXp];
 
         $recovMalus = min($player->data->malus, MALUS_PER_TURNS);

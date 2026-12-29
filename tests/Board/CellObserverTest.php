@@ -71,6 +71,8 @@ class CellObserverTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['test_eau'], array_column($cell->elements, 'name'));
         $this->assertSame(90, $cell->elements[0]['rotation']);
         $this->assertFalse($cell->forbidden);
+        $this->assertFalse($cell->pickable, 'picked from its own cell only');
+        $this->assertTrue($this->look($other, 1, 0)?->pickable);
     }
 
     public function testTheCardIsTheTopmostEntityOrTheOneAskedFor(): void

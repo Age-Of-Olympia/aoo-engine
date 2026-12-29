@@ -17,23 +17,23 @@ class AntiSpellCondition extends BaseCondition implements HasParameterSchemaInte
 
     public function check(ActorInterface $actor, ?ActorInterface $target, ActionCondition $condition, ConditionObject $conditionObject): ConditionResult
     {
-        
-        $result = new ConditionResult(true, array(), array());
-        $errorMessages = array();
-        $blocked = false;
-        foreach(EquipmentSlotService::wornItems($actor->getEmplacements()) as $item){
-            if(!empty($item->data->spellMalus)){
-                $blocked = true;
-                $errorMessages[sizeof($errorMessages)] = $item->data->name .' empêche la magie.';
+        $refusals = self::refusals($actor);
+
+        // Refusal: its config row is blocking, so nothing is paid.
+        return new ConditionResult($refusals === [], [], $refusals);
+    }
+
+    /** @return list<string> one per worn item that forbids magic */
+    public static function refusals(ActorInterface $actor): array
+    {
+        $refusals = [];
+        foreach (EquipmentSlotService::wornItems($actor->getEmplacements()) as $item) {
+            if (!empty($item->data->spellMalus)) {
+                $refusals[] = $item->data->name . ' empêche la magie.';
             }
         }
 
-        if($blocked){
-            // Refusal: its config row is blocking, so nothing is paid.
-            return new ConditionResult(false, array(), $errorMessages);
-        }
-
-        return $result;
+        return $refusals;
     }
 
 }
