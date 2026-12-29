@@ -76,9 +76,9 @@ $lists = [
         'position' => ['Ordre', $number], 'code' => ['Code', $text], 'label' => ['Nom', $text], 'hint' => ['Indice, sans goût', $text], 'strong_hint' => ['Ajouté si la force dépasse 1', $text],
     ]],
     'cooking_dish_kinds' => ['Sortes de plats', '', ['position' => ['Ordre', $number], 'code' => ['Code', $text], 'label' => ['Nom', $text]]],
-    'cooking_places' => ['Où cuisiner', 'Les bâtiments sur lesquels on cuisine.', [
+    'cooking_places' => ['Où cuisiner', 'Les bâtiments sur lesquels on cuisine. Ceux qui éloignent les monstres se règlent page <a href="/admin/monsters.php">Monstres</a>.', [
         'name' => ['Bâtiment', $named('cooking-buildings')], 'reach' => ['Portée (cases)', $number],
-        'any_biome' => ['Se pose dans tout biome', $yesNo], 'repels_beasts' => ['Éloigne les bêtes', $yesNo],
+        'any_biome' => ['Se pose dans tout biome', $yesNo],
     ]],
 ];
 

@@ -18,7 +18,7 @@ final class CookingEditor
         'cooking_dish_kinds' => ['code', 'label', 'position'],
         'cooking_dishes' => ['item_id', 'kind', 'flavour', 'strength'],
         'cooking_rules' => ['name', 'position', 'needs', 'refuses', 'flavours', 'at_least', 'dish_kind', 'strength_from', 'strength', 'perfect_chance', 'note'],
-        'cooking_places' => ['race_id', 'reach', 'any_biome', 'repels_beasts'],
+        'cooking_places' => ['race_id', 'reach', 'any_biome'],
     ];
 
     private Connection $db;
@@ -112,7 +112,7 @@ final class CookingEditor
             $row[$column] = match ($column) {
                 'item_id' => $this->idNamed('items', $line['name']),
                 'race_id' => $this->idNamed('races', $line['name']),
-                'food', 'strength', 'position', 'any_biome', 'repels_beasts' => max(0, (int) $value),
+                'food', 'strength', 'position', 'any_biome' => max(0, (int) $value),
                 'at_least', 'reach' => max(1, (int) $value),
                 'perfect_chance' => min(100, max(0, (int) $value)),
                 'code' => preg_match('/^[a-z0-9_]+$/', $value) === 1 ? $value

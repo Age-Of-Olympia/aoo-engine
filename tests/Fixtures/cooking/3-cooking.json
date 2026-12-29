@@ -376,7 +376,6 @@
                 {
                     "reach": 1,
                     "any_biome": 1,
-                    "repels_beasts": 1,
                     "name": "feu_test"
                 }
             ]

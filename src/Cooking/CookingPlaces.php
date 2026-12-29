@@ -30,16 +30,6 @@ final class CookingPlaces
         return $fire !== false && View::get_distance($coords, (object) $fire) <= (int) $fire['reach'];
     }
 
-    /** Is that cell within reach of a fire that beasts fear? */
-    public function keepBeastsFrom(string $plan, int $z, int $x, int $y): bool
-    {
-        return (bool) $this->db->fetchOne(
-            'SELECT 1 ' . self::FIRES . ' AND cp.repels_beasts = 1 AND c.plan = ? AND c.z = ?
-                AND c.x BETWEEN ? - cp.reach AND ? + cp.reach AND c.y BETWEEN ? - cp.reach AND ? + cp.reach LIMIT 1',
-            [$plan, $z, $x, $x, $y, $y]
-        );
-    }
-
     /** Is that building laid even where the biome forbids building? */
     public function isBuiltInAnyBiome(string $type): bool
     {

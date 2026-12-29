@@ -62,9 +62,8 @@ final class Version20261224110000_Cooking extends AbstractMigration
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $this->addSql("CREATE TABLE IF NOT EXISTS cooking_places (
             race_id INT NOT NULL PRIMARY KEY,
-            reach INT NOT NULL DEFAULT 1 COMMENT 'cells from which one cooks, and is safe',
+            reach INT NOT NULL DEFAULT 1 COMMENT 'cells from which one cooks',
             any_biome TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'built even where the biome forbids building',
-            repels_beasts TINYINT(1) NOT NULL DEFAULT 0,
             CONSTRAINT fk_cooking_places_race FOREIGN KEY (race_id) REFERENCES races (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $this->addSql("CREATE TABLE IF NOT EXISTS cooking_dishes (
