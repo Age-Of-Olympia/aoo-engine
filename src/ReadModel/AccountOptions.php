@@ -57,6 +57,7 @@ final class AccountOptions
              * bouton ne faisait rien. */
             'hideBuildingsLayer' => "Masquer les bâtiments sur les cartes<br /><sup>Le calque des bâtiments disparaît des cartes</sup>",
             'hideStructureBorders' => "Masquer la bordure de race des décors<br /><sup>Murs, coffres et objets uniques perdent leur liseré ; les personnages gardent le leur</sup>",
+            'hideReachRadar' => "Masquer le radar de portée<br /><sup>Avant de confirmer un tir, un sort ou un saut, le radar colore les cases jusqu'à la cible : vert si vos dés atteignent toujours le seuil, orange si cela dépend du jet, rouge s'ils ne l'atteignent jamais. La défense de la cible n'est pas prise en compte.</sup>",
             'showActionDetails' => "Afficher les détails des Actions<br /><sup>Affiche les calculs et les jets</sup>",
             'noTrain' => "Interdire les entraînements<br />",
             /* Remplace l'ancienne « DLA glissante » : le joueur choisit

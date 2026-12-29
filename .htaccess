@@ -12,6 +12,14 @@ RewriteRule ^.*$ /maintenance.html [R=503,L]
 # Définir la page d'erreur pour le code 503
 ErrorDocument 503 /maintenance.html
 
+# Never list a folder: img/maps/ holds each player's own view of the map.
+# A rewrite rule, not "Options -Indexes": a host that refuses Options here
+# answers 500 everywhere, admin/deploy.php included.
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_FILENAME}/index.php !-f
+RewriteCond %{REQUEST_FILENAME}/index.html !-f
+RewriteRule ^ - [F,L]
+
 # Bloquer l'accès à tous les fichiers dans le dossier /sessions
 RewriteRule ^sessions/ - [F,L]
 

@@ -1637,7 +1637,8 @@ class Player implements ActorInterface, HasMatriculeInterface {
      *        de ligne (mort, désarmement, revert Ae, munitions auto) :
      *        bascule héritée par objet catalogue.
      * @param bool $bagGuard geste du joueur : refuser le déséquipement que
-     *        le sac ne peut pas recevoir (mort, casse… passent toujours)
+     *        le sac ne peut pas recevoir (mort, casse… passent toujours),
+     *        et l'équipement sans Ae
      */
     public function equip(Item $item, bool $doNotRefresh = false, ?int $instanceId = null, ?bool $clickedEquippedLine = null, bool $bagGuard = false): EquipResult{
 
@@ -1760,6 +1761,11 @@ class Player implements ActorInterface, HasMatriculeInterface {
                 return EquipResult::DoNothing;
             }
 
+
+            // The player pays for it: refused before what they wear comes off
+            if ($bagGuard && $this->getRemaining('ae') < 1) {
+                return EquipResult::NoAction;
+            }
 
             if(!Item::get_free_emplacement($this)){
                 if($item->data->emplacement != 'munition' && $item->data->emplacement != 'doigt'){

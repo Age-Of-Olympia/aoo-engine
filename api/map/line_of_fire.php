@@ -7,6 +7,7 @@
  */
 
 use App\Service\BuildingService;
+use App\Service\EntityVisibility;
 use App\Tutorial\TutorialHelper;
 use Classes\Player;
 
@@ -19,13 +20,16 @@ $player->getCoords();
 
 $x = (int) ($_GET['x'] ?? 0);
 $y = (int) ($_GET['y'] ?? 0);
-$passWall = ($_GET['passWall'] ?? '0') === '1';
+
+// Only what the board shows. An empty line makes js/view.js erase the drawing.
+if (!(new EntityVisibility($player))->seesCell($x, $y, (int) $player->coords->z, (string) $player->coords->plan)) {
+    echo json_encode(['tiles' => []]);
+    exit;
+}
 
 $fireReport = (new BuildingService())->lineOfFireReport(
     $player->coords,
-    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan],
-    null,
-    $passWall
+    (object) ['x' => $x, 'y' => $y, 'z' => $player->coords->z, 'plan' => $player->coords->plan]
 );
 
 echo json_encode([
@@ -36,6 +40,4 @@ echo json_encode([
     'blockerName' => $fireReport['blockerName'],
     'blockers' => $fireReport['blockers'],
     'characters' => $fireReport['characters'],
-    'obstacles' => $fireReport['obstacles'],
-    'passWall' => $fireReport['passWall'],
 ]);

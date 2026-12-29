@@ -35,7 +35,7 @@ class ItemStatsSeeder
     public const STRING_KEYS = ['text', 'emplacement', 'type', 'subtype', 'race', 'wear_profile'];
 
     /** Numeric keys where NULL means "the default rule", unlike 0. */
-    public const NULLABLE_KEYS = ['lootChance'];
+    public const NULLABLE_KEYS = ['lootChance', 'grow_rate'];
 
     /** Clés complexes stockées en colonnes JSON dédiées. */
     public const JSON_KEYS = ['munitions', 'addEffects', 'forbid'];

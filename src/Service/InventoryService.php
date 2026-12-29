@@ -182,7 +182,8 @@ class InventoryService
                             if (!$hidden) {
                                 /* les effets cachés (poison…) restent
                                  * muets dans le message de retour */
-                                $details[] = 'effet ' . $effet;
+                                $label = $player->effectService->getEffectByName($effet)?->getLabel() ?: $effet;
+                                $details[] = 'effet ' . $label;
                             }
                         }
                     }

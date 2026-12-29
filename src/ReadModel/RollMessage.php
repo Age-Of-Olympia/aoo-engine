@@ -37,12 +37,12 @@ final class RollMessage
         $hasReachMalus = $distance || $character || $obstacle;
         $tooltip = $distance . $character . $obstacle . ($hasReachMalus ? ', ' . $other : $other) . $this->advantageTooltip($detail->advantage);
 
-        return new RuleMessage('Jet {jet} = {total}', ['jet' => $detail->name, 'total' => self::underlined((string) $detail->total, $tooltip)]);
+        return new RuleMessage('{lancer} {jet} = {total}', ['lancer' => $detail->label, 'jet' => $detail->name, 'total' => self::underlined((string) $detail->total, $tooltip)]);
     }
 
     private function target(RollDetail $detail): RuleMessage
     {
-        $values = ['jet' => $detail->name];
+        $values = ['lancer' => $detail->label, 'jet' => $detail->name];
         $totalOther = $detail->bonus + $detail->positiveEffect - $detail->negativeEffect + $detail->esquive;
         $hasOther = $detail->esquive != 0 || $detail->bonus != 0 || $detail->negativeEffect != 0 || $detail->positiveEffect != 0;
         $other = '';
@@ -57,7 +57,7 @@ final class RollMessage
         $advantage = $this->advantageTooltip($detail->advantage);
         $values['des'] = $advantage === '' ? (string) $detail->rollSum : self::underlined((string) $detail->rollSum, $advantage);
 
-        return new RuleMessage('Jet {jet} = {des}' . $other . $malus . $totalTxt, $values);
+        return new RuleMessage('{lancer} {jet} = {des}' . $other . $malus . $totalTxt, $values);
     }
 
     private static function underlined(string $text, string $tooltip): MessagePart

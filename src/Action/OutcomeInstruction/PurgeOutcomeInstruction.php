@@ -44,7 +44,7 @@ class PurgeOutcomeInstruction extends OutcomeInstruction implements HasParameter
 
                 $current = (int) ($carriedEffect->getValue() ?? 0);
                 $remaining = $current - $intensity;
-                $label = htmlspecialchars($effect->getLabel(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $label = $effect->getLabel();
 
                 if ($remaining <= 0) {
                     $subject->end_effect($effect->getName());

@@ -9,5 +9,6 @@ enum EquipResult: string {
     case OtherRace = "otherRace";
     case DoNothing = "doNothing";
     case NoRoom = "noRoom";
+    case NoAction = "noAction";
     case BagFull = "bagFull";
 }

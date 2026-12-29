@@ -242,20 +242,20 @@ $(document).ready(function(){
         openObservation(coords, {force: true, entity: entity});
     });
 
-    function requestLineOfFire($case, passWall){
-        passWall = !!passWall;
+    /* The ordinary line, stopped by walls: only the result of an action
+       that crosses them draws the other one. */
+    function requestLineOfFire($case){
         var coords = $case.attr('data-coords');
         if(!coords){
             return;
         }
-        var traceKey = coords + (passWall ? '|pass-wall' : '|blocked-by-wall');
-        if(lofShownFor === traceKey){
+        if(lofShownFor === coords){
             window.clearLineOfFire();
             return;
         }
         var parts = coords.split(',');
         var asked = lofGeneration;
-        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1], passWall: passWall ? 1 : 0}, function(data){
+        $.getJSON('api/map/line_of_fire.php', {x: parts[0], y: parts[1]}, function(data){
             /* Le damier a changé pendant le vol de la requête (déplacement,
                rafraîchissement) : ce tracé ne parle plus de ce qu'on voit. */
             if(asked !== lofGeneration){
@@ -266,8 +266,8 @@ $(document).ready(function(){
                 window.clearLineOfFire();
                 return;
             }
-            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers, data.characters, data.obstacles, data.passWall);
-            lofShownFor = traceKey;
+            window.showLineOfFire(data.from, data.to, data.blocker, data.blockers, data.characters);
+            lofShownFor = coords;
         });
     }
 
@@ -418,7 +418,8 @@ $(document).ready(function(){
         var currentColor = green;
         events.forEach(function(event){
             segment(cursor, event.point, currentColor);
-            currentColor = event.color;
+            /* A wall stops the shot: whatever comes behind it, the line stays red */
+            currentColor = currentColor === red ? red : event.color;
             point(event.point, event.color, event.label);
             cursor = event.point;
         });
@@ -455,10 +456,7 @@ $(document).ready(function(){
             return;
         }
         openObservation(coords, {done: function(){
-            /* The action buttons are rendered into #ajax-data after the
-               observation; they are not children of the map cell. */
-            var passWall = $('#ajax-data .action[data-pass-wall="1"]').length > 0;
-            requestLineOfFire($case, passWall);
+            requestLineOfFire($case);
         }});
     });
 

@@ -46,16 +46,11 @@ class EquipItemOutcomeInstruction extends OutcomeInstruction implements HasParam
             return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Votre sac est plein.']);
         }
 
+        if ($return == EquipResult::NoAction) {
+            return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Pas assez d\'Ae pour équiper ' . $item->data->name . '.']);
+        }
+
         if ($return == EquipResult::Equip) {
-            if ($actor->getRemaining('ae') < 1) {
-                // même règle que le flux hérité : sans Ae, la bascule est
-                // annulée — SANS contexte de ligne : la bascule héritée
-                // par catalogue déséquipe ce qui vient d'être équipé
-                $actor->equip($item, instanceId: $conditionObject->getPickedInstanceId());
-
-                return new OutcomeResult(false, outcomeSuccessMessages: array(), outcomeFailureMessages: ['Pas assez d\'Ae pour équiper ' . $item->data->name . '.']);
-            }
-
             $actor->putBonus(array('ae' => -1));
 
             return new OutcomeResult(true, outcomeSuccessMessages: ['Vous équipez ' . $item->data->name . '.'], outcomeFailureMessages: array());

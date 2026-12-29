@@ -9,6 +9,14 @@ scripts/testing/compare-versions/compare-versions.sh 4.3.65 origin/staging
 scripts/testing/compare-versions/compare-versions.sh 4.3.65 origin/staging '^(melee|dard)$'
 ```
 
+Avant une mise en production, partir d'une copie de la base de production :
+
+```bash
+SOURCE_DB=aoo4_prod_s3 scripts/testing/compare-versions/compare-versions.sh 4.3.70 origin/staging
+```
+
+La base locale n'a ni les mêmes actions ni tout à fait les mêmes colonnes. Le script s'arrête si une migration échoue.
+
 Le script joue toutes les actions du catalogue sur les deux versions, puis compare les messages affichés. Il faut compter une dizaine de minutes pour tout le catalogue.
 
 - **Simulateur** : toutes les actions, dix fois chacune.

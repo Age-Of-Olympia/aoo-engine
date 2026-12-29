@@ -23,6 +23,10 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 class BuildingService
 {
+    /** Taken off the roll for each character, and each obstacle, a shot crosses. */
+    public const CHARACTER_MALUS = 2;
+    public const OBSTACLE_MALUS = 5;
+
     /**
      * Valeur d'avatar/portrait d'un type sans visuel dédié : vide — le
      * rendu (View.php damier, StructureSheetView) dessine alors le repli
@@ -184,12 +188,14 @@ class BuildingService
             $blockersByTile[$key]['solid:' . $key] = '';
         }
 
+        // An invisible character is neither reported nor counted: the malus alone would give it away.
         $charactersByTile = [];
         $characters = $conn->fetchAllAssociative(
             'SELECT c.x, c.y, p.id, p.name
                FROM players p
                JOIN coords c ON c.id = p.coords_id
-              WHERE ' . $tileFilter . " AND (p.player_type IN ('real', 'tutorial', 'npc') OR p.player_type IS NULL)",
+              WHERE ' . $tileFilter . " AND (p.player_type IN ('real', 'tutorial', 'npc') OR p.player_type IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM players_options o WHERE o.player_id = p.id AND o.name = 'invisibleMode')",
             $tileParams
         );
         foreach ($characters as $character) {
@@ -236,7 +242,7 @@ class BuildingService
                 'hit' => $hit,
                 'characters' => array_values($pathCharacters),
                 'obstacles' => array_values($pathObstacles),
-                'penalty' => count($pathCharacters) * 2 + ($passWall ? count($pathObstacles) * 5 : 0),
+                'penalty' => count($pathCharacters) * self::CHARACTER_MALUS + ($passWall ? count($pathObstacles) * self::OBSTACLE_MALUS : 0),
             ];
         }
 
@@ -307,8 +313,8 @@ class BuildingService
             'path' => $chosen['path'],
             'characters' => $crossedCharacters,
             'obstacles' => $crossedObstacles,
-            'characterMalus' => count($crossedCharacters) * 2,
-            'obstacleMalus' => $passWall ? count($crossedObstacles) * 5 : 0,
+            'characterMalus' => count($crossedCharacters) * self::CHARACTER_MALUS,
+            'obstacleMalus' => $passWall ? count($crossedObstacles) * self::OBSTACLE_MALUS : 0,
             'passWall' => $passWall,
         ];
     }

@@ -3,7 +3,9 @@
 namespace Tests\Various;
 
 use App\Enum\EquipResult;
+use App\Service\ContainerService;
 use App\Service\ItemInstanceService;
+use App\Service\PlayerCaracsService;
 use App\Service\RecipeService;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
@@ -253,5 +255,38 @@ class BagLinesGuardsTest extends LegacyPlayerFixtureTestCase
         });
 
         $this->link->executeStatement('DELETE FROM map_items WHERE coords_id = ? AND item_id = ?', [$cell, $pierre->id]);
+    }
+
+    public function testAnAdminGrantsLinesToOneCharacterOnly(): void
+    {
+        $granted = $this->createRealPlayer('GmSacPlus');
+        $other = $this->createRealPlayer('GmSacAutre');
+
+        $this->withBagCeiling((int) $granted->id, 10, function () use ($granted, $other): void {
+            $caracs = new PlayerCaracsService();
+            $bag = new ContainerService();
+
+            $caracs->grantBagLines((int) $granted->id, 15);
+            $this->assertSame(25, $bag->capacityOf((int) $granted->id));
+            $this->assertSame(10, $bag->capacityOf((int) $other->id));
+
+            // A new figure replaces the previous one, it does not add up.
+            $caracs->grantBagLines((int) $granted->id, 5);
+            $this->assertSame(15, $bag->capacityOf((int) $granted->id));
+
+            $caracs->grantBagLines((int) $granted->id, 0);
+            $this->assertSame(10, $bag->capacityOf((int) $granted->id));
+        });
+    }
+
+    public function testTheBagIsNotForSale(): void
+    {
+        $this->assertNull((new PlayerCaracsService())->getUpgradeProgress(PlayerCaracsService::BAG));
+    }
+
+    public function testAnAbsurdGrantIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new PlayerCaracsService())->grantBagLines(1, PlayerCaracsService::MAX_GRANTED_BAG_LINES + 1);
     }
 }

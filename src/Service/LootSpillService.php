@@ -42,7 +42,7 @@ final class LootSpillService
         $db = new Db();
 
         $res = $db->exe(
-            'SELECT item_id, n, equiped, i.name, i.lootChance
+            'SELECT item_id, n, equiped, i.name, i.label, i.lootChance
                FROM players_items AS pi
                INNER JOIN items AS i ON pi.item_id = i.id
               WHERE player_id = ? AND pi.slot = \'\'',
@@ -57,15 +57,17 @@ final class LootSpillService
             $loot = new Item($row->item_id, $row);
             $loot->get_data();
 
+            // The partial row above has no data of its own: the label is what players read
+            $label = (string) ($row->label ?: $loot->data->name);
             $nbLoot = $this->rollFor((int) $row->n, $this->chanceFor($entity, $loot, $row));
 
             if ($nbLoot > 0) {
                 $entity->drop($loot, $nbLoot);
-                $lootList[] = $loot->data->name . ' x' . $nbLoot;
+                $lootList[] = $label . ' x' . $nbLoot;
             }
             // What stays behind dies with a holder that does not survive
             if (!$holderSurvives && (int) $row->n > $nbLoot) {
-                $lost[] = $loot->data->name . ' x' . ((int) $row->n - $nbLoot);
+                $lost[] = $label . ' x' . ((int) $row->n - $nbLoot);
             }
         }
 

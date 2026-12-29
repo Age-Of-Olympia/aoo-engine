@@ -79,7 +79,8 @@ function lineOfFire(trace) {
     let color = GREEN;
     for (const event of penalties(trace, from, to)) {
         marks.append(segment(cursor, event.at, color));
-        color = event.color;
+        // A wall stops the shot: whatever comes behind it, the line stays red
+        color = color === RED ? RED : event.color;
         marks.append(...penalty(event.at, event.color, event.label));
         cursor = event.at;
     }
@@ -89,9 +90,8 @@ function lineOfFire(trace) {
 
 /**
  * The line of fire on `svg`: show(trace) draws one in place of the last,
- * ask(x, y, passWall) asks the server for the one to a cell (again on the
- * same cell: cleared), through the walls or not (or a promise of it),
- * clear() takes it away. Of several asked, only the last is drawn, and
+ * ask(x, y) asks the server for the ordinary one to a cell, stopped by
+ * walls (again on the same cell: cleared), clear() takes it away. Of several asked, only the last is drawn, and
  * none once the board changed.
  */
 export function mountLineOfFire(svg) {
@@ -111,17 +111,13 @@ export function mountLineOfFire(svg) {
             asked();
             clear();
         },
-        async ask(x, y, passWall = false) {
+        async ask(x, y) {
             const isLast = asked();
             if (shownFor === `${x},${y}`) {
                 clear();
                 return;
             }
-            const through = await passWall;
-            if (!isLast()) {
-                return;
-            }
-            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}&passWall=${through ? 1 : 0}`);
+            const response = await fetch(`api/map/line_of_fire.php?x=${x}&y=${y}`);
             const trace = response.ok ? await response.json() : null;
             if (!isLast()) {
                 return;

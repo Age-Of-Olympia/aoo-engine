@@ -271,7 +271,6 @@ final class EntityCardView
                 data-coords-plan="' . $target->getCoords(refresh:false)->plan . '"
                 data-target-id="' . $target->getId() . '"
                 data-action="' . $name . '"' . $askText . '
-                data-pass-wall="' . (int) $action->canPassWalls() . '"
                 >
                 ' . $icon . '
                 <span class="action-name">' . $label . '</span>

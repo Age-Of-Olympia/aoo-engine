@@ -89,19 +89,17 @@ describe('Nouveau plateau, ce que le joueur faisait', () => {
   });
 
   it('traces no line of fire to a cell the player has left', () => {
-    let looks = 0;
-    cy.intercept('GET', '**/api/map/line_of_fire.php*', cy.spy().as('line'));
+    // Drawn, were it not for the cell clicked before it comes
+    cy.intercept('GET', '**/api/map/line_of_fire.php*', { delay: 900, body: { tiles: [[0, 0]], from: [0, 0], to: [2, 0], blocker: null, blockers: [], characters: [] } }).as('line');
     open();
     cy.wait(500);
-    cy.intercept('GET', '**/api/board/observe.php*', (request) => {
-      looks += 1;
-      const delay = looks === 1 ? 900 : 0;
-      request.on('response', (response) => response.setDelay(delay));
-    });
     cy.get('#svg-view').rightclick(120, 120, { force: true });
     cy.get('#svg-view').click(260, 120, { force: true });
-    cy.wait(1300);
-    cy.get('@line').should('not.have.been.called');
+    cy.wait('@line');
+    cy.wait(300);
+    cy.get('.board-line-of-fire').should('not.exist');
+    cy.get('#svg-view').rightclick(120, 120, { force: true });
+    cy.get('.board-line-of-fire').should('exist');
   });
 
   it('keeps the open panel\'s parameters when the one before finishes late', () => {

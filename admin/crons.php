@@ -27,8 +27,10 @@ const CRONS_DIR = __DIR__ . '/../scripts/crons';
 
 /** Business rules shown under a script, keyed "group/script". */
 const CRON_NOTES = [
+    'daily/99_run_monthly.php' =>
+        'Le 1er du mois, heure de Paris, lance la distribution des récompenses divines si elle n’a pas déjà eu lieu.',
     'monthly/altar_conquest.php' =>
-        'Cron mensuel prévu le dernier jour du mois. Aucun traitement pour le moment.',
+        'Distribue les récompenses divines en banque une seule fois par mois. Un lancement manuel peut déclencher la distribution immédiatement.',
     'daily/80_onesignal_sync.php' =>
         'Envoie les joueurs à OneSignal pour les campagnes mail. Qui : les vrais joueurs avec un email'
         . ' (pas les PNJ, le tutoriel, le matricule 1 ni les adresses bidon comme vide@vide.fr).'
@@ -159,7 +161,7 @@ foreach ($catalog as $group => $scripts) {
 
     $content .= '<div class="card mb-3">'
         . '<div class="card-header d-flex justify-content-between align-items-center">'
-        . '<span>' . e($group === 'monthly' ? 'Mensuel · dernier jour du mois' : ucfirst($group))
+        . '<span>' . e($group === 'monthly' ? 'Mensuel · 1er du mois au passage du cron quotidien (Paris)' : ucfirst($group))
         . ' <small class="text-muted">(' . count($scripts) . ' scripts)</small></span>'
         . $runAll . '</div>'
         . '<div class="card-body p-0"><table class="table table-sm table-striped mb-0"><tbody>'

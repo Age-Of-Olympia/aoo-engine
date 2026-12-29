@@ -214,6 +214,28 @@ class RaceImportExportTest extends TestCase
         $service->deleteRace($race);
     }
 
+    public function testATreeStaysATreeAndKeepsItsYield(): void
+    {
+        $tree = ['name' => 'race_test_import', 'label' => 'Chêne', 'bgColor' => '#4c6b24', 'kind' => 'structure', 'structureNature' => Race::NATURE_RESOURCE,
+            'harvest' => ['item' => 'bois', 'exhaust' => 75, 'regrow' => null]];
+        $exported = function (array $payload): array {
+            $this->assertFalse((new RaceImporter())->import([$payload])->hasRejections());
+            RaceService::clearCache();
+            $race = EntityManagerFactory::getEntityManager()->getRepository(Race::class)->findOneBy(['name' => 'race_test_import']);
+            $this->assertNotNull($race);
+
+            return (new RaceExporter())->toArray($race);
+        };
+
+        $first = $exported($tree);
+        $this->assertSame(Race::NATURE_RESOURCE, $first['structureNature']);
+        $this->assertSame($tree['harvest'], $first['harvest']);
+        $this->assertSame($first, $exported($first), 'nothing lost on the way back');
+
+        unset($first['harvest']);
+        $this->assertSame($tree['harvest'], $exported($first)['harvest'], 'an older bundle leaves the yield alone');
+    }
+
     public function testImportRejectsInvalidBgColorWithoutWriting(): void
     {
         $importer = new RaceImporter();

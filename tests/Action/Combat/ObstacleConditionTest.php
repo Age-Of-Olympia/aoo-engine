@@ -466,4 +466,41 @@ class ObstacleConditionTest extends LegacyPlayerFixtureTestCase
         $this->assertSame([$x + 2, $y], $message->lineOfFire['blocker']);
         $this->assertStringContainsString('showLineOfFire', (new RuleMessageView())->render($message));
     }
+
+    /** A shot that goes through draws its line without a word: the script used to be shown as text. */
+    public function testACrossedCharacterIsDrawnNotWritten(): void
+    {
+        [$shooter, $victim, $x, $y] = $this->shooterAndTarget();
+        $between = $this->createRealPlayer('GmTraverse');
+        $this->movePlayerTo($between->id, $x + 2, $y);
+
+        $rolled = new ConditionObject();
+        $result = (new ObstacleCondition())->check($shooter, $victim, $this->condition(), $rolled);
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame(2, $rolled->getCharacterMalus());
+        $message = $result->getConditionSuccessMessages()[0];
+        $this->assertSame([[$x + 2, $y]], $message->lineOfFire['characters']);
+
+        $html = (new RuleMessageView())->render($message);
+        $this->assertStringStartsWith('<script>', $html);
+        $this->assertStringContainsString('t.characters,t.obstacles,t.passWall', $html);
+        $this->assertStringNotContainsString('&lt;', $html);
+    }
+
+    /** Neither the drawing nor the malus gives an invisible character away. */
+    public function testAnInvisibleCharacterIsNotGivenAway(): void
+    {
+        [$shooter, $victim, $x, $y] = $this->shooterAndTarget();
+        $hidden = $this->createRealPlayer('GmInvisible');
+        $this->movePlayerTo($hidden->id, $x + 2, $y);
+        $hidden->add_option('invisibleMode');
+
+        $rolled = new ConditionObject();
+        $result = (new ObstacleCondition())->check($shooter, $victim, $this->condition(), $rolled);
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame(0, $rolled->getCharacterMalus());
+        $this->assertSame([], $result->getConditionSuccessMessages());
+    }
 }

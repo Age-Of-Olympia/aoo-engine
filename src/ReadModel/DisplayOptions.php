@@ -16,6 +16,7 @@ final class DisplayOptions
         'hideBoardCoords'  => 'Masquer les coordonnées du bord',
         'hideBuildingsLayer' => 'Masquer les bâtiments (cartes)',
         'hideStructureBorders' => 'Masquer la bordure des décors',
+        'hideReachRadar'   => 'Masquer le radar de portée',
     ];
 
 }

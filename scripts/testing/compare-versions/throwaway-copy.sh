@@ -44,7 +44,8 @@ serve() {
         cp -r /var/www/html/vendor . && cp -rL /var/www/html/datas . && rm -rf img && ln -s /var/www/html/img img
         sed -E \"s/('db(name)?'[[:space:]]*=>[[:space:]]*)(\\\"[^\\\"]*\\\"|'[^']*')/\1'$COPY_DB'/\" /var/www/html/config/db_constants.php > config/db_constants.php
         php $CODE/tools/bootstrap.php $CODE/code
-        vendor/bin/doctrine-migrations migrate --no-interaction --allow-no-migration --no-all-or-nothing 2>&1 | grep -E 'OK|rror' || true"
+        vendor/bin/doctrine-migrations migrate --no-interaction --allow-no-migration --no-all-or-nothing > $CODE/migrations.log 2>&1 \\
+            || { tail -n 30 $CODE/migrations.log; echo 'A migration failed: $1 cannot be deployed on $SOURCE_DB'; exit 1; }"
     docker exec -d "$WEB" bash -c "cd $CODE/code && PHP_CLI_SERVER_WORKERS=2 exec nice -n 19 php -S 0.0.0.0:$PORT > $CODE/server.log 2>&1"
     echo "$1 ($(git -C "$HERE" log -1 --format='%h %s' "$sha")) on http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$WEB" | cut -d' ' -f1):$PORT"
 }

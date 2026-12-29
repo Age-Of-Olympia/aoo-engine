@@ -215,23 +215,67 @@ describe('Nouveau plateau', () => {
     cy.get('#hud-action-modal').should('be.visible').and('contain', 'Réussite !').and('contain', 'Résultat de test');
   });
 
-  it('traces the line of fire through the walls when an action on the target passes them', () => {
-    const card = (passWall) => ({ passWall, name: 'test', label: 'Test', icon: { glyph: 'ra-sword', color: null, plate: null }, incoming: false, costs: [], usable: true, url: null });
-    let passWall = false;
+  // The card's actions, replaced by one shot, and what the radar answers for it
+  const withShot = () => {
+    const shot = { name: 'test', label: 'Test', icon: { glyph: 'ra-sword', color: null, plate: null }, incoming: false, costs: [], usable: true, askText: null, url: null };
     cy.intercept('GET', '**/api/board/observe.php*', (request) => request.continue((response) => {
       if (response.body.card) {
-        response.body.card.actions = [card(passWall)];
+        response.body.card.actions = [shot];
       }
     }));
-    cy.intercept('GET', '**/api/map/line_of_fire.php*').as('fire');
+    cy.intercept('GET', '**/api/map/reach_radar.php*', (request) => {
+      const { x, y } = shownSight;
+      request.reply({ cells: [{ x, y, outlook: 'certain' }, { x: x + 1, y, outlook: 'possible' }, { x: x + 2, y, outlook: 'impossible' }], label: 'hors de portée' });
+    }).as('radar');
+  };
+  let shownSight = null;
+
+  it('shows how far the dice carry an armed action, until it is given up', () => {
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue((response) => { shownSight = response.body.sight; }));
+    withShot();
+    cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+    const arm = () => cy.get('#hud-actions [data-action="test"]').click();
+    arm();
+    cy.wait('@radar').its('request.url').should('match', /action=test&targetId=-?\d+/);
+    cy.get('.board-reach rect').should('have.length', 3);
+    // The target has its frame, not a dot
+    cy.get('.board-reach circle').should('have.length', 2);
+    cy.get('#hud-action-hint').should('contain', 'hors de portée · cliquez à nouveau pour confirmer');
+    // Elsewhere: given up
+    cy.get('#hud-location').click();
+    cy.get('.hud-action--armed, .board-reach, #hud-action-hint').should('not.exist');
+    arm();
+    cy.get('.board-reach').should('exist');
+    cy.get('#svg-view').rightclick('topLeft', { force: true });
+    cy.get('.hud-action--armed, .board-reach').should('not.exist');
+  });
+
+  it('shows no radar once hidden in the display options', () => {
+    withShot();
+    cy.visit('/board.php');
+    cy.get('#svg-view image').should('exist');
+    cy.get('.hud-layer[data-option="hideReachRadar"]').then(([layer]) => layer.classList.add('hud-layer--on'));
+    cy.get('#hud-actions [data-action="test"]').click();
+    cy.get('#hud-action-hint').should('contain', 'cliquez à nouveau pour confirmer');
+    cy.get('@radar.all').should('have.length', 0);
+  });
+
+  it('keeps the line of fire red behind a wall', () => {
+    cy.intercept('GET', '**/api/map/line_of_fire.php*', (request) => {
+      const { x, y } = shownSight;
+      request.reply({ tiles: [[x + 1, y], [x + 2, y]], from: [x, y], to: [x + 3, y], blocker: [x + 1, y], blockers: [[x + 1, y]], characters: [[x + 2, y]] });
+    }).as('fire');
+    cy.intercept('GET', '**/api/board/view.php*', (request) => request.continue((response) => { shownSight = response.body.sight; }));
     cy.visit('/board.php');
     cy.get('#svg-view image').should('exist');
     cy.get('#svg-view').rightclick('center');
-    cy.wait('@fire').its('request.url').should('contain', 'passWall=0').then(() => { passWall = true; });
-    cy.reload();
-    cy.get('#svg-view image').should('exist');
-    cy.get('#svg-view').rightclick('center');
-    cy.wait('@fire').its('request.url').should('contain', 'passWall=1');
+    cy.wait('@fire');
+    cy.get('.board-line-of-fire line').should('have.length', 3).then(($lines) => {
+      const colors = [...$lines].map((line) => line.getAttribute('stroke'));
+      expect(colors[1]).to.equal(colors[2]);
+      expect(colors[0]).not.to.equal(colors[1]);
+    });
   });
 
   it('shows the spells with their to-hit bonus and duration', () => {

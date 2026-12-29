@@ -8,6 +8,7 @@ use App\Enum\FieldType;
 use App\Interface\HasParameterSchemaInterface;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
+use App\Service\ItemInstanceService;
 use Classes\Db;
 use Classes\Item;
 use Classes\View;
@@ -94,12 +95,11 @@ class RequiresAmmoCondition extends BaseCondition implements HasParameterSchemaI
                 $weapon = $actor->emplacements->main1;
                 $fragile = !empty($weapon->row->fragile) || !empty($weapon->data->fragile);
                 if ($target !== null && $fragile) {
-                    $instanceId = (int) ($weapon->row->instance_id ?? $weapon->instance_id ?? 0);
-                    $itemInstances = new \App\Service\ItemInstanceService();
-                    $destroyed = $actor->isSimulated();
-
                     if (!$actor->isSimulated()) {
-                        $destroyed = $instanceId > 0
+                        $itemInstances = new ItemInstanceService();
+                        $instanceId = (int) ($weapon->row->instance_id ?? 0);
+                        // On its last point of wear, the blow has already destroyed it.
+                        $instanceId > 0
                             ? $itemInstances->destroy($instanceId)
                             : $itemInstances->consumeLegacyEquippedUnit(
                                 $actor->getId(),
@@ -108,38 +108,14 @@ class RequiresAmmoCondition extends BaseCondition implements HasParameterSchemaI
                             );
                     }
 
-                    if ($destroyed) {
-                        $conditionToPay->getAction()->setRefreshScreen(true);
-                    }
-
-                    $text = $destroyed
-                        ? 'Vous détruisez ' . $weapon->data->name . ' en le lançant.'
-                        : 'Vous lancez ' . $weapon->data->name . ', mais il reste équipé.';
-                    array_push($result, $text);
+                    $conditionToPay->getAction()->setRefreshScreen(true);
+                    array_push($result, 'Vous détruisez ' . $weapon->data->name . ' en le lançant.');
                 } elseif($target !== null && $distance > 2){
                     // A simulation must not drop the weapon onto the real map; still report the loss.
                     if (!$actor->isSimulated()) {
                         $dropCoords = clone $target->coords;
                         $coordsId = View::get_free_coords_id_arround($dropCoords, $p=1);
-                        /* Upsert: the unique key merges the thrown weapon
-                         * into the tile's existing stack line, if any. */
-                        $db = new Db();
-                        $db->exe(
-                            'INSERT INTO map_items (item_id, coords_id, n) VALUES (?, ?, 1)
-                             ON DUPLICATE KEY UPDATE n = n + 1',
-                            [$actor->emplacements->main1->id, $coordsId]
-                        );
-
-                        $instanceId = (int) ($weapon->row->instance_id ?? $weapon->instance_id ?? 0);
-                        if ($instanceId === 0) {
-                            (new \App\Service\ItemInstanceService())->consumeLegacyEquippedUnit(
-                                $actor->getId(),
-                                (int) $weapon->id,
-                                (string) ($weapon->row->equiped ?? '')
-                            );
-                        } else {
-                            $weapon->add_item($actor, -1);
-                        }
+                        $this->landOnCell($weapon, $actor, $coordsId);
 
                         \App\Service\Map\BoardChanges::cell($dropCoords);
                         $conditionToPay->getAction()->setRefreshScreen(true);
@@ -164,4 +140,37 @@ class RequiresAmmoCondition extends BaseCondition implements HasParameterSchemaI
         return $result;
     }
 
+    /**
+     * What was thrown lands on the cell, and leaves the hand. An exemplar
+     * falls itself, with its wear and its name; an intact one is a plain unit
+     * again once out of the hand, and falls as such.
+     */
+    private function landOnCell(Item $weapon, ActorInterface $actor, int $coordsId): void
+    {
+        $instanceId = (int) ($weapon->row->instance_id ?? 0);
+        $itemInstances = new ItemInstanceService();
+
+        if ($instanceId !== 0 && !$itemInstances->unequipInstance($instanceId)) {
+            $itemInstances->dropAt($instanceId, $coordsId);
+
+            return;
+        }
+
+        $leftTheHand = $instanceId === 0
+            ? $itemInstances->consumeLegacyEquippedUnit($actor->getId(), (int) $weapon->id, (string) ($weapon->row->equiped ?? ''))
+            : $weapon->add_item($actor, -1);
+
+        // Nothing lands that did not leave the hand: it would be a copy
+        if (!$leftTheHand) {
+            return;
+        }
+
+        /* Upsert: the unique key merges the thrown weapon into the tile's
+         * existing stack line, if any. */
+        (new Db())->exe(
+            'INSERT INTO map_items (item_id, coords_id, n) VALUES (?, ?, 1)
+             ON DUPLICATE KEY UPDATE n = n + 1',
+            [$weapon->id, $coordsId]
+        );
+    }
 }

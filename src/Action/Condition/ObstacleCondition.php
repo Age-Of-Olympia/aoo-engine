@@ -81,7 +81,7 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
             ->setCharacterMalus($report['characterMalus'])
             ->setObstacleMalus($report['obstacleMalus']);
 
-        $trace = [
+        $lineOfFire = [
             'from' => [(int) $from->x, (int) $from->y],
             'to' => [(int) $to->x, (int) $to->y],
             'blocker' => $report['blocker'],
@@ -91,10 +91,10 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
             'passWall' => $report['passWall'],
         ];
 
-        // A clear shot through characters or crossed walls shows its trace, without a word
         if ($report['blocker'] === null) {
+            // No sentence: the roll detail already gives the malus, this only draws the line.
             $messages = ($report['characters'] !== [] || $report['obstacles'] !== [])
-                ? [new RuleMessage('', [], lineOfFire: $trace)]
+                ? [new RuleMessage('', lineOfFire: $lineOfFire)]
                 : [];
 
             return new ConditionResult(true, $messages, array());
@@ -105,7 +105,7 @@ class ObstacleCondition extends BaseCondition implements HasParameterSchemaInter
         $message = new RuleMessage(
             '{obstacle} bloque la ligne de tir en ({x}, {y}) : vous ne tirez pas.',
             ['obstacle' => (string) $report['blockerName'], 'x' => $blockerX, 'y' => $blockerY],
-            lineOfFire: $trace
+            lineOfFire: $lineOfFire
         );
 
         return new ConditionResult(false, array(), array($message));

@@ -288,8 +288,7 @@ class BoardPlay {
                 this.hooks.onChanged();
             });
         }
-        // Through the walls when an action on the target passes them
-        await lineOfFire.ask(...cell, this.selection.look(...cell).then((card) => card?.actions.some((action) => action.passWall)));
+        await Promise.all([this.selection.look(...cell), lineOfFire.ask(...cell)]);
     }
 }
 

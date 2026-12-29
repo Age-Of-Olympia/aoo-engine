@@ -2,9 +2,11 @@
 namespace App\Action\Condition;
 
 use App\Action\Combat\CombatResolver;
+use App\Action\Combat\ReachForecast;
 use App\Action\Combat\RollDetail;
 use App\Action\OutcomeInstruction\LifeLossOutcomeInstruction;
 use App\Action\OutcomeInstruction\MalusOutcomeInstruction;
+use App\Action\RuleMessage;
 use App\Action\Schema\ParameterField;
 use App\Action\Schema\ParameterSchema;
 use App\Action\Schema\SchemaSimulationInputs;
@@ -28,6 +30,8 @@ use Classes\View;
  */
 class ComputeCondition extends BaseCondition implements HasParameterSchemaInterface, DeclaresSimulationInputsInterface
 {
+    private const DICE_FACES = 3;
+
     /** Shields that let couverture take over the ranged defence. */
     // Contact until check() measures it: BuffCompute never does.
     protected int $distance = 1;
@@ -106,8 +110,8 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             $condition->getAction()->addAutomaticOutcomeInstruction(new MalusOutcomeInstruction());
         }
 
-        if (in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
-            $result = $this->appendJumpDistanceResult($result, $actor, $target, $condition, $conditionObject);
+        if ($this->isJump($condition)) {
+            $result = $this->appendJumpDistanceResult($result, $actor, $target, $conditionObject);
         }
 
         return $result;
@@ -117,50 +121,130 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         ConditionResult $result,
         ActorInterface $actor,
         ?ActorInterface $target,
-        ActionCondition $condition,
         ConditionObject $conditionObject,
     ): ConditionResult {
-        if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated() || !$this->hasJumpInfluence($condition)) {
+        if ($target === null || !($actor instanceof \Classes\Player) || $actor->isSimulated()) {
             return $result;
         }
 
-        $rollTrait = intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2);
-        $roll = (new CombatResolver($this->dice))->roll($rollTrait);
-        $total = array_sum($roll);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
-        $characterMalus = $conditionObject->getCharacterMalus();
-        $threshold = RollReach::triangular($this->distance + 1) + $conditionObject->getLineOfFireMalus();
-        $thresholdDetails = [];
-        if ($obstacleMalus > 0) {
-            $thresholdDetails[] = '+' . $obstacleMalus . ' obstacle' . ($obstacleMalus > 1 ? 's' : '');
+        $jumpRoll = (new CombatResolver($this->dice))->rollDetailed(
+            self::landingDice($actor),
+            (bool) $conditionObject->getActorAdvantage(),
+            (bool) $conditionObject->getActorDisadvantage()
+        );
+        $rollSum = array_sum($jumpRoll->roll);
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $total = $rollSum
+            + $modifiers['bonus']
+            + $modifiers['positiveEffect']
+            - $modifiers['negativeEffect']
+            - $modifiers['lineOfFireMalus'];
+        $threshold = self::landingThreshold($this->distance);
+        $detail = new RollDetail(
+            name: $actor->data->name,
+            label: 'Jet de réception',
+            rollSum: $rollSum,
+            bonus: $modifiers['bonus'],
+            positiveEffect: $modifiers['positiveEffect'],
+            negativeEffect: $modifiers['negativeEffect'],
+            obstacleMalus: $conditionObject->getObstacleMalus(),
+            characterMalus: $conditionObject->getCharacterMalus(),
+            total: $total,
+            advantage: $jumpRoll,
+            isActor: true,
+            isPure: $this->pure,
+        );
+        // A fall costs one PV per cell jumped at most, plus what the obstacles crossed took off the roll.
+        $maxLostPv = $this->distance + $conditionObject->getObstacleMalus();
+        $lostPv = min($maxLostPv, max(0, $threshold - $total));
+        if ($lostPv > 0) {
+            $actor->putBonus(['pv' => -$lostPv]);
         }
-        if ($characterMalus > 0) {
-            $thresholdDetails[] = '+' . $characterMalus . ' personnage' . ($characterMalus > 1 ? 's' : '');
-        }
-        $thresholdDetail = $thresholdDetails !== [] ? ' (' . implode(', ', $thresholdDetails) . ')' : '';
-        $message = 'Jet de saut : ' . $total . ' contre un seuil de ' . $threshold . $thresholdDetail . '.';
-
-        if ($total < $threshold) {
-            $damage = $threshold - $total;
-            $actor->putBonus(['pv' => -$damage]);
-            $message .= ' ' . $actor->data->name . ' ne se réceptionne pas correctement et perd ' . $damage . ' PV en tombant.';
-        } else {
-            $message .= ' ' . $actor->data->name . ' se réceptionne parfaitement !';
-        }
+        $message = self::landingMessage($actor->data->name, $total, $threshold, $lostPv);
 
         $successMessages = $result->getConditionSuccessMessages() ?? [];
         $failureMessages = $result->getConditionFailureMessages() ?? [];
         if ($result->isSuccess()) {
+            $successMessages[] = $detail;
             $successMessages[] = $message;
         } else {
+            $failureMessages[] = $detail;
             $failureMessages[] = $message;
         }
 
         return new ConditionResult($result->isSuccess(), $successMessages, $failureMessages, $result->isBlocking());
     }
 
-    private function hasJumpInfluence(ActionCondition $condition): bool
+    /**
+     * What the actor's dice can reach at each distance: the landing for a
+     * jump, else the threshold of the roll. Null for a roll that has none.
+     */
+    public function reachForecast(ActorInterface $actor, ActionCondition $condition): ?ReachForecast
     {
+        $isJump = $this->isJump($condition);
+        if (!$isJump && !$this->reach->hasThreshold()) {
+            return null;
+        }
+
+        $action = $condition->getAction();
+        $params = $condition->getParameters();
+        $this->actorRollTrait = $params['actorRollType'];
+        $conditionObject = (new ConditionObject())->setAction($action)->setActorRollBonus($params['actorRollBonus'] ?? 0);
+        $this->applyActorPassives($actor, $conditionObject);
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
+        $modifier = $modifiers['bonus'] + $modifiers['positiveEffect'] - $modifiers['negativeEffect'];
+
+        $dice = $isJump ? self::landingDice($actor) : max(0, (int) $actor->caracs->{$this->actorRollTrait});
+        $level = (int) ($action?->getLevel() ?? 0);
+
+        return new ReachForecast(
+            $dice + $modifier,
+            $dice * self::DICE_FACES + $modifier,
+            $isJump
+                ? self::landingThreshold(...)
+                : fn (int $distance): int => $this->reachesWithoutRolling($distance)
+                    ? PHP_INT_MIN
+                    : $this->reach->threshold($distance, $actor, $level) + $this->reach->malus($distance, $actor),
+            $isJump,
+        );
+    }
+
+    private function reachesWithoutRolling(int $distance): bool
+    {
+        return $distance <= 1 && !$this->reach->thresholdAtContact();
+    }
+
+    private static function landingDice(ActorInterface $actor): int
+    {
+        return max(0, intdiv((int) $actor->caracs->cc + (int) $actor->caracs->agi, 2));
+    }
+
+    private static function landingThreshold(int $distance): int
+    {
+        return RollReach::triangular($distance + 1);
+    }
+
+    /** The jump moves the character whether the attack hits or not: the sentence only tells the landing. */
+    private static function landingMessage(string $jumper, int $total, int $threshold, int $lostPv): RuleMessage
+    {
+        $sentence = $lostPv === 0
+            ? '{nom} se réceptionne parfaitement'
+            : '{nom} se réceptionne mal et perd {pv} PV en tombant';
+
+        return new RuleMessage(
+            $sentence . ' (réception : {total}, minimum {seuil}).',
+            ['nom' => $jumper, 'pv' => $lostPv, 'total' => $total, 'seuil' => $threshold],
+            isAlwaysShown: true,
+        );
+    }
+
+    /** A melee roll whose action jumps on the target. */
+    private function isJump(ActionCondition $condition): bool
+    {
+        if (!in_array($condition->getConditionType(), ['MeleeCompute', 'MeleePureCompute'], true)) {
+            return false;
+        }
+
         foreach ($condition->getAction()?->getOutcomes() ?? [] as $outcome) {
             foreach ($outcome->getInstructions() as $instruction) {
                 if ($instruction instanceof LifeLossOutcomeInstruction
@@ -207,7 +291,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
 
     private function computeAttack(ActorInterface $actor, ActorInterface $target, ConditionObject $conditionObject, int $actionLevel): ConditionResult
     {
-        $dice = $this->dice ?? new Dice(3);
+        $dice = $this->dice ?? new Dice(self::DICE_FACES);
 
         [, $actorTotal, $actorDetail] = $this->computeActor($actor, $dice, $conditionObject);
         $conditionDetailsSuccess[0] = $actorDetail;
@@ -217,7 +301,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         }
 
         $threshold = $this->reach->threshold($this->distance, $actor, $actionLevel);
-        $reachesTarget = ($this->distance <= 1 && !$this->reach->thresholdAtContact()) || $actorTotal >= $threshold;
+        $reachesTarget = $this->reachesWithoutRolling($this->distance) || $actorTotal >= $threshold;
 
         $rollResult = (new CombatResolver())->resolve($actorTotal, $targetTotal, $reachesTarget);
         $success = !AUTO_FAIL && $rollResult->hit;
@@ -242,24 +326,24 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             (bool) $conditionObject->getActorDisadvantage()
         );
         $rollSum = array_sum($actorRoll->roll);
-        $bonus = (int) $conditionObject->getActorRollBonus();
-        $mods = $this->pure
-            ? ['pos' => 0, 'neg' => 0]
-            : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
+        $modifiers = $this->actorRollModifiers($actor, $conditionObject);
         $distanceMalus = $this->reach->malus($this->distance, $actor);
-        $obstacleMalus = $conditionObject->getObstacleMalus();
-        $characterMalus = $conditionObject->getCharacterMalus();
-        $total = $rollSum + $bonus + $mods['pos'] - $mods['neg'] - $distanceMalus - $conditionObject->getLineOfFireMalus();
+        $total = $rollSum
+            + $modifiers['bonus']
+            + $modifiers['positiveEffect']
+            - $modifiers['negativeEffect']
+            - $distanceMalus
+            - $modifiers['lineOfFireMalus'];
 
         $detail = new RollDetail(
             name: $actor->data->name,
             rollSum: $rollSum,
-            bonus: $bonus,
-            positiveEffect: $mods['pos'],
-            negativeEffect: $mods['neg'],
+            bonus: $modifiers['bonus'],
+            positiveEffect: $modifiers['positiveEffect'],
+            negativeEffect: $modifiers['negativeEffect'],
             distanceMalus: $distanceMalus,
-            obstacleMalus: $obstacleMalus,
-            characterMalus: $characterMalus,
+            obstacleMalus: $conditionObject->getObstacleMalus(),
+            characterMalus: $conditionObject->getCharacterMalus(),
             total: $total,
             advantage: $actorRoll,
             isActor: true,
@@ -271,6 +355,27 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         $conditionObject->setAttackEffects($actor->getEquipedItemsEffects());
 
         return [$actorRoll->roll, $total, $detail];
+    }
+
+    /**
+     * The actor-side modifiers shared by the attack and the landing after a
+     * jump. The distance malus is not one of them: it weighs on the attack
+     * alone, the landing threshold already grows with the distance.
+     *
+     * @return array{bonus: int, positiveEffect: int, negativeEffect: int, lineOfFireMalus: int}
+     */
+    private function actorRollModifiers(ActorInterface $actor, ConditionObject $conditionObject): array
+    {
+        $effects = $this->pure
+            ? ['pos' => 0, 'neg' => 0]
+            : (new \App\Service\EffectService())->modifierContributions($actor->getEffects(), 'getRollAttackMod');
+
+        return [
+            'bonus' => (int) $conditionObject->getActorRollBonus(),
+            'positiveEffect' => $effects['pos'],
+            'negativeEffect' => $effects['neg'],
+            'lineOfFireMalus' => $conditionObject->getLineOfFireMalus(),
+        ];
     }
 
     /** @return array{0: list<int>, 1: int, 2: RollDetail|string} */

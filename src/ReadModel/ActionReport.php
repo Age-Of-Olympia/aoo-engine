@@ -35,6 +35,8 @@ final readonly class ActionReport
             fn (ConditionResult $result): array => $this->actionResults->isSuccess() ? $result->getConditionSuccessMessages() : $result->getConditionFailureMessages(),
             $this->actionResults->getConditionsResultsArray(),
         )));
+        $alwaysShown = array_values(array_filter($conditions, static fn (RuleMessage $message): bool => $message->isAlwaysShown));
+        $folded = array_values(array_filter($conditions, static fn (RuleMessage $message): bool => !$message->isAlwaysShown));
         $costs = $this->messages($this->actionResults->getCostsResultsArray());
         $xp = $this->actionResults->getXpResultsArray();
         // Blocked: why stays in sight, not folded away
@@ -43,8 +45,8 @@ final readonly class ActionReport
         return [
             'outcome' => $outcome,
             'headline' => $headline,
-            'shown' => $blocked ? [...$effects, ...$conditions] : $effects,
-            'details' => $blocked ? $costs : [...$conditions, ...$costs],
+            'shown' => [...$effects, ...$alwaysShown, ...($blocked ? $folded : [])],
+            'details' => [...($blocked ? [] : $folded), ...$costs],
             'xp' => ['actor' => max(0, (int) ($xp['actor'] ?? 0)), 'target' => max(0, (int) ($xp['target'] ?? 0))],
         ];
     }

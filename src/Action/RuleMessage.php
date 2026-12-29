@@ -7,7 +7,7 @@ namespace App\Action;
  * values, all plain text. RuleMessageView writes the HTML; read as a string,
  * it gives the sentence alone.
  *
- * @phpstan-type LineOfFire array{from: array{int, int}, to: array{int, int}, blocker: ?array{int, int}, blockers: list<array{int, int}>, characters?: list<array{int, int}>, obstacles?: list<array{int, int}>, passWall?: bool}
+ * @phpstan-type LineOfFire array{from: array{int, int}, to: array{int, int}, blocker: ?array{int, int}, blockers: list<array{int, int}>, characters: list<array{int, int}>, obstacles: list<array{int, int}>, passWall: bool}
  */
 final class RuleMessage implements \Stringable, \JsonSerializable
 {
@@ -15,6 +15,7 @@ final class RuleMessage implements \Stringable, \JsonSerializable
      * @param array<string, string|int|float|MessagePart> $values         keyed by placeholder, without the braces
      * @param LineOfFire|null                             $lineOfFire     drawn on the board with the message
      * @param bool                                        $reloadsOnClose the result changed more than the panels show
+     * @param bool                                        $isAlwaysShown  read even by a player who hides the action details
      */
     public function __construct(
         public readonly string $sentence,
@@ -22,6 +23,7 @@ final class RuleMessage implements \Stringable, \JsonSerializable
         public readonly bool $isAlert = false,
         public readonly ?array $lineOfFire = null,
         public readonly bool $reloadsOnClose = false,
+        public readonly bool $isAlwaysShown = false,
     ) {
     }
 

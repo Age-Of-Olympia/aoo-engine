@@ -232,6 +232,7 @@ export function renderActions(card, panel, act) {
         const button = actionButton(`action${action.incoming ? ' player-exchange-incoming' : ''}${action.usable ? '' : ' action--unusable'}`, costed, action.label);
         button.setAttribute('aria-label', action.label);
         button.dataset.action = action.name;
+        button.dataset.targetId = card.id;
         if (!action.usable) {
             button.disabled = true;
             button.title = 'Action indisponible, les pré-requis ne sont pas remplis';

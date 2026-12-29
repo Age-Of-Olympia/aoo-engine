@@ -173,7 +173,7 @@ final class OwnedSpells
         $lines = [];
         $distinct = [];
         foreach ($applied as ['name' => $name, 'parameters' => $parameters]) {
-            $duration = self::duration((int) ($parameters['duration'] ?? 1));
+            $duration = self::duration((int) ($parameters['duration'] ?? 1), (bool) ($parameters['degressive'] ?? false));
             $distinct[$duration] = $duration;
             $lines[$name . ' ' . $duration] = $this->effects->getLabel($name) . ' : ' . $duration;
         }
@@ -181,13 +181,13 @@ final class OwnedSpells
         return array_values(count($distinct) > 1 ? $lines : $distinct);
     }
 
-    private static function duration(int $turns): string
+    private static function duration(int $turns, bool $degressive): string
     {
         return match (true) {
             $turns === 0 => 'Tour courant',
             $turns < 0 => 'Sans limite',
             default => $turns . ' activation' . ($turns === 1 ? '' : 's'),
-        };
+        } . ($degressive ? ' (Dégressif)' : '');
     }
 
     /**

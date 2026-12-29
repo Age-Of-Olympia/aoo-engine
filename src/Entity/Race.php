@@ -61,6 +61,10 @@ abstract class Race implements OwnsCaracsInterface, LockableInterface, Obstructs
     public const NATURE_RESOURCE = 'ressource';
     public const NATURE_PLANT = 'plante';
     public const NATURE_ROUTE = 'route';
+    public const NATURES = [
+        self::NATURE_EDIFICE, self::NATURE_OBSTACLE, self::NATURE_DOOR, self::NATURE_DECOR,
+        self::NATURE_RESOURCE, self::NATURE_PLANT, self::NATURE_ROUTE,
+    ];
 
     /** La famille de CE type — le discriminant, dit par la classe. */
     abstract public function familyKey(): string;

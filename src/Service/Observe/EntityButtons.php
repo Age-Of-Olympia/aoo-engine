@@ -31,7 +31,7 @@ final class EntityButtons
      * The viewer's actions shown on this target, as buttons. `donner` leads
      * to the exchange screen instead of running.
      *
-     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string}>
+     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, askText: ?array{label: string, default: string}, url: ?string}>
      */
     public static function actions(Player $viewer, Player $target): array
     {
@@ -237,7 +237,7 @@ final class EntityButtons
         return null;
     }
 
-    /** @return array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, passWall: bool, askText: ?array{label: string, default: string}, url: ?string} */
+    /** @return array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, askText: ?array{label: string, default: string}, url: ?string} */
     private static function button(Player $viewer, Player $target, Action $action, ActionService $actionService, bool $usable): array
     {
         if ($action->getName() === 'donner') {
@@ -251,7 +251,6 @@ final class EntityButtons
                 'incoming' => $giving['incoming'],
                 'costs' => [],
                 'usable' => true,
-                'passWall' => false,
                 'askText' => null,
                 'url' => 'give.php?targetId=' . (int) $target->id,
             ];
@@ -265,7 +264,6 @@ final class EntityButtons
             'incoming' => false,
             'costs' => array_values($actionService->getCostsArray(null, $action, $viewer)),
             'usable' => $usable,
-            'passWall' => $action->canPassWalls(),
             'askText' => self::askText($action, $target),
             'url' => null,
         ];

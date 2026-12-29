@@ -260,7 +260,7 @@ $canRemoveRank = $access->viewerAllows($access->forCharacter('players.rank-remov
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && (isset($_POST['xp_add']) || isset($_POST['pi_fix']) || isset($_POST['pi_add'])
-        || isset($_POST['upgrade_add']) || isset($_POST['upgrade_remove']))) {
+        || isset($_POST['upgrade_add']) || isset($_POST['upgrade_remove']) || isset($_POST['bag_grant']))) {
     try {
         $csrf->validateTokenOrFail($_POST['csrf_token'] ?? null);
         if (!$canProgress) {
@@ -314,6 +314,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
                     'PI %+d : solde ramené à min(XP, plafond) − rangs payés.', $offset
                 ));
             }
+        } elseif (isset($_POST['bag_grant'])) {
+            $lines = (int) ($_POST['bag_lines'] ?? 0);
+            if ($lines < (int) $player->get_upgrades()->{PlayerCaracsService::BAG} && !$canRemoveRank) {
+                throw new RuntimeException('Votre niveau d\'accès ne permet pas de retirer des lignes de sac.');
+            }
+            (new PlayerCaracsService())->grantBagLines($id, $lines);
+            $player->refresh_caracs();
+            setFlash('success', 'Sac de « ' . $player->data->name . ' » : +' . $lines . ' ligne(s) en plus de sa race.');
         } else {
             $carac = (string) ($_POST['carac'] ?? '');
             $caracsService = new PlayerCaracsService();
@@ -526,6 +534,20 @@ foreach (CARACS as $k => $short) {
         . '</tr>';
 }
 
+$bagLines = (int) ($paidByCarac[PlayerCaracsService::BAG]->n ?? 0);
+$upgradeRows .= '<tr' . ($bagLines > 0 ? '' : ' class="text-muted"') . '>'
+    . '<td><strong>' . e(CARACS[PlayerCaracsService::BAG]) . '</strong> <small class="text-muted">'
+    . e(CARACS_TXT[PlayerCaracsService::BAG]) . '</small></td>'
+    . '<td>' . $bagLines . '</td><td>—</td><td>gratuit</td>'
+    . '<td>' . (!$canProgress ? '' : '<form method="post" action="player-edit.php?id=' . (int) $id . '" class="d-flex gap-1">'
+    . $csrf->renderTokenField()
+    . '<input type="hidden" name="id" value="' . (int) $id . '">'
+    . formInput('bag_lines', (string) $bagLines, 'type="number" min="0" max="' . PlayerCaracsService::MAX_GRANTED_BAG_LINES
+        . '" required style="max-width:5rem" title="Lignes en plus de celles de la race"')
+    . '<button type="submit" name="bag_grant" value="1" class="btn btn-sm btn-outline-primary">Appliquer</button>'
+    . '</form>') . '</td>'
+    . '</tr>';
+
 // The console "checkpi" invariant: min(XP, cap) = PI + paid ranks. It only
 // binds real characters — a PNJ's PI is granted directly, so the sheet
 // shows the theoretical XP its PI represents instead of an offset warning.
@@ -586,7 +608,9 @@ $progression = formCard('Progression (XP / PI)', ''
     . '<p class="text-muted mb-1">L\'XP passe par le moteur : sous le plafond de saison, 1 XP ajoute 1 PI'
     . ' (et l\'inverse en retirant) ; le rang est recalculé.</p>'
     . '<p class="text-muted mb-0">« +1 » achète le rang au prix du barème en dépensant les PI ;'
-    . ' « −1 » retire le rang le plus cher et rembourse son coût ; XP et PI restent cohérents dans les deux sens.</p>');
+    . ' « −1 » retire le rang le plus cher et rembourse son coût ; XP et PI restent cohérents dans les deux sens.</p>'
+    . '<p class="text-muted mb-0">Le sac ne s\'achète pas : indiquez les lignes à ajouter à celles de la race.'
+    . ' Une race au sac illimité le reste.</p>');
 
 // ----- Inventaire (piles ; formulaires séparés du formulaire principal) -----
 

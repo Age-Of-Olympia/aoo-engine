@@ -119,4 +119,22 @@ class TurnProcessingBaselineTest extends LegacyPlayerFixtureTestCase
             'pas d\'événement sans tour'
         );
     }
+
+    public function testRegenerationHealsWhatItAnnounces(): void
+    {
+        $player = $this->createRealPlayer('GmRegen');
+        $_SESSION = ['playerId' => (int) $player->id];
+        if (!$player->effectService->exists('regeneration')) {
+            $this->markTestSkipped('Pas de régénération au catalogue.');
+        }
+        $player->get_caracs();
+        $player->putBonus(['pv' => -40]);
+        $player->add_effect('regeneration', 2);
+        $before = $player->getRemaining('pv');
+        $this->link->executeStatement('UPDATE turns SET next_turn_time = ? WHERE player_id = ?', [time() - 60, (int) $player->id]);
+
+        (new TurnProcessingService())->processIfDue(new \Classes\Player($player->id));
+
+        $this->assertSame($before + (int) $player->caracs->r + (int) $player->caracs->rm, (new \Classes\Player($player->id))->getRemaining('pv'));
+    }
 }

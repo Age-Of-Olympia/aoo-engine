@@ -177,7 +177,7 @@ function button(id, title, text) {
 
 /* The board's display options the new board draws itself, at once; any
  * other reloads the page, as js/hud.js hudApplyBoardOption does */
-const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask', 'raceHint', 'raceHintMax', 'showBlockedTiles', 'hideStructureBorders'];
+const LIVE_OPTIONS = ['hideBoardCoords', 'hideGrid', 'noMask', 'raceHint', 'raceHintMax', 'showBlockedTiles', 'hideStructureBorders', 'hideReachRadar'];
 // What the board shows: the live ones, and the buildings' layer, drawn again with the page
 const BOARD_OPTIONS = [...LIVE_OPTIONS, 'hideBuildingsLayer'];
 

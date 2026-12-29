@@ -1450,7 +1450,7 @@
 
     /* Options d'affichage du plateau — liste partagée entre le popover
      * de calques et les options du panneau Profil (js/account.js). */
-    var BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders'];
+    var BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders', 'hideReachRadar'];
 
     /*
      * Applique côté client une option de plateau que le serveur vient
@@ -1475,6 +1475,11 @@
             } else if (typeof window.clearBlockedTileMarkers === 'function') {
                 window.clearBlockedTileMarkers('blocked-tile-marker');
             }
+            return true;
+        }
+        /* Read when an action is armed (js/reach-radar.js) */
+        if (option === 'hideReachRadar') {
+            window.reachRadar.clear();
             return true;
         }
         /* Bordure graduée : dessinée côté client, bascule à chaud. */
@@ -3098,13 +3103,27 @@
                      * nom en Goudy, consigne en dessous — le bandeau
                      * remplit l'espace vide du panneau au lieu d'une
                      * ligne grise noyée. */
-                    showHint(btn, 'cliquez à nouveau pour confirmer');
+                    var instruction = 'cliquez à nouveau pour confirmer';
+                    showHint(btn, instruction);
+                    window.reachRadar.show(btn, function (reach) {
+                        showHint(btn, reach + ' · ' + instruction);
+                    });
                     return;
                 }
 
                 /* Armé : on laisse filer le clic vers observe.js */
                 disarmActions();
             }, true);
+
+            /* A click or a right click anywhere else gives the action up.
+             * Capture phase: the board's own handlers stop the event. */
+            ['click', 'contextmenu'].forEach(function (type) {
+                document.addEventListener(type, function (e) {
+                    if (!actionsEl.contains(e.target)) {
+                        disarmActions();
+                    }
+                }, true);
+            });
         }
 
         /* The hint of an action button: its name, its cost (the [tooltip]
@@ -3120,7 +3139,7 @@
                 .append($('<span class="hud-action-hint-name"></span>').text(btn.getAttribute('aria-label') || btn.title || ''))
                 .append($tip)
                 .appendTo(hintHost());
-            placeHint();
+            placeHint(btn);
         }
 
         /* Where the hint lives: on a narrow screen the selection pane,
@@ -3132,16 +3151,25 @@
         }
 
         /* Narrow screen: the hint sits just above the action strip, over
-         * the bottom of the card, next to the button that was pressed. */
-        function placeHint() {
+         * the bottom of the card, next to the button that was pressed.
+         * Wide screen: at the bottom of the panel, or at its top when the
+         * button would cover it. */
+        function placeHint(btn) {
             var strip = document.getElementById('hud-actions');
             var hint = document.getElementById('hud-action-hint');
-            if (strip && hint && isMobileViewport()) {
+            if (!strip || !hint) {
+                return;
+            }
+            if (isMobileViewport()) {
                 hint.style.bottom = (strip.offsetHeight + 8) + 'px';
+            } else if (btn.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
+                hint.style.top = '8px';
+                hint.style.bottom = 'auto';
             }
         }
 
         function disarmActions() {
+            window.reachRadar.clear();
             $('#hud-actions .hud-action--armed')
                 .removeClass('hud-action--armed')
                 .find('.hud-action-cancel').remove();
