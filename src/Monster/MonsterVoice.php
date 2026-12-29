@@ -13,7 +13,7 @@ final class MonsterVoice
     /** Type of these lines in the journal */
     public const LOG_TYPE = 'monster';
 
-    private const NO_ANSWER = 'encaisse sans riposter.';
+    private const NO_ANSWER = 'ne riposte pas.';
 
     /** It noticed someone just bitten, and leaves them alone */
     private const WATCHES = 'vous suit des yeux';
@@ -100,6 +100,12 @@ final class MonsterVoice
         } . ', ' . self::whereIs($first, $player);
 
         return $this->write($player, $first, $what . ($areSpent ? self::SPENT : '') . '.');
+    }
+
+    /** Struck, it would rather run: cornered, or no movement left. */
+    public function cannotFlee(Monster $monster, Player $player): string
+    {
+        return $this->write($player, $monster, ' cherche à fuir, sans y parvenir.');
     }
 
     public function huntsAgain(Monster $monster, Player $player): string

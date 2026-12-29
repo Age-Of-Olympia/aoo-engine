@@ -64,14 +64,15 @@ final class MonsterSenses
      */
     public function playerStepped(Player $player): array
     {
-        $this->feelsSafe($player);
-
-        return $this->alone($player, false, function () use ($player): array {
+        $read = $this->alone($player, false, function () use ($player): array {
             $around = $this->around($player);
             $said = $this->stir($around, $player);
 
             return $said === [] ? array_filter([$this->signOf($around, $player)]) : $said;
         });
+        $this->feelsSafe($player);
+
+        return $read;
     }
 
     /**
@@ -82,9 +83,7 @@ final class MonsterSenses
      */
     public function playerActed(Player $player, ?int $attackedId = null): array
     {
-        $this->feelsSafe($player);
-
-        return $this->alone($player, $attackedId !== null, function () use ($player, $attackedId): array {
+        $read = $this->alone($player, $attackedId !== null, function () use ($player, $attackedId): array {
             $said = $attackedId === null ? [] : [...$this->attackedBy($attackedId, $player), ...$this->rousePack($attackedId, $player)];
             if ($said !== [] && $player->have_option('deathScreenPending')) {
                 return $said;
@@ -92,14 +91,18 @@ final class MonsterSenses
 
             return [...$said, ...$this->stir($this->around($player), $player)];
         });
+        $this->feelsSafe($player);
+
+        return $read;
     }
 
-    /** In the light of a fire: a hint of what it is good for, once a turn and in the events only. */
+    /** In the light of a fire: a hint of what it is good for, once a turn and in the events only. Not with one after them that no fire stops. */
     private function feelsSafe(Player $player): void
     {
         $coords = $player->getCoords();
         if ($coords !== null && Modules::on(Module::Monsters, null, (string) $coords->plan)
-            && (new MonsterFires())->isLit((string) $coords->plan, (int) $coords->z, (int) $coords->x, (int) $coords->y)) {
+            && (new MonsterFires())->isLit((string) $coords->plan, (int) $coords->z, (int) $coords->x, (int) $coords->y)
+            && !$this->monsters->isHuntedDespiteFire((int) $player->id)) {
             $this->voice->feelsSafe($player);
         }
     }
@@ -334,7 +337,9 @@ final class MonsterSenses
             $monster->state = $this->mind->judge($monster);
             $moved = $this->react($monster);
             if ($monster->state === State::Fleeing && ($moved || !$wasFleeing)) {
-                $said[] = $this->voice->moving([$monster], $attacker, $this->walk->isSpent($monster), $wasFleeing);
+                $said[] = $moved
+                    ? $this->voice->moving([$monster], $attacker, $this->walk->isSpent($monster), $wasFleeing)
+                    : $this->voice->cannotFlee($monster, $attacker);
             }
         }
         $monster->provoked = true;

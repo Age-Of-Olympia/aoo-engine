@@ -602,7 +602,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->senses()->playerActed(new Player($player->id), $spider);
         $this->assertSame(2, $this->attacksOn($player));
         $this->assertSame(
-            ['Araignée géante encaisse sans riposter.'],
+            ['Araignée géante ne riposte pas.'],
             $this->senses()->playerActed(new Player($player->id), $spider)
         );
         $this->assertSame([], $this->senses()->playerActed(new Player($player->id), $spider), 'said once in its turn');
@@ -1057,6 +1057,27 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(1, $read());
     }
 
+    public function testAFireDoesNotFeelSafeWithATrollAfterYou(): void
+    {
+        (new MonsterCatalog($this->link))->saveFires([['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => '1']]);
+        $player = $this->playerAt(1, 0);
+        $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile(2, 0, self::PLAN), null, '');
+        $this->hunts($this->monsterAt('troll', -3, 0), $player);
+
+        $this->senses()->playerStepped($player);
+        $this->assertFalse($this->link->fetchOne("SELECT 1 FROM players_logs WHERE player_id = ? AND text LIKE 'Ici, vous%'", [$player->id]));
+    }
+
+    public function testStruckWithNoMovementLeftItDoesNotPretendToFlee(): void
+    {
+        $player = $this->playerAt(1, 0);
+        $boar = $this->monsterAt('sanglier', 0, 0);
+        $this->hunts($boar, $player);
+        $this->link->insert('players_bonus', ['player_id' => $boar, 'name' => 'mvt', 'n' => -20]);
+
+        $this->assertContains('Sanglier cherche à fuir, sans y parvenir.', $this->senses()->playerActed($player, $boar));
+    }
+
     public function testABagCanBeWornOnTopOfTheEquipmentLimit(): void
     {
         $player = $this->playerAt(1, 0);
@@ -1182,12 +1203,18 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->link->update('monsters', ['state' => State::Wandering->value], ['player_id' => $id]);
     }
 
-    /** None left until its next turn: it cannot strike on contact */
+    private function hunts(int $id, Player $player): void
+    {
+        $coords = $player->getCoords();
+        $this->link->update('monsters', ['state' => State::Hunting->value, 'target_id' => $player->id, 'last_x' => $coords->x, 'last_y' => $coords->y, 'spotted_at' => time()], ['player_id' => $id]);
+    }
+
     private function strikesBack(string $race, int $times): void
     {
         $this->link->executeStatement('UPDATE monster_types SET strike_backs = ? WHERE race_id = (SELECT id FROM races WHERE name = ?)', [$times, $race]);
     }
 
+    /** None left until its next turn: it cannot strike on contact */
     private function spendActions(int $id): void
     {
         $this->link->insert('players_bonus', ['player_id' => $id, 'name' => 'a', 'n' => -2]);

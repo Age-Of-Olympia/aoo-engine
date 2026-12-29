@@ -85,6 +85,16 @@ final class MonsterRepository
         ));
     }
 
+    /** Is one that no fire stops after that player? */
+    public function isHuntedDespiteFire(int $playerId): bool
+    {
+        return $this->db->fetchOne(
+            'SELECT 1 FROM monsters m JOIN players p ON p.id = m.player_id JOIN races r ON r.name = p.race
+             JOIN monster_types t ON t.race_id = r.id WHERE m.target_id = ? AND m.state = ? AND t.fears_fire = 0 LIMIT 1',
+            [$playerId, State::Hunting->value]
+        ) !== false;
+    }
+
     /** @return list<Monster> the living ones within $range cells of a cell */
     public function near(string $plan, int $z, int $x, int $y, int $range): array
     {
