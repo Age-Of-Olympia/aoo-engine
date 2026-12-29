@@ -20,6 +20,9 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
 {
     private const TYPE = 'zz_mur_decrepit';
 
+    /** Turns that outlast the whole curve, whatever the settings (4 phases of 400 at most). */
+    private const PAST_THE_END = 1601;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,6 +40,18 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
     private function turn(): int
     {
         return TurnScheduleService::turnDurationSeconds(16);
+    }
+
+    /** The perfect period of a type at 100 % lifespan, in seconds. */
+    private function perfect(): int
+    {
+        return (new DecayDefaultsService())->curve()->perfect * $this->turn();
+    }
+
+    /** Turns for the 100 PV wall to lose its first $points PV, all in the slow phase. */
+    private function slowTurns(int $points): int
+    {
+        return (int) ceil((new DecayDefaultsService())->curve()->slow * $points / 50);
     }
 
     private function lifeOf(int $id): int
@@ -61,7 +76,7 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $id = $this->aWall();
         $service = new StructureDecayService();
 
-        $service->run(time() + 100 * $this->turn());
+        $service->run(time() + self::PAST_THE_END * $this->turn());
 
         $this->assertSame(100, $this->lifeOf($id), 'what Tiled placed has no row and is never touched');
     }
@@ -74,16 +89,16 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
 
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
+        $grace = $this->perfect();
 
         $service->run($now + $grace);
         $this->assertSame(100, $this->lifeOf($id), 'the grace itself costs nothing');
 
-        $service->run($now + $grace + $this->turn());
-        $this->assertSame(99, $this->lifeOf($id), 'the first turn past the grace does');
+        $service->run($now + $grace + $this->slowTurns(1) * $this->turn());
+        $this->assertSame(99, $this->lifeOf($id), 'the slow phase then does');
     }
 
-    /** Catch-up: forty turns late applies forty turns, not one. */
+    /** Catch-up: a pass forty points late applies them all. */
     public function testTheCatchUpAppliesEveryTurnOwed(): void
     {
         $id = $this->aWall();
@@ -91,8 +106,8 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $now = time();
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $service->run($now + $grace + 40 * $this->turn());
+        $grace = $this->perfect();
+        $service->run($now + $grace + $this->slowTurns(40) * $this->turn());
 
         $this->assertSame(60, $this->lifeOf($id));
     }
@@ -105,7 +120,7 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $now = time();
         $service->enrol($id, $now);
 
-        $at = $now + (new DecayDefaultsService())->graceTurns() * $this->turn() + $this->turn();
+        $at = $now + $this->perfect() + $this->slowTurns(1) * $this->turn();
         $service->run($at);
         $service->run($at);
 
@@ -120,15 +135,15 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $now = time();
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $at = $now + $grace + 5 * $this->turn();
+        $grace = $this->perfect();
+        $at = $now + $grace + $this->slowTurns(5) * $this->turn();
         $service->run($at);
         $this->assertSame(95, $this->lifeOf($id));
 
         $service->touch($id, $at);
         $this->assertSame(95, $this->lifeOf($id), 'using it does not mend it');
 
-        $service->run($at + $grace);
+        $service->run($at + (new DecayDefaultsService())->graceTurns() * $this->turn());
         $this->assertSame(95, $this->lifeOf($id), 'and it holds through the new grace');
     }
 
@@ -140,11 +155,11 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $now = time();
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $service->run($now + $grace + 5 * $this->turn());
+        $grace = $this->perfect();
+        $service->run($now + $grace + $this->slowTurns(5) * $this->turn());
         $this->assertSame(95, $this->lifeOf($id));
 
-        $service->touchAndHeal($id, $now + $grace + 5 * $this->turn());
+        $service->touchAndHeal($id, $now + $grace + $this->slowTurns(5) * $this->turn());
         $this->assertSame(100, $this->lifeOf($id), 'a step mends a road in full');
     }
 
@@ -166,7 +181,7 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
            (ConstructionSiteService::raisePvToFloor) — what matters is that
            the pass leaves whatever it finds untouched. */
         $before = $this->lifeOf($id);
-        $service->run($now + 100 * $this->turn());
+        $service->run($now + self::PAST_THE_END * $this->turn());
 
         $this->assertSame($before, $this->lifeOf($id), 'bare posts do not rot');
     }
@@ -179,8 +194,8 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         $now = time();
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $result = $service->run($now + $grace + 100 * $this->turn());
+        $grace = $this->perfect();
+        $result = $service->run($now + $grace + self::PAST_THE_END * $this->turn());
 
         $this->assertContains($id, $result['collapsed']);
         $this->assertSame(
@@ -212,7 +227,7 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
             [$id]
         );
 
-        $result = $service->run($now + (new DecayDefaultsService())->graceTurns() * $this->turn() + $this->turn());
+        $result = $service->run($now + self::PAST_THE_END * $this->turn());
 
         $this->assertNotContains($id, $result['collapsed']);
         $this->assertSame(
@@ -249,15 +264,15 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         );
     }
 
-    /** Its horizon starts one grace away, not at zero. */
-    public function testEnrolmentSetsTheHorizonOneGraceAway(): void
+    /** Its horizon starts one perfect period away, not at zero. */
+    public function testEnrolmentSetsTheHorizonOnePerfectPeriodAway(): void
     {
         [$x, $y] = $this->farTile();
         $before = time();
         $id = $this->placeStructure(self::TYPE, $x, $y, asConstructionSite: true);
 
         $from = (int) $this->link->fetchOne('SELECT decay_from FROM entity_decay WHERE player_id = ?', [$id]);
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
+        $grace = $this->perfect();
 
         $this->assertGreaterThanOrEqual($before + $grace, $from);
         $this->assertLessThanOrEqual(time() + $grace, $from);
@@ -336,8 +351,8 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
             $ids[] = $id;
         }
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $result = $service->run($now + $grace + 200 * $this->turn());
+        $grace = $this->perfect();
+        $result = $service->run($now + $grace + self::PAST_THE_END * $this->turn());
 
         foreach ($ids as $id) {
             $this->assertContains($id, $result['collapsed'], "la construction #{$id} devait tomber");
@@ -354,19 +369,112 @@ class StructureDecayTest extends LegacyPlayerFixtureTestCase
         );
     }
 
-    /** The type overrides the global dial. */
-    public function testATypeMayCarryItsOwnRate(): void
+    /** A type at 200 % holds twice as long, one at 0 % for ever. */
+    public function testATypeCarriesItsOwnLifespan(): void
     {
-        $this->link->executeStatement('UPDATE races SET decay_rate = 5 WHERE name = ?', [self::TYPE]);
+        $id = $this->aWall();
+        $service = new StructureDecayService();
+        $now = time();
 
+        $this->setLifespan(200);
+        $service->enrol($id, $now);
+        $service->run($now + 2 * $this->perfect());
+        $this->assertSame(100, $this->lifeOf($id), 'its perfect period is doubled');
+        $service->run($now + 2 * $this->perfect() + 2 * $this->slowTurns(5) * $this->turn());
+        $this->assertSame(95, $this->lifeOf($id), 'and so is its slow phase');
+
+        $this->setLifespan(0);
+        $late = $now + self::PAST_THE_END * $this->turn();
+        $service->run($late);
+        $this->assertSame(95, $this->lifeOf($id), 'zero never decays');
+
+        $this->setLifespan(100);
+        $service->run($late);
+        $this->assertSame(95, $this->lifeOf($id), 'nor does lifting the exemption bill the past');
+    }
+
+    /** Few PV must not mean a short life: small steps add up from pass to pass. */
+    public function testTenPvDailyPassesFollowTheSameCurve(): void
+    {
+        $this->link->executeStatement('UPDATE races SET pv = 10 WHERE name = ?', [self::TYPE]);
         $id = $this->aWall();
         $service = new StructureDecayService();
         $now = time();
         $service->enrol($id, $now);
 
-        $grace = (new DecayDefaultsService())->graceTurns() * $this->turn();
-        $service->run($now + $grace + 2 * $this->turn());
+        $halfLife = $now + $this->perfect() + $this->slowTurns(50) * $this->turn();
+        for ($at = $now; $at < $halfLife; $at += 86400) {
+            $service->run($at);
+        }
+        $service->run($halfLife);
 
-        $this->assertSame(90, $this->lifeOf($id), 'five a turn, twice');
+        $deficit = (int) $this->link->fetchOne(
+            "SELECT n FROM players_bonus WHERE player_id = ? AND name = 'pv'",
+            [$id]
+        );
+        $this->assertSame(-5, $deficit, 'half its life when the slow phase ends, like any wall');
+    }
+
+    /** Production files its roads under 'edifice': the family alone says road. */
+    public function testARoadKeepsItsFlatRateWhateverItsNature(): void
+    {
+        // Placed as a wall first: the building service refuses to lay a road.
+        $id = $this->aWall();
+        $this->link->executeStatement(
+            "UPDATE races SET type_kind = 'route', structure_nature = 'edifice' WHERE name = ?",
+            [self::TYPE]
+        );
+        $service = new StructureDecayService();
+        $defaults = new DecayDefaultsService();
+        $now = time();
+        $service->enrol($id, $now);
+
+        $service->run($now + ($defaults->graceTurns() + 7) * $this->turn());
+
+        $this->assertSame(100 - 7 * $defaults->rate(), $this->lifeOf($id));
+    }
+
+    /** Using a brand new wall must not cut its perfect period short. */
+    public function testAUseNeverBringsTheHorizonCloser(): void
+    {
+        $id = $this->aWall();
+        $service = new StructureDecayService();
+        $now = time();
+        $service->enrol($id, $now);
+        $this->link->executeStatement(
+            "INSERT INTO players_bonus (player_id, name, n) VALUES (?, 'pv', -5)",
+            [$id]
+        );
+
+        $service->touch($id, $now);
+
+        $this->assertSame(
+            $now + $this->perfect(),
+            (int) $this->link->fetchOne('SELECT decay_from FROM entity_decay WHERE player_id = ?', [$id])
+        );
+    }
+
+    /** Worn below half by time alone, a wall shows the same damaged image as after a fight. */
+    public function testAWallWornBelowHalfShowsItsDamagedImage(): void
+    {
+        [$x, $y] = $this->farTile();
+        $id = $this->placeStructure('mur_bois', $x, $y);
+        $avatar = fn (): string => (string) $this->link->fetchOne('SELECT avatar FROM players WHERE id = ?', [$id]);
+        $intact = $avatar();
+
+        $service = new StructureDecayService();
+        $now = time();
+        $service->enrol($id, $now);
+        $service->run($now + $this->perfect() + $this->slowTurns(50) * $this->turn());
+
+        if (!file_exists(str_replace('.', '_broken.', $intact))) {
+            $this->markTestSkipped("no damaged image next to {$intact}");
+        }
+        $this->assertStringContainsString('_broken', $avatar());
+    }
+
+    private function setLifespan(int $percent): void
+    {
+        $this->link->executeStatement('UPDATE races SET decay_lifespan = ? WHERE name = ?', [$percent, self::TYPE]);
     }
 }

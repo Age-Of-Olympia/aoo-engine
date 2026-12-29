@@ -67,6 +67,7 @@ final class RaceExporter implements ObjectExporterInterface
             'plan'           => $entity->getPlan(),
             'caracs'         => $entity->ownCaracs(),
             'build_work'     => $entity->getBuildWork(),
+            'decay_lifespan' => $entity->getDecayLifespan(),
             /* The DECLARED cut-out travels with its type — guessed shapes
              * stay home, the target install derives its own. */
             'footprint'      => $this->footprintOf($entity->getName()),

@@ -106,6 +106,7 @@ final class RaceImporter extends AbstractObjectImporter
         }
 
         $race->setBuildWork(max(0, (int) ($plan['build_work'] ?? $race->getBuildWork())));
+        $race->setDecayLifespan((int) ($plan['decay_lifespan'] ?? $race->getDecayLifespan()));
 
         /* The cut-out lands with its type, keyed by name — absent from the
          * bundle, whatever the target install declares stays. */
