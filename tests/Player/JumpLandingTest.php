@@ -62,12 +62,12 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
         $this->assertFalse($result->isSuccess());
         $this->assertSame($before - 2, $jumper->getRemaining('pv'));
         $this->assertStringContainsString(
-            'rate son saut, glisse et perd 2 PV en tombant (réception : 4, minimum 6).',
+            'se réceptionne mal et perd 2 PV en tombant (réception : 4, minimum 6).',
             implode(' ', array_map('strval', $result->getConditionFailureMessages()))
         );
     }
 
-    public function testAMissedAttackWithAGoodLandingSaysNobodyMoved(): void
+    public function testAMissedAttackWithAGoodLandingHurtsNobody(): void
     {
         $jumper = $this->jumper();
         $before = $jumper->getRemaining('pv');
@@ -76,7 +76,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame($before, $jumper->getRemaining('pv'));
         $this->assertStringContainsString(
-            'rate son saut et reste sur place, sans se blesser',
+            'se réceptionne parfaitement',
             implode(' ', array_map('strval', $result->getConditionFailureMessages()))
         );
     }
@@ -88,7 +88,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
         $html = (new ActionResultsView(new ActionResults(false, false, [$result], [], [], [], [])))->getActionResults();
         [$shown, $details] = explode('<div class="action-details">', $html);
 
-        $this->assertStringContainsString('glisse et perd 2 PV', $shown);
+        $this->assertStringContainsString('se réceptionne mal et perd 2 PV', $shown);
         $this->assertStringContainsString('Jet de réception', $details);
     }
 

@@ -158,7 +158,7 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         if ($lostPv > 0) {
             $actor->putBonus(['pv' => -$lostPv]);
         }
-        $message = self::landingMessage($actor->data->name, $result->isSuccess(), $total, $threshold, $lostPv);
+        $message = self::landingMessage($actor->data->name, $total, $threshold, $lostPv);
 
         $successMessages = $result->getConditionSuccessMessages() ?? [];
         $failureMessages = $result->getConditionFailureMessages() ?? [];
@@ -222,15 +222,12 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
         return RollReach::triangular($distance + 1);
     }
 
-    /** A missed attack leaves the jumper where it was, and it can still get hurt: the sentence says both. */
-    private static function landingMessage(string $jumper, bool $attackHits, int $total, int $threshold, int $lostPv): RuleMessage
+    /** The jump moves the character whether the attack hits or not: the sentence only tells the landing. */
+    private static function landingMessage(string $jumper, int $total, int $threshold, int $lostPv): RuleMessage
     {
-        $sentence = match (true) {
-            $attackHits && $lostPv === 0 => '{nom} se réceptionne parfaitement',
-            $attackHits => '{nom} se réceptionne mal et perd {pv} PV en tombant',
-            $lostPv === 0 => '{nom} rate son saut et reste sur place, sans se blesser',
-            default => '{nom} rate son saut, glisse et perd {pv} PV en tombant',
-        };
+        $sentence = $lostPv === 0
+            ? '{nom} se réceptionne parfaitement'
+            : '{nom} se réceptionne mal et perd {pv} PV en tombant';
 
         return new RuleMessage(
             $sentence . ' (réception : {total}, minimum {seuil}).',
