@@ -20,13 +20,18 @@ $(document).ready(function () {
         return $card.find('.action[data-action="' + action + '"]');
     }
 
+    var narrow = window.matchMedia('(max-width: 700px)').matches;
+
     $cells.click(function () {
         var $cell = $(this);
+        /* On a phone the card lies over the bags: a second tap puts it away */
+        var closes = narrow && $cell.attr('aria-pressed') === 'true';
+        $card.toggle(!closes);
         var worn = window.rowEquipped;
 
         $cells.attr('aria-pressed', 'false');
-        $cell.attr('aria-pressed', 'true');
-        window.aooPickedItem = { cell: this.id, item: $cell.data('id') };
+        $cell.attr('aria-pressed', closes ? 'false' : 'true');
+        window.aooPickedItem = closes ? null : { cell: this.id, item: $cell.data('id') };
 
         $card.find('.inventory-card-name').html($cell.find('.item-cell-name').html());
         $card.find('.inventory-card-stats').html($cell.find('.item-cell-stats').html());
@@ -45,5 +50,9 @@ $(document).ready(function () {
     if (!$again.length) {
         $again = $cells.filter(function () { return $(this).data('id') === last.item; });
     }
-    ($again.length ? $again : $cells).first().trigger('click');
+    if ($again.length || !narrow) {
+        ($again.length ? $again : $cells).first().trigger('click');
+    } else {
+        $card.hide();
+    }
 });

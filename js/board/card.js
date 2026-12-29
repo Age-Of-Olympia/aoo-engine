@@ -98,23 +98,18 @@ function cardImage(card) {
     return image;
 }
 
-/** What a glance at a monster tells (App\ReadModel\MonsterSigns), before its name, whose end is cut on a narrow screen. */
+/** What a glance at a monster tells (App\ReadModel\MonsterSigns): each sign with what it means. */
 function monsterSigns(signs) {
-    if (!signs.length) {
-        return [];
-    }
-    const box = element('span', 'monster-signs');
+    const line = element('div', 'monster-signs');
     for (const { icon, glyph: text, color, label } of signs) {
-        const sign = element('span', icon, text);
-        sign.title = label;
-        sign.setAttribute('role', 'img');
-        sign.setAttribute('aria-label', label);
-        if (color) {
-            sign.style.cssText = `color:${color};font-weight:bold`;
-        }
-        box.append(sign);
+        const mark = element('b', icon, text);
+        mark.style.color = color;
+        mark.setAttribute('aria-hidden', 'true');
+        const sign = element('span', 'monster-sign');
+        sign.append(mark, ` ${label}`);
+        line.append(sign);
     }
-    return [box, ' '];
+    return line;
 }
 
 /** The name, linked to the sheet, with the effects and, for an altar, its god. */
@@ -127,7 +122,7 @@ function cardName(card) {
         icon.title = effect.title;
         effects.append(' ', icon);
     }
-    name.append(...monsterSigns(card.signs), link(sheet, card.name), effects);
+    name.append(link(sheet, card.name), effects);
     if (card.god) {
         name.append(' ', link(`infos.php?targetId=${card.god.id}`, `(${card.god.name})`));
     }
@@ -271,7 +266,7 @@ export function entityCard(card, { openTile }) {
         head.append(equipment(card.equipment));
     }
     const main = element('div', 'hud-sel-main');
-    main.append(head, ...badges(card));
+    main.append(head, ...(card.signs.length ? [monsterSigns(card.signs)] : []), ...badges(card));
     if (card.text) {
         main.append(cardText(card.text));
     }

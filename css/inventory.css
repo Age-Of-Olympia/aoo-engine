@@ -209,6 +209,10 @@
     border-radius: 6px;
 }
 
+.inventory-card:empty {
+    display: none;
+}
+
 .inventory-card .preview-img img {
     display: block;
     width: 110px;

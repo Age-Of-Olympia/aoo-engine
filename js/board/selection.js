@@ -120,8 +120,8 @@ function containerLine(container) {
     return caseInfos(text);
 }
 
-/* A carcass beside the character: what is left on it, and the button to butcher it */
-function carcassLine(carcass, butcher) {
+/* A carcass beside the character: what is left on it */
+function carcassLine(carcass) {
     const text = element('div', 'text');
     if (!carcass.withinReach) {
         text.append(element('sup', '', 'Approchez-vous pour dépecer la carcasse.'));
@@ -133,12 +133,6 @@ function carcassLine(carcass, butcher) {
         row.append(picture(entry.image, { small: true }), ` ${entry.label}`);
         text.append(row);
     }
-    const button = actionButton('action action--direct butcher', glyph('ra-bone-knife'), 'Dépecer');
-    button.addEventListener('click', () => {
-        button.disabled = true;
-        butcher();
-    });
-    text.append(button);
     return caseInfos(text);
 }
 
@@ -153,14 +147,14 @@ function groundLines(cell) {
     ].filter(Boolean).map((line) => caseInfos(line));
 }
 
-function tileLines(cell, { look, pick, takePassage, butcher }) {
+function tileLines(cell, { look, pick, takePassage }) {
     return [
         ...cell.elements.map(elementLine),
         ...cell.entities.filter((entity) => entity.id !== cell.card?.id).map((other) => otherLine(other, look)),
         ...(cell.loot ? [lootInfos(cell.loot, pick)] : []),
         ...(cell.passage ? [passageLine(cell.passage, takePassage)] : []),
         ...cell.containers.map(containerLine),
-        ...(cell.carcass ? [carcassLine(cell.carcass, () => butcher(cell.x, cell.y))] : []),
+        ...(cell.carcass ? [carcassLine(cell.carcass)] : []),
         ...groundLines(cell),
     ];
 }
@@ -232,9 +226,26 @@ function linkButton(link) {
     return anchor;
 }
 
-/** The actions grid (#hud-actions): Missive, the viewer's actions on the card, then its links. */
-export function renderActions(card, panel, act) {
+/* What the cell itself offers, done in one click: a carcass beside the character */
+function cellGestures(cell, { butcher }) {
+    const gesture = (icon, name, run) => {
+        const button = actionButton('action action--direct', glyph(icon), name);
+        button.setAttribute('aria-label', name);
+        button.addEventListener('click', () => {
+            button.disabled = true;
+            run();
+        });
+        return button;
+    };
+    return [
+        ...(cell?.carcass?.entries.length ? [gesture('ra-bone-knife', 'Dépecer', () => butcher(cell.x, cell.y))] : []),
+    ];
+}
+
+/** The actions grid (#hud-actions): Missive, the viewer's actions on the card, its links, then what the cell offers. */
+export function renderActions(cell, panel, handlers) {
     disarmActions();
+    const card = cell?.card;
     if (!card) {
         panel.replaceChildren();
         return;
@@ -268,10 +279,11 @@ export function renderActions(card, panel, act) {
             grid.append(anchor);
             continue;
         }
-        button.addEventListener('click', () => act(card, action));
+        button.addEventListener('click', () => handlers.act(card, action));
         grid.append(button);
     }
     card.links.forEach((link) => grid.append(linkButton(link)));
+    grid.append(...cellGestures(cell, handlers));
     // Drawn again under the keyboard's focus: the same action keeps it
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     panel.replaceChildren(grid);

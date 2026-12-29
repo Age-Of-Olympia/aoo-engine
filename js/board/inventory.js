@@ -226,10 +226,17 @@ export async function showInventory(content, panel) {
     const card = element('aside', 'inventory-card');
     card.setAttribute('aria-live', 'polite');
     const cells = new Map();
+    const narrow = matchMedia('(max-width: 700px)').matches;
     const pick = (cell) => {
+        // On a phone the card lies over the bags: a second tap puts it away
+        const closes = narrow && cell.getAttribute('aria-pressed') === 'true';
         const row = cells.get(cell);
-        cells.forEach((other, one) => one.setAttribute('aria-pressed', String(one === cell)));
-        last = { cell: cell.id, item: row.id };
+        cells.forEach((other, one) => one.setAttribute('aria-pressed', String(one === cell && !closes)));
+        last = closes ? null : { cell: cell.id, item: row.id };
+        if (closes) {
+            card.replaceChildren();
+            return;
+        }
         showOnCard(card, row, data, gestures);
     };
     const bags = make('div', { className: 'inventory-bags' }, ...data.sections.map((section) => block(section, section.rows.map((row) => {
@@ -244,8 +251,10 @@ export async function showInventory(content, panel) {
         make('div', { className: 'inventory-columns' }, bags, card)));
     const all = [...cells.keys()];
     mountItemFilter('inventory-filter', filterBar, all);
-    const again = all.find((cell) => cell.id === last?.cell) ?? all.find((cell) => cells.get(cell).id === last?.item) ?? all[0];
-    again ? pick(again) : card.remove();
+    const again = all.find((cell) => cell.id === last?.cell) ?? all.find((cell) => cells.get(cell).id === last?.item) ?? (narrow ? null : all[0]);
+    if (again) {
+        pick(again);
+    }
     if (data.hasAssets) {
         const assets = element('div');
         content.append(assets);

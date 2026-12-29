@@ -23,7 +23,7 @@ final class MonsterSigns
     private const MARKS = [
         State::Asleep->value => ['z', '#2f6fd0', 'Endormi', false],
         State::Hunting->value => ['!', '#d22', 'En chasse', false],
-        State::Fleeing->value => ["\u{e9a9}", '#2b9fd8', 'Prend la fuite', true],
+        State::Fleeing->value => ["\u{e9d2}", '#2b7fb8', 'Prend la fuite', true],
         State::Watching->value => ['?!', '#a63fc4', 'Suit quelqu\'un des yeux', false],
         self::READY => ['!!', '#d22', 'Sa proie est à portée', false],
         self::HELD => ["\u{eaa3}", '#e2570f', 'Tenu à distance par le feu', true],
@@ -97,7 +97,7 @@ final class MonsterSigns
     }
 
     /**
-     * The card also tells a hunted reader from a bystander.
+     * The board's mark, in words; it also tells a hunted reader from a bystander.
      *
      * @return ?Sign
      */
@@ -105,18 +105,26 @@ final class MonsterSigns
     {
         $isTarget = $monster->targetId === $viewerId;
         if ($isTarget && $monster->state === State::Watching) {
-            return self::icon('ra-aware', 'Vous suit des yeux');
+            [$glyph, $color] = self::MARKS[State::Watching->value];
+
+            return ['icon' => '', 'glyph' => $glyph, 'color' => $color, 'label' => 'Vous suit des yeux'];
         }
         if ($monster->state === State::Returning) {
-            return self::icon('ra-footprint', 'Rentre chez lui');
+            return self::icon('ra-trail', 'Rentre chez lui');
         }
         $key = self::markOf($monster);
-        if ($key === State::Hunting->value) {
-            return $isTarget ? self::icon('ra-bleeding-eye', 'Vous chasse') : self::icon('ra-eyeball', 'En chasse');
-        }
         $mark = self::MARKS[$key] ?? null;
+        if ($mark === null) {
+            return null;
+        }
+        $label = match (true) {
+            !$isTarget => $mark[2],
+            $key === State::Hunting->value => 'Vous chasse',
+            $key === self::READY => 'Vous êtes à sa portée',
+            default => $mark[2],
+        };
 
-        return $mark === null ? null : ['icon' => $mark[3] ? 'ra' : '', 'glyph' => $mark[0], 'color' => $mark[1], 'label' => $mark[2]];
+        return ['icon' => $mark[3] ? 'ra' : '', 'glyph' => $mark[0], 'color' => $mark[1], 'label' => $label];
     }
 
     /** @return Sign */

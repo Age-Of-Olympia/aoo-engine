@@ -9,6 +9,7 @@ use App\Entity\Action;
 use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
 use App\Interface\ActorInterface;
+use App\Service\Observe\CellContents;
 use App\Service\Observe\EntityButtons;
 use App\Service\ActionService;
 use App\View\Entity\EntityParts;
@@ -103,7 +104,7 @@ final class EntityCardView
     {
         $profile = new EntityProfile($player, $target);
         (new CreatureBook())->see($player, $target);
-        $name = MonsterMarkView::onCard($player, (int) $target->id) . self::nameHtml($profile);
+        $name = self::nameHtml($profile);
 
         $data = (object) [
             'bg' => $profile->portraitUrl(),
@@ -120,6 +121,7 @@ final class EntityCardView
         ];
 
         $card = Ui::get_card($data)
+            . MonsterMarkView::onCard($player, (int) $target->id)
             . EntityParts::statusHtml($profile)
             . self::familyStatusHtml($player, $target, (string) $coords->plan, (int) $x, (int) $y);
 
@@ -174,6 +176,11 @@ final class EntityCardView
          * d'action s'écartent et le routeur de panneaux du HUD prend le relais. */
         foreach (EntityButtons::links($player, $target, $buildingDetails, $buildingClosure) as $link) {
             $html .= self::linkHtml($link);
+        }
+        // action--direct: one click is enough (js/observe.js)
+        if ((CellContents::carcass($player, (int) $x, (int) $y, (int) $coords->z, (string) $coords->plan)['entries'] ?? []) !== []) {
+            $html .= '<button class="action action--direct butcher" data-x="' . (int) $x . '" data-y="' . (int) $y . '">'
+                . '<span class="ra ra-bone-knife"></span> <span class="action-name">Dépecer</span></button>';
         }
 
         return $html;

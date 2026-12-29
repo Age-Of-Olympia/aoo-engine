@@ -5,7 +5,7 @@ namespace App\View\Observe;
 use App\ReadModel\MonsterSigns;
 use Classes\Player;
 
-/** The signs of a monster (MonsterSigns) on the current board: a mark over it, the same before its name on its card. */
+/** The signs of a monster (MonsterSigns) on the current board: a mark over it, the same in words on its card. */
 final class MonsterMarkView
 {
     /** The mark, inside the cell whose corner is given, at its top right. */
@@ -18,15 +18,15 @@ final class MonsterMarkView
             . ' fill="' . $mark['color'] . '" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">' . $mark['glyph'] . '</text>';
     }
 
-    /** Goes before the name, whose end is cut on a narrow screen. */
+    /** A line of its own under the name, each sign with what it means. */
     public static function onCard(Player $viewer, int $id): string
     {
         $signs = implode('', array_map(
-            static fn (array $sign): string => '<span class="' . $sign['icon'] . '" style="' . ($sign['color'] === '' ? '' : 'color:' . $sign['color'] . ';font-weight:bold')
-                . '" role="img" title="' . $sign['label'] . '" aria-label="' . $sign['label'] . '">' . $sign['glyph'] . '</span>',
+            static fn (array $sign): string => '<span class="monster-sign"><b class="' . $sign['icon'] . '" style="' . ($sign['color'] === '' ? '' : 'color:' . $sign['color'])
+                . '" aria-hidden="true">' . $sign['glyph'] . '</b> ' . $sign['label'] . '</span>',
             MonsterSigns::onCard($viewer, $id)
         ));
 
-        return $signs === '' ? '' : '<span class="monster-signs">' . $signs . '</span> ';
+        return $signs === '' ? '' : '<div class="monster-signs">' . $signs . '</div>';
     }
 }

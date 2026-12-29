@@ -58,7 +58,7 @@ ob_start();
 </script>
 <link rel="preload" href="css/fonts/rpgawesome-webfont.woff?v=0.1.0" as="font" type="font/woff" crossorigin>
 <?= HudLayoutView::stylesheet() ?>
-<link rel="stylesheet" href="css/inventory.css?v=20261230">
+<link rel="stylesheet" href="css/inventory.css?v=20261230b">
 <link rel="stylesheet" href="css/board-dialog.css?v=20261224">
 <link rel="stylesheet" href="css/board-skeleton.css?v=20261229">
 <style>

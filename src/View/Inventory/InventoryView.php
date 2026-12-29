@@ -13,7 +13,7 @@ use Classes\Ui;
 
 class InventoryView
 {
-    private const VERSION = '20261230';
+    private const VERSION = '20261230b';
 
     /** A bag this small shows its free lines, one empty square each. */
     private const SHOWS_FREE_LINES_UP_TO = 12;

@@ -1048,6 +1048,21 @@ body:has(#hud) #view-landing-wrapper {
     gap: 4px 10px;
 }
 
+/* What a glance at a monster tells: each sign of the board with its meaning */
+#hud #ajax-data .monster-signs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 2px 0;
+    font-size: 85%;
+}
+
+#hud #ajax-data .monster-sign b {
+    display: inline-block;
+    min-width: 1em;
+    text-align: center;
+}
+
 #hud #ajax-data .hud-sel-main .card-name {
     margin: 0;
     position: static;

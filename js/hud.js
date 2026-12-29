@@ -2151,6 +2151,8 @@
             );
             var $main = $('<div class="hud-sel-main"></div>').append(
                 $head,
+                /* What a glance at a monster tells */
+                $d.children('.monster-signs'),
                 /* Bâtiment : pastille d'état (Ouvert/Fermé + PV) sous la
                  * ligne de type — émise par observe.php à côté de la carte. */
                 $d.find('.building-status'),

@@ -69,8 +69,8 @@ export function mountActionHints(panel) {
     panel.addEventListener('click', (event) => {
         const button = event.target.closest('.action');
         const confirmed = button?.classList.contains(ARMED) && !event.target.closest('.hud-action-cancel');
-        // A link opens a screen: nothing to confirm
-        if (!button || confirmed || button.closest('a[href]')) {
+        // A link opens a screen, a direct gesture costs nothing: nothing to confirm
+        if (!button || confirmed || button.closest('a[href], .action--direct')) {
             disarmActions();
             return;
         }

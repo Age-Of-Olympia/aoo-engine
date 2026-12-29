@@ -118,7 +118,7 @@ final class EntityButtons
 
         // A campfire within reach: the way into the cooking pot
         if ((new CookingService())->mayCookAt($viewer, (int) $target->id)) {
-            $links[] = self::link('Cuisiner', 'ra-campfire', 'cooking.php?targetId=' . (int) $target->id);
+            $links[] = self::link('Cuisiner', 'ra-chicken-leg', 'cooking.php?targetId=' . (int) $target->id);
         }
 
         $talk = self::talk($viewer, $target, $details, $closure, $counters !== []);

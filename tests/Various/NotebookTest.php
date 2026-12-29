@@ -85,6 +85,12 @@ class NotebookTest extends LegacyPlayerFixtureTestCase
         $pages = (new PlaceBook($this->link))->pages($player);
         $this->assertSame([['Bois du carnet', ['Plan du carnet, le ' . date('d/m/y')]]], array_map(static fn (Page $page): array => [$page->title, $page->lines], $pages));
         $this->assertStringContainsString('<small>1 pour l\'instant</small>', NotebookView::render(new Player($player->id), 'places'), 'how many there are stays a secret');
+
+        // Teleported there, nobody walked in: opening the notebook is enough
+        $newcomer = $this->createRealPlayer('GmCarnetPose');
+        $moves->move((int) $newcomer->id, $this->coordsIdOn(self::PLAN, 2, 2), BiomeEvents::None);
+        Modules::force(Module::BiomesDisplay, true);
+        $this->assertCount(1, (new PlaceBook($this->link))->pages(new Player($newcomer->id)));
     }
 
     public function testNothingIsWrittenWhileTheModuleIsOff(): void
