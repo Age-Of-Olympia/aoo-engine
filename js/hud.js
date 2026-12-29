@@ -3107,6 +3107,16 @@
                 /* Armé : on laisse filer le clic vers observe.js */
                 disarmActions();
             }, true);
+
+            /* A click or a right click anywhere else gives the action up.
+             * Capture phase: the board's own handlers stop the event. */
+            ['click', 'contextmenu'].forEach(function (type) {
+                document.addEventListener(type, function (e) {
+                    if (!actionsEl.contains(e.target)) {
+                        disarmActions();
+                    }
+                }, true);
+            });
         }
 
         /* The hint of an action button: its name, its cost (the [tooltip]
