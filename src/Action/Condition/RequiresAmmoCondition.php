@@ -95,12 +95,11 @@ class RequiresAmmoCondition extends BaseCondition implements HasParameterSchemaI
                 $weapon = $actor->emplacements->main1;
                 $fragile = !empty($weapon->row->fragile) || !empty($weapon->data->fragile);
                 if ($target !== null && $fragile) {
-                    $instanceId = (int) ($weapon->row->instance_id ?? $weapon->instance_id ?? 0);
-                    $itemInstances = new ItemInstanceService();
-                    $destroyed = $actor->isSimulated();
-
                     if (!$actor->isSimulated()) {
-                        $destroyed = $instanceId > 0
+                        $itemInstances = new ItemInstanceService();
+                        $instanceId = (int) ($weapon->row->instance_id ?? 0);
+                        // On its last point of wear, the blow has already destroyed it.
+                        $instanceId > 0
                             ? $itemInstances->destroy($instanceId)
                             : $itemInstances->consumeLegacyEquippedUnit(
                                 $actor->getId(),
@@ -109,14 +108,8 @@ class RequiresAmmoCondition extends BaseCondition implements HasParameterSchemaI
                             );
                     }
 
-                    if ($destroyed) {
-                        $conditionToPay->getAction()->setRefreshScreen(true);
-                    }
-
-                    $text = $destroyed
-                        ? 'Vous détruisez ' . $weapon->data->name . ' en le lançant.'
-                        : 'Vous lancez ' . $weapon->data->name . ', mais il reste équipé.';
-                    array_push($result, $text);
+                    $conditionToPay->getAction()->setRefreshScreen(true);
+                    array_push($result, 'Vous détruisez ' . $weapon->data->name . ' en le lançant.');
                 } elseif($target !== null && $distance > 2){
                     // A simulation must not drop the weapon onto the real map; still report the loss.
                     if (!$actor->isSimulated()) {
