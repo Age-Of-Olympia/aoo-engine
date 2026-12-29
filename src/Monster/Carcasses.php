@@ -56,14 +56,15 @@ final class Carcasses
      *
      * @param object $deathCell x, y, z, plan
      * @param list<array{item_id: int, name: string, label: string, n: int}> $stacks
+     * @param ?object $killer the cell of whoever butchers it: among the free cells, the closest to them
      * @return ?object the cell of the carcass, null when no cell takes it: the loot is on the ground
      */
-    public function leave(string $type, string $monster, object $deathCell, array $stacks): ?object
+    public function leave(string $type, string $monster, object $deathCell, array $stacks, ?object $killer = null): ?object
     {
         if ($stacks === []) {
             return null;
         }
-        foreach ([$deathCell, ...$this->cellsBeside($deathCell)] as $cell) {
+        foreach ([$deathCell, ...$this->cellsBeside($deathCell, $killer ?? $deathCell)] as $cell) {
             try {
                 // Over scenery: no biome forbids dying there
                 $id = (new BuildingService())->place($type, $cell, name: 'Carcasse (' . $monster . ')', overScenery: true);
@@ -86,8 +87,8 @@ final class Carcasses
         return null;
     }
 
-    /** @return list<object> x, y, z, plan, the closest first */
-    private function cellsBeside(object $cell): array
+    /** @return list<object> x, y, z, plan, the closest to the second cell first */
+    private function cellsBeside(object $cell, object $closeTo): array
     {
         $open = (new TileOccupancyService($this->db))->openGroundAround((string) $cell->plan, (int) $cell->z, (int) $cell->x, (int) $cell->y, self::ROOM, 0);
         $cells = array_map(static function (string $xy) use ($cell): object {
@@ -95,7 +96,7 @@ final class Carcasses
 
             return (object) ['x' => (int) $x, 'y' => (int) $y, 'z' => (int) $cell->z, 'plan' => (string) $cell->plan];
         }, array_keys($open));
-        usort($cells, static fn (object $a, object $b): int => View::get_distance($cell, $a) <=> View::get_distance($cell, $b));
+        usort($cells, static fn (object $a, object $b): int => [View::get_distance($closeTo, $a), View::get_distance($cell, $a)] <=> [View::get_distance($closeTo, $b), View::get_distance($cell, $b)]);
 
         return $cells;
     }

@@ -21,7 +21,7 @@ final class MonsterFight
 
     /**
      * Strike while it has actions, the target is within its range and the limits
-     * allow it. At contact it strikes once: it keeps the rest to answer what comes next.
+     * allow it. At contact it strikes once, on its own turn it keeps some actions: the rest answers what comes next.
      *
      * @param bool $atContact the player just came within its reach or hit it: no waiting time
      * @param bool $answers it was just hit: no fire keeps it from answering
@@ -30,15 +30,16 @@ final class MonsterFight
     public function attack(Monster $monster, Player $self, int $time, bool $atContact = false, bool $answers = false): ?string
     {
         if (!$answers && $this->isHeldByFire($monster)) {
-            if ($monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $this->rules->get(MonsterRules::PROWL)) {
-                (new MonsterFires())->burnDown((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
+            if ($this->prowls($monster, $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY))) {
+                (new MonsterFires())->burnDown($monster);
             }
 
             return null;
         }
         $action = (new ActionService())->getActionByName($monster->attackAction);
         [$tries, $hits, $damage, $hardest] = [0, 0, 0, 0];
-        while ($action !== null && $self->getRemaining('a') > 0 && !($atContact && $tries > 0)) {
+        $kept = $atContact ? 0 : $this->rules->get(MonsterRules::KEPT_ACTIONS);
+        while ($action !== null && $self->getRemaining('a') > ($tries > 0 ? $kept : 0) && !($atContact && $tries > 0)) {
             $target = PlayerFactory::legacy((int) $monster->targetId);
             $coords = $target->getCoords();
             if ($coords === null || $coords->plan !== $monster->plan || (int) $coords->z !== $monster->z
@@ -91,8 +92,7 @@ final class MonsterFight
         }
         $distance = $monster->distanceTo((int) $coords->x, (int) $coords->y);
         if ($this->isHeldByFire($monster)) {
-            return $distance <= $this->rules->get(MonsterRules::PROWL)
-                ? $this->heldByFire($monster) : null;
+            return $this->prowls($monster, $distance) ? $this->heldByFire($monster) : null;
         }
 
         return $distance <= $monster->attackRange && $this->isWithinReach($monster) ? $this->voice->lurks($monster, $this->isProtectedByFire($monster)) : null;
@@ -120,7 +120,15 @@ final class MonsterFight
 
     public function isHeldByFire(Monster $monster): bool
     {
-        return $monster->fearsFire && $this->isProtectedByFire($monster);
+        $fires = new MonsterFires();
+
+        return MonsterFires::hold($monster, $fires->mindedBy($monster));
+    }
+
+    /** Held off by a fire, and close enough to its limit to be the reason of a quiet night */
+    private function prowls(Monster $monster, int $distance): bool
+    {
+        return $distance <= $this->rules->get(MonsterRules::FIRE_DISTANCE) + $this->rules->get(MonsterRules::PROWL);
     }
 
     private function isProtectedByFire(Monster $monster): bool

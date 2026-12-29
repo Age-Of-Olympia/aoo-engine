@@ -76,11 +76,11 @@ final class MonsterRepository
         ));
     }
 
-    /** @return list<Monster> the hunting ones of a plan whose target is within reach */
-    public function withinReachOn(string $plan): array
+    /** @return list<Monster> the hunting ones of a plan */
+    public function huntingOn(string $plan): array
     {
         return array_map(Monster::fromRow(...), $this->db->fetchAllAssociative(
-            self::SELECT . ' WHERE c.plan = ? AND m.state = ? AND GREATEST(ABS(c.x - m.last_x), ABS(c.y - m.last_y)) <= t.attack_range',
+            self::SELECT . ' WHERE c.plan = ? AND m.state = ?',
             [$plan, State::Hunting->value]
         ));
     }

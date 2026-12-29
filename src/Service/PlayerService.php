@@ -167,7 +167,7 @@ class PlayerService
 
         $loot = null;
         if (MonsterLife::isMonster((int) $target->id)) {
-            $spoils = (new MonsterLife())->die($target);
+            $spoils = (new MonsterLife())->die($target, $player);
             $loot = $spoils?->sentence();
             if ($loot !== null) {
                 Log::put($player, $player, $loot, type: 'loot');

@@ -14,42 +14,55 @@ use Classes\Player;
 /** What a glance at a monster tells: a mark over it on the board, the same before its name on its card. */
 final class MonsterMarkView
 {
-    /** Glyph, colour, what it means, and whether the glyph is one of the RPG Awesome font. A monster that strolls has none. */
+    /** Glyph, colour, what it means, and whether the glyph is one of the RPG Awesome font. One that strolls or goes home has none. */
     private const MARKS = [
         State::Asleep->value => ['z', '#2f6fd0', 'Endormi', false],
         State::Hunting->value => ['!', '#d22', 'En chasse', false],
         State::Fleeing->value => ["\u{e9a9}", '#2b9fd8', 'Prend la fuite', true],
         State::Watching->value => ['?!', '#a63fc4', 'Suit quelqu\'un des yeux', false],
-        State::Returning->value => ['?', '#d97a00', 'Rentre chez lui', false],
+        self::READY => ['!!', '#d22', 'Prêt à frapper', false],
+        self::HELD => ["\u{eaa3}", '#e2570f', 'Tenu à distance par le feu', true],
     ];
 
     /** One that hunts, its target within reach */
-    private const READY = ['!!', '#d22', 'Prêt à frapper', false];
+    private const READY = 'pret';
+
+    /** One that hunts someone a fire protects */
+    private const HELD = 'feu';
 
     /**
      * The marks of a plan's board, by monster id.
      *
-     * @return array<int, State|true> true: ready to strike
+     * @return array<int, string> a key of MARKS, or a state that has none
      */
     public static function statesOn(string $plan): array
     {
-        $states = MonsterRepository::statesOn($plan);
-        if (in_array(State::Hunting, $states, true)) {
-            $fight = new MonsterFight();
-            foreach ((new MonsterRepository())->withinReachOn($plan) as $monster) {
-                if ($fight->isReady($monster)) {
-                    $states[$monster->id] = true;
-                }
+        $marks = array_map(static fn (State $state): string => $state->value, MonsterRepository::statesOn($plan));
+        if (in_array(State::Hunting->value, $marks, true)) {
+            foreach ((new MonsterRepository())->huntingOn($plan) as $monster) {
+                $marks[$monster->id] = self::markOf($monster);
             }
         }
 
-        return $states;
+        return $marks;
+    }
+
+    private static function markOf(Monster $monster): string
+    {
+        $fight = new MonsterFight();
+
+        return match (true) {
+            $monster->state !== State::Hunting => $monster->state->value,
+            $fight->isHeldByFire($monster) => self::HELD,
+            $fight->isReady($monster) => self::READY,
+            default => $monster->state->value,
+        };
     }
 
     /** The mark, inside the cell whose corner is given, at its top right. */
-    public static function onBoard(string $spriteId, int $x, int $y, State|true|null $state): string
+    public static function onBoard(string $spriteId, int $x, int $y, ?string $key): string
     {
-        $mark = $state === true ? self::READY : self::MARKS[$state?->value] ?? null;
+        $mark = self::MARKS[$key ?? ''] ?? null;
         if ($mark === null) {
             return '';
         }
@@ -85,7 +98,7 @@ final class MonsterMarkView
     /** How many blows it can still answer before its next turn, to whoever fights it. */
     private static function strikesLeft(Monster $monster, int $viewerId): string
     {
-        if ($monster->targetId !== $viewerId || !$monster->state->hasTarget()) {
+        if ($monster->targetId !== $viewerId || !$monster->state->hasTarget() || $monster->state === State::Fleeing) {
             return '';
         }
         $left = PlayerFactory::legacy($monster->id)->getRemaining('a');
@@ -98,18 +111,18 @@ final class MonsterMarkView
     /** The card also tells a hunted reader from a bystander. */
     private static function stateSign(Monster $monster, int $viewerId): string
     {
-        $fight = new MonsterFight();
-        if ($monster->targetId === $viewerId && $monster->state === State::Watching) {
+        $isTarget = $monster->targetId === $viewerId;
+        if ($isTarget && $monster->state === State::Watching) {
             return self::icon('ra ra-aware', 'Vous suit des yeux');
         }
-        if ($monster->targetId === $viewerId && $monster->state === State::Hunting && $fight->isHeldByFire($monster)) {
-            return self::icon('ra ra-fire', 'Tenu à distance par le feu tant qu\'on ne l\'attaque pas');
+        if ($monster->state === State::Returning) {
+            return self::icon('ra ra-footprint', 'Rentre chez lui');
         }
-        $isReady = $fight->isReady($monster);
-        if ($monster->state === State::Hunting && !$isReady) {
-            return $monster->targetId === $viewerId ? self::icon('ra ra-bleeding-eye', 'Vous chasse') : self::icon('ra ra-eyeball', 'En chasse');
+        $key = self::markOf($monster);
+        if ($key === State::Hunting->value) {
+            return $isTarget ? self::icon('ra ra-bleeding-eye', 'Vous chasse') : self::icon('ra ra-eyeball', 'En chasse');
         }
-        $mark = $isReady ? self::READY : self::MARKS[$monster->state->value] ?? null;
+        $mark = self::MARKS[$key] ?? null;
         if ($mark === null) {
             return '';
         }

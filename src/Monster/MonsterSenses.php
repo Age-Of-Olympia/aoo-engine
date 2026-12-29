@@ -35,6 +35,9 @@ final class MonsterSenses
     /** @var list<Monster> those that reacted, and strike once everything else is told */
     private array $ready = [];
 
+    /** One that was just hit answers before a fire makes it back off */
+    private bool $isAnswering = false;
+
     /** @var array<int, true> each reacts once to the same step or action */
     private array $reacted = [];
 
@@ -155,7 +158,8 @@ final class MonsterSenses
                         $this->monsters->save($monster);
                         continue;
                     }
-                    $wasAway = $monster->distanceTo($x, $y) > $monster->attackRange;
+                    $gap = $monster->distanceTo($x, $y);
+                    $wasAway = $gap > $monster->attackRange;
                     $wasFleeing = $monster->state === State::Fleeing;
                     $moved = $this->goesOn($monster, $x, $y);
                     if ($wasFleeing && $monster->state === State::Hunting) {
@@ -163,8 +167,12 @@ final class MonsterSenses
                         $said[] = $this->voice->huntsAgain($monster, $player);
                     } elseif (!$wasFleeing && $monster->state === State::Fleeing) {
                         $said[] = $this->voice->moving([$monster], $player, $this->walk->isSpent($monster), false);
+                    } elseif ($moved && $monster->state === State::Hunting && $this->fight->isHeldByFire($monster)) {
+                        $said[] = $this->fight->heldByFire($monster);
+                    } elseif ($moved && $monster->state === State::Hunting && $monster->attackRange === 1 && $monster->distanceTo($x, $y) >= $gap) {
+                        $said[] = $this->voice->minds($monster);
                     } elseif ($moved && $wasAway && $monster->state === State::Hunting && $monster->attackRange === 1 && $monster->distanceTo($x, $y) === 1
-                        && ($line = $this->fight->isHeldByFire($monster) ? $this->fight->heldByFire($monster) : $this->voice->arrives($monster, $player)) !== null) {
+                        && ($line = $this->voice->arrives($monster, $player)) !== null) {
                         $said[] = $line;
                         $this->justNoticed[$monster->id] = true;
                     } elseif ($moved) {
@@ -298,6 +306,7 @@ final class MonsterSenses
             }
         }
         $said = [];
+        $this->isAnswering = true;
         $wasAsleep = $monster->state === State::Asleep;
         if ($monster->targetId !== (int) $attacker->id || !$monster->state->hasTarget()) {
             $line = $this->spot($monster, $attacker, attacked: true);
@@ -320,7 +329,7 @@ final class MonsterSenses
             // The reward of a quiet approach: that first blow goes unanswered
             $this->ready = [];
 
-            return [...$said, $this->voice->wakesUp($monster)];
+            return array_values(array_filter([...$said, $this->voice->wakesUp($monster), $this->backsOff($monster)]));
         }
         $answers = $this->strike(answers: true);
         // Its silence would look like a fault
@@ -328,7 +337,19 @@ final class MonsterSenses
             $answers = [$this->voice->cannotAnswer($monster)];
         }
 
-        return array_values(array_filter([...$said, ...$answers]));
+        return array_values(array_filter([...$said, ...$answers, $this->backsOff($monster)]));
+    }
+
+    /** Struck from beside a fire: once it has answered, it does not stay to be struck again. */
+    private function backsOff(Monster $monster): ?string
+    {
+        $this->isAnswering = false;
+        if ($monster->state !== State::Hunting || !$this->fight->isHeldByFire($monster) || !$this->walk->react($monster)) {
+            return null;
+        }
+        $this->monsters->save($monster);
+
+        return $this->fight->heldByFire($monster);
     }
 
     /**
@@ -357,7 +378,7 @@ final class MonsterSenses
     private function react(Monster $monster): bool
     {
         $this->reacted[$monster->id] = true;
-        $moved = $this->walk->react($monster);
+        $moved = !($this->isAnswering && $monster->state === State::Hunting && $this->fight->isHeldByFire($monster)) && $this->walk->react($monster);
         if ($monster->state === State::Hunting || (!$moved && !$this->walk->isSpent($monster))) {
             $this->ready[] = $monster;
         }
@@ -444,9 +465,12 @@ final class MonsterSenses
         $this->justNoticed[$monster->id] = true;
         $this->monsters->save($monster);
         $others = $this->callPack($monster, $onItsTurn);
+        $gap = $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY);
         $moved = !$onItsTurn && $this->react($monster);
+        $isHeld = $monster->state === State::Hunting && ($this->fight->isHeldByFire($monster)
+            || ($moved && $monster->attackRange === 1 && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) >= $gap));
 
-        return $this->voice->spotted($monster, $player, $others, $moved, $onItsTurn ? null : $this->walk->isSpent($monster), time() - self::PREY_IS_TOLD_AGAIN_AFTER * $this->rules->seconds(MonsterRules::RESPITE));
+        return $this->voice->spotted($monster, $player, $others, $moved, $onItsTurn ? null : $this->walk->isSpent($monster), $isHeld, time() - self::PREY_IS_TOLD_AGAIN_AFTER * $this->rules->seconds(MonsterRules::RESPITE));
     }
 
     /** Awake, it and its pack keep their eyes on the player; asleep, it goes back to sleep. */

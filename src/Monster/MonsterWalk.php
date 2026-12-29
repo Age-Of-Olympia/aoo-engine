@@ -45,9 +45,13 @@ final class MonsterWalk
     }
 
     /** Where it can attack from, as far as its chase range. */
-    public function approach(Monster $monster, Player $self): bool
+    public function approach(Monster $monster, Player $self, bool $onItsTurn = false): bool
     {
         $steps = $self->getRemaining('mvt');
+        $isBarred = $this->barredByFire($monster, $onItsTurn);
+        if ($isBarred !== null && $isBarred($monster->x, $monster->y)) {
+            return $this->backOff($monster, $self, $isBarred);
+        }
         // A shooter only gives ground to whoever comes beside it, and not at all when nothing scares it
         $holds = $monster->attackRange > 1 && $this->isInPlace($monster)
             && ($monster->temper->isFearless() || $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) > 1);
@@ -55,12 +59,54 @@ final class MonsterWalk
             return false;
         }
         $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
-        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN, null, $isBarred);
         $spot = $monster->attackRange > 1 ? $this->shootingSpot($monster, $reach, $steps) : null;
         $spot ??= self::closestSpot($monster, $terrain, $reach);
 
         return $spot !== null
             && $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, $spot), 0, $steps), $monster->chaseRange);
+    }
+
+    /**
+     * The cells too close to a fire for it. It keeps far enough for no one to
+     * step out, strike it and step back; further still once struck. On its own
+     * turn only the light itself stops it from reaching whoever stands outside.
+     *
+     * @return (\Closure(int, int): bool)|null null when no fire bothers it
+     */
+    public function barredByFire(Monster $monster, bool $onItsTurn = false): ?\Closure
+    {
+        $fires = (new MonsterFires())->mindedBy($monster);
+        if ($fires === []) {
+            return null;
+        }
+        $isHeld = $monster->state->hasTarget() && MonsterFires::hold($monster, $fires);
+        $keeps = match (true) {
+            $isHeld && $monster->provoked => $this->rules->get(MonsterRules::FIRE_DISTANCE) + $this->rules->get(MonsterRules::PROWL),
+            $isHeld || !$onItsTurn => $this->rules->get(MonsterRules::FIRE_DISTANCE),
+            default => 0,
+        };
+
+        return static fn (int $x, int $y): bool => array_any($fires, static fn (array $fire): bool => Terrain::gap($fire['x'], $fire['y'], $x, $y) <= $fire['reach'] + $keeps);
+    }
+
+    /**
+     * The shortest way out of the cells it shuns.
+     *
+     * @param \Closure(int, int): bool $isBarred
+     */
+    public function backOff(Monster $monster, Player $self, \Closure $isBarred): bool
+    {
+        $steps = $self->getRemaining('mvt');
+        if ($steps < 1) {
+            return false;
+        }
+        $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
+        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        // reach() goes from the closest cell to the farthest: failing a way out, the last one is far
+        $out = array_find_key($reach, static fn (array $cell): bool => !$isBarred($cell['x'], $cell['y'])) ?? array_key_last($reach);
+
+        return $this->along($monster, $self, $terrain, array_slice(Terrain::path($reach, (string) $out), 0, $steps), null);
     }
 
     /** Near enough to strike whoever stands where it last saw them, with nothing in between */
@@ -231,11 +277,18 @@ final class MonsterWalk
         return $steps;
     }
 
+    /** As close to home as the fires around let it. */
     public function home(Monster $monster, Player $self): void
     {
+        $isBarred = $this->barredByFire($monster);
+        if ($isBarred !== null && $isBarred($monster->x, $monster->y)) {
+            $this->backOff($monster, $self, $isBarred);
+
+            return;
+        }
         $steps = $self->getRemaining('mvt');
         $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);
-        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN);
+        $reach = $terrain->reach($steps + self::TERRAIN_MARGIN, null, $isBarred);
         $best = null;
         foreach ($reach as $key => $cell) {
             $score = [Terrain::gap($cell['x'], $cell['y'], $monster->homeX, $monster->homeY), $cell['steps']];
@@ -259,7 +312,11 @@ final class MonsterWalk
         $walked = [];
         foreach ($path as $cell) {
             if ($leash !== null && $this->monsters->distanceToTerritory($monster, $cell[0], $cell[1], $leash) === null) {
-                break;
+                if ($walked !== [] || $this->monsters->distanceToTerritory($monster, $monster->x, $monster->y, $leash) !== null) {
+                    break;
+                }
+                // A fire drove it off its ground: nothing holds it on the way back
+                $leash = null;
             }
             $walked[] = $cell;
         }

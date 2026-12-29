@@ -17,6 +17,7 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::HUNT_LENGTH => ['Durée maximale d\'une chasse (heures)', 'Au bout de ce temps, le monstre abandonne.'],
         MonsterRules::RESPITE => ['Répit après une attaque (heures)', 'Quand un monstre vient d\'attaquer un joueur, les autres ne le chassent pas pendant ce temps : ils le suivent des yeux ou s\'enfuient. Ils ripostent quand même s\'il les attaque.'],
         MonsterRules::LATE => ['Joueur absent après (heures)', 'Si un joueur n\'a toujours pas pris son nouveau tour après ce temps, les monstres arrêtent de le chasser.'],
+        MonsterRules::KEPT_ACTIONS => ['Actions gardées pour riposter', 'Quand un monstre attaque pendant son propre tour, il garde ces actions pour répondre à une attaque. Il frappe toujours au moins une fois.'],
         MonsterRules::HIDDEN_FROM => ['Distance d\'apparition (cases)', 'Les monstres n\'apparaissent jamais plus près d\'un joueur.'],
     ],
     'Estimation d\'un combat' => [
@@ -35,6 +36,7 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::STROLL => ['Promenade (cases)', 'Distance maximale à chaque tour, quand il n\'a pas de cible.'],
         MonsterRules::STROLL_SHARE => ['Mouvements utilisés en promenade (%)', 'Le monstre garde le reste pour fuir ou poursuivre un joueur.'],
         MonsterRules::PACK_SPREAD => ['Écart dans une meute (cases)', 'Distance maximale entre les membres d\'une meute qui se promène.'],
-        MonsterRules::PROWL => ['Distance d\'alerte près d\'un feu (cases)', 'Quand un feu protège un joueur, un message le prévient si un monstre rôde à cette distance.'],
+        MonsterRules::FIRE_DISTANCE => ['Distance gardée avec un feu (cases)', 'Un monstre qui craint le feu ne s\'approche pas plus près, sauf pendant son propre tour si le joueur dort hors de portée du feu. Cette distance s\'ajoute à la portée du feu. Si elle est trop courte, un joueur peut l\'attaquer puis revenir se protéger dans le même tour.'],
+        MonsterRules::PROWL => ['Recul après une attaque près d\'un feu (cases)', 'Un monstre attaqué par un joueur que le feu protège s\'éloigne d\'autant de cases en plus. Un message prévient aussi le joueur quand un monstre rôde à cette distance de la limite.'],
     ],
 ]), ['intro' => 'Ces réglages s\'appliquent à tous les monstres.']);

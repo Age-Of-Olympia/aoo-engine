@@ -37,10 +37,19 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
 
     private MonsterRepository $monsters;
 
+    /** Shared rows some tests change, by table, with their key */
+    private const SHARED = ['items' => 'id', 'admin_settings' => 'name', 'cooking_ingredients' => 'item_id'];
+
+    /** @var array<string, array<int|string, array<string, mixed>>> those rows as they were, by table and key */
+    private array $shared = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         BundleFixtures::load('monsters');
+        foreach (self::SHARED as $table => $key) {
+            $this->shared[$table] = $this->rowsOf($table, $key);
+        }
         $this->purgePlan($this->link, self::PLAN);
         $this->link->insert('plans', ['slug' => self::PLAN, 'name' => self::PLAN]);
         foreach (range(-self::SIDE, self::SIDE) as $x) {
@@ -56,11 +65,29 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
     protected function tearDown(): void
     {
         Modules::reset();
+        foreach ($this->shared as $table => $before) {
+            $key = self::SHARED[$table];
+            $now = $this->rowsOf($table, $key);
+            foreach (array_diff_key($now, $before) as $added) {
+                $this->link->delete($table, [$key => $added[$key]]);
+            }
+            foreach ($before as $id => $row) {
+                if ($row !== ($now[$id] ?? null)) {
+                    $this->link->update($table, $row, [$key => $row[$key]]);
+                }
+            }
+        }
         parent::tearDown();
         $db = \App\Factory\EntityManagerFactory::getEntityManager()->getConnection();
         $this->purgePlan($db, self::PLAN);
         $db->executeStatement("DELETE FROM biome_types WHERE name = 'test_monstres_foret'");
         $db->executeStatement('UPDATE monster_types SET carcass = NULL');
+    }
+
+    /** @return array<int|string, array<string, mixed>> */
+    private function rowsOf(string $table, string $key): array
+    {
+        return array_column($this->link->fetchAllAssociative("SELECT * FROM {$table}"), null, $key);
     }
 
     public function testItSpotsThenWaitsBeforeBiting(): void
@@ -337,15 +364,39 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile(2, 0, self::PLAN), null, '');
         $this->senses()->playerStepped($player);
 
+        $keeps = (new \App\Monster\MonsterRules())->get(\App\Monster\MonsterRules::FIRE_DISTANCE);
+        $fromFire = fn (): int => \App\Monster\Terrain::gap((int) (new Player($spider))->getCoords()->x, (int) (new Player($spider))->getCoords()->y, 2, 0);
         $this->play($spider, time() + 4 * self::HOUR);
-        $this->assertSame(0, $this->attacksOn($player));
-
-        $this->senses()->attackedBy($spider, $player);
         $this->play($spider, time() + 5 * self::HOUR);
-        $this->assertSame(1, $this->attacksOn($player), 'it answers the blow, then the fire holds it again');
-        $this->assertSame(State::Returning, $this->monsters->find($spider)->state, 'it does not stay to be struck again');
-        $this->assertGreaterThan(1, $this->distance($spider, $player));
-        $this->assertSame('Araignée géante n\'ose pas braver le feu, et s\'éloigne.', $this->link->fetchOne("SELECT text FROM players_logs WHERE player_id = ? AND type = 'monster' ORDER BY id DESC LIMIT 1", [$player->id]));
+        $this->assertSame(0, $this->attacksOn($player));
+        $this->assertGreaterThan($keeps + 1, $fromFire(), 'nobody steps out, strikes it and steps back');
+        $this->assertStringContainsString('RPGAwesome', MonsterMarkView::onBoard('players1', 0, 0, MonsterMarkView::statesOn(self::PLAN)[$spider]));
+
+        // The player walks out of the light: it does not come during their turn, only during its own
+        (new CharacterMoveService($this->link))->move((int) $player->id, $this->coordsIdOn(self::PLAN, 2, 3), BiomeEvents::None);
+        $player = new Player($player->id);
+        $this->senses()->playerStepped($player);
+        $this->assertGreaterThan($keeps + 1, $fromFire());
+        $this->assertSame(0, $this->attacksOn($player));
+        foreach ([6, 10, 14] as $hours) {
+            $this->play($spider, time() + $hours * self::HOUR);
+        }
+        $this->assertGreaterThan(0, $this->attacksOn($player));
+    }
+
+    public function testStruckFromBesideAFireItAnswersThenBacksOff(): void
+    {
+        (new MonsterCatalog($this->link))->saveFires([['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => '1']]);
+        $player = $this->playerAt(1, 0);
+        $spider = $this->monsterAt('araignee', 0, 0);
+        $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile(2, 0, self::PLAN), null, '');
+        $this->wake($spider);
+
+        $said = $this->senses()->attackedBy($spider, $player);
+
+        $this->assertSame(1, $this->attacksOn($player));
+        $this->assertGreaterThan(1, $this->distance($spider, $player), 'one blow, not a second one');
+        $this->assertStringContainsString('tenu à distance par le feu', $said[count($said) - 1]);
     }
 
     public function testOneThatDoesNotFearFireSaysSo(): void
@@ -392,7 +443,10 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(0, $this->attacksOn($player));
 
         $worn('');
-        $this->play($spider, time() + 5 * self::HOUR);
+        // The torch drove it away: it comes back first
+        foreach ([5, 9, 13] as $hours) {
+            $this->play($spider, time() + $hours * self::HOUR);
+        }
         $this->assertGreaterThan(0, $this->attacksOn($player), 'in the bag, it protects nobody');
     }
 
@@ -561,7 +615,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         try {
             $player = $this->playerAt(2, 0);
             $spider = $this->monsterAt('araignee', 0, 0);
-            $this->senses()->playerStepped($player);
+            $this->assertStringContainsString(' vous a repéré et vous vise de loin, ', $this->senses()->playerStepped($player)[0]);
             $this->assertSame(2, $this->distance($spider, $player), 'it can shoot from there: it stays');
             $this->assertSame(0, $this->attacksOn($player), 'no shot out of nowhere');
 
@@ -967,6 +1021,20 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(6, substr_count((string) ob_get_clean(), '<tr class="item-case"'), 'the counters list each item once too');
     }
 
+    public function testItKeepsAnActionToAnswerAfterItsOwnTurn(): void
+    {
+        (new \App\Monster\MonsterRules())->set(\App\Monster\MonsterRules::KEPT_ACTIONS, 1);
+        $player = $this->playerAt(1, 0);
+        $spider = $this->monsterAt('araignee', 0, 0);
+        $this->spendActions($spider);
+        $this->senses()->playerStepped($player);
+
+        $this->play($spider, time() + 14 * self::HOUR);
+
+        $this->assertSame(1, $this->attacksOn($player));
+        $this->assertSame(1, (new Player($spider))->getRemaining('a'));
+    }
+
     public function testABagCanBeWornOnTopOfTheEquipmentLimit(): void
     {
         $player = $this->playerAt(1, 0);
@@ -1035,7 +1103,9 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
             $wear->applyNewTurnWear((int) $player->id);
             $this->assertSame($left, $this->remainingLifeOf($instance));
         }
-        $this->play($spider, time() + 7 * self::HOUR);
+        foreach ([7, 11, 15] as $hours) {
+            $this->play($spider, time() + $hours * self::HOUR);
+        }
         $this->assertGreaterThan(0, $this->attacksOn($player), 'burnt out, it holds nothing off');
     }
 
@@ -1101,7 +1171,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->playerAt(3, 0);
         $spider = $this->monsterAt('araignee', 0, 0);
         $mark = static fn (): string => MonsterMarkView::onBoard('players1', 0, 0, MonsterMarkView::statesOn(self::PLAN)[$spider] ?? null);
-        foreach (['guet' => '>?!<', 'endormi' => '>z<', 'retour' => '>?<', 'fuite' => 'RPGAwesome'] as $state => $sign) {
+        foreach (['guet' => '>?!<', 'endormi' => '>z<', 'fuite' => 'RPGAwesome'] as $state => $sign) {
             $this->link->update('monsters', ['state' => $state], ['player_id' => $spider]);
             $this->assertStringContainsString($sign, $mark(), $state);
         }
@@ -1109,8 +1179,10 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('>!<', $mark(), 'its prey is three cells away');
         $this->link->update('monsters', ['last_x' => 1], ['player_id' => $spider]);
         $this->assertStringContainsString('>!!<', $mark(), 'its prey is within reach');
-        $this->link->update('monsters', ['state' => 'balade'], ['player_id' => $spider]);
-        $this->assertSame('', $mark(), 'a stroll has none');
+        foreach (['balade', 'retour'] as $state) {
+            $this->link->update('monsters', ['state' => $state], ['player_id' => $spider]);
+            $this->assertSame('', $mark(), $state);
+        }
     }
 
     private function mind(): MonsterMind

@@ -23,6 +23,7 @@ final class MonsterVoice
     private const LURKS_CLOSE = 'vous guette, tout près';
     private const LURKS_AFAR = 'vous guette, à distance';
     private const DEFIES_FIRE = ', sans craindre le feu';
+    private const WARY_OF_FIRE = 'hésite à s\'approcher du feu.';
     private const HELD_BY_FIRE = 'rôde, tenu à distance par le feu tant que vous ne l\'attaquez pas.';
 
     /** Watching, with the player beside it: the next one is a bite */
@@ -43,9 +44,10 @@ final class MonsterVoice
      *
      * @param int $others how many of its pack come along
      * @param ?bool $isSpent no movement left; null: it has not moved yet, its turn is about to do it
+     * @param bool $isHeld a fire keeps it from coming closer
      * @param int $since one of its kind that ran since then was enough: harmless beasts are told once
      */
-    public function spotted(Monster $monster, Player $player, int $others, bool $moved, ?bool $isSpent, int $since): ?string
+    public function spotted(Monster $monster, Player $player, int $others, bool $moved, ?bool $isSpent, bool $isHeld, int $since): ?string
     {
         if ($monster->state === State::Fleeing && $moved
             && $this->monsters->hasRead((int) $player->id, null, self::nameOf($monster) . '% vous a vu et s\'enfuit%', $since)) {
@@ -61,7 +63,9 @@ final class MonsterVoice
                 true => ', mais n\'a plus la force de courir.',
                 false => ', mais ne trouve pas d\'issue : acculé, il se défend.',
             },
-            $moved => ' vous a repéré et ' . ($monster->attackRange > 1 ? 'prend position' : 'se rapproche') . ", {$where}{$spent} !",
+            $isHeld => " vous a repéré, {$where} !",
+            $monster->attackRange > 1 => ' vous a repéré et vous vise' . (self::isBeside($monster, $player) ? '' : ' de loin') . ", {$where} !",
+            $moved => " vous a repéré et se rapproche, {$where}{$spent} !",
             default => " vous a repéré, {$where} !",
         });
     }
@@ -166,18 +170,19 @@ final class MonsterVoice
     /** It has its target within reach, and did not strike yet. */
     public function lurks(Monster $monster, bool $defiesFire): ?string
     {
-        return $this->tellTargetOnce($monster, ($monster->attackRange > 1 ? self::LURKS_AFAR : self::LURKS_CLOSE) . ($defiesFire ? self::DEFIES_FIRE : '') . '.', true);
-    }
-
-    public function givesUpOnFire(Monster $monster): string
-    {
-        return $this->tellTarget($monster, 'n\'ose pas braver le feu, et s\'éloigne.');
+        return $this->tellTargetOnce($monster, (self::isBeside($monster, PlayerFactory::legacy((int) $monster->targetId)) ? self::LURKS_CLOSE : self::LURKS_AFAR) . ($defiesFire ? self::DEFIES_FIRE : '') . '.', true);
     }
 
     /** @return ?string null when the target was warned since its turn began */
     public function growls(Monster $monster): ?string
     {
         return $this->tellTargetOnce($monster, self::GROWLS);
+    }
+
+    /** Its target is outside the light, but not far enough from it. */
+    public function minds(Monster $monster): ?string
+    {
+        return $this->tellTargetOnce($monster, self::WARY_OF_FIRE, true);
     }
 
     /** @param int $since said by one of its kind since then is enough */
@@ -250,6 +255,13 @@ final class MonsterVoice
         $coords = $player->getCoords();
 
         return CompassService::direction($monster->x - (int) $coords?->x, $monster->y - (int) $coords?->y);
+    }
+
+    private static function isBeside(Monster $monster, Player $player): bool
+    {
+        $coords = $player->getCoords();
+
+        return $coords !== null && $monster->distanceTo((int) $coords->x, (int) $coords->y) <= 1;
     }
 
     private static function withOthers(int $others): string

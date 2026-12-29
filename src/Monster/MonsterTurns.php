@@ -165,10 +165,11 @@ final class MonsterTurns
 
             return;
         }
-        // Attacked, it follows the scent: no need to see whoever struck it
-        $range = $monster->provoked ? $this->rules->get(MonsterRules::SCENT) : $this->sight->range($monster);
+        // Attacked, or waiting beyond the light of a fire, it follows the scent: no need to see its prey
+        $bySmell = $monster->provoked || ($monster->state === State::Hunting && $this->fight->isHeldByFire($monster));
+        $range = $bySmell ? $this->rules->get(MonsterRules::SCENT) : $this->sight->range($monster);
         $seen = $this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $range)[$monster->targetId] ?? null;
-        if ($seen !== null && ($monster->provoked || $this->sight->sees($monster, $seen['x'], $seen['y']))) {
+        if ($seen !== null && ($bySmell || $this->sight->sees($monster, $seen['x'], $seen['y']))) {
             [$monster->lastX, $monster->lastY] = [$seen['x'], $seen['y']];
         } elseif ($monster->state === State::Fleeing || $this->walk->isInPlace($monster)) {
             // Nobody left to run from, or nobody where it was last seen
@@ -211,8 +212,9 @@ final class MonsterTurns
 
     private function hunt(Monster $monster, Player $self, int $time): void
     {
-        $this->walk->approach($monster, $self);
-        if ($this->monsters->distanceToTerritory($monster, $monster->x, $monster->y, $monster->chaseRange) === null) {
+        $this->walk->approach($monster, $self, onItsTurn: true);
+        // A fire may drive it off its ground: it waits there for its prey to leave the fire
+        if (!$this->fight->isHeldByFire($monster) && $this->monsters->distanceToTerritory($monster, $monster->x, $monster->y, $monster->chaseRange) === null) {
             $monster->calm(State::Returning);
 
             return;
@@ -227,10 +229,10 @@ final class MonsterTurns
 
             return;
         }
-        if ($monster->provoked && $monster->state === State::Hunting && $this->fight->isHeldByFire($monster)) {
-            // Struck from beside a fire it dares not come near: it does not stay to be struck again
-            $this->voice->givesUpOnFire($monster);
-            $this->walkAway($monster, $self, $x, $y);
+        // Come close to a fire to bite, it does not wait there for the answer
+        $isBarred = $this->walk->barredByFire($monster);
+        if ($isBarred !== null && $isBarred($monster->x, $monster->y)) {
+            $this->walk->backOff($monster, $self, $isBarred);
         }
     }
 
@@ -252,17 +254,24 @@ final class MonsterTurns
     private function returnHome(Monster $monster, Player $self): void
     {
         $this->walk->home($monster, $self);
-        if ($this->monsters->distanceToTerritory($monster, $monster->x, $monster->y, 0) === 0) {
+        $isBarred = $this->walk->barredByFire($monster);
+        if ($this->monsters->distanceToTerritory($monster, $monster->x, $monster->y, 0) === 0 || ($isBarred !== null && $isBarred($monster->homeX, $monster->homeY))) {
             $monster->calm($monster->restState());
         }
     }
 
     private function wander(Monster $monster, Player $self): void
     {
+        $isBarred = $this->walk->barredByFire($monster);
+        if ($isBarred !== null && $isBarred($monster->x, $monster->y)) {
+            $this->walk->backOff($monster, $self, $isBarred);
+
+            return;
+        }
         // It keeps some breath: one met on a stroll can still run
         $steps = min($this->rules->get(MonsterRules::STROLL), (int) ceil($self->getRemaining('mvt') * $this->rules->get(MonsterRules::STROLL_SHARE) / 100));
         $terrain = Terrain::around($monster, $steps);
-        $reach = $terrain->reach($steps);
+        $reach = $terrain->reach($steps, null, $isBarred);
         $keys = array_keys($reach);
         // A pack strolls together: only the cells close to another of its own
         $pack = $this->mind->packOf($monster);

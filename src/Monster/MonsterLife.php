@@ -80,9 +80,10 @@ final class MonsterLife
     /**
      * It leaves the board, and its loot where it stood.
      *
+     * @param ?Player $killer a carcass that cannot lie there goes to the free cell closest to them
      * @return ?Spoils null when it had none
      */
-    public function die(Player $monster): ?Spoils
+    public function die(Player $monster, ?Player $killer = null): ?Spoils
     {
         $coords = $monster->getCoords();
         $carcasses = new Carcasses($this->db);
@@ -95,7 +96,7 @@ final class MonsterLife
             $stacks = $carcasses->contentsOf((int) $monster->id);
             // Its cell must be free before the carcass takes it
             $this->remove((int) $monster->id);
-            $carcassCell = $carcasses->leave($carcassType, (string) $monster->data->name, $coords, $stacks);
+            $carcassCell = $carcasses->leave($carcassType, (string) $monster->data->name, $coords, $stacks, $killer?->getCoords());
             $loot = array_map(Carcasses::label(...), $stacks);
         }
 
