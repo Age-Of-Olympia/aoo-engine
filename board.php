@@ -59,7 +59,7 @@ ob_start();
 <link rel="preload" href="css/fonts/rpgawesome-webfont.woff?v=0.1.0" as="font" type="font/woff" crossorigin>
 <?= HudLayoutView::stylesheet() ?>
 <link rel="stylesheet" href="css/board-dialog.css?v=20261224">
-<link rel="stylesheet" href="css/board-skeleton.css?v=20261224">
+<link rel="stylesheet" href="css/board-skeleton.css?v=20261229">
 <style>
     /* Over the panel and the result's sheet: what failed there is said here */
     #board-status { position: fixed; z-index: 90; pointer-events: none; left: 50%; bottom: 1em; transform: translateX(-50%); margin: 0;

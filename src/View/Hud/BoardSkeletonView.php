@@ -17,7 +17,7 @@ final class BoardSkeletonView
     private const ACTIONS = 5;
     private const FEED_LINES = 4;
 
-    /** The board's <svg>, drawn empty at the size of what the character sees. */
+    /** The board's <svg>, a blank grid on the parchment, its cells where the board's will be. */
     public static function board(Sight $sight, bool $withCoordinates): string
     {
         $width = ($sight->maxX - $sight->minX + 1) * Board::TILE;
@@ -34,7 +34,6 @@ final class BoardSkeletonView
 
         return '<svg id="svg-view" class="box-shadow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="' . implode(' ', $box) . '"'
             . ' style="overflow: hidden; background: ' . Board::BACKGROUND . '"><g class="board-skeleton">'
-            . vsprintf('<rect class="hud-svg-coord-band" x="%d" y="%d" width="%d" height="%d"/>', $box)
             . "<rect class=\"board-skeleton-ground\" width=\"{$width}\" height=\"{$height}\"/><path d=\"{$lines}\"/>"
             . '</g></svg>';
     }

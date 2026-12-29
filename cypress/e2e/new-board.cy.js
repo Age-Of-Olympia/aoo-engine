@@ -44,12 +44,16 @@ describe('Nouveau plateau', () => {
     // In the body, Firefox would show the page before it
     cy.get('head link[href*="hud.min.css"]').should('exist');
     cy.get('#svg-view .board-skeleton').should('exist');
+    // On the parchment, not the grey behind missing tiles
+    cy.get('#svg-view').should('have.css', 'background-color', 'rgba(0, 0, 0, 0)');
     cy.get('#ajax-data .skeleton-card').should('exist');
     cy.get('#svg-view').then(([svg]) => {
       const { x, width } = svg.getBoundingClientRect();
       cy.wait('@board');
       cy.get('#svg-view image').should('exist');
       cy.get('.board-skeleton, .skeleton-card').should('not.exist');
+      cy.get('#svg-view').should('have.css', 'background-color', 'rgb(181, 181, 181)');
+      cy.get('#svg-container').should('have.css', 'opacity', '1');
       cy.get('#svg-view').should(([drawn]) => {
         expect(drawn.getBoundingClientRect().width).to.be.closeTo(width, 1);
         expect(drawn.getBoundingClientRect().x).to.be.closeTo(x, 1);

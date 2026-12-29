@@ -10,12 +10,14 @@ import { LEVEL_SCALE } from './below.js';
 import { CHARACTERS, drawBoard, slideBoard } from './draw.js';
 import { latest } from './latest.js';
 import { mountLineOfFire } from './line-of-fire.js';
+import { motionOff } from './motion.js';
 import { ARROW_LIFT, viewBoxOf } from './overlays.js';
 import { TILE, cellLeft, cellTop, imageSize } from './svg.js';
 import { addTutorialHooks } from './tutorial-hooks.js';
 
 // The page's skeleton gives way to a board already whole, or as far as this lets it come
 const FIRST_PICTURES_MS = 1500;
+const APPEAR_MS = 200;
 const picturesOf = ({ background, placed, entities }) => {
     const pictures = new Set([background, ...placed.map((cell) => cell.image), ...entities.map((entity) => entity.avatar)].filter(Boolean));
     return Promise.race([
@@ -95,13 +97,18 @@ export class Stage {
     }
 
     async draw(next) {
-        if (!this.board) {
+        const first = !this.board;
+        if (first) {
             await picturesOf(next);
         }
         this.lineOfFire.clear();
         this.board = next;
         this.options = new Set(next.options);
         await this.paint();
+        if (first && !motionOff()) {
+            // Its frame, as the moving layers lie beside the svg
+            this.svg.closest('#svg-container').animate({ opacity: [0, 1] }, APPEAR_MS);
+        }
     }
 
     /** A display option switched (map-controls.js): drawn again at once. */
