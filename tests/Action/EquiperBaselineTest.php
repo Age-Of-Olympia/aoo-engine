@@ -65,6 +65,30 @@ class EquiperBaselineTest extends LegacyPlayerFixtureTestCase
         );
     }
 
+    public function testWithoutAnActionLeftTheWornItemStays(): void
+    {
+        $bearer = $this->createRealPlayer('GmSpent');
+        [$sword, $bow] = [$this->itemOrSkip('gladius'), $this->itemOrSkip('arc')];
+        foreach ([$sword, $bow] as $item) {
+            $item->add_item($bearer, 1);
+        }
+        foreach ([$sword, $bow] as $item) {
+            $player = PlayerFactory::legacy($bearer->id);
+            $player->get_data();
+            $player->getCoords();
+            $player->get_caracs();
+            if ($item === $bow) {
+                $player->putBonus(['ae' => -$player->getRemaining('ae')]);
+            }
+            (new ActionExecutorService($this->actionOrSkip('equiper'), $player, $player, input: ['itemId' => (string) $item->id]))->executeAction();
+        }
+
+        $this->assertSame([(int) $sword->id], array_map('intval', $this->link->fetchFirstColumn(
+            "SELECT i.item_id FROM players e JOIN item_instances i ON i.entity_id = e.id WHERE e.holder_id = ? AND e.slot = 'main1'",
+            [$bearer->id]
+        )), 'the bow is refused, and the sword still in hand');
+    }
+
     public function testWithoutTheItemTheActionBlocks(): void
     {
         $bearer = $this->createRealPlayer('GmNaked');
