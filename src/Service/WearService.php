@@ -78,6 +78,9 @@ class WearService
      */
     private const AUTO_NONE_SLOTS = ['munition'];
 
+    /** What is eaten, crafted with, planted, spent or handed over never wears, even when it can be thrown. */
+    private const UNWEARABLE_TYPES = ['consommable', 'matiere', 'graine', 'monnaie', 'quete'];
+
     private EntityManagerInterface $entityManager;
 
     /** Injectable die — same injection point as PlantsService. */
@@ -109,15 +112,24 @@ class WearService
      */
     private static function profileExpression(): string
     {
-        $in = static fn(array $slots): string => "'" . implode("','", $slots) . "'";
+        $in = static fn(array $values): string => "'" . implode("','", $values) . "'";
 
-        return "IF(it.wear_profile <> '', it.wear_profile,
-                   CASE
+        return "CASE
+                     WHEN it.type IN (" . $in(self::UNWEARABLE_TYPES) . ") THEN '" . self::PROFILE_NONE . "'
+                     WHEN it.wear_profile <> '' THEN it.wear_profile
                      WHEN e.slot IN (" . $in(self::AUTO_WEAPON_SLOTS) . ") THEN '" . self::PROFILE_WEAPON . "'
                      WHEN e.slot IN (" . $in(self::AUTO_NEUTRAL_SLOTS) . ") THEN '" . self::PROFILE_NEUTRAL . "'
                      WHEN e.slot IN (" . $in(self::AUTO_NONE_SLOTS) . ") THEN '" . self::PROFILE_NONE . "'
                      ELSE '" . self::PROFILE_PROTECTION . "'
-                   END)";
+                   END";
+    }
+
+    /** Whether a catalogue item can wear at all: it takes a slot, and neither its type nor its slot is exempt. */
+    public static function canWear(string $type, string $slot): bool
+    {
+        return $slot !== ''
+            && !in_array($slot, self::AUTO_NONE_SLOTS, true)
+            && !in_array($type, self::UNWEARABLE_TYPES, true);
     }
 
     /**
@@ -141,8 +153,10 @@ class WearService
                AND e.slot NOT IN (" . ItemInstanceService::heldElsewhereSlots() . ")
                AND i.destroyed = 0
                AND it.durability_max + COALESCE(wear.n, 0) > 0
+               AND it.type NOT IN (?)
                AND FIND_IN_SET(?, it.wear_triggers)",
-            [$playerId, $trigger]
+            [$playerId, self::UNWEARABLE_TYPES, $trigger],
+            [1 => \Doctrine\DBAL\ArrayParameterType::STRING]
         );
     }
 

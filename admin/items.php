@@ -134,6 +134,10 @@ function item_flag_badges(object $row): string
 
 function item_wear_cell(object $row): string
 {
+    if (!\App\Service\WearService::canWear((string) ($row->type ?? ''), (string) ($row->emplacement ?? ''))) {
+        return '<span class="text-muted">—</span>';
+    }
+
     $profile = (string) ($row->wear_profile ?? '');
 
     if ($profile === \App\Service\WearService::PROFILE_NONE) {
