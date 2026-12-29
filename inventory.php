@@ -57,4 +57,4 @@ if(isset($_GET['craft'])){
 
     exit();
 }
-InventoryView::renderInventory(itemsFromBank:false);
+InventoryView::renderInventory(grid: true);

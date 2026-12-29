@@ -9,6 +9,24 @@ namespace App\Service;
  */
 final class EquipmentSlotService
 {
+    /** What the player reads for each slot. */
+    public const LABELS = [
+        'main1' => 'Main 1',
+        'main2' => 'Main 2',
+        'deuxmains' => 'Deux mains',
+        'doigt' => 'Bague',
+        'tete' => 'Tête',
+        'bouche' => 'Bouche',
+        'cou' => 'Cou',
+        'epaule' => 'Épaule',
+        'cape' => 'Cape',
+        'tronc' => 'Tronc',
+        'taille' => 'Taille',
+        'pieds' => 'Pieds',
+        'munition' => 'Munition',
+        'trophee' => 'Trophée',
+    ];
+
     /** The persisted equipment location for a catalogue emplacement. */
     public static function storageSlot(string $emplacement): string
     {

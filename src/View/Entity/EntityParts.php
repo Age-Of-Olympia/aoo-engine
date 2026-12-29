@@ -135,11 +135,10 @@ final class EntityParts
         $container = new ContainerService();
         $capacity = $container->capacityOf($profile->id());
 
-        return Ui::print_inventory(
-            \Classes\Item::get_item_list($profile->id()),
-            bagLabel: 'Contenu (' . $container->lineCountOf($profile->id())
-                . ($capacity !== null ? '/' . $capacity : '') . ' lignes)'
-        )
+        $items = \Classes\Item::get_item_list($profile->id());
+        $gauge = 'Contenu (' . $container->lineCountOf($profile->id()) . ($capacity !== null ? '/' . $capacity : '') . ' lignes)';
+
+        return Ui::print_inventory($items, sections: $items === [] ? [] : [$gauge => $items])
             // Swaps in the item images, as on the bag (no inventory.js: no Use/Drop here).
             . '<script src="js/progressive_loader.js?v=20260716"></script>';
     }

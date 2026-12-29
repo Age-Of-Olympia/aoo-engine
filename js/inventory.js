@@ -15,41 +15,6 @@ $(document).ready(function(){
         $actions.append('<button class="action" data-action="craft">Artisanat</button><br />');
     }
 
-    /* Panneau HUD (boutons par ligne) : l'aperçu redevient une fiche de
-     * lecture — ses boutons restent dans le DOM (les boutons de ligne
-     * leur délèguent l'exécution et l'état) mais sont masqués. */
-    if($('.item-case .row-action').length){
-
-        $actions.hide();
-    }
-
-
-    /* Boutons par ligne (panneau HUD, Ui::print_inventory rowActions) :
-     * sélectionner la ligne (inventUi.js pose window.* et l'état du
-     * bouton Utiliser de l'aperçu), puis déléguer au bouton d'aperçu
-     * correspondant — la logique d'état et de coût reste unique.
-     * Liaison directe (pas de délégation document) : le script est
-     * ré-exécuté à chaque chargement du panneau, une délégation
-     * s'empilerait. */
-    $('.item-case .row-action').click(function(e){
-
-        e.stopPropagation();
-
-        $(this).closest('.item-case').trigger('click');
-
-        var $preview = $('.preview-action .action[data-action="'+ $(this).data('action') +'"]').first();
-
-        /* .trigger() de jQuery ignore l'attribut disabled : ne pas
-         * exécuter une action que l'aperçu interdit (Ae/A épuisés…). */
-        if(!$preview.prop('disabled')){
-
-            $preview.trigger('click');
-        }
-
-        return false;
-    });
-
-
     /* Symétrique des correctifs marchands : « action » est une classe
      * partagée. Ce fragment se lie aux .action présents AU MOMENT de
      * son chargement — panneaux voisins compris. Un bouton Acheter du

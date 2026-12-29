@@ -1,0 +1,319 @@
+/* The player's own inventory: a grid per bag, and the card of the picked item. */
+.inventory-grid {
+    container-type: inline-size;
+    max-width: 1100px;
+    margin: 0 auto;
+    text-align: left;
+}
+
+.inventory-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.inventory-bar .item-filter-bar {
+    flex: 1 1 200px;
+}
+
+.inventory-bar .item-filter-types {
+    flex: 1 1 100%;
+}
+
+.inventory-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 14px;
+    align-items: start;
+}
+
+.inventory-bag {
+    margin-bottom: 10px;
+    padding: 8px 10px 10px;
+    background: var(--veil);
+    border: 1px solid var(--line-soft);
+    border-radius: 6px;
+}
+
+.inventory-bag h2 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 7px;
+    font: 400 17px Gloock, serif;
+}
+
+.inventory-bag h2 img {
+    width: 24px;
+    height: 24px;
+}
+
+.inventory-bag h2 small {
+    color: var(--ink-soft);
+    font: 12px Arial, sans-serif;
+}
+
+.inventory-bag h2 b {
+    margin-left: auto;
+    font: bold 13px Arial, sans-serif;
+}
+
+.inventory-bag h2 b.is-full {
+    color: var(--ko);
+}
+
+.inventory-cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 6px;
+}
+
+.inventory-grid .item-cell,
+.inventory-grid .item-cell:hover,
+.inventory-grid .item-cell:active {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 2px 3px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    box-shadow: none;
+    color: inherit;
+    transform: none;
+}
+
+.inventory-grid .item-cell:hover {
+    border-color: var(--bronze);
+}
+
+.inventory-grid .item-cell[aria-pressed="true"] {
+    outline: 3px solid var(--bronze);
+    outline-offset: -1px;
+}
+
+.inventory-grid .item-cell:focus-visible {
+    outline: 3px solid var(--info);
+}
+
+.item-cell-img {
+    position: relative;
+    width: 50px;
+    height: 50px;
+}
+
+.item-cell-img img {
+    display: block;
+    height: 50px;
+    object-fit: contain;
+}
+
+.item-cell-n {
+    position: absolute;
+    right: -9px;
+    bottom: -1px;
+    padding: 0 4px;
+    background: var(--night);
+    border-radius: 7px;
+    color: var(--on-fill);
+    font: bold 11px/15px Arial, sans-serif;
+}
+
+.item-cell-wear {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    right: 4px;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--ok) var(--left), var(--ko) var(--left));
+}
+
+.slot-icon {
+    display: inline-block;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    /* larger than the box: crops the frame of the drawing */
+    background-position: center;
+    background-size: 140%;
+    border-radius: 4px;
+    filter: contrast(1.4);
+}
+
+.inventory-slots {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 8px;
+    color: var(--ink-soft);
+    font-size: 12px;
+}
+
+.inventory-slots .slot-icon {
+    opacity: 0.65;
+}
+
+.item-cell-slot b {
+    flex: 1 0 100%;
+}
+
+.item-cell-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    width: 100%;
+    margin: 2px 0 3px;
+    color: var(--bronze-deep);
+    font: bold 11px/1.2 Arial, sans-serif;
+    text-align: center;
+}
+
+.item-cell-name {
+    display: -webkit-box;
+    width: 100%;
+    margin-top: 3px;
+    overflow: hidden;
+    font: 11.5px/1.2 Arial, sans-serif;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.inventory-free {
+    min-height: 78px;
+    border: 1px dashed var(--line);
+    border-radius: 5px;
+    opacity: 0.7;
+}
+
+.inventory-card {
+    position: sticky;
+    top: 0;
+    padding: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.inventory-card .preview-img img {
+    display: block;
+    width: 110px;
+    height: 110px;
+    margin: 0 auto 8px;
+    object-fit: contain;
+}
+
+.inventory-card .inventory-card-name {
+    margin: 0 0 2px;
+    font: 400 19px Gloock, serif;
+    text-align: center;
+}
+
+.inventory-card .preview-n {
+    margin: 0 0 6px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    text-align: center;
+}
+
+.inventory-card .preview-text {
+    height: auto;
+    max-height: 40vh;
+    margin: 6px 0 0;
+    font-size: 14px;
+}
+
+.inventory-card .preview-action {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.inventory-card .preview-action br {
+    display: none;
+}
+
+.inventory-card .preview-action button {
+    flex: 1 1 auto;
+    float: none;
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+/* A narrow panel or a phone: the card sits under the bags and stays in sight at the bottom. */
+@container (max-width: 640px) {
+    .inventory-columns {
+        display: block;
+    }
+
+    .inventory-cells {
+        grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+        gap: 5px;
+    }
+
+    .inventory-bar .item-filter-types {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .inventory-bar .item-filter-types button {
+        flex: none;
+    }
+
+    .inventory-card {
+        top: auto;
+        bottom: -12px;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: 62px minmax(0, 1fr);
+        column-gap: 10px;
+        padding: 10px 12px;
+        border-radius: 10px 10px 0 0;
+        box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .inventory-card > * {
+        grid-column: 2;
+    }
+
+    .inventory-card .preview-img {
+        grid-column: 1;
+        grid-row: 1 / 5;
+    }
+
+    .inventory-card .preview-img img {
+        width: 62px;
+        height: 62px;
+        margin: 0;
+    }
+
+    .inventory-card .inventory-card-name,
+    .inventory-card .preview-n {
+        margin: 0;
+        text-align: left;
+    }
+
+    .inventory-card .preview-text {
+        max-height: 54px;
+        margin-top: 3px;
+        font-size: 13px;
+    }
+
+    .inventory-card .preview-action {
+        grid-column: 1 / 3;
+        margin-top: 8px;
+    }
+}

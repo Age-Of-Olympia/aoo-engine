@@ -11,12 +11,10 @@ describe('equipment final checks', () => {
         cy.get('#show-inventory').click();
         cy.wait(2000);
 
-        /* Aperçu : boutons masqués (les lignes portent les actions) */
-        cy.get('.hud-panel .preview-action').should('not.be.visible');
-
         /* Bâton non porté, 1 Ae dispo : bouton Équiper actif */
-        cy.get('.hud-panel .item-case[data-id="8"] .row-action[data-action="use"]')
-            .should('have.attr', 'title', 'Équiper (1 Ae)')
+        cy.get('.hud-panel .item-case[data-id="8"]').click();
+        cy.get('.hud-panel .inventory-card .action[data-action="use"]')
+            .should('contain', 'Équiper (1 Ae)')
             .and('not.be.disabled')
             .click();
 
@@ -24,17 +22,15 @@ describe('equipment final checks', () => {
         cy.wait(4000);
         cy.get('#hud', { timeout: 10000 }).should('exist');
 
-        /* Porté : bouton plein, icône « rendre », infobulle Déséquiper */
-        cy.get('.hud-panel .item-case[data-id="8"] .row-action[data-action="use"]', { timeout: 10000 })
-            .should('have.attr', 'title', 'Déséquiper')
-            .and('have.class', 'row-action--worn')
-            .find('.ra-reverse').should('exist');
+        /* Porté : le bouton de la fiche dit Déséquiper */
+        cy.get('.hud-panel .item-case[data-id="8"]', { timeout: 10000 }).click();
+        cy.get('.hud-panel .inventory-card .action[data-action="use"]')
+            .should('contain', 'Déséquiper');
 
-        /* Plus d'Ae : les autres Équiper sont grisés avec explication */
-        cy.get('.hud-panel .item-case[data-id="19"] .row-action[data-action="use"]')
-            .should('be.disabled')
-            .invoke('attr', 'title')
-            .should('contain', "plus d'Action d'Équipement ce tour");
+        /* Plus d'Ae : les autres Équiper sont grisés */
+        cy.get('.hud-panel .item-case[data-id="19"]').click();
+        cy.get('.hud-panel .inventory-card .action[data-action="use"]')
+            .should('be.disabled');
 
         cy.screenshot('rows-final', { capture: 'viewport', overwrite: true });
 

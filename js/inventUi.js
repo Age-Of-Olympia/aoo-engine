@@ -63,7 +63,7 @@ $(document).ready(function(){
                 .html('Construire (1 A)')
                 .prop('disabled', (window.aLeft <= 0));
             }
-            else if(window.useKind == 'equip' && window.type == 'equipement' && !window.freeEmp
+            else if(window.useKind == 'equip' && window.type == 'equipement' && !window.freeEmp && !$item.data('off-limit')
                 && window.emplacement != 'munition' && window.emplacement != 'doigt'){
 
                 $('.action[data-action="use"]')

@@ -950,6 +950,21 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(['cooking' => [$part], 'cooking:plante' => [$plant]], $inBags, 'the part has one bag to go to: it is placed first');
         $this->assertSame([$material], $layout['rest']);
         $this->assertSame(1, (new \App\Service\ContainerService())->lineCountOf($id));
+
+        $_SESSION['playerId'] = $id;
+        ob_start();
+        \App\View\Inventory\InventoryView::renderInventory(grid: true);
+        $blocks = array_slice(explode('<section class="inventory-bag">', (string) ob_get_clean()), 1);
+        $shown = array_map(static fn (string $block): array => preg_match_all('/ data-id="(\d+)"\s+data-instance-id/', $block, $found) ? array_map('intval', $found[1]) : [], $blocks);
+        $this->assertEqualsCanonicalizing([$loot, $herbs], $shown[0], 'worn');
+        $this->assertMatchesRegularExpression('#class="item-cell-slot"><span[^>]*taille\.jpeg[^>]*></span><b>Taille</b></span>#', $blocks[0]);
+        $this->assertStringNotContainsString('taille.jpeg', explode('Libres', $blocks[0])[1], 'a slot in use is not free');
+        $this->assertEqualsCanonicalizing([[$part], [$plant]], [$shown[1], $shown[2]], 'one block per bag');
+        $this->assertEqualsCanonicalizing([$material, $item(\App\Service\GoldService::ITEM)], $shown[3]);
+
+        ob_start();
+        \App\View\Inventory\InventoryView::renderInventory();
+        $this->assertSame(6, substr_count((string) ob_get_clean(), '<tr class="item-case"'), 'the counters list each item once too');
     }
 
     public function testABagCanBeWornOnTopOfTheEquipmentLimit(): void

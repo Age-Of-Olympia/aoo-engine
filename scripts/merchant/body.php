@@ -107,7 +107,7 @@ switch($tab){
         </script>
         <?php
 
-        InventoryView::renderInventory(itemsFromBank:false);
+        InventoryView::renderInventory();
         break;
 
     default:

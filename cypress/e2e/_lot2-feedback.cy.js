@@ -66,7 +66,8 @@ describe('lot 2 panel escapes', () => {
 
         /* Déséquiper le Bâton de marche : confirmation puis panneau
          * rechargé, toujours ouvert */
-        cy.get('.hud-panel--open .row-action--worn').first().click();
+        cy.get('.hud-panel--open .item-case[data-equiped="1"]').first().click();
+        cy.get('.hud-panel--open .inventory-card .action[data-action="use"]').click();
         cy.wait(600);
         cy.get('.aoo-dialog').should('contain.text', 'Déséquiper');
         cy.screenshot('lot2-unequip-confirm', { capture: 'viewport', overwrite: true });

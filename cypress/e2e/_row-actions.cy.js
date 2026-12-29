@@ -12,15 +12,17 @@ describe('inventory row actions', () => {
         cy.wait(2000);
 
         /* Ligne du bâton (item 8), équipé : bouton Déséquiper */
-        cy.get('.hud-panel .item-case[data-id="8"] .row-action[data-action="use"]')
-            .should('have.attr', 'title', 'Déséquiper')
+        cy.get('.hud-panel .item-case[data-id="8"]').click();
+        cy.get('.hud-panel .inventory-card .action[data-action="use"]')
+            .should('contain', 'Déséquiper')
             .click();
 
         /* L'action recharge la page ; le panneau persiste et rouvre */
         cy.wait(4000);
         cy.get('#hud', { timeout: 10000 }).should('exist');
-        cy.get('.hud-panel .item-case[data-id="8"] .row-action[data-action="use"]', { timeout: 10000 })
-            .should('have.attr', 'title', 'Équiper');
+        cy.get('.hud-panel .item-case[data-id="8"]', { timeout: 10000 }).click();
+        cy.get('.hud-panel .inventory-card .action[data-action="use"]')
+            .should('contain', 'Équiper');
 
         cy.screenshot('row-actions', { capture: 'viewport', overwrite: true });
     });

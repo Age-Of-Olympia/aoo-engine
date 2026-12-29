@@ -412,29 +412,85 @@ class Ui{
     }
 
 
-    /**
-     * @param string|null $aeInfo     compteur d'Actions d'Équipement (HUD)
-     * @param bool        $rowActions boutons Utiliser/Jeter/Artisanat sur
-     *                                chaque ligne (panneau inventaire du
-     *                                HUD) — ils délèguent aux boutons de
-     *                                l'aperçu via js/inventory.js, la
-     *                                logique d'état reste unique.
-     * @param int|null    $aeLeft     Ae restantes ce tour : grise les
-     *                                boutons de ligne qui en coûtent
-     *                                (équiper) — mêmes règles que
-     *                                l'action `equiper`.
-     * @param int|null    $aLeft      Actions restantes : grise Construire
-     *                                des constructibles.
-     * @param int|null    $acLeft     Ac restantes ce tour : grise Utiliser
-     *                                des consommables.
-     */
     /** The line under a registered exemplar's name, with its counter's label; empty when not registered */
     public static function keptLine(string $label): string
     {
         return $label === '' ? '' : '<div class="item-kept"><span class="ra ra-ankh"></span> '. htmlspecialchars($label, ENT_QUOTES, 'UTF-8') .'</div>';
     }
 
-    public static function print_inventory($itemList, ?string $poolInfo = null, bool $rowActions = false, ?int $aeLeft = null, ?int $aLeft = null, ?int $acLeft = null, ?string $bagLabel = null){
+    /**
+     * What a list or a grid of items shows of each one, and the data its
+     * selection reads (js/inventUi.js). The texts are ready to print.
+     *
+     * @param array<object> $rows as Item::get_item_list gives them
+     * @return array<array{attributes: string, name: string, img: string, stats: string, state: string, slot: string, wornSlots: list<string>, n: int, row: object}> under the same keys
+     */
+    public static function itemLines(array $rows): array
+    {
+        $esc = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        $lines = [];
+
+        foreach (array_combine(array_keys($rows), \App\ReadModel\InventoryRows::rows($rows)) as $key => $row) {
+            $itemName = $row['customName'] !== null ? '« ' . $esc($row['customName']) . ' » (' . $row['name'] . ')' : $row['name'];
+            $caracs = array_map(static function (array $carac) use ($esc): string {
+                $text = $esc($carac['text']);
+                if ($carac['tone'] === 'magic') {
+                    return '<font color="green">' . $text . '</font>';
+                }
+
+                return '<span class="tx-' . $carac['tone'] . '">' . ($carac['struck'] ? '<del>' . $text . '</del>' : $text) . '</span>';
+            }, $row['caracs']);
+            $stateLine = $row['state'] === null ? '' : '<br /><font color="' . $row['state']['tone'] . '">'
+                . ($row['state']['broken'] ? '<b>' . $row['state']['text'] . '</b>' : $row['state']['text']) . '</font>';
+            $build = $row['build'];
+
+            $lines[$key] = [
+                'attributes' => '
+                id="'. ($row['instanceId'] !== null ? 'i' . $row['instanceId'] : $row['id']) .'"
+                data-id="'. $row['id'] .'"
+                data-instance-id="'. ($row['instanceId'] ?? '') .'"
+                data-equiped="'. ($row['equipped'] ? '1' : '0') .'"
+                data-use-kind="'. $row['useKind'] .'"
+                data-name="'. $itemName .'"
+                data-n="'. $row['n'] .'"
+                data-text="'. $row['text'] .'"
+                data-emplacement="'. $row['emplacement'] .'"
+                data-off-limit="'. (int) !empty($rows[$key]->off_limit) .'"
+                data-price="'. $row['price'] .'"
+                data-type="'. $row['type'] .'"
+                data-item-type="'. $esc($row['type']) .'"
+                data-filter-text="'. $esc($row['filterText']) .'"
+                data-bankable="'. ($row['bankable'] ? '1' : '0') .'"
+                data-lockable="'. ($row['lockable'] ? '1' : '0') .'"
+                data-state="'. $row['stateTitle'] .'"
+                data-kept="'. $esc($row['kept']) .'"
+                data-build-action="'. ($build['action'] ?? '') .'"
+                data-fp="'. ($build && $build['footprint'] !== null ? $esc((string) json_encode($build['footprint'])) : '') .'"
+                data-fp-img="'. ($build ? $esc($build['ghost']) : '') .'"
+                data-img="'. $esc($row['sprite']) .'"',
+                'name' => $itemName,
+                'img' => $row['mini'],
+                'stats' => implode(', ', $caracs),
+                'state' => $stateLine . self::keptLine($row['kept']),
+                'slot' => $row['slots'] === [] ? '' : '<div class="emplacement" data-id="' . $row['id'] . '">'
+                    . implode('', array_map(static fn (string $slot): string => '<img src="img/ui/inventory/' . $slot . '.jpeg" />', $row['slots'])) . '</div>',
+                'wornSlots' => $row['slots'],
+                'n' => $row['n'],
+                'row' => $rows[$key],
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The list of items with its preview, for the counters, the crafting screen and what a building holds.
+     *
+     * @param array<object>                $itemList
+     * @param string|null                  $poolInfo shown above the filter
+     * @param array<string, array<object>> $sections the rows by section title; none: one flat list
+     */
+    public static function print_inventory($itemList, ?string $poolInfo = null, array $sections = []){
 
 
         $defaultItem = new Item(1);
@@ -499,7 +555,7 @@ class Ui{
 
             echo '<div class="item-filter-bar">
                 <input type="search" class="item-filter" id="inventory-filter"
-                    data-item-filter=".inventory-container .item-case"
+                    data-item-filter=".item-list .item-case"
                     placeholder="Filtrer…" autocomplete="off">
             </div>';
 
@@ -515,116 +571,39 @@ class Ui{
                 <table border="1">
                     ';
 
-        /* Two sections when asked (the inventory page): what is WORN
-         * above, the BAG below with its line gauge in the header — the
-         * limit reads exactly on what it counts. Other callers (bank,
-         * craft, market) keep the flat list. */
-        $groups = [[null, $itemList]];
-        if ($bagLabel !== null) {
-            $worn = [];
-            $bag = [];
-            foreach ($itemList as $k => $r) {
-                if (!empty($r->equiped)) {
-                    $worn[$k] = $r;
-                } else {
-                    $bag[$k] = $r;
-                }
-            }
-            $groups = [['Équipé', $worn], [$bagLabel, $bag]];
-        }
+        $sections = $sections ?: ['' => $itemList];
 
-        $esc = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        foreach ($sections as $sectionTitle => $sectionRows) {
 
-        foreach ($groups as [$sectionTitle, $sectionRows]) {
-
-            if ($sectionTitle !== null && $sectionRows === []) {
-                continue;
-            }
-            if ($sectionTitle !== null) {
+            if ($sectionTitle !== '') {
                 echo '<tr class="inventory-section"><td colspan="9" style="text-align:center; font-weight:bold; padding: 6px 4px;">'
                     . $sectionTitle . '</td></tr>';
             }
 
-        foreach (\App\ReadModel\InventoryRows::rows($sectionRows, $aeLeft, $aLeft, $acLeft) as $row) {
-
-            $itemName = $row['customName'] !== null ? '« ' . $esc($row['customName']) . ' » (' . $row['name'] . ')' : $row['name'];
-            $caracs = array_map(static function (array $carac) use ($esc): string {
-                $text = $esc($carac['text']);
-                if ($carac['tone'] === 'magic') {
-                    return '<font color="green">' . $text . '</font>';
-                }
-
-                return '<span class="tx-' . $carac['tone'] . '">' . ($carac['struck'] ? '<del>' . $text . '</del>' : $text) . '</span>';
-            }, $row['caracs']);
-            $stateLine = $row['state'] === null ? '' : '<br /><font color="' . $row['state']['tone'] . '">'
-                . ($row['state']['broken'] ? '<b>' . $row['state']['text'] . '</b>' : $row['state']['text']) . '</font>';
-            $emplacement = $row['slots'] === [] ? '' : '<div class="emplacement" data-id="' . $row['id'] . '">'
-                . implode('', array_map(static fn (string $slot): string => '<img src="img/ui/inventory/' . $slot . '.jpeg" />', $row['slots'])) . '</div>';
-            $build = $row['build'];
-
-            echo '
-            <tr
-                class="item-case"
-                id="'. ($row['instanceId'] !== null ? 'i' . $row['instanceId'] : $row['id']) .'"
-                data-id="'. $row['id'] .'"
-                data-instance-id="'. ($row['instanceId'] ?? '') .'"
-                data-equiped="'. ($row['equipped'] ? '1' : '0') .'"
-                data-use-kind="'. $row['useKind'] .'"
-                data-name="'. $itemName .'"
-                data-n="'. $row['n'] .'"
-                data-text="'. $row['text'] .'"
-                data-emplacement="'. $row['emplacement'] .'"
-                data-price="'. $row['price'] .'"
-                data-type="'. $row['type'] .'"
-                data-item-type="'. $esc($row['type']) .'"
-                data-filter-text="'. $esc($row['filterText']) .'"
-                data-bankable="'. ($row['bankable'] ? '1' : '0') .'"
-                data-lockable="'. ($row['lockable'] ? '1' : '0') .'"
-                data-state="'. $row['stateTitle'] .'"
-                data-kept="'. $esc($row['kept']) .'"
-                data-build-action="'. ($build['action'] ?? '') .'"
-                data-fp="'. ($build && $build['footprint'] !== null ? $esc((string) json_encode($build['footprint'])) : '') .'"
-                data-fp-img="'. ($build ? $esc($build['ghost']) : '') .'"
-                data-img="'. $esc($row['sprite']) .'"
-            >
+            foreach (self::itemLines($sectionRows) as $line) {
+                echo '
+            <tr class="item-case" ' . $line['attributes'] . '>
                 <td width="50">
                     <div>
                         <img
                             src="img/ui/fillers/50.png"
                             height="50"
-                            data-src="'. $esc($row['mini']) .'"
+                            data-src="'. htmlspecialchars($line['img'], ENT_QUOTES, 'UTF-8') .'"
                         />
                     </div>
                 </td>
                 <td align="left" class="item-name">
-                    '. $itemName .'<br />
-                    '. implode(', ', $caracs) . $stateLine . self::keptLine($row['kept']) .'
+                    '. $line['name'] .'<br />
+                    '. $line['stats'] . $line['state'] .'
 
-                    '. $emplacement .'
+                    '. $line['slot'] .'
                 </td>
                 <td width="50">
-                    x'. $row['n'] .'
+                    x'. $line['n'] .'
                 </td>
-                ';
-
-            if($rowActions){
-
-                $use = $row['use'];
-                $drop = $row['drop'] ? '
-                    <button class="row-action" data-action="drop" title="Jeter"><span class="ra ra-underhand"></span></button>' : '';
-                $craft = $row['craft'] ? '<button class="row-action" data-action="craft" title="Artisanat"><span class="ra ra-forging"></span></button>' : '';
-
-                echo '
-                <td class="item-actions">
-                    <button class="row-action'. ($row['equipped'] ? ' row-action--worn' : '') .'" data-action="use" title="'. $use['title'] .'" '. ($use['usable'] ? '' : 'disabled') .'><span class="ra '. $use['icon'] .'"></span></button>'. $drop . $craft .'
-                </td>
-                ';
-            }
-
-            echo '
             </tr>
             ';
-        }
+            }
         }
 
 
@@ -652,7 +631,7 @@ class Ui{
         window.n =    <?php echo $defaultItemN ?>;
         window.price =    1;
         </script>
-        <script src="js/inventUi.js?v=20261219"></script>
+        <script src="js/inventUi.js?v=20261229"></script>
         <script src="js/item-filter.js?v=20261210"></script>
         <?php
 

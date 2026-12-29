@@ -12,7 +12,8 @@ describe('panel back navigation', () => {
         cy.get('#show-inventory').click();
         cy.wait(2000);
         cy.get('.hud-panel--open .hud-panel-back').should('not.be.visible');
-        cy.get('.hud-panel .item-case[data-id="89"] .row-action[data-action="craft"]').click();
+        cy.get('.hud-panel .item-case[data-id="89"]').click();
+        cy.get('.hud-panel .inventory-card .action[data-action="craft"]').click();
         cy.wait(2000);
         cy.get('.hud-panel--open .hud-panel-title').should('contain', 'Artisanat');
         cy.get('.hud-panel--open .hud-panel-back').should('be.visible');

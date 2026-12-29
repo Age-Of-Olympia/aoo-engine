@@ -20,22 +20,6 @@ final class SimulationFormView
 {
     use RendersOptionsTrait;
 
-    /** Friendly French labels for the equipment slots (emplacement keys). */
-    private const SLOT_LABELS = [
-        'main2' => 'Main 2',
-        'doigt' => 'Bague',
-        'tete' => 'Tête',
-        'bouche' => 'Bouche',
-        'cou' => 'Cou',
-        'epaule' => 'Épaule',
-        'cape' => 'Cape',
-        'tronc' => 'Tronc',
-        'taille' => 'Taille',
-        'pieds' => 'Pieds',
-        'munition' => 'Munition',
-        'trophee' => 'Trophée',
-    ];
-
     private OptionCatalog $catalog;
     private SimulationWeaponCatalog $weapons;
 
@@ -216,7 +200,7 @@ final class SimulationFormView
             $name = $side . '_equipment[' . $slot . ']';
             $current = (string) ($selected[$slot] ?? '');
             $options = $this->option('', '—') . $this->options($items, $current);
-            $label = self::SLOT_LABELS[$slot] ?? ucfirst($slot);
+            $label = \App\Service\EquipmentSlotService::LABELS[$slot] ?? ucfirst($slot);
             $html .= $this->group($label, '<select class="form-control" name="' . $this->esc($name) . '">' . $options . '</select>');
         }
 

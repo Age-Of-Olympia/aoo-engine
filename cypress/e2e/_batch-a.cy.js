@@ -73,7 +73,8 @@ describe('batch A panels', () => {
     it('craft row button opens the craft panel pre-filtered', () => {
         cy.get('#show-inventory').click();
         cy.wait(2000);
-        cy.get('.hud-panel .item-case[data-id="89"] .row-action[data-action="craft"]').click();
+        cy.get('.hud-panel .item-case[data-id="89"]').click();
+        cy.get('.hud-panel .inventory-card .action[data-action="craft"]').click();
         cy.wait(2000);
         cy.get('.hud-panel--open .hud-panel-title').should('contain', 'Artisanat');
         cy.url().should('not.contain', 'craft');

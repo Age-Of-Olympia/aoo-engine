@@ -1446,14 +1446,6 @@ body:has(#hud) #view-landing-wrapper {
     opacity: 0.35;
 }
 
-/* Objet porté : bouton « rendre » plein — encre nuit, glyphe
- * parchemin — l'état équipé se lit sans ouvrir l'infobulle. */
-#hud .hud-panel .item-actions .row-action--worn {
-    background: var(--hud-night);
-    border-color: var(--hud-night);
-    color: var(--on-fill);
-}
-
 /* Vue de sélection : en bout de la ligne de tête (nom, race, puis
  * les alvéoles), sans titre, seulement quand la place est là (dès les
  * écrans de portable courants) — en dessous, la fiche complète reste à
