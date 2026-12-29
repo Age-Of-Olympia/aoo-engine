@@ -23,6 +23,8 @@ const X = 900;
 const Y = 900;
 /** What to hold for each weapon type an action may ask for. */
 const WEAPONS = ['melee' => ['gladius'], 'tir' => ['arc', 'fleche'], 'jet' => ['lance']];
+/** Reduce the effects one carries: nothing to see without one. */
+const NEED_AN_EFFECT = ['purge', 'purification'];
 /** These act on an object, a tile or a building. */
 const NOT_ON_A_CHARACTER = ['build', 'consume', 'craft', 'dig', 'equip', 'gesture', 'give', 'repair', 'search', 'work'];
 
@@ -50,14 +52,14 @@ final class Scene
         return (string) curl_exec($this->browser);
     }
 
-    /** Both fighters lightly wounded, rested, with no effect, $distance tiles apart. */
+    /** Both fighters lightly wounded, rested, with no effect, $distance tiles apart; the actor has Mvt to spare. */
     private function reset(int $distance): void
     {
         $both = $this->actor . ',' . $this->target;
         $this->db->executeStatement("DELETE FROM players_bonus WHERE player_id IN ($both)
             OR player_id IN (SELECT id FROM players WHERE holder_id = {$this->actor})");
         $this->db->executeStatement("DELETE FROM players_effects WHERE player_id IN ($both)");
-        $this->db->executeStatement("INSERT INTO players_bonus (player_id, name, n) VALUES ({$this->actor}, 'pv', -5), ({$this->target}, 'pv', -5)");
+        $this->db->executeStatement("INSERT INTO players_bonus (player_id, name, n) VALUES ({$this->actor}, 'pv', -5), ({$this->actor}, 'mvt', 10), ({$this->target}, 'pv', -5)");
         $this->db->executeStatement("UPDATE turns SET anti_berserk_time = 0 WHERE player_id IN ($both)");
         // A tired target: without it the attacks of a beginner almost always miss.
         $this->db->executeStatement("UPDATE players SET malus = IF(id = {$this->target}, 12, 0) WHERE id IN ($both)");
@@ -92,6 +94,9 @@ final class Scene
     {
         $this->hold($weaponType);
         $this->reset(max(1, $distance));
+        if (in_array($action, NEED_AN_EFFECT, true)) {
+            $this->db->executeStatement("INSERT INTO players_effects (player_id, name, endTime, value) VALUES ({$this->actor}, 'ralentissement', ?, 5)", [time() + 86400]);
+        }
 
         return $this->post('action.php', [
             'action' => $action,
