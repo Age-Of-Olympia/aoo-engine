@@ -3,6 +3,7 @@
 namespace App\ReadModel;
 
 use App\Entity\BuildingDetails;
+use App\Monster\Carcasses;
 use App\ReadModel\EntityProfile;
 use App\Service\BuildingService;
 
@@ -49,7 +50,8 @@ final class EntityFacts
      */
     public static function status(EntityProfile $profile): ?array
     {
-        if ($profile->details === null && !$profile->isLockable) {
+        // Nobody built a carcass: it has none
+        if (($profile->details === null && !$profile->isLockable) || (new Carcasses())->isType((string) $profile->target->data->race)) {
             return null;
         }
 

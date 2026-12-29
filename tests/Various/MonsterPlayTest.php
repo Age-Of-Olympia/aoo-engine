@@ -4,6 +4,7 @@ namespace Tests\Various;
 
 use App\Module\Module;
 use App\Module\Modules;
+use App\Monster\Carcasses;
 use App\Monster\MonsterCatalog;
 use App\Monster\MonsterLife;
 use App\Monster\MonsterMind;
@@ -18,6 +19,8 @@ use App\Service\Map\BiomeGrowthService;
 use App\Service\Map\CharacterMoveService;
 use App\Service\PlayerService;
 use App\View\Observe\MonsterMarkView;
+use App\View\Entity\EntityParts;
+use App\ReadModel\EntityProfile;
 use Classes\Player;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 use Tests\Support\BundleFixtures;
@@ -57,6 +60,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $db = \App\Factory\EntityManagerFactory::getEntityManager()->getConnection();
         $this->purgePlan($db, self::PLAN);
         $db->executeStatement("DELETE FROM biome_types WHERE name = 'test_monstres_foret'");
+        $db->executeStatement('UPDATE monster_types SET carcass = NULL');
     }
 
     public function testItSpotsThenWaitsBeforeBiting(): void
@@ -663,6 +667,94 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
             [$this->coordsIdOn(self::PLAN, 0, 0)]
         ));
         $this->assertSame($xpBefore + 20, (int) $this->link->fetchOne('SELECT xp FROM progression WHERE player_id = ?', [$player->id]), 'the XP its type sets');
+    }
+
+    public function testItsCarcassKeepsTheLootForWhoeverStandsBesideIt(): void
+    {
+        $this->link->executeStatement("UPDATE monster_types t JOIN races r ON r.id = t.race_id SET t.carcass = 'torche_sol' WHERE r.name = 'sanglier'");
+        $carcasses = new Carcasses($this->link);
+        $cell = $this->tile(0, 0, self::PLAN);
+        $boar = $this->monsterAt('sanglier', 0, 0);
+        $dead = new Player($boar);
+        $dead->get_data();
+        $spoils = (new MonsterLife($this->link))->die($dead);
+
+        $carcass = $carcasses->at($cell);
+        $this->assertNotNull($carcass);
+        $this->createdPlayerIds[] = $carcass['id'];
+        $this->assertSame('Carcasse (Sanglier)', $carcass['name']);
+        $this->assertStringStartsWith('Sanglier laisse une carcasse à dépecer : ', (string) $spoils?->sentence());
+        $this->assertFalse($this->link->fetchOne('SELECT 1 FROM map_items WHERE coords_id = ?', [$this->coordsIdOn(self::PLAN, 0, 0)]), 'nothing on the ground');
+        $this->assertNotFalse($this->link->fetchOne('SELECT 1 FROM entity_decay WHERE player_id = ?', [$carcass['id']]), 'left alone, it rots');
+        $loot = $carcasses->contentsOf($carcass['id']);
+        $this->assertNotSame([], $loot);
+        $this->assertSame('', EntityParts::statusHtml(EntityProfile::of($this->playerAt(2, 2), $carcass['id'])), 'nobody built it');
+
+        try {
+            $carcasses->butcher($this->playerAt(3, 0), $cell);
+            $this->fail('too far');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Approchez-vous pour la dépecer.', $e->getMessage());
+        }
+
+        $hunter = $this->playerAt(1, 1);
+        $this->assertTrue($carcasses->butcher($hunter, $cell));
+        foreach ($loot as $stack) {
+            $this->assertSame($stack['n'], (int) $this->link->fetchOne('SELECT n FROM players_items WHERE player_id = ? AND item_id = ?', [$hunter->id, $stack['item_id']]));
+        }
+        $this->assertNull($carcasses->at($cell), 'empty, it goes');
+        $this->assertStringContainsString('a dépecé une carcasse', (string) $this->link->fetchOne("SELECT text FROM players_logs WHERE player_id = ? AND type = 'loot' ORDER BY id DESC LIMIT 1", [$hunter->id]));
+    }
+
+    public function testTheCarcassGoesBesideWhatHoldsTheCell(): void
+    {
+        $this->link->executeStatement("UPDATE monster_types t JOIN races r ON r.id = t.race_id SET t.carcass = 'torche_sol' WHERE r.name = 'loup'");
+        $this->playerAt(0, 0);
+        $carcasses = new Carcasses($this->link);
+
+        $cell = $carcasses->leave('torche_sol', 'Loup', $this->tile(0, 0, self::PLAN), [['item_id' => 1, 'name' => 'or', 'label' => 'Or', 'n' => 2]]);
+
+        $this->assertNotNull($cell);
+        $this->createdPlayerIds[] = $carcasses->at($cell)['id'] ?? 0;
+        $this->assertSame(1, max(abs($cell->x), abs($cell->y)));
+    }
+
+    public function testItsLootFallsWhereNoCellTakesACarcass(): void
+    {
+        foreach (range(-1, 1) as $x) {
+            foreach (range(-1, 1) as $y) {
+                $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile($x, $y, self::PLAN), null, '');
+            }
+        }
+        $meat = (int) $this->link->fetchOne("SELECT MIN(id) FROM items WHERE name = 'viande_crue'");
+
+        $cell = (new Carcasses($this->link))->leave('torche_sol', 'Loup', $this->tile(0, 0, self::PLAN), [['item_id' => $meat, 'name' => 'viande_crue', 'label' => 'Viande crue', 'n' => 2]]);
+
+        $this->assertNull($cell);
+        $this->assertSame(2, (int) $this->link->fetchOne('SELECT n FROM map_items WHERE item_id = ? AND coords_id = ?', [$meat, $this->coordsIdOn(self::PLAN, 0, 0)]));
+    }
+
+    public function testAFullBagLeavesTheRestInTheCarcass(): void
+    {
+        $this->link->executeStatement("UPDATE monster_types t JOIN races r ON r.id = t.race_id SET t.carcass = 'torche_sol' WHERE r.name = 'loup'");
+        $carcasses = new Carcasses($this->link);
+        $cell = $this->tile(0, 0, self::PLAN);
+        $meat = (int) $this->link->fetchOne("SELECT MIN(id) FROM items WHERE name = 'viande_crue'");
+        $carcasses->leave('torche_sol', 'Loup', $cell, [['item_id' => $meat, 'name' => 'viande_crue', 'label' => 'Viande crue', 'n' => 2]]);
+        $id = $carcasses->at($cell)['id'] ?? 0;
+        $this->createdPlayerIds[] = $id;
+        $hunter = $this->playerAt(1, 0);
+        foreach ($this->link->fetchFirstColumn("SELECT MIN(id) FROM items WHERE name <> 'viande_crue' AND id > 1 GROUP BY name LIMIT 40") as $itemId) {
+            $this->link->executeStatement('INSERT IGNORE INTO players_items (player_id, item_id, n) VALUES (?, ?, 1)', [$hunter->id, $itemId]);
+        }
+
+        try {
+            $carcasses->butcher($hunter, $cell);
+            $this->fail('the bag is full');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Votre sac est plein.', $e->getMessage());
+        }
+        $this->assertSame(2, $carcasses->contentsOf($id)[0]['n'], 'nothing is lost');
     }
 
     public function testItNeverGainsExperience(): void

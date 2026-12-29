@@ -78,6 +78,7 @@ final class EntityParts
     /**
      * The state pastille of a building or a lockable thing: Ouvert/Fermé
      * for what can be shut, the build state of a building, and its PV.
+     * Nobody built a carcass: it has none.
      */
     public static function statusHtml(EntityProfile $profile): string
     {

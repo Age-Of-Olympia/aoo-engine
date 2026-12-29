@@ -83,6 +83,7 @@ $hints = array_column($catalog->tempers(), 'hint', 'code');
 $conn = EntityManagerFactory::getEntityManager()->getConnection();
 $actions = $conn->fetchAllKeyValue('SELECT name, name FROM actions ORDER BY name');
 $items = $conn->fetchAllKeyValue("SELECT name, IF(MAX(label) <> '', MAX(label), name) FROM items GROUP BY name ORDER BY 2");
+$carcassTypes = $catalog->carcassTypes();
 $types = $catalog->all();
 
 $cards = '';
@@ -112,7 +113,9 @@ foreach ($types as $type) {
         . '</div>' . formCheckbox('starts_asleep', $type['starts_asleep'], 'Endormi à l\'apparition')
         . formCheckbox('keeps_to_lair', $type['keeps_to_lair'], 'Reste autour de son repaire, même dans un biome')
         . formCheckbox('fears_fire', $type['fears_fire'], 'Craint le feu : n\'attaque pas un joueur protégé par un feu (liste plus bas), sauf s\'il l\'a provoqué')
-        . '<h6 class="mt-3">Butin</h6>' . $lines
+        . '<h6 class="mt-3">Butin</h6><div class="form-row">'
+        . formField('Carcasse', formSelect('carcass', $carcassTypes, $type['carcass'], '— aucune, le butin tombe au sol —'), 'form-group col-md-5', 'Elle garde le butin. Un joueur la dépèce depuis une case voisine.')
+        . '</div>' . $lines
         . '<button class="btn btn-primary" name="type_save" value="1">Enregistrer</button>'
         . ' <a class="btn btn-outline-secondary" href="/admin/races.php?edit=' . $type['race_id'] . '">Caracs</a></form>');
 }

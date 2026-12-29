@@ -221,3 +221,14 @@ $(document).off('click.pickupLine').on('click.pickupLine', '.ground-take', funct
         .then(function(r){ return r.text(); })
         .then(function(t){ aooAlert(t).then(function(){ document.location.reload(); }); });
 });
+
+/* Dépecer une carcasse voisine : le butin va au sac, les évènements le
+   racontent ; seul un sac plein s'affiche. */
+$(document).off('click.butcher').on('click.butcher', '.butcher', function(){
+
+    this.disabled = true;
+
+    aooGestureFetch('api/monster/butcher.php', {x: this.getAttribute('data-x'), y: this.getAttribute('data-y')}, function(data){
+        aooResultMessage(data).then(function(){ document.location.reload(); });
+    });
+});

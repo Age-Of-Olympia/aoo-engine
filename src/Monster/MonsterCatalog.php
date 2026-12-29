@@ -22,7 +22,7 @@ final class MonsterCatalog
 
     /**
      * @return list<array{race_id: int, name: string, label: string, temper: string, starts_asleep: bool, level: int, xp: ?int,
-     *     chase_range: int, territory_radius: int, pack_size: int, keeps_to_lair: bool, fears_fire: bool, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string, alive: int, loot: list<array{item: string, n_min: int, n_max: int, chance: int}>}>
+     *     chase_range: int, territory_radius: int, pack_size: int, keeps_to_lair: bool, fears_fire: bool, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string, carcass: ?string, alive: int, loot: list<array{item: string, n_min: int, n_max: int, chance: int}>}>
      */
     public function all(): array
     {
@@ -52,6 +52,7 @@ final class MonsterCatalog
             'attack_range' => (int) $row['attack_range'],
             'attack_text' => (string) $row['attack_text'],
             'sign_text' => $row['sign_text'] === null ? null : (string) $row['sign_text'],
+            'carcass' => $row['carcass'] === null ? null : (string) $row['carcass'],
             'alive' => (int) $row['alive'],
             'loot' => $loot[(int) $row['race_id']] ?? [],
         ], $this->db->fetchAllAssociative(
@@ -67,7 +68,7 @@ final class MonsterCatalog
      *
      * @param array<string, mixed> $line
      * @return array{temper: string, starts_asleep: int, level: int, xp: ?int, chase_range: int, territory_radius: int, pack_size: int,
-     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string}
+     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string, carcass: ?string}
      */
     public static function behaviour(array $line): array
     {
@@ -87,12 +88,13 @@ final class MonsterCatalog
             'attack_range' => max(1, (int) ($line['attack_range'] ?? 1)),
             'attack_text' => $text('attack_text') ?: 'attaque',
             'sign_text' => $text('sign_text') ?: null,
+            'carcass' => $text('carcass') ?: null,
         ];
     }
 
     /**
      * @param array{temper: string, starts_asleep: int, level: int, xp: ?int, chase_range: int, territory_radius: int, pack_size: int,
-     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string} $behaviour
+     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string, carcass: ?string} $behaviour
      * @param list<array{item: string, n_min: int, n_max: int, chance: int}> $loot
      */
     public function save(int $raceId, array $behaviour, array $loot): void
@@ -102,6 +104,9 @@ final class MonsterCatalog
         }
         if ($this->db->fetchOne('SELECT 1 FROM actions WHERE name = ?', [$behaviour['attack_action']]) === false) {
             throw new InvalidArgumentException('Action d\'attaque inconnue.');
+        }
+        if ($behaviour['carcass'] !== null && !isset($this->carcassTypes()[$behaviour['carcass']])) {
+            throw new InvalidArgumentException('Carcasse « ' . $behaviour['carcass'] . ' » : bâtiment inconnu.');
         }
         if ($behaviour['level'] < 1 || $behaviour['pack_size'] < 1 || min((int) $behaviour['xp'], $behaviour['chase_range'], $behaviour['territory_radius']) < 0) {
             throw new InvalidArgumentException('Ces nombres ne peuvent pas être négatifs, et le rang et la meute valent au moins 1.');
@@ -128,6 +133,12 @@ final class MonsterCatalog
         });
     }
 
+    /** @return array<string, string> name => label of the structures a monster may leave behind */
+    public function carcassTypes(): array
+    {
+        return $this->db->fetchAllKeyValue("SELECT name, label FROM races WHERE type_kind = 'building' ORDER BY label");
+    }
+
     /** @return array<string, array<string, scalar|null>> code => line of `monster_tempers`, the most fearful first */
     public function tempers(): array
     {
@@ -140,7 +151,7 @@ final class MonsterCatalog
      *
      * @param ?list<array<string, string>> $lines null: the tempers stay
      * @param array<int, array{0: array{temper: string, starts_asleep: int, level: int, xp: ?int, chase_range: int, territory_radius: int, pack_size: int,
-     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string}, 1: list<array{item: string, n_min: int, n_max: int, chance: int}>}> $types race id => behaviour, loot
+     *     keeps_to_lair: int, fears_fire: int, attack_action: string, attack_range: int, attack_text: string, sign_text: ?string, carcass: ?string}, 1: list<array{item: string, n_min: int, n_max: int, chance: int}>}> $types race id => behaviour, loot
      */
     public function saveTempers(?array $lines, array $types = []): void
     {

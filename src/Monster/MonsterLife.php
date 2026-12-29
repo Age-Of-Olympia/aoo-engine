@@ -16,7 +16,7 @@ use Doctrine\DBAL\Connection;
 
 /**
  * A monster appears, and dies. It is an NPC with a row in `monsters`; its
- * loot is drawn when it appears and falls where it dies. It does not go to
+ * loot is drawn when it appears; it stays in its carcass, or falls where it dies. It does not go to
  * the Enfers: it leaves the board, its row stays for the events naming it.
  */
 final class MonsterLife
@@ -78,17 +78,33 @@ final class MonsterLife
     }
 
     /**
-     * It drops its loot and leaves the board.
+     * It leaves the board, and its loot where it stood.
      *
-     * @return ?Spoils null when nothing fell
+     * @return ?Spoils null when it had none
      */
     public function die(Player $monster): ?Spoils
     {
         $coords = $monster->getCoords();
-        $fallen = (new LootSpillService())->spill($monster, holderSurvives: true);
-        $this->remove((int) $monster->id);
+        $carcasses = new Carcasses($this->db);
+        $carcassType = $carcasses->typeLeftBy((string) $monster->data->race);
+        if ($carcassType === null || $coords === null) {
+            $loot = array_values((new LootSpillService())->spill($monster, holderSurvives: true));
+            $this->remove((int) $monster->id);
+            $carcassCell = null;
+        } else {
+            $stacks = $carcasses->contentsOf((int) $monster->id);
+            // Its cell must be free before the carcass takes it
+            $this->remove((int) $monster->id);
+            $carcassCell = $carcasses->leave($carcassType, (string) $monster->data->name, $coords, $stacks);
+            $loot = array_map(Carcasses::label(...), $stacks);
+        }
 
-        return $fallen === [] || $coords === null ? null : new Spoils((string) $monster->data->name, array_values($fallen), (int) $coords->x, (int) $coords->y);
+        if ($loot === [] || $coords === null) {
+            return null;
+        }
+        $cell = $carcassCell ?? $coords;
+
+        return new Spoils((string) $monster->data->name, $loot, (int) $cell->x, (int) $cell->y, $carcassCell !== null);
     }
 
     /** Off the board with nothing left behind (an animator takes it away). */

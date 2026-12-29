@@ -216,6 +216,7 @@ $res = $db->exe($sql, array($x, $y, $coords->z, $coords->plan));
 // Ce que tiennent les contenants de la case — visible seulement ouvert
 // et pour les siens (règle du foyer).
 \App\View\Observe\ContainerPeekView::render($player, (int) $x, (int) $y, $coords);
+\App\View\Observe\CarcassView::render($player, (int) $x, (int) $y, $coords);
 
 
 // forbidden trigger
@@ -279,7 +280,7 @@ if(!empty($card)){
     }
 
     ?>
-    <script src="js/observe.js?v=20261025"></script>
+    <script src="js/observe.js?v=20261229"></script>
     <?php
 }
 

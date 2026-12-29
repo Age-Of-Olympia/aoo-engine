@@ -2,7 +2,7 @@
 
 namespace App\Monster;
 
-/** What a monster dropped, and where. */
+/** What a monster left, and where. */
 final class Spoils
 {
     /** @param list<string> $stacks "Croc x2", as the loot service names them */
@@ -11,12 +11,13 @@ final class Spoils
         private readonly array $stacks,
         private readonly int $x,
         private readonly int $y,
+        private readonly bool $inCarcass,
     ) {
     }
 
     public function sentence(): string
     {
-        return "{$this->monster} laisse tomber : " . implode(', ', $this->stacks) . " (en {$this->x},{$this->y}).";
+        return $this->monster . ($this->inCarcass ? ' laisse une carcasse à dépecer : ' : ' laisse tomber : ') . implode(', ', $this->stacks) . " (en {$this->x},{$this->y}).";
     }
 
     /** @return list<string> labels, without the counts */
