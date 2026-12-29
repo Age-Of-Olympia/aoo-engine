@@ -601,7 +601,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->senses()->playerActed(new Player($player->id), $spider);
         $this->assertSame(2, $this->attacksOn($player));
         $this->assertSame(
-            ['Araignée géante n\'a plus la force de riposter avant son prochain tour.'],
+            ['Araignée géante encaisse sans riposter.'],
             $this->senses()->playerActed(new Player($player->id), $spider)
         );
         $this->assertSame([], $this->senses()->playerActed(new Player($player->id), $spider), 'said once in its turn');
@@ -1179,6 +1179,8 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertStringContainsString('>!<', $mark(), 'its prey is three cells away');
         $this->link->update('monsters', ['last_x' => 1], ['player_id' => $spider]);
         $this->assertStringContainsString('>!!<', $mark(), 'its prey is within reach');
+        $this->spendActions($spider);
+        $this->assertStringContainsString('>!!<', $mark(), 'whether it has a blow left is a surprise');
         foreach (['balade', 'retour'] as $state) {
             $this->link->update('monsters', ['state' => $state], ['player_id' => $spider]);
             $this->assertSame('', $mark(), $state);

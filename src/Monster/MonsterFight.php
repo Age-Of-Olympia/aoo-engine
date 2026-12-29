@@ -104,15 +104,8 @@ final class MonsterFight
         return $this->voice->heldByFire($monster, time() - intdiv($this->rules->seconds(MonsterRules::RESPITE), 2));
     }
 
-    /** Hunting, with its target within reach, an action left and no fire in the way */
-    public function isReady(Monster $monster): bool
-    {
-        return $this->isWithinReach($monster)
-            && PlayerFactory::legacy($monster->id)->getRemaining('a') > 0
-            && !$this->isHeldByFire($monster);
-    }
-
-    private function isWithinReach(Monster $monster): bool
+    /** Hunting, its target within reach. Whether it has a blow left is not to be told. */
+    public function isWithinReach(Monster $monster): bool
     {
         return $monster->state === State::Hunting
             && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange;

@@ -13,7 +13,7 @@ final class MonsterVoice
     /** Type of these lines in the journal */
     public const LOG_TYPE = 'monster';
 
-    private const NO_ANSWER = 'n\'a plus la force de riposter avant son prochain tour.';
+    private const NO_ANSWER = 'encaisse sans riposter.';
 
     /** It noticed someone just bitten, and leaves them alone */
     private const WATCHES = 'vous suit des yeux';
