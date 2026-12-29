@@ -418,7 +418,8 @@ $(document).ready(function(){
         var currentColor = green;
         events.forEach(function(event){
             segment(cursor, event.point, currentColor);
-            currentColor = event.color;
+            /* A wall stops the shot: whatever comes behind it, the line stays red */
+            currentColor = currentColor === red ? red : event.color;
             point(event.point, event.color, event.label);
             cursor = event.point;
         });
