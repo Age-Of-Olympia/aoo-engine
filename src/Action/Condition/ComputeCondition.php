@@ -154,7 +154,9 @@ class ComputeCondition extends BaseCondition implements HasParameterSchemaInterf
             isActor: true,
             isPure: $this->pure,
         );
-        $lostPv = min($this->distance, max(0, $threshold - $total));
+        // A fall costs one PV per cell jumped at most, plus what the obstacles crossed took off the roll.
+        $maxLostPv = $this->distance + $conditionObject->getObstacleMalus();
+        $lostPv = min($maxLostPv, max(0, $threshold - $total));
         if ($lostPv > 0) {
             $actor->putBonus(['pv' => -$lostPv]);
         }

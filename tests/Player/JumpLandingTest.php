@@ -19,11 +19,11 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\Action\Mock\ScriptedDice;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
 
-/** After a jump attack, a landing roll below its threshold costs the missing points in PV, one per cell jumped at most. */
+/** After a jump attack, a landing roll below its threshold costs the missing points in PV: at most one per cell jumped, plus the malus of the obstacles crossed. */
 #[Group('action')]
 class JumpLandingTest extends LegacyPlayerFixtureTestCase
 {
-    /** @return array<string, array{int, int, int, int}> distance, landing roll, crossed character malus, PV lost */
+    /** @return array<string, array{int, int, int, int, 4?: int}> distance, landing roll, crossed character malus, PV lost, obstacle malus */
     public static function landings(): array
     {
         return [
@@ -33,16 +33,19 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
             'the distance malus does not weigh on it (threshold 10 at three cells)' => [3, 10, 0, 0],
             'one point short at three cells' => [3, 9, 0, 1],
             'far below, one PV per cell jumped at most' => [3, 1, 10, 3],
+            'two obstacles raise the maximum by their malus' => [3, 1, 10, 13, 10],
+            'an obstacle costs nothing on a good landing' => [2, 11, 0, 0, 5],
+            'eight cells over six obstacles' => [8, 23, 0, 38, 30],
         ];
     }
 
     #[DataProvider('landings')]
-    public function testAMissedLandingCostsTheMissingPoints(int $distance, int $landing, int $characterMalus, int $lost): void
+    public function testAMissedLandingCostsTheMissingPoints(int $distance, int $landing, int $characterMalus, int $lost, int $obstacleMalus = 0): void
     {
         $jumper = $this->jumper();
         $before = $jumper->getRemaining('pv');
 
-        $result = $this->attack($jumper, $distance, [[50], [1], [$landing]], $characterMalus);
+        $result = $this->attack($jumper, $distance, [[200], [1], [$landing]], $characterMalus, obstacleMalus: $obstacleMalus);
 
         $this->assertTrue($result->isSuccess());
         $this->assertSame($before - $lost, $jumper->getRemaining('pv'));
@@ -111,7 +114,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
     }
 
     /** @param list<list<int>> $rolls attack, defence, then the landing */
-    private function attack(Player $jumper, int $distance, array $rolls, int $characterMalus = 0, bool $jump = true): ConditionResult
+    private function attack(Player $jumper, int $distance, array $rolls, int $characterMalus = 0, bool $jump = true, int $obstacleMalus = 0): ConditionResult
     {
         $target = $this->characterAt('GmCibleSaut', (int) $jumper->coords->x + $distance, (int) $jumper->coords->y);
 
@@ -128,6 +131,7 @@ class JumpLandingTest extends LegacyPlayerFixtureTestCase
 
         $rolled = new ConditionObject();
         $rolled->setCharacterMalus($characterMalus);
+        $rolled->setObstacleMalus($obstacleMalus);
 
         return (new ComputeCondition(new ScriptedDice($rolls), RollDefense::Melee, RollReach::Melee))
             ->check($jumper, $target, $condition, $rolled);
