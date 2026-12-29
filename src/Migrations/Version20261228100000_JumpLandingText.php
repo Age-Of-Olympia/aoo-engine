@@ -11,7 +11,8 @@ use Doctrine\Migrations\AbstractMigration;
 final class Version20261228100000_JumpLandingText extends AbstractMigration
 {
     private const OLD_TEXT = 'Saute sur la cible, puis l\'attaque au contact. Plus la distance augmente, moins l\'attaque touchera facilement, mais plus elle fera de dégâts.';
-    private const NEW_TEXT = self::OLD_TEXT . ' Une mauvaise réception fait perdre des PV, même si l\'attaque rate.';
+    /** 150 characters at most: the size of actions.text in production. */
+    private const NEW_TEXT = 'Saute sur la cible et l\'attaque. De loin, l\'attaque touche moins facilement, mais fait plus de dégâts. Une mauvaise réception fait perdre des PV.';
 
     public function getDescription(): string
     {
