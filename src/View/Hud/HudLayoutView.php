@@ -21,7 +21,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261229a';
+    public const VERSION = '20261229b';
 
     public static function render(Player $player): void
     {
@@ -89,7 +89,7 @@ final class HudLayoutView
             'hideBoardCoords'  => 'Masquer les coordonnées du bord',
             'hideBuildingsLayer' => 'Masquer les bâtiments (cartes)',
             'hideStructureBorders' => 'Masquer la bordure des décors',
-            'reachRadar'       => 'Radar de portée',
+            'hideReachRadar'   => 'Masquer le radar de portée',
         ];
         echo '<div id="hud-layers">'
             . '<button id="hud-layers-btn" title="Options d\'affichage du plateau" aria-label="Options d\'affichage du plateau"></button>'

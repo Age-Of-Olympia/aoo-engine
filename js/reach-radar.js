@@ -3,7 +3,7 @@
  * button), colours the cells up to the target by what the player's own dice
  * can do there.
  * Green: the threshold is always reached, orange: it depends on the dice,
- * red: never. Off unless the player turns the "reachRadar" option on.
+ * red: never. The "hideReachRadar" option turns it off.
  */
 (function () {
     'use strict';
@@ -19,7 +19,7 @@
     var generation = 0;
 
     function isOn() {
-        return $('.hud-layer[data-option="reachRadar"]').hasClass('hud-layer--on');
+        return !$('.hud-layer[data-option="hideReachRadar"]').hasClass('hud-layer--on');
     }
 
     function clear() {

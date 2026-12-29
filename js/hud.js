@@ -1443,7 +1443,7 @@
 
     /* Options d'affichage du plateau — liste partagée entre le popover
      * de calques et les options du panneau Profil (js/account.js). */
-    var BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders', 'reachRadar'];
+    var BOARD_OPTIONS = ['raceHint', 'raceHintMax', 'showBlockedTiles', 'hideGrid', 'noMask', 'hideBoardCoords', 'hideBuildingsLayer', 'hideStructureBorders', 'hideReachRadar'];
 
     /*
      * Applique côté client une option de plateau que le serveur vient
@@ -1471,7 +1471,7 @@
             return true;
         }
         /* Read when an action is armed (js/reach-radar.js) */
-        if (option === 'reachRadar') {
+        if (option === 'hideReachRadar') {
             window.reachRadar.clear();
             return true;
         }
