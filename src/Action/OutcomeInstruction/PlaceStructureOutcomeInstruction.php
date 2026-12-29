@@ -61,7 +61,7 @@ class PlaceStructureOutcomeInstruction extends OutcomeInstruction implements Has
         if ($actor->isSimulated()) {
             return new OutcomeResult(
                 true,
-                outcomeSuccessMessages: ['Construirait : ' . $type . '.'],
+                outcomeSuccessMessages: ['Construirait : ' . ($name !== '' ? $name : BuildingService::typeLabel($type)) . '.'],
                 outcomeFailureMessages: array()
             );
         }
@@ -142,7 +142,7 @@ class PlaceStructureOutcomeInstruction extends OutcomeInstruction implements Has
 
         $this->getOutcome()?->getAction()?->setRefreshScreen(true);
 
-        $label = $name !== '' ? $name : $type;
+        $label = $name !== '' ? $name : BuildingService::typeLabel($type);
         $where = ['x' => $goCoords->x, 'y' => $goCoords->y];
 
         // A type declaring work was born a SITE (place, asConstructionSite):

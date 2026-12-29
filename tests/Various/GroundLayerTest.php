@@ -79,6 +79,7 @@ class GroundLayerTest extends LegacyPlayerFixtureTestCase
         $this->laidAt[] = $coordsId;
 
         $this->assertTrue($laid['ok'], $laid['message']);
+        $this->assertStringContainsString('Vous aménagez Route en', (string) $laid['message']);
         $this->assertTrue((new GroundLayerService())->hasAt('routes', $coordsId));
     }
 
