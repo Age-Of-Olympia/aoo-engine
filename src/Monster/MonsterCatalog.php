@@ -109,7 +109,7 @@ final class MonsterCatalog
             throw new InvalidArgumentException('Carcasse « ' . $behaviour['carcass'] . ' » : bâtiment inconnu.');
         }
         if ($behaviour['level'] < 1 || $behaviour['pack_size'] < 1 || min((int) $behaviour['xp'], $behaviour['chase_range'], $behaviour['territory_radius']) < 0) {
-            throw new InvalidArgumentException('Ces nombres ne peuvent pas être négatifs, et le rang et la meute valent au moins 1.');
+            throw new InvalidArgumentException('Le rang et la meute doivent être supérieurs ou égaux à 1, et les autres nombres ne peuvent pas être négatifs.');
         }
         $this->db->transactional(static function (Connection $db) use ($raceId, $behaviour, $loot): void {
             $columns = array_keys($behaviour);
@@ -121,13 +121,13 @@ final class MonsterCatalog
             $db->delete('monster_loot', ['race_id' => $raceId]);
             foreach ($loot as $line) {
                 if ($line['n_min'] < 1 || $line['n_max'] < $line['n_min'] || $line['chance'] < 1 || $line['chance'] > 100) {
-                    throw new InvalidArgumentException('Butin « ' . $line['item'] . ' » : au moins 1 objet, un maximum au-dessus du minimum, une chance de 1 à 100 %.');
+                    throw new InvalidArgumentException('Butin « ' . $line['item'] . ' » : il faut au moins 1 objet, un maximum supérieur ou égal au minimum et une chance entre 1 et 100 %.');
                 }
                 if ($db->executeStatement(
                     'INSERT IGNORE INTO monster_loot (race_id, item_id, n_min, n_max, chance) SELECT ?, MIN(id), ?, ?, ? FROM items WHERE name = ? HAVING MIN(id) IS NOT NULL',
                     [$raceId, $line['n_min'], $line['n_max'], $line['chance'], $line['item']]
                 ) === 0) {
-                    throw new InvalidArgumentException('Butin « ' . $line['item'] . ' » : objet inconnu, ou présent deux fois.');
+                    throw new InvalidArgumentException('Butin « ' . $line['item'] . ' » : cet objet n\'existe pas ou il est deux fois dans la liste.');
                 }
             }
         });
@@ -164,7 +164,7 @@ final class MonsterCatalog
             }
             $orphan = $db->fetchOne('SELECT temper FROM monster_types WHERE temper NOT IN (SELECT code FROM monster_tempers) LIMIT 1');
             if ($orphan !== false) {
-                throw new InvalidArgumentException("Des monstres ont encore le tempérament « {$orphan} ». Rien n'a été enregistré.");
+                throw new InvalidArgumentException("Des monstres ont encore le tempérament « {$orphan} ». Aucune modification enregistrée.");
             }
         });
     }
@@ -174,7 +174,7 @@ final class MonsterCatalog
     {
         $this->replace('monster_tempers', 'code', array_map(static fn (array $line): array => [
             'code' => preg_match('/^[a-z0-9_]{1,16}$/', $line['code']) === 1 ? $line['code']
-                : throw new InvalidArgumentException("« {$line['code']} » : un code a 16 caractères au plus, minuscules sans accent, chiffres et _."),
+                : throw new InvalidArgumentException("« {$line['code']} » : un code contient 16 caractères au maximum : minuscules sans accent, chiffres et _."),
             'label' => $line['label'] ?: $line['code'],
             'hint' => $line['hint'],
             'attacks_from' => max(0, (int) $line['attacks_from']),
@@ -224,7 +224,7 @@ final class MonsterCatalog
             return ['race_id' => $isWorn ? null : (int) $id, 'item_id' => $isWorn ? (int) $id : null, 'reach' => $isWorn ? 0 : max(1, (int) ($line['reach'] ?? 1))];
         }, self::filled($lines, 'name'));
         if (count(array_unique(array_map(static fn (array $row): string => $row['race_id'] . '/' . $row['item_id'], $rows))) !== count($rows)) {
-            throw new InvalidArgumentException('Deux lignes portent le même nom.');
+            throw new InvalidArgumentException('Deux lignes ont le même nom.');
         }
         $this->rewrite('monster_fires', $rows);
     }
@@ -242,7 +242,7 @@ final class MonsterCatalog
     private function replace(string $table, string $key, array $rows): void
     {
         if ($rows === [] || count(array_unique(array_column($rows, $key))) !== count($rows)) {
-            throw new InvalidArgumentException('Il faut au moins une ligne, et jamais deux du même nom.');
+            throw new InvalidArgumentException('Il faut au moins une ligne, et deux lignes ne peuvent pas avoir le même nom.');
         }
         $this->rewrite($table, $rows);
     }

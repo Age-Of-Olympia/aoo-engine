@@ -150,7 +150,7 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
             (new CookingEditor($this->link))->saveList('cooking_flavours', []);
             $this->fail('A flavour in use was removed.');
         } catch (\InvalidArgumentException $e) {
-            $this->assertStringContainsString('Encore utilisé', $e->getMessage());
+            $this->assertStringContainsString('Une liste utilise des codes qui n\'existent pas', $e->getMessage());
         }
         $this->assertSame($before, $catalog->flavourHints());
     }

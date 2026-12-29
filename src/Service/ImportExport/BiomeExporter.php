@@ -46,6 +46,6 @@ final class BiomeExporter implements ObjectExporterInterface
 
     public function toArray(object $entity): array
     {
-        throw new InvalidArgumentException('Les biomes s\'exportent en entier.');
+        throw new InvalidArgumentException('On exporte tous les biomes en une fois.');
     }
 }

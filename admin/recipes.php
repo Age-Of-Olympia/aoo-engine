@@ -167,8 +167,8 @@ function recipe_render_form(?object $recipe, string $csrfToken): string
             '— aucune : recette de base —',
             'class="form-control"'
         ) . '</div>'
-        . formCheckbox('cooked', $isEdit && $recipe->cooked, 'Se cuisine : le joueur la trouve en mettant ces ingrédients exacts dans la marmite.'
-            . ' Elle quitte alors l\'artisanat, tant que le module Cuisine est activé.')
+        . formCheckbox('cooked', $isEdit && $recipe->cooked, 'Se cuisine : le joueur obtient ce résultat quand il met exactement ces ingrédients dans la marmite.'
+            . ' Quand le module Cuisine est activé, la recette n\'apparaît plus dans l\'artisanat.')
         . '<div class="row"><div class="col-md-4"><h5>Ingrédients</h5>' . $ingredientRows . '</div>'
         . '<div class="col-md-4"><h5>Résultats</h5>' . $resultRows . '</div>'
         . '<div class="col-md-4"><h5>Races <small class="text-muted">(aucune = toutes)</small></h5>' . $raceBoxes . '</div></div>'

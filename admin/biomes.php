@@ -413,7 +413,7 @@ if ($edited) {
         . ' de voir pousser ce type, tant que le biome en compte moins que sa densité :'
         . ' 5 pour 100 cases, sur un biome de 300 cases avec du sol, arrête la pousse à 15, plantations des joueurs comprises.'
         . ' Les cases sous une route ou un bâtiment ne comptent pas.</p>'
-        . '<p class="text-muted">Les monstres apparaissent de la même façon, à plus de 10 cases des joueurs, sans compter dans la densité des plantes.</p>'
+        . '<p class="text-muted">Les monstres apparaissent de la même façon, mais jamais à côté d\'un joueur (distance à régler dans Monstres › Réglages). Ils ne comptent pas dans la densité des plantes.</p>'
         . '<p class="text-muted">Là où des biomes se chevauchent, seul pousse ce que règle le biome le plus haut.'
         . ' Un biome sans aucun type dans cette liste laisse pousser ceux du biome en dessous, sauf si on coche la case.</p>'
         . biome_form($token, 'save_nothing_grows', formCheckbox('nothing_grows', $edited['nothing_grows'], 'Rien ne pousse dans ce biome')

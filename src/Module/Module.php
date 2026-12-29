@@ -72,14 +72,14 @@ enum Module: string
             self::BiomesWeather => 'La météo du biome à la place de celle du plan. Une marque meteo_ posée sur la case'
                 . ' reste prioritaire.',
             self::BiomesBuilding => 'L\'interdiction de construire dans certains biomes.',
-            self::Monsters => 'Des monstres que le jeu joue seul : ils apparaissent la nuit dans les biomes, se promènent, repèrent les joueurs,'
-                . ' les poursuivent ou les fuient, et laissent tomber leur butin. Le cron de chaque heure joue leurs tours.'
-                . ' Désactivé : aucun n\'apparaît, et ceux déjà en place restent immobiles.',
-            self::Cooking => 'Près d\'un feu de camp, un joueur mélange jusqu\'à cinq ingrédients et découvre un plat ou un élixir.'
-                . ' Désactivé : le bouton « Cuisiner » disparaît, les plats déjà cuisinés se mangent toujours.',
-            self::Notebook => 'Un carnet dans le menu du joueur : les créatures qu\'il a observées et chassées, les lieux où il est entré'
-                . ' (avec "Biomes : entrée et sortie") et ses plats (avec "Cuisine"). Désactivé : le bouton disparaît et rien de nouveau ne s\'y ajoute ;'
-                . ' le livre de cuisine reste au feu de camp.',
+            self::Monsters => 'Des monstres contrôlés par le jeu apparaissent la nuit dans les biomes. Ils se promènent, repèrent les joueurs,'
+                . ' puis les poursuivent ou s\'enfuient. Quand ils meurent, les joueurs récupèrent leur butin. Un cron joue leurs tours toutes les heures.'
+                . ' Désactivé : aucun nouveau monstre n\'apparaît, et ceux qui sont déjà sur la carte ne bougent plus.',
+            self::Cooking => 'Près d\'un feu de camp, le joueur mélange des ingrédients pour découvrir des plats et des élixirs.'
+                . ' Désactivé : le bouton « Cuisiner » disparaît, mais les joueurs peuvent encore manger les plats déjà cuisinés.',
+            self::Notebook => 'Un carnet dans le menu du joueur, avec les créatures qu\'il a observées et chassées, les lieux qu\'il a visités'
+                . ' (si "Biomes : entrée et sortie" est activé) et ses plats (si "Cuisine" est activé). Désactivé : le bouton disparaît'
+                . ' et le jeu n\'ajoute plus rien au carnet. Le livre de cuisine reste disponible près d\'un feu de camp.',
             self::Materials => 'Ce qui remplit une case et qu\'il faut creuser (terre, roche…) : matières peintes dans Tiled à tous les niveaux,'
                 . ' ou matière par défaut d\'un biome sous terre.'
                 . ' Chacune a son image, ce qu\'on trouve en la creusant, ou l\'interdiction de la creuser.'

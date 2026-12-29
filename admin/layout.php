@@ -46,7 +46,13 @@ function admin_nav_tree(): array
             ['Plans', '/admin/plans.php'],
             // A module's pages leave the menu while it is off
             ...(\App\Module\Modules::used(\App\Module\Module::Biomes) ? [['Biomes', '/admin/biomes.php']] : []),
-            ...(\App\Module\Modules::used(\App\Module\Module::Monsters) ? [['Monstres', '/admin/monsters.php']] : []),
+            ...(\App\Module\Modules::used(\App\Module\Module::Monsters) ? [['Monstres', [
+                ['Créatures', '/admin/monsters.php'],
+                ['Tempéraments', '/admin/monster-tempers.php'],
+                ['Repérage', '/admin/monster-sight.php'],
+                ['Feux', '/admin/monster-fires.php'],
+                ['Réglages', '/admin/monster-settings.php'],
+            ]]] : []),
             ['Foi', [
                 ['Cultes', '/admin/cults.php'],
                 ['Récompenses', '/admin/faith-rewards.php'],
@@ -85,7 +91,12 @@ function admin_nav_tree(): array
             ['Objets', [
                 ['Objets', '/admin/items.php', ['item-owners.php']],
                 ['Recettes', '/admin/recipes.php'],
-                ['Cuisine', '/admin/cooking.php'],
+            ]],
+            ['Cuisine', [
+                ['Plats', '/admin/cooking.php'],
+                ['Ingrédients', '/admin/cooking-ingredients.php'],
+                ['Règles de mélange', '/admin/cooking-rules.php'],
+                ['Réglages', '/admin/cooking-settings.php'],
             ]],
             ['Compétences', [
                 ['Actions', '/admin/action-workbench.php', ['actions.php']],

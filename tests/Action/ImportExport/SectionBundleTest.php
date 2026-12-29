@@ -73,7 +73,7 @@ class SectionBundleTest extends TestCase
         $before = [(new CookingExporter())->exportAll(), (new MonsterExporter())->exportAll()];
 
         $flavours = (new CookingImporter())->preview([['name' => 'cooking_flavours', 'lines' => []]]);
-        $this->assertStringContainsString('Encore utilisé', $flavours->rejected()[0]['reason']);
+        $this->assertStringContainsString('Une liste utilise des codes qui n\'existent pas', $flavours->rejected()[0]['reason']);
         $this->assertNotSame([], $flavours->warnings(), 'The lines that would go are listed.');
 
         $monsters = new MonsterImporter();

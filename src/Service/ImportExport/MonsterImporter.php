@@ -57,7 +57,7 @@ final class MonsterImporter extends AbstractSectionImporter
             $name = is_string($line['name'] ?? null) ? $line['name'] : '';
             $raceId = $conn->fetchOne('SELECT id FROM races WHERE name = ?', [$name]);
             if ($raceId === false) {
-                throw new InvalidArgumentException("Race inconnue : « {$name} » (importer d'abord le bundle de races).");
+                throw new InvalidArgumentException("Race inconnue : « {$name} » (il faut d'abord importer le bundle des races).");
             }
             // What an older bundle does not say stays as it is here
             $line += $known[$name] ?? [];

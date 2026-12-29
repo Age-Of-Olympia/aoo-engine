@@ -38,6 +38,6 @@ final class CookingExporter implements ObjectExporterInterface
 
     public function toArray(object $entity): array
     {
-        throw new InvalidArgumentException('La cuisine s\'exporte en entier.');
+        throw new InvalidArgumentException('On exporte toute la cuisine en une fois.');
     }
 }

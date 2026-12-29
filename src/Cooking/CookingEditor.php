@@ -39,7 +39,7 @@ final class CookingEditor
     public function saveSettings(int $maxIngredients, int $mixesKept, string $intro): void
     {
         if ($maxIngredients < 1 || $mixesKept < 1) {
-            throw new InvalidArgumentException('Ces nombres valent au moins 1.');
+            throw new InvalidArgumentException('Ces nombres doivent être supérieurs ou égaux à 1.');
         }
         $this->settings->set(CookingCatalog::MAX_INGREDIENTS, (string) $maxIngredients);
         $this->settings->set(CookingCatalog::MIXES_KEPT, (string) $mixesKept);
@@ -93,7 +93,7 @@ final class CookingEditor
             }
         }
         if (count(array_unique(array_map(static fn (array $row): string => (string) reset($row), $rows))) !== count($rows)) {
-            throw new InvalidArgumentException('Deux lignes portent le même nom.');
+            throw new InvalidArgumentException('Deux lignes ont le même nom.');
         }
 
         return $rows;
@@ -116,7 +116,7 @@ final class CookingEditor
                 'at_least', 'reach' => max(1, (int) $value),
                 'perfect_chance' => min(100, max(0, (int) $value)),
                 'code' => preg_match('/^[a-z0-9_]+$/', $value) === 1 ? $value
-                    : throw new InvalidArgumentException("« {$value} » : un code n'a que des minuscules sans accent, des chiffres et des _."),
+                    : throw new InvalidArgumentException("« {$value} » : un code contient seulement des minuscules sans accent, des chiffres et des _."),
                 'dish_kind' => $value === '' ? null : $value,
                 'flavours' => FlavourCount::tryFrom($value)?->value,
                 'strength_from' => (StrengthSource::tryFrom($value) ?? StrengthSource::Fixed)->value,
@@ -156,7 +156,7 @@ final class CookingEditor
             ), $flavours),
         ];
         if ($unknown !== []) {
-            throw new InvalidArgumentException('Encore utilisé ailleurs, ou inconnu : ' . implode(', ', array_unique($unknown)) . '. Rien n\'a été enregistré.');
+            throw new InvalidArgumentException('Une liste utilise des codes qui n\'existent pas : ' . implode(', ', array_unique($unknown)) . '. Aucune modification enregistrée.');
         }
     }
 }

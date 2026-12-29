@@ -182,7 +182,7 @@ final class BiomeImporter extends AbstractSectionImporter
                     }
                 }
                 if (count((array) ($biome['zone'] ?? [])) < 3) {
-                    throw new InvalidArgumentException('un contour a au moins 3 points.');
+                    throw new InvalidArgumentException('un contour doit avoir au moins 3 points.');
                 }
                 $full[] = ['type' => ['name' => $type]] + $biome;
             }

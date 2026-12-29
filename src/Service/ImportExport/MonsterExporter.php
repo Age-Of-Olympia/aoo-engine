@@ -43,6 +43,6 @@ final class MonsterExporter implements ObjectExporterInterface
 
     public function toArray(object $entity): array
     {
-        throw new InvalidArgumentException('Les monstres s\'exportent en entier.');
+        throw new InvalidArgumentException('On exporte tous les monstres en une fois.');
     }
 }

@@ -14,7 +14,7 @@ enum StrengthSource: string
         return match ($this) {
             self::Strength => 'la somme des forces',
             self::Food => 'la somme des points de nourriture',
-            self::Fixed => 'le chiffre fixé',
+            self::Fixed => 'la force fixe',
         };
     }
 }

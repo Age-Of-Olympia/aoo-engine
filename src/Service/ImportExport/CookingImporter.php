@@ -29,7 +29,7 @@ final class CookingImporter extends AbstractSectionImporter
             'cooking_flavours' => 'Goûts',
             'cooking_ingredient_kinds' => 'Familles d\'ingrédients',
             'cooking_ingredients' => 'Ingrédients',
-            'cooking_dish_kinds' => 'Sortes de plats',
+            'cooking_dish_kinds' => 'Types de plats',
             'cooking_dishes' => 'Plats',
             'cooking_rules' => 'Règles de mélange',
             'cooking_places' => 'Lieux de cuisine',
