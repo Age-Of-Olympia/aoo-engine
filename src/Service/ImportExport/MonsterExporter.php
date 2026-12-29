@@ -33,6 +33,7 @@ final class MonsterExporter implements ObjectExporterInterface
             ['name' => MonsterImporter::SETTINGS, 'values' => $settings],
             ['name' => MonsterImporter::TEMPERS, 'lines' => array_values($catalog->tempers())],
             ['name' => MonsterImporter::CHANCES, 'lines' => $chances],
+            ['name' => MonsterImporter::FIRES, 'lines' => $catalog->fires()],
             ['name' => MonsterImporter::TYPES, 'lines' => array_map(
                 static fn (array $type): array => array_diff_key($type, ['race_id' => 0, 'label' => 0, 'alive' => 0]),
                 $catalog->all()

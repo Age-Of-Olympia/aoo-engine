@@ -9,7 +9,7 @@ use Doctrine\DBAL\Connection;
 use InvalidArgumentException;
 
 /**
- * Imports a {@see MonsterExporter} bundle. Tempers and chances replace those
+ * Imports a {@see MonsterExporter} bundle. Tempers, chances and fires replace those
  * here; a type missing from the bundle stays, some may be alive on the map.
  */
 final class MonsterImporter extends AbstractSectionImporter
@@ -17,6 +17,7 @@ final class MonsterImporter extends AbstractSectionImporter
     public const SETTINGS = 'monster_settings';
     public const TEMPERS = 'monster_tempers';
     public const CHANCES = 'monster_notice_chances';
+    public const FIRES = 'monster_fires';
     public const TYPES = 'monster_types';
 
     public function objectType(): string
@@ -31,12 +32,12 @@ final class MonsterImporter extends AbstractSectionImporter
 
     protected function titles(): array
     {
-        return [self::SETTINGS => 'Réglages', self::TEMPERS => 'Tempéraments', self::CHANCES => 'Chances de repérer', self::TYPES => 'Monstres'];
+        return [self::SETTINGS => 'Réglages', self::TEMPERS => 'Tempéraments', self::CHANCES => 'Chances de repérer', self::FIRES => 'Feux qui les éloignent', self::TYPES => 'Monstres'];
     }
 
     protected function replaces(string $section): bool
     {
-        return in_array($section, [self::TEMPERS, self::CHANCES], true);
+        return in_array($section, [self::TEMPERS, self::CHANCES, self::FIRES], true);
     }
 
     protected function writeLists(Connection $conn, array $sections): void
@@ -45,6 +46,9 @@ final class MonsterImporter extends AbstractSectionImporter
         $lines = static fn (string $section): ?array => isset($sections[$section]['lines']) ? array_map(self::strings(...), $sections[$section]['lines']) : null;
         if (($chances = $lines(self::CHANCES)) !== null) {
             $catalog->saveNoticeChances($chances);
+        }
+        if (($fires = $lines(self::FIRES)) !== null) {
+            $catalog->saveFires($fires);
         }
 
         $known = array_column($catalog->all(), null, 'name');

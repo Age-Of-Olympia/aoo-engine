@@ -58,6 +58,13 @@ if (isset($_POST['chances_save'])) {
         return 'Chances enregistrées.';
     });
 }
+if (isset($_POST['fires_save'])) {
+    handleAdminPost('monsters.php', static function () use ($catalog): string {
+        $catalog->saveFires(postedLines());
+
+        return 'Feux enregistrés.';
+    });
+}
 if (isset($_POST['place'])) {
     handleAdminPost('monsters.php', static function (): string {
         $cell = (object) ['x' => (int) $_POST['x'], 'y' => (int) $_POST['y'], 'z' => (int) $_POST['z'], 'plan' => (string) ($_POST['plan'] ?? '')];
@@ -104,7 +111,7 @@ foreach ($types as $type) {
         . formField('Indice de sa présence', formInput('sign_text', (string) $type['sign_text'], 'maxlength="120" placeholder="Un hurlement monte"'), 'form-group col-md-6', 'Lu parfois en marchant, avant de le voir. Le jeu ajoute la direction. Vide : aucun indice.')
         . '</div>' . formCheckbox('starts_asleep', $type['starts_asleep'], 'Endormi à l\'apparition')
         . formCheckbox('keeps_to_lair', $type['keeps_to_lair'], 'Reste autour de son repaire, même dans un biome')
-        . formCheckbox('fears_fire', $type['fears_fire'], 'Craint le feu : n\'attaque pas un joueur à côté d\'un feu de camp, sauf s\'il l\'a provoqué')
+        . formCheckbox('fears_fire', $type['fears_fire'], 'Craint le feu : n\'attaque pas un joueur protégé par un feu (liste plus bas), sauf s\'il l\'a provoqué')
         . '<h6 class="mt-3">Butin</h6>' . $lines
         . '<button class="btn btn-primary" name="type_save" value="1">Enregistrer</button>'
         . ' <a class="btn btn-outline-secondary" href="/admin/races.php?edit=' . $type['race_id'] . '">Caracs</a></form>');
@@ -172,6 +179,13 @@ $chanceCard = formCard('Chances de repérer un joueur', '<form method="post">' .
     . '<p class="text-muted">À chaque pas ou action du joueur en vue. Entre deux lignes, la chance varie peu à peu.</p>'
     . renderLineEditor(['distance' => ['Distance (cases)', $number], 'awake' => ['Éveillé (%)', $number], 'asleep' => ['Endormi (%)', $number]], $chances)
     . '<button class="btn btn-primary" name="chances_save" value="1">Enregistrer</button></form>');
+$fireCard = formCard('Feux qui éloignent les monstres', '<form method="post">' . $token
+    . '<p class="text-muted">Un monstre qui craint le feu n\'attaque pas un joueur près d\'un de ces bâtiments, ou qui porte un de ces objets.</p>'
+    . renderLineEditor([
+        'name' => ['Code du bâtiment ou de l\'objet', $text],
+        'kind' => ['Sorte', static fn (string $name, string $value): string => formSelect($name, [MonsterCatalog::BUILDING => 'bâtiment posé', MonsterCatalog::WORN => 'objet porté'], $value)],
+        'reach' => ['Portée (cases, bâtiment seulement)', $number],
+    ], $catalog->fires()) . '<button class="btn btn-primary" name="fires_save" value="1">Enregistrer</button></form>');
 
 $place = '<form method="post" class="form-row align-items-end">' . $token
     . formField('Monstre', formSelect('race', array_column($types, 'label', 'name')), 'form-group col-md-3')
@@ -183,7 +197,7 @@ $place = '<form method="post" class="form-row align-items-end">' . $token
 
 echo admin_layout('Monstres', (Modules::used(Module::Monsters) ? '' : '<div class="alert alert-warning">Le module Monstres est désactivé :'
         . ' aucun monstre n\'apparaît ni ne joue. On l\'active dans <a href="/admin/modules.php">Administration › Modules</a>.</div>')
-    . formCard('Poser un monstre', $place) . $cards . $settingCards . $temperCard . $chanceCard, [
+    . formCard('Poser un monstre', $place) . $cards . $settingCards . $temperCard . $chanceCard . $fireCard, [
     'intro' => 'Où et combien de monstres apparaissent se règle sur chaque biome, page <a href="/admin/biomes.php">Biomes</a>, avec ce qui y pousse.'
         . ' Un monstre posé ici reste autour de sa case.',
     'actions' => bundleButtons('monster'),

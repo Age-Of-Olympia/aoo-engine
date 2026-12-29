@@ -28,6 +28,13 @@ final class MonsterFight
      */
     public function attack(Monster $monster, Player $self, int $time, bool $atContact = false): ?string
     {
+        if ($this->isHeldByFire($monster)) {
+            if (!$atContact && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $this->rules->get(MonsterRules::PROWL)) {
+                $this->voice->tellTarget($monster, 'rôde, tenu à distance par le feu.');
+            }
+
+            return null;
+        }
         $action = (new ActionService())->getActionByName($monster->attackAction);
         [$tries, $hits, $damage] = [0, 0, 0];
         while ($action !== null && $self->getRemaining('a') > 0 && !($atContact && $tries > 0)) {
@@ -73,7 +80,14 @@ final class MonsterFight
     public function isReady(Monster $monster): bool
     {
         return $monster->state === State::Hunting
-            && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange;
+            && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange
+            && !$this->isHeldByFire($monster);
+    }
+
+    private function isHeldByFire(Monster $monster): bool
+    {
+        return $monster->fearsFire && !$monster->provoked
+            && (new MonsterFires())->isProtected((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
     }
 
     /** One line for the whole turn, in the victim's journal and for those who see them. */

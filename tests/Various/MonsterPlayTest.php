@@ -4,6 +4,7 @@ namespace Tests\Various;
 
 use App\Module\Module;
 use App\Module\Modules;
+use App\Monster\MonsterCatalog;
 use App\Monster\MonsterLife;
 use App\Monster\MonsterMind;
 use App\Monster\MonsterRepository;
@@ -292,6 +293,57 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame(0, $this->attacksOn($player));
         $this->assertFalse($this->monsters->find($spider)->state->hasTarget());
+    }
+
+    public function testTheFireKeepsBeastsAway(): void
+    {
+        (new MonsterCatalog($this->link))->saveFires([['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => '1']]);
+        $player = $this->playerAt(1, 0);
+        $spider = $this->monsterAt('araignee', 0, 0);
+        $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile(2, 0, self::PLAN), null, '');
+        $this->senses()->playerStepped($player);
+
+        $this->play($spider, time() + 4 * self::HOUR);
+        $this->assertSame(0, $this->attacksOn($player));
+
+        $this->senses()->attackedBy($spider, $player);
+        $this->play($spider, time() + 5 * self::HOUR);
+        $this->assertSame(1, $this->attacksOn($player), 'a provoked one does not care');
+    }
+
+    public function testATorchProtectsWhoWearsItNotWhoCarriesIt(): void
+    {
+        (new MonsterCatalog($this->link))->saveFires([['name' => 'torche', 'kind' => MonsterCatalog::WORN]]);
+        $player = $this->playerAt(1, 0);
+        $spider = $this->monsterAt('araignee', 0, 0);
+        $torch = (int) $this->link->fetchOne("SELECT MIN(id) FROM items WHERE name = 'torche'");
+        \Classes\Item::get_item_by_name('torche')->add_item($player, 1);
+        $worn = fn (string $slot): int => (int) $this->link->update('players_items', ['equiped' => $slot], ['player_id' => $player->id, 'item_id' => $torch]);
+        $this->assertSame(1, $worn('main1'));
+        $this->senses()->playerStepped($player);
+
+        $this->play($spider, time() + 4 * self::HOUR);
+        $this->assertSame(0, $this->attacksOn($player));
+
+        $worn('');
+        $this->play($spider, time() + 5 * self::HOUR);
+        $this->assertGreaterThan(0, $this->attacksOn($player), 'in the bag, it protects nobody');
+    }
+
+    public function testTheListOfFiresTravelsAndRefusesWhatDoesNotExist(): void
+    {
+        $catalog = new MonsterCatalog($this->link);
+        $catalog->saveFires([
+            ['name' => 'torche', 'kind' => MonsterCatalog::WORN, 'reach' => '3'],
+            ['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => '2'],
+            ['name' => '', 'kind' => MonsterCatalog::BUILDING, 'reach' => ''],
+        ]);
+        $fires = [['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => 2], ['name' => 'torche', 'kind' => MonsterCatalog::WORN, 'reach' => 0]];
+        $this->assertSame($fires, $catalog->fires());
+        $this->assertSame($fires, array_column((new \App\Service\ImportExport\MonsterExporter())->exportAll(), 'lines', 'name')['monster_fires']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $catalog->saveFires([['name' => 'torche', 'kind' => MonsterCatalog::BUILDING, 'reach' => '1']]);
     }
 
     public function testAPackRaisesOneAlert(): void

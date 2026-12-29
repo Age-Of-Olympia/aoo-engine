@@ -61,7 +61,7 @@ final class Version20261224100000_Monsters extends AbstractMigration
             chase_range INT NOT NULL DEFAULT 4 COMMENT 'cells it follows a player beyond its territory',
             territory_radius INT NOT NULL DEFAULT 6 COMMENT 'cells around its first cell, outside any biome or for one that keeps to its lair',
             keeps_to_lair TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'its territory is that radius, even in a biome',
-            fears_fire TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'spares a player beside a campfire, unless provoked',
+            fears_fire TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'spares a player protected by one of monster_fires, unless provoked',
             attack_action VARCHAR(255) NOT NULL DEFAULT 'melee' COMMENT 'actions.name',
             attack_range INT NOT NULL DEFAULT 1 COMMENT 'cells; more than 1: it shoots, and keeps its distance',
             attack_text VARCHAR(30) NOT NULL DEFAULT 'attaque' COMMENT 'the verb of its attacks',
@@ -90,6 +90,16 @@ final class Version20261224100000_Monsters extends AbstractMigration
         foreach (self::SETTINGS as $name => $value) {
             $this->addSql('INSERT IGNORE INTO admin_settings (name, value) VALUES (?, ?)', [$name, (string) $value]);
         }
+
+        $this->addSql("CREATE TABLE IF NOT EXISTS monster_fires (
+            race_id INT NULL COMMENT 'a building that burns on the board',
+            item_id INT NULL COMMENT 'or an item, worn',
+            reach INT NOT NULL DEFAULT 1 COMMENT 'cells around the building; an item protects its wearer only',
+            UNIQUE KEY uq_monster_fires_race (race_id),
+            UNIQUE KEY uq_monster_fires_item (item_id),
+            CONSTRAINT fk_monster_fires_race FOREIGN KEY (race_id) REFERENCES races (id) ON DELETE CASCADE,
+            CONSTRAINT fk_monster_fires_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         $this->addSql('CREATE TABLE IF NOT EXISTS monster_loot (
             race_id INT NOT NULL,
@@ -133,7 +143,7 @@ final class Version20261224100000_Monsters extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        foreach (['monster_attacks', 'monsters', 'monster_loot', 'monster_types', 'monster_tempers', 'monster_notice_chances'] as $table) {
+        foreach (['monster_attacks', 'monsters', 'monster_loot', 'monster_types', 'monster_tempers', 'monster_notice_chances', 'monster_fires'] as $table) {
             $this->addSql('DROP TABLE IF EXISTS ' . $table);
         }
         $this->addSql("DELETE FROM admin_settings WHERE name IN ('" . implode("', '", array_keys(self::SETTINGS)) . "')");

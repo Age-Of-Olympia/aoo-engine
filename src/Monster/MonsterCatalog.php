@@ -9,6 +9,10 @@ use InvalidArgumentException;
 /** The types of monster and their loot, as admin › Monstres reads and saves them. Caracs stay on the race. */
 final class MonsterCatalog
 {
+    /** The kinds of fire: a building on the board, an item worn */
+    public const BUILDING = 'batiment';
+    public const WORN = 'porte';
+
     private Connection $db;
 
     public function __construct(?Connection $db = null)
@@ -184,6 +188,36 @@ final class MonsterCatalog
         ], self::filled($lines, 'distance')));
     }
 
+    /** @return list<array{name: string, kind: string, reach: int}> what keeps away those that fear fire */
+    public function fires(): array
+    {
+        return array_map(static fn (array $row): array => ['name' => (string) $row['name'], 'kind' => (string) $row['kind'], 'reach' => (int) $row['reach']], $this->db->fetchAllAssociative(
+            'SELECT COALESCE(r.name, i.name) AS name, IF(f.race_id IS NULL, ?, ?) AS kind, f.reach
+             FROM monster_fires f LEFT JOIN races r ON r.id = f.race_id LEFT JOIN items i ON i.id = f.item_id ORDER BY kind, name',
+            [self::WORN, self::BUILDING]
+        ));
+    }
+
+    /**
+     * Replace the whole list; a line without its name is removed.
+     *
+     * @param list<array<string, string>> $lines
+     */
+    public function saveFires(array $lines): void
+    {
+        $rows = array_map(function (array $line): array {
+            $isWorn = ($line['kind'] ?? '') === self::WORN;
+            $id = $this->db->fetchOne($isWorn ? 'SELECT MIN(id) FROM items WHERE name = ?' : "SELECT MIN(id) FROM races WHERE name = ? AND kind = 'structure'", [$line['name']])
+                ?: throw new InvalidArgumentException('« ' . $line['name'] . ' » : ' . ($isWorn ? 'objet inconnu.' : 'bâtiment inconnu.'));
+
+            return ['race_id' => $isWorn ? null : (int) $id, 'item_id' => $isWorn ? (int) $id : null, 'reach' => $isWorn ? 0 : max(1, (int) ($line['reach'] ?? 1))];
+        }, self::filled($lines, 'name'));
+        if (count(array_unique(array_map(static fn (array $row): string => $row['race_id'] . '/' . $row['item_id'], $rows))) !== count($rows)) {
+            throw new InvalidArgumentException('Deux lignes portent le même nom.');
+        }
+        $this->rewrite('monster_fires', $rows);
+    }
+
     /**
      * @param list<array<string, string>> $lines
      * @return list<array<string, string>>
@@ -199,6 +233,12 @@ final class MonsterCatalog
         if ($rows === [] || count(array_unique(array_column($rows, $key))) !== count($rows)) {
             throw new InvalidArgumentException('Il faut au moins une ligne, et jamais deux du même nom.');
         }
+        $this->rewrite($table, $rows);
+    }
+
+    /** @param list<array<string, int|string|null>> $rows */
+    private function rewrite(string $table, array $rows): void
+    {
         $this->db->transactional(static function (Connection $db) use ($table, $rows): void {
             $db->executeStatement("DELETE FROM {$table}");
             foreach ($rows as $row) {
