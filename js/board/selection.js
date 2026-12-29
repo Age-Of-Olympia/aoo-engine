@@ -193,7 +193,7 @@ export function renderSelection(cell, strip, handlers) {
         selection.append(tile);
     }
     selection.append(coords);
-    strip.replaceChildren(selection, ...[cell.card && pickHint(cell.card, handlers.pick)].filter(Boolean));
+    strip.replaceChildren(selection, ...[cell.card && pickHint(cell.card)].filter(Boolean));
 }
 
 /** At rest, the strip names the place and its weather (js/hud.js renderIdleSelection). */
@@ -226,8 +226,8 @@ function linkButton(link) {
     return anchor;
 }
 
-/* What the cell itself offers, done in one click: a carcass beside the character */
-function cellGestures(cell, { butcher }) {
+/* What the cell itself offers, done in one click: a carcass beside the character, a plant under its feet */
+function cellGestures(cell, { pick, butcher }) {
     const gesture = (icon, name, run) => {
         const button = actionButton('action action--direct', glyph(icon), name);
         button.setAttribute('aria-label', name);
@@ -239,6 +239,7 @@ function cellGestures(cell, { butcher }) {
     };
     return [
         ...(cell?.carcass?.entries.length ? [gesture('ra-bone-knife', 'Dépecer', () => butcher(cell.x, cell.y))] : []),
+        ...(cell?.pickable ? [gesture('ra-hand', 'Cueillir', () => pick({ plants: 1 }))] : []),
     ];
 }
 

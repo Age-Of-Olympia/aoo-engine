@@ -40,6 +40,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'deathReports' => $ran ? $run->deathReports : [],
         'died' => $died,
         'monsterPaths' => (object) $run->monsterPaths,
+        'repeatable' => $run->repeatable,
         'turn' => $turn,
         'scene' => $ran || $turn !== null ? Scene::after((int) $player->id, $request->flag('projection'), (int) $request->get('feedLogId'), ownCell: false) : null,
     ];

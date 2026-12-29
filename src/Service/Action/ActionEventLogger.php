@@ -24,7 +24,14 @@ final class ActionEventLogger
         string $logDetails = ''
     ): void {
         $logTime = time();
-        $hideLogs = ($results->isSuccess() && $action->hideOnSuccess()) || $results->isBlocked();
+        if ($results->isBlocked()) {
+            // Refused, it did nothing: only its actor reads that they tried
+            $on = $target->getId() === $actor->getId() ? '' : ' sur ' . $target->data->name;
+            Log::put($actor, $target, $actor->data->name . ' n\'a pas pu utiliser ' . $action->getDisplayName() . $on . '.', 'hidden_action', $logDetails, $logTime);
+
+            return;
+        }
+        $hideLogs = $results->isSuccess() && $action->hideOnSuccess();
 
         $actorMainLog = $results->getLogsArray()['actor'] ?? '';
         if (!empty($actorMainLog)) {

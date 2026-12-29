@@ -53,7 +53,7 @@ window.hasFaction = ' . ((string) ($player->get_data(false)->faction ?? '') !== 
 ';
         echo self::ownAssetsHtml((int) $player->id);
         echo '<script src="js/progressive_loader.js?v=20260716"></script>'
-            . '<script src="js/inventory.js?v=20261229"></script>'
+            . '<script src="js/inventory.js?v=20261230"></script>'
             . ($grid ? '<script src="js/inventory-grid.js?v=' . self::VERSION . '"></script>' : '');
     }
 

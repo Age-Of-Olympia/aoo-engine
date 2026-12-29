@@ -458,6 +458,16 @@ class BuildingService
         return $variant !== '' ? self::resolveAvatar($type) : self::NO_IMAGE;
     }
 
+    /** The name players read for a buildable type: its structure's label, else its object's. */
+    public static function typeLabel(string $type): string
+    {
+        $race = (new RaceService())->getRaceByName($type);
+
+        return $race?->isStructureKind() === true
+            ? $race->getLabel()
+            : ItemInstanceService::catalogLabel(EntityManagerFactory::getEntityManager()->getConnection(), $type);
+    }
+
     /** The catalogue chest (items.lockable) this type names, or null. */
     public static function chestItemId(string $type): ?int
     {

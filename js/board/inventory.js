@@ -52,8 +52,7 @@ function confirmation(row, freeSlot) {
     const text = useLabel(row, freeSlot);
     const verb = text.split(' ')[0];
     const cost = text.slice(verb.length).trim();
-    const slot = verb === 'Équiper' && row.emplacement ? ` en ${row.emplacement === 'deuxmains' ? 'main1 et main2' : row.emplacement}` : '';
-    return `${verb} ${label(row)}${slot}${cost ? ` ${cost}` : ''} ?`;
+    return `${verb} ${label(row)}${cost ? ` ${cost}` : ''} ?`;
 }
 
 /** The inventory's gestures, on the item `row`. */

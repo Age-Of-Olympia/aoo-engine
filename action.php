@@ -68,6 +68,10 @@ if ($run->status === ActionRunResult::FAILED) {
     if ($run->redraw) {
         OnHideReloadView::render($player);
     }
+    if (!$run->repeatable) {
+        // Read by js/hud.js: no « Refaire »
+        echo '<span class="hud-no-repeat"></span>';
+    }
 }
 
 /* La mort appartient à l'exécuteur (ActionExecutorService::resolveDeaths) :

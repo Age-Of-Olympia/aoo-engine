@@ -3301,6 +3301,13 @@ body:has(#hud) #debug-flags {
         gap: 8px;
         padding-right: 120px;
         min-width: 0;
+        /* as tall as the thumbnail, that the plaque below would cover */
+        min-height: 46px;
+    }
+
+    /* a monster's signs, under its name, already fill that height */
+    #hud #ajax-data .hud-sel-head:has(+ .monster-signs) {
+        min-height: 0;
     }
 
     #hud #ajax-data .hud-sel-main .card-name {

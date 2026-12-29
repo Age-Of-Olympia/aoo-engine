@@ -4,6 +4,7 @@ namespace Tests\Action\Combat;
 
 use App\Factory\PlayerFactory;
 use App\Service\ActionExecutorService;
+use App\Service\BuildingService;
 use Classes\Item;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Player\Mock\LegacyPlayerFixtureTestCase;
@@ -122,6 +123,16 @@ class ConstruireBaselineTest extends LegacyPlayerFixtureTestCase
         );
     }
 
+    /** The messages say "Feu de camp", never "feu_camp". */
+    public function testABuildableTypeIsNamedByItsLabel(): void
+    {
+        $structure = $this->link->fetchAssociative("SELECT name, label FROM races WHERE kind = 'structure' AND label <> '' AND name LIKE '%\\_%' LIMIT 1");
+        $this->assertNotFalse($structure, 'the catalogue has a labelled structure');
+        $this->assertSame($structure['label'], BuildingService::typeLabel($structure['name']));
+
+        $this->assertStringNotContainsString('_', BuildingService::typeLabel('coffre_bois'), 'a type without a structure takes the name of its object');
+    }
+
     public function testCraftThenBuildTheFullBuildableObjectLoop(): void
     {
         // Décision de revue : la palissade est un OBJET CONSTRUCTIBLE —
@@ -153,6 +164,10 @@ class ConstruireBaselineTest extends LegacyPlayerFixtureTestCase
 
         $this->assertFalse($results->isBlocked(), 'with the palissade object the action must pass');
         $this->assertTrue($results->isSuccess(), 'construire has no dice: passing conditions means success');
+        $this->assertStringContainsString(
+            ' ' . BuildingService::typeLabel('palissade') . ' en (',
+            implode(' ', array_merge(...array_map(static fn ($result): array => $result->getOutcomeSuccessMessages(), $results->getOutcomesResultsArray())))
+        );
 
         $building = $this->link->fetchAssociative(
             "SELECT p.id, p.race, p.faction, c.x, c.y, c.plan

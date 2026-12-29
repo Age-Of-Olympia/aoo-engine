@@ -4,6 +4,7 @@ namespace App\Service\Map;
 
 use App\Action\MessagePart;
 use App\Action\RuleMessage;
+use App\Service\BuildingService;
 use Classes\Db;
 use Classes\View;
 
@@ -134,7 +135,7 @@ final class GroundLayerService
         return [
             'ok' => true,
             'message' => new RuleMessage('Vous aménagez {amenagement} en ({x}, {y}).', [
-                'amenagement' => new MessagePart($name, icon: 'ra-implosion'),
+                'amenagement' => new MessagePart(BuildingService::typeLabel($name), icon: 'ra-implosion'),
                 'x' => $goCoords->x,
                 'y' => $goCoords->y,
             ]),

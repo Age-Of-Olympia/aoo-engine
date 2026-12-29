@@ -3,6 +3,8 @@
 namespace App\Service\Action;
 
 use App\Action\ActionResults;
+use App\Action\Condition\ConditionObject;
+use App\Action\Condition\ConditionRegistry;
 use App\Entity\Action;
 use App\Factory\EntityManagerFactory;
 use App\Factory\PlayerFactory;
@@ -24,6 +26,9 @@ use Classes\Player;
  */
 final class ActionRunService
 {
+    /** What an action takes from its actor: points, items */
+    private const COSTS = ['RequiresTraitValue', 'RequiresItem', 'ItemPick'];
+
     /**
      * @param ?int $targetId null: the action is on oneself (a build from the inventory…)
      * @param ?object $seenAt the target's cell when it was observed (x, y, z, plan); required for a target
@@ -70,6 +75,7 @@ final class ActionRunService
             targetPvAfter: $executor->getFinalTargetPv(),
             redraw: $action->refreshScreen(),
             monsterPaths: $monsterPaths,
+            repeatable: $this->isRepeatable($player, $action, $target, $executor->getFinalTargetPv(), $input),
         );
     }
 
@@ -104,6 +110,31 @@ final class ActionRunService
         }
 
         return null;
+    }
+
+    /**
+     * Whether « Refaire » is worth offering: the target is not dead, and the
+     * actor has the points and the item for another one.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function isRepeatable(Player $player, Action $action, Player $target, int|float $targetPv, array $input): bool
+    {
+        if ($targetPv < 1) {
+            return false;
+        }
+        $actor = new Player((int) $player->id);
+        $actor->get_data();
+        $actor->get_caracs();
+        $registry = new ConditionRegistry();
+        foreach ($action->getConditions() as $condition) {
+            if (in_array($condition->getConditionType(), self::COSTS, true)
+                && $registry->getCondition($condition->getConditionType())?->check($actor, $target, $condition, new ConditionObject($input))->isSuccess() === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

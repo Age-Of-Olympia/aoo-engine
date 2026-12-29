@@ -360,7 +360,7 @@
         /* Final results only, not after « Action Impossible » (the same
          * request would be refused the same way) nor when closing reloads
          * the page. */
-        var blocked = $modal.find('.hud-action-modal-body .action-blocked, .hud-reload-on-close').length > 0;
+        var blocked = $modal.find('.hud-action-modal-body .action-blocked, .hud-reload-on-close, .hud-no-repeat').length > 0;
         $modal.find('.hud-action-modal-again').prop('hidden', !(isFinal && !blocked && againAction));
         $modal.show();
     };

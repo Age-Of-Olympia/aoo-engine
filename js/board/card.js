@@ -215,20 +215,9 @@ function badges(card) {
     return found;
 }
 
-/**
- * A plant is picked from its own cell: the button there, a hint
- * elsewhere. It follows the selection rather than sitting in the card, as
- * on the game's page. Null for anything else.
- */
-export function pickHint(card, pick) {
-    const where = card.familyStatus?.pick;
-    if (where === 'here') {
-        const button = element('button', 'action action--direct ground-take');
-        button.append(glyph('ra-hand'), ' ', element('span', 'action-name', 'Cueillir'));
-        button.addEventListener('click', () => pick({ plants: 1 }));
-        return button;
-    }
-    return where === 'elsewhere' ? element('sup', '', 'Allez sur la case pour cueillir.') : null;
+/** A plant is picked from its own cell (the button is among the actions): elsewhere, the strip says so. Null for anything else. */
+export function pickHint(card) {
+    return card.familyStatus?.pick === 'elsewhere' ? element('sup', '', 'Allez sur la case pour cueillir.') : null;
 }
 
 /** What it says: its rich text, or why the viewer cannot read it. */
