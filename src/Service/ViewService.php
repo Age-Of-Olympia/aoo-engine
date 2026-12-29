@@ -436,6 +436,14 @@ class ViewService {
         return $layer;
     }
 
+    /** A canvas the size of the plan's map: GD copies whatever a smaller one lacks as opaque black. */
+    private function createPlanLayer(string $plan): \GdImage
+    {
+        return $plan === $this->worldPlan
+            ? $this->createLayer()
+            : $this->createLayer($this->localMapWidth, $this->localMapHeight);
+    }
+
     public function generateLocalMap(?array $selectedLayers = null) {
         // No configured bounds (plan JSON without z_levels — tutorial
         // instances among others): nothing can be drawn, dimensions are
@@ -599,7 +607,7 @@ class ViewService {
     }
 
     private function generateForegroundsLayer($plan) { 
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan 
             ? "AND c.z = 0" 
             : ($this->playerZ !== null ? "AND c.z = " . $this->playerZ : "");
@@ -636,7 +644,7 @@ class ViewService {
     }   
 
     private function generateTileLayer($plan) {
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan 
             ? "AND c.z = 0" 
             : ($this->playerZ !== null ? "AND c.z = " . $this->playerZ : "");
@@ -700,7 +708,7 @@ class ViewService {
     }
 
     private function generateElementLayer($plan) {
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan 
             ? "AND c.z = 0" 
             : ($this->playerZ !== null ? "AND c.z = " . $this->playerZ : "");
@@ -815,7 +823,7 @@ class ViewService {
 
     private function generateCoordinatesLayer($plan) {
         $world = $plan === $this->worldPlan;
-        $layer = $world ? $this->createLayer() : $this->createLayer($this->localMapWidth, $this->localMapHeight);
+        $layer = $this->createPlanLayer($plan);
         $grid = $this->coordinateGrid($plan);
 
         // Grid lines only, between cells: the numbered border is drawn around
@@ -928,7 +936,7 @@ class ViewService {
     }
     
     private function generateRoutesLayer($plan) {
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan 
             ? "AND c.z = 0" 
             : ($this->playerZ !== null ? "AND c.z = " . $this->playerZ : "");
@@ -981,7 +989,7 @@ class ViewService {
     }
 
     private function generateResourceLayer($plan) {
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan
             ? "AND c.z = 0"
             : ($this->playerZ !== null ? "AND c.z = " . (int) $this->playerZ : "");
@@ -1046,7 +1054,7 @@ class ViewService {
      * pas à la couche joueurs, mais méritent leur calque, local ET monde.
      */
     private function generateBuildingsLayer($plan) {
-        $layer = $this->createLayer();
+        $layer = $this->createPlanLayer($plan);
         $zCondition = $plan === $this->worldPlan
             ? "AND c.z = 0"
             : ($this->playerZ !== null ? "AND c.z = " . $this->playerZ : "");
