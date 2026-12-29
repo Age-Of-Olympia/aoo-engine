@@ -16,7 +16,7 @@ use Doctrine\DBAL\Connection;
 /** Reads and writes the `monsters` rows, and the players a monster may see. */
 final class MonsterRepository
 {
-    private const SELECT = 'SELECT m.*, p.race, mt.*, t.chase_range, t.territory_radius, t.pack_size, t.starts_asleep, t.fears_fire, t.keeps_to_lair, t.attack_action, t.attack_range, t.attack_text, t.sign_text, c.x, c.y, c.z, c.plan
+    private const SELECT = 'SELECT m.*, p.race, mt.*, t.chase_range, t.territory_radius, t.pack_size, t.starts_asleep, t.fears_fire, t.keeps_to_lair, t.attack_action, t.attack_range, t.strike_backs, t.attack_text, t.sign_text, c.x, c.y, c.z, c.plan
         FROM monsters m
         JOIN players p ON p.id = m.player_id
         JOIN races r ON r.name = p.race
@@ -176,18 +176,32 @@ final class MonsterRepository
         );
     }
 
-    /** Has it struck its target since its turn began? */
+    /** Has it struck its target since its turn began, other than in answer to a blow? */
     public function hasStruckThisTurn(Monster $monster): bool
     {
-        return in_array($monster->id, $this->attacksOn((int) $monster->targetId, $this->turnBegan($monster->id) - 1)['attackers'], true);
+        return $this->strikes($monster, false, $this->turnBegan($monster->id)) > 0;
     }
 
-    public function turnBegan(int $monsterId): int
+    /** How many blows of its target it has answered since that player's turn began */
+    public function strikeBacksUsed(Monster $monster): int
     {
-        $self = PlayerFactory::legacy($monsterId);
+        return $this->strikes($monster, true, $this->turnBegan((int) $monster->targetId));
+    }
+
+    private function strikes(Monster $monster, bool $areAnswers, int $since): int
+    {
+        return (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM monster_attacks WHERE player_id = ? AND monster_id = ? AND is_answer = ? AND attacked_at >= ?',
+            [$monster->targetId, $monster->id, (int) $areAnswers, $since]
+        );
+    }
+
+    public function turnBegan(int $characterId): int
+    {
+        $self = PlayerFactory::legacy($characterId);
         $self->get_caracs();
 
-        return (int) (new TurnService($this->db))->nextTurnTime($monsterId) - TurnScheduleService::turnDurationSeconds((int) $self->caracs->spd);
+        return (int) (new TurnService($this->db))->nextTurnTime($characterId) - TurnScheduleService::turnDurationSeconds((int) $self->caracs->spd);
     }
 
     /** Cells between a cell and the monster's territory; 0 inside, null when farther than $within. */
@@ -211,9 +225,9 @@ final class MonsterRepository
         return new NoticeChances($chances);
     }
 
-    public function recordAttack(int $playerId, int $monsterId, int $time): void
+    public function recordAttack(int $playerId, int $monsterId, int $time, bool $isAnswer = false): void
     {
-        $this->db->insert('monster_attacks', ['player_id' => $playerId, 'monster_id' => $monsterId, 'attacked_at' => $time]);
+        $this->db->insert('monster_attacks', ['player_id' => $playerId, 'monster_id' => $monsterId, 'attacked_at' => $time, 'is_answer' => (int) $isAnswer]);
     }
 
     /** @return array{attacks: int, attackers: list<int>} what the player took from monsters since that time */

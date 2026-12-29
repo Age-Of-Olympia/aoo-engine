@@ -17,7 +17,6 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::HUNT_LENGTH => ['Durée maximale d\'une chasse (heures)', 'Au bout de ce temps, le monstre abandonne.'],
         MonsterRules::RESPITE => ['Répit après une attaque (heures)', 'Quand un monstre vient d\'attaquer un joueur, les autres ne le chassent pas pendant ce temps : ils le suivent des yeux ou s\'enfuient. Ils ripostent quand même s\'il les attaque.'],
         MonsterRules::LATE => ['Joueur absent après (heures)', 'Si un joueur n\'a toujours pas pris son nouveau tour après ce temps, les monstres arrêtent de le chasser.'],
-        MonsterRules::KEPT_ACTIONS => ['Actions gardées pour riposter', 'Quand un monstre attaque pendant son propre tour, il garde ces actions pour répondre à une attaque. Il frappe toujours au moins une fois.'],
         MonsterRules::HIDDEN_FROM => ['Distance d\'apparition (cases)', 'Les monstres n\'apparaissent jamais plus près d\'un joueur.'],
     ],
     'Estimation d\'un combat' => [

@@ -111,6 +111,7 @@ function monsterForm(array $type, MonsterCatalog $catalog, array $tempers, strin
         . formField('Verbe de l\'attaque', formInput('attack_text', $type['attack_text'], 'maxlength="30" placeholder="mord"'), 'form-group col-md-3 mb-3', 'Par exemple « mord » : « Loup vous mord : -8 PV. »')
         . formField('Action d\'attaque', formSelect('attack_action', $actions, $type['attack_action']), 'form-group col-md-3 mb-3', 'Choisir une action qui fonctionne à la portée indiquée.')
         . formField('Portée (cases)', formInput('attack_range', (string) $type['attack_range'], 'type="number" min="1"'), 'form-group col-md-2 mb-3', 'À partir de 2, le monstre attaque à distance et recule quand on s\'approche.')
+        . formField('Ripostes', formInput('strike_backs', (string) $type['strike_backs'], 'type="number" min="0"'), 'form-group col-md-4 mb-3', 'Nombre de coups auxquels il répond pendant chaque tour du joueur qui l\'attaque. Une riposte ne consomme pas ses actions, et le joueur ne connaît pas ce nombre.')
         . '</div>'
         . '<h6 class="mt-4">Butin</h6><div class="form-row">'
         . formField('Carcasse', formSelect('carcass', $carcassTypes, $type['carcass'], '— aucune —'), 'form-group col-md-5 mb-3', 'Elle contient le butin, et les joueurs la dépècent depuis une case voisine. Sans carcasse, le butin tombe au sol.')

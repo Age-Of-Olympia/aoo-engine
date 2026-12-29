@@ -26,6 +26,8 @@ final class MonsterVoice
     private const WARY_OF_FIRE = 'hésite à s\'approcher du feu.';
     private const HELD_BY_FIRE = 'rôde, tenu à distance par le feu tant que vous ne l\'attaquez pas.';
 
+    private const SAFE_HERE = 'Ici, vous vous sentez en sécurité.';
+
     /** Watching, with the player beside it: the next one is a bite */
     private const GROWLS = 'gronde : reculez, ou il attaque !';
 
@@ -177,6 +179,13 @@ final class MonsterVoice
     public function growls(Monster $monster): ?string
     {
         return $this->tellTargetOnce($monster, self::GROWLS);
+    }
+
+    public function feelsSafe(Player $player): void
+    {
+        if (!$this->monsters->hasRead((int) $player->id, null, self::SAFE_HERE, $this->monsters->turnBegan((int) $player->id))) {
+            Log::put($player, $player, self::SAFE_HERE, self::LOG_TYPE);
+        }
     }
 
     /** Its target is outside the light, but not far enough from it. */

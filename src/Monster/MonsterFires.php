@@ -24,7 +24,13 @@ final class MonsterFires
     /** Does the player wear a fire, or stand within reach of one that burns? */
     public function isProtected(int $playerId, string $plan, int $z, int $x, int $y): bool
     {
-        return $this->isWorn($playerId) || array_any($this->burning($plan, $z, $x, $y, $x, $y), static fn (array $fire): bool => Terrain::gap($fire['x'], $fire['y'], $x, $y) <= $fire['reach']);
+        return $this->isWorn($playerId) || $this->isLit($plan, $z, $x, $y);
+    }
+
+    /** Is that cell within reach of a fire that burns? */
+    public function isLit(string $plan, int $z, int $x, int $y): bool
+    {
+        return array_any($this->burning($plan, $z, $x, $y, $x, $y), static fn (array $fire): bool => Terrain::gap($fire['x'], $fire['y'], $x, $y) <= $fire['reach']);
     }
 
     /**

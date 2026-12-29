@@ -38,7 +38,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
     private MonsterRepository $monsters;
 
     /** Shared rows some tests change, by table, with their key */
-    private const SHARED = ['items' => 'id', 'admin_settings' => 'name', 'cooking_ingredients' => 'item_id'];
+    private const SHARED = ['items' => 'id', 'admin_settings' => 'name', 'cooking_ingredients' => 'item_id', 'monster_types' => 'race_id'];
 
     /** @var array<string, array<int|string, array<string, mixed>>> those rows as they were, by table and key */
     private array $shared = [];
@@ -558,7 +558,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('Loup renonce à vous chasser.', $this->link->fetchOne("SELECT text FROM players_logs WHERE player_id = ? AND type = 'monster' ORDER BY id DESC LIMIT 1", [$prey->id]));
 
         $bear = $this->monsterAt('ours', -3, 0);
-        $this->spendActions($bear);
+        $this->strikesBack('ours', 0);
         $this->senses()->attackedBy($bear, $prey);
         $this->senses()->playerStepped($this->playerAt(-4, 0));
         $this->assertSame((int) $prey->id, $this->monsters->find($bear)->targetId, 'walking past does not draw it');
@@ -590,11 +590,12 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertGreaterThan(3, $this->distance($boar, $player));
     }
 
-    public function testItAnswersEachBlowWhileItHasActions(): void
+    public function testItAnswersAFewBlowsThenTakesThem(): void
     {
         $player = $this->playerAt(1, 0);
         $spider = $this->monsterAt('araignee', 0, 0);
         $this->wake($spider);
+        $this->strikesBack('araignee', 2);
 
         $this->assertCount(1, $this->senses()->playerActed($player, $spider), 'one answer, not a second one for being seen');
         $this->assertSame(1, $this->attacksOn($player));
@@ -787,6 +788,7 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
 
     public function testABlowStartsTheHuntAfresh(): void
     {
+        $this->strikesBack('ours', 2);
         $player = $this->playerAt(1, 0);
         $bear = $this->monsterAt('ours', 0, 0);
         $this->senses()->attackedBy($bear, $player);
@@ -1021,18 +1023,38 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame(6, substr_count((string) ob_get_clean(), '<tr class="item-case"'), 'the counters list each item once too');
     }
 
-    public function testItKeepsAnActionToAnswerAfterItsOwnTurn(): void
+    public function testItStrikesBackWithoutActionsAsManyTimesEachTurnOfItsAttacker(): void
     {
-        (new \App\Monster\MonsterRules())->set(\App\Monster\MonsterRules::KEPT_ACTIONS, 1);
         $player = $this->playerAt(1, 0);
         $spider = $this->monsterAt('araignee', 0, 0);
+        $this->wake($spider);
         $this->spendActions($spider);
+
+        foreach ([1, 1] as $answers) {
+            $this->senses()->playerActed(new Player($player->id), $spider);
+            $this->assertSame($answers, $this->attacksOn($player), 'one strike back, though it has no action left');
+        }
+        $this->assertSame(0, (new Player($spider))->getRemaining('a'), 'and it cost none');
+
+        // The player's next turn
+        $this->link->executeStatement('UPDATE monster_attacks SET attacked_at = attacked_at - ? WHERE player_id = ?', [20 * self::HOUR, $player->id]);
+        $this->senses()->playerActed(new Player($player->id), $spider);
+        $this->assertSame(2, (int) $this->link->fetchOne('SELECT COUNT(*) FROM monster_attacks WHERE player_id = ? AND is_answer = 1', [$player->id]));
+    }
+
+    public function testTheLightOfAFireFeelsSafeOnceATurn(): void
+    {
+        (new MonsterCatalog($this->link))->saveFires([['name' => 'torche_sol', 'kind' => MonsterCatalog::BUILDING, 'reach' => '1']]);
+        $player = $this->playerAt(0, 0);
+        $this->createdPlayerIds[] = (new \App\Service\BuildingService())->place('torche_sol', $this->tile(2, 0, self::PLAN), null, '');
+        $read = fn (): int => (int) $this->link->fetchOne("SELECT COUNT(*) FROM players_logs WHERE player_id = ? AND text = 'Ici, vous vous sentez en sécurité.'", [$player->id]);
         $this->senses()->playerStepped($player);
+        $this->assertSame(0, $read());
 
-        $this->play($spider, time() + 14 * self::HOUR);
-
-        $this->assertSame(1, $this->attacksOn($player));
-        $this->assertSame(1, (new Player($spider))->getRemaining('a'));
+        (new CharacterMoveService($this->link))->move((int) $player->id, $this->coordsIdOn(self::PLAN, 1, 0), BiomeEvents::None);
+        $this->assertSame([], $this->senses()->playerStepped(new Player($player->id)), 'in the events only');
+        $this->senses()->playerActed(new Player($player->id));
+        $this->assertSame(1, $read());
     }
 
     public function testABagCanBeWornOnTopOfTheEquipmentLimit(): void
@@ -1161,6 +1183,11 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
     }
 
     /** None left until its next turn: it cannot strike on contact */
+    private function strikesBack(string $race, int $times): void
+    {
+        $this->link->executeStatement('UPDATE monster_types SET strike_backs = ? WHERE race_id = (SELECT id FROM races WHERE name = ?)', [$times, $race]);
+    }
+
     private function spendActions(int $id): void
     {
         $this->link->insert('players_bonus', ['player_id' => $id, 'name' => 'a', 'n' => -2]);

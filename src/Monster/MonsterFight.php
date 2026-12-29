@@ -21,7 +21,7 @@ final class MonsterFight
 
     /**
      * Strike while it has actions, the target is within its range and the limits
-     * allow it. At contact it strikes once, on its own turn it keeps some actions: the rest answers what comes next.
+     * allow it. At contact it strikes once. An answer to a blow costs none of its actions.
      *
      * @param bool $atContact the player just came within its reach or hit it: no waiting time
      * @param bool $answers it was just hit: no fire keeps it from answering
@@ -38,8 +38,14 @@ final class MonsterFight
         }
         $action = (new ActionService())->getActionByName($monster->attackAction);
         [$tries, $hits, $damage, $hardest] = [0, 0, 0, 0];
-        $kept = $atContact ? 0 : $this->rules->get(MonsterRules::KEPT_ACTIONS);
-        while ($action !== null && $self->getRemaining('a') > ($tries > 0 ? $kept : 0) && !($atContact && $tries > 0)) {
+        if ($answers) {
+            if (!$this->canStrikeBack($monster)) {
+                return null;
+            }
+            // The action engine charges one: this one is not its own
+            $self->putBonus(['a' => 1]);
+        }
+        while ($action !== null && $self->getRemaining('a') > 0 && !($atContact && $tries > 0)) {
             $target = PlayerFactory::legacy((int) $monster->targetId);
             $coords = $target->getCoords();
             if ($coords === null || $coords->plan !== $monster->plan || (int) $coords->z !== $monster->z
@@ -69,7 +75,7 @@ final class MonsterFight
             $hits += (int) ($lost > 0);
             $damage += $lost;
             $hardest = max($hardest, $lost);
-            $this->monsters->recordAttack((int) $target->id, $monster->id, $time);
+            $this->monsters->recordAttack((int) $target->id, $monster->id, $time, $answers);
             if ($executor->getDeathReports() !== []) {
                 // Its death is written already: the blow comes before it
                 $text = $this->tellAttacks($monster, $tries, $hits, $damage, $time - 1);
@@ -79,7 +85,17 @@ final class MonsterFight
             }
         }
 
+        if ($answers && $tries === 0) {
+            $self->putBonus(['a' => -1]);
+        }
+
         return $this->tellAttacks($monster, $tries, $hits, $damage);
+    }
+
+    /** It answers so many blows during each turn of whoever strikes it, even with no action left. */
+    public function canStrikeBack(Monster $monster): bool
+    {
+        return $this->monsters->strikeBacksUsed($monster) < $monster->strikeBacks;
     }
 
     /** What the target reads of one that did not strike: it is there, within reach. */

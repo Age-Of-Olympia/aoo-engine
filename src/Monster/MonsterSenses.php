@@ -64,6 +64,8 @@ final class MonsterSenses
      */
     public function playerStepped(Player $player): array
     {
+        $this->feelsSafe($player);
+
         return $this->alone($player, false, function () use ($player): array {
             $around = $this->around($player);
             $said = $this->stir($around, $player);
@@ -80,6 +82,8 @@ final class MonsterSenses
      */
     public function playerActed(Player $player, ?int $attackedId = null): array
     {
+        $this->feelsSafe($player);
+
         return $this->alone($player, $attackedId !== null, function () use ($player, $attackedId): array {
             $said = $attackedId === null ? [] : [...$this->attackedBy($attackedId, $player), ...$this->rousePack($attackedId, $player)];
             if ($said !== [] && $player->have_option('deathScreenPending')) {
@@ -88,6 +92,16 @@ final class MonsterSenses
 
             return [...$said, ...$this->stir($this->around($player), $player)];
         });
+    }
+
+    /** In the light of a fire: a hint of what it is good for, once a turn and in the events only. */
+    private function feelsSafe(Player $player): void
+    {
+        $coords = $player->getCoords();
+        if ($coords !== null && Modules::on(Module::Monsters, null, (string) $coords->plan)
+            && (new MonsterFires())->isLit((string) $coords->plan, (int) $coords->z, (int) $coords->x, (int) $coords->y)) {
+            $this->voice->feelsSafe($player);
+        }
     }
 
     /**
@@ -333,7 +347,7 @@ final class MonsterSenses
         }
         $answers = $this->strike(answers: true);
         // Its silence would look like a fault
-        if ($answers === [] && $monster->state === State::Hunting && PlayerFactory::legacy($monster->id)->getRemaining('a') < 1) {
+        if ($answers === [] && $this->fight->isWithinReach($monster) && !$this->fight->canStrikeBack($monster)) {
             $answers = [$this->voice->cannotAnswer($monster)];
         }
 
