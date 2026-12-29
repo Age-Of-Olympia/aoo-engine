@@ -54,6 +54,13 @@ final class Judgement
         return $best * $attacker->actions * $attacker->turnsPerPlayerTurn();
     }
 
+    /** Average damage of its best blow, when it lands. */
+    public static function blow(Fighter $attacker, Fighter $defender): int
+    {
+        return max(1, ...array_map(static fn (array $offence): int => $attacker->carac($offence[0]) > 0
+            ? $attacker->carac($offence[1]) - $defender->carac($offence[2]) : 0, self::OFFENCES));
+    }
+
     /** Chance that $attack dice total at least as much as $defence dice. */
     public static function hitChance(int $attack, int $defence): float
     {

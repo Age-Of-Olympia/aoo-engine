@@ -3,6 +3,8 @@
 namespace App\Monster;
 
 use App\Factory\EntityManagerFactory;
+use App\Service\ItemInstanceService;
+use App\Service\WearService;
 use Classes\Item;
 use Doctrine\DBAL\Connection;
 
@@ -22,11 +24,26 @@ final class MonsterFires
         return $this->isWorn($playerId) || $this->burnsNear($plan, $z, $x, $y);
     }
 
+    /** What the player wears burns down each turn it alone holds a monster off. */
+    public function burnDown(int $playerId, string $plan, int $z, int $x, int $y): void
+    {
+        if (!$this->burnsNear($plan, $z, $x, $y)) {
+            (new WearService())->arm($playerId, 'fire');
+        }
+    }
+
     private function isWorn(int $playerId): bool
     {
         $fires = $this->db->fetchFirstColumn('SELECT item_id FROM monster_fires WHERE item_id IS NOT NULL');
+        if ($fires === []) {
+            return false;
+        }
+        $lit = array_filter(
+            Item::get_equiped_list($playerId),
+            static fn (object $item): bool => !isset($item->durability) || !ItemInstanceService::isBroken((int) $item->durability)
+        );
 
-        return $fires !== [] && array_intersect($fires, array_column(Item::get_equiped_list($playerId), 'id')) !== [];
+        return array_intersect($fires, array_column($lit, 'id')) !== [];
     }
 
     /** A construction site does not burn yet. */

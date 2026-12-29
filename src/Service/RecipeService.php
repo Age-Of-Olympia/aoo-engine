@@ -207,25 +207,19 @@ class RecipeService
             foreach ($recipeResults as $result) {
                 $resultIds[] = (int) $result->getItem()->getId();
             }
-            $newLines = 0;
-            foreach (array_unique($resultIds) as $resultId) {
-                if ($capacityService->stackNeedsRoom((int) $player->id, $resultId)) {
-                    $newLines++;
-                }
-            }
-            $freedLines = 0;
+            $newLines = $capacityService->newLinesFor((int) $player->id, array_values(array_unique($resultIds)));
+            $spentIds = [];
             foreach ($recipeIngredients as $ingredient) {
                 $ingredientId = (int) $ingredient->getItem()->getId();
                 if ($ingredient->getItem()->getName() === GoldService::ITEM || in_array($ingredientId, $resultIds, true)) {
                     continue;
                 }
                 $stock = (new \Classes\Item($ingredientId))->get_n($player, includeInstances: false);
-                if (!$capacityService->stackNeedsRoom((int) $player->id, $ingredientId)
-                    && $ingredient->GetCount() >= $stock
-                ) {
-                    $freedLines++;
+                if ($ingredient->GetCount() >= $stock) {
+                    $spentIds[] = $ingredientId;
                 }
             }
+            $freedLines = $capacityService->linesFreedBy((int) $player->id, $spentIds);
             if ($newLines > 0
                 && $capacityService->lineCountOf((int) $player->id) - $freedLines + $newLines > $bagCapacity
             ) {

@@ -40,6 +40,12 @@ final readonly class Temper
         );
     }
 
+    /** Nothing makes it run. */
+    public function isFearless(): bool
+    {
+        return $this->fleesUnder === 0 && $this->dyingUnder === 0;
+    }
+
     public function attacks(float $balance): bool
     {
         return $balance * 100 >= $this->attacksFrom;

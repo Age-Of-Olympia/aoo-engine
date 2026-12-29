@@ -385,10 +385,8 @@ class Exchange{
         $this->lockInProgress();
         $bag = new \App\Service\ContainerService();
         $own = $this->contentsOf((int) $canceller->id);
-        $lines = count($own['exemplars']);
-        foreach ($own['stacks'] as $row) {
-            $lines += (int) $bag->stackNeedsRoom((int) $canceller->id, (int) $row['item_id']);
-        }
+        $lines = count($own['exemplars'])
+            + $bag->newLinesFor((int) $canceller->id, array_map('intval', array_column($own['stacks'], 'item_id')));
         $capacity = $bag->capacityOf((int) $canceller->id);
         if ($capacity !== null && $lines > 0 && $bag->lineCountOf((int) $canceller->id) + $lines > $capacity) {
             throw new \InvalidArgumentException('Votre sac est plein.');

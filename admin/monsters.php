@@ -100,13 +100,13 @@ function monsterForm(array $type, MonsterCatalog $catalog, array $tempers, strin
         . formField('Rang', formInput('level', (string) $type['level'], 'type="number" min="1"'), 'form-group col-md-1 mb-3')
         . formField('XP à partager', formInput('xp', (string) $type['xp'], 'type="number" min="0" placeholder="' . 10 * $type['level'] . '"'), 'form-group col-md-2 mb-3', 'Si le champ est vide : rang × 10.')
         . formField('Poursuite (cases)', formInput('chase_range', (string) $type['chase_range'], 'type="number" min="0"'), 'form-group col-md-2 mb-3', 'Distance de poursuite en dehors de son territoire.')
-        . formField('Territoire (cases)', formInput('territory_radius', (string) $type['territory_radius'], 'type="number" min="0"'), 'form-group col-md-2 mb-3', 'Rayon autour de son point d\'apparition, s\'il n\'est pas dans un biome ou s\'il a un repaire.')
+        . formField('Territoire (cases)', formInput('territory_radius', (string) $type['territory_radius'], 'type="number" min="0"'), 'form-group col-md-2 mb-3', 'Rayon autour de son point d\'apparition, s\'il n\'est pas dans un biome ou s\'il reste près de ce point.')
         . formField('Meute', formInput('pack_size', (string) $type['pack_size'], 'type="number" min="1"'), 'form-group col-md-2 mb-3', 'Nombre de monstres qui apparaissent ensemble.')
         . formField('Indice à l\'approche', formInput('sign_text', (string) $type['sign_text'], 'maxlength="120" placeholder="Un hurlement monte"'), 'form-group col-md-6 mb-3', 'Message affiché de temps en temps à un joueur qui passe à proximité sans voir le monstre. Le jeu ajoute la direction. Si le champ est vide, il n\'y a pas d\'indice.')
         . '</div>'
         . '<div>' . formCheckbox('starts_asleep', $type['starts_asleep'], 'Dort quand il apparaît') . '</div>'
-        . '<div>' . formCheckbox('keeps_to_lair', $type['keeps_to_lair'], 'A un repaire : même dans un biome, il reste autour de son point d\'apparition') . '</div>'
-        . '<div>' . formCheckbox('fears_fire', $type['fears_fire'], 'Craint le feu : il n\'attaque pas un joueur protégé par un feu, sauf si ce joueur l\'a attaqué (voir la page Feux)') . '</div>'
+        . '<div>' . formCheckbox('keeps_to_lair', $type['keeps_to_lair'], 'Reste près de son point d\'apparition, même dans un biome') . '</div>'
+        . '<div>' . formCheckbox('fears_fire', $type['fears_fire'], 'Craint le feu : il n\'attaque pas un joueur protégé par un feu (voir la page Feux). Si ce joueur l\'attaque, il riposte seulement sur le moment') . '</div>'
         . '<h6 class="mt-4">Attaque</h6><div class="form-row">'
         . formField('Verbe de l\'attaque', formInput('attack_text', $type['attack_text'], 'maxlength="30" placeholder="mord"'), 'form-group col-md-3 mb-3', 'Par exemple « mord » : « Loup vous mord : -8 PV. »')
         . formField('Action d\'attaque', formSelect('attack_action', $actions, $type['attack_action']), 'form-group col-md-3 mb-3', 'Choisir une action qui fonctionne à la portée indiquée.')

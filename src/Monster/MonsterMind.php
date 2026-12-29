@@ -46,7 +46,14 @@ final class MonsterMind
     /** Would that player alone find it daunting? The pack fights with it. */
     public function isDaunting(Monster $monster, Fighter $player): bool
     {
-        return $this->against($monster, [$player]) * 100 >= $this->rules->get(MonsterRules::DAUNTING);
+        // Not that of the moment: the sign would come and go with the player's wounds
+        return $this->against($monster, [$player->rested()]) * 100 >= $this->rules->get(MonsterRules::DAUNTING);
+    }
+
+    /** One of its blows takes a good part of that player's PV. */
+    public function hitsHard(Monster $monster, Fighter $player): bool
+    {
+        return Judgement::blow(Fighter::ofId($monster->id), $player) * 100 >= $this->rules->get(MonsterRules::HARD_HIT) * $player->carac('pv');
     }
 
     public function isInTheFight(Monster $monster, int $x, int $y): bool

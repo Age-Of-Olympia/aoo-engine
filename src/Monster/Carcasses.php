@@ -26,6 +26,9 @@ final class Carcasses
     /** Its own cell or the one next to it */
     private const REACH = 1;
 
+    /** Cells looked at around the death cell when it is taken */
+    private const ROOM = 2;
+
     private Connection $db;
 
     public function __construct(?Connection $db = null)
@@ -83,16 +86,18 @@ final class Carcasses
         return null;
     }
 
-    /** @return list<object> x, y, z, plan */
+    /** @return list<object> x, y, z, plan, the closest first */
     private function cellsBeside(object $cell): array
     {
-        $open = (new TileOccupancyService($this->db))->openGroundAround((string) $cell->plan, (int) $cell->z, (int) $cell->x, (int) $cell->y, self::REACH, 0);
-
-        return array_map(static function (string $xy) use ($cell): object {
+        $open = (new TileOccupancyService($this->db))->openGroundAround((string) $cell->plan, (int) $cell->z, (int) $cell->x, (int) $cell->y, self::ROOM, 0);
+        $cells = array_map(static function (string $xy) use ($cell): object {
             [$x, $y] = explode(',', $xy);
 
             return (object) ['x' => (int) $x, 'y' => (int) $y, 'z' => (int) $cell->z, 'plan' => (string) $cell->plan];
         }, array_keys($open));
+        usort($cells, static fn (object $a, object $b): int => View::get_distance($cell, $a) <=> View::get_distance($cell, $b));
+
+        return $cells;
     }
 
     /**

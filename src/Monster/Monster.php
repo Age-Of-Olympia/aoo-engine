@@ -92,6 +92,14 @@ final class Monster
         $this->provoked = false;
     }
 
+    /** The same, its target there. */
+    public function seeing(int $x, int $y): self
+    {
+        [$this->lastX, $this->lastY] = [$x, $y];
+
+        return $this;
+    }
+
     /** @return object x, y, z, plan */
     public function coords(): object
     {

@@ -10,7 +10,7 @@ use Classes\Player;
 /** The cooking pot of a campfire: the ingredients carried, the pot, the cookbook. */
 final class CookingView
 {
-    private const VERSION = '20261226a';
+    private const VERSION = '20261229';
 
     public static function render(Player $player, int $fireId): string
     {

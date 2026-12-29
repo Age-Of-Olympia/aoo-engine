@@ -140,9 +140,13 @@ final class MonsterTurns
     private function lookAround(Monster $monster, int $time): void
     {
         foreach ($this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $this->sight->range($monster)) as $playerId => $cell) {
-            if (!$this->isAway($playerId, $time) && !$this->senses->isSpared($playerId) && $this->senses->notices($monster, $cell['x'], $cell['y'])
-                && $this->senses->spot($monster, PlayerFactory::legacy($playerId), onItsTurn: true) !== null) {
-                return;
+            // The respite is not for whoever sleeps under the nose of a fierce one
+            $isTooClose = $monster->temper->isFrightening && $monster->state !== State::Returning && $monster->distanceTo($cell['x'], $cell['y']) <= 1;
+            if (!$this->isAway($playerId, $time) && ($isTooClose || !$this->senses->isSpared($playerId)) && $this->senses->notices($monster, $cell['x'], $cell['y'])) {
+                $this->senses->spot($monster, PlayerFactory::legacy($playerId), attacked: $isTooClose, onItsTurn: true);
+                if ($monster->state->hasTarget()) {
+                    return;
+                }
             }
         }
     }
@@ -213,9 +217,28 @@ final class MonsterTurns
 
             return;
         }
+        [$x, $y] = [(int) $monster->lastX, (int) $monster->lastY];
         if ($this->fight->attack($monster, $self, $time) === null) {
             $this->fight->lurk($monster);
         }
+        if ($monster->state === State::Returning) {
+            // Done with that player: it does not stay beside them
+            $this->walkAway($monster, $self, $x, $y);
+
+            return;
+        }
+        if ($monster->provoked && $monster->state === State::Hunting && $this->fight->isHeldByFire($monster)) {
+            // Struck from beside a fire it dares not come near: it does not stay to be struck again
+            $this->voice->givesUpOnFire($monster);
+            $this->walkAway($monster, $self, $x, $y);
+        }
+    }
+
+    private function walkAway(Monster $monster, Player $self, int $x, int $y): void
+    {
+        $monster->state = State::Fleeing;
+        $this->walk->flee($monster->seeing($x, $y), $self);
+        $monster->calm(State::Returning);
     }
 
     /** Cornered, it bites. */
@@ -236,7 +259,8 @@ final class MonsterTurns
 
     private function wander(Monster $monster, Player $self): void
     {
-        $steps = min($this->rules->get(MonsterRules::STROLL), $self->getRemaining('mvt'));
+        // It keeps some breath: one met on a stroll can still run
+        $steps = min($this->rules->get(MonsterRules::STROLL), (int) ceil($self->getRemaining('mvt') * $this->rules->get(MonsterRules::STROLL_SHARE) / 100));
         $terrain = Terrain::around($monster, $steps);
         $reach = $terrain->reach($steps);
         $keys = array_keys($reach);

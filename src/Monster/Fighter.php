@@ -32,6 +32,12 @@ final class Fighter
         return new self($caracs, $character->getRemaining('pv'), $caracs['a'] ?? 0, $caracs['r'] ?? 0, $caracs['spd'] ?? TurnScheduleService::REFERENCE_SPD);
     }
 
+    /** The same with all its PV. */
+    public function rested(): self
+    {
+        return new self($this->caracs, $this->carac('pv'), $this->actions, $this->recovery, $this->speed);
+    }
+
     /** Share of its PV left, 0 to 1 */
     public function health(): float
     {

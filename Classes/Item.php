@@ -35,7 +35,7 @@ class Item{
      * left it: striking and taking a hit now wear immediately, by the
      * WearService rules, without the catalogue having to ask for them.
      */
-    public const WEAR_TRIGGERS = ['move', 'usage'];
+    public const WEAR_TRIGGERS = ['move', 'usage', 'fire'];
     public const JSON_COLUMNS = ['add_effects', 'forbid', 'extra'];
 
     public $id;

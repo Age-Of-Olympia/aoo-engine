@@ -30,6 +30,9 @@ final class ContainerService
     /** Within reach: on the container's cell or the one next to it. */
     private const REACH = 1;
 
+    /** What a worn pouch holds: the meat and parts that monsters drop */
+    private const IS_GAME = 'it.id IN (SELECT item_id FROM monster_loot)';
+
     /**
      * Joins keeping only chests standing on a cell: `p` is the entity,
      * `c` its cell, `i` its catalogue item.
@@ -359,21 +362,53 @@ final class ContainerService
 
     /**
      * How many lines a holder carries — the coin and what is equipped
-     * count for nothing, exactly what capacityOf() limits.
+     * count for nothing, exactly what capacityOf() limits. What monsters
+     * drop fills the worn pouch first; only the overflow takes bag lines.
      */
     public function lineCountOf(int $holderId): int
     {
+        $exemplars = (int) $this->conn->fetchOne(
+            "SELECT COUNT(*) FROM players e
+               JOIN item_instances ii ON ii.entity_id = e.id
+              WHERE e.holder_id = ? AND e.slot = '' AND ii.destroyed = 0",
+            [$holderId]
+        );
+        [$ordinary, $game] = $this->stackLines($holderId);
+
+        return $exemplars + $ordinary + max(0, $game - $this->pouchLines($holderId));
+    }
+
+    /** @return array{int, int} the holder's ordinary stacks, then its stacks of what monsters drop */
+    private function stackLines(int $holderId): array
+    {
+        $row = $this->conn->fetchNumeric(
+            'SELECT COALESCE(SUM(NOT ' . self::IS_GAME . '), 0), COALESCE(SUM(' . self::IS_GAME . "), 0)
+               FROM players_items pi JOIN items it ON it.id = pi.item_id
+              WHERE pi.player_id = ? AND pi.slot = '' AND pi.equiped = '' AND pi.n > 0 AND it.name <> ?",
+            [$holderId, GoldService::ITEM]
+        );
+
+        return $row === false ? [0, 0] : [(int) $row[0], (int) $row[1]];
+    }
+
+    /** Lines the worn items keep for what monsters drop: their `items.capacity`. */
+    private function pouchLines(int $holderId): int
+    {
         return (int) $this->conn->fetchOne(
-            "SELECT
-                (SELECT COUNT(*) FROM players_items pi
-                   JOIN items it ON it.id = pi.item_id
-                  WHERE pi.player_id = ? AND pi.slot = '' AND pi.equiped = '' AND pi.n > 0
-                    AND it.name != '" . GoldService::ITEM . "')
-              + (SELECT COUNT(*) FROM players e
-                   JOIN item_instances ii ON ii.entity_id = e.id
-                  WHERE e.holder_id = ? AND e.slot = '' AND ii.destroyed = 0)",
+            "SELECT COALESCE(SUM(it.capacity), 0) FROM items it WHERE it.capacity > 0 AND it.emplacement <> '' AND (
+                EXISTS (SELECT 1 FROM players_items pi WHERE pi.item_id = it.id AND pi.player_id = ? AND pi.equiped <> '')
+                OR EXISTS (SELECT 1 FROM players e JOIN item_instances ii ON ii.entity_id = e.id
+                    WHERE ii.item_id = it.id AND e.holder_id = ? AND e.slot = it.emplacement AND ii.destroyed = 0))",
             [$holderId, $holderId]
         );
+    }
+
+    /** @return array{used: int, lines: int}|null how full the worn pouch is; null without one */
+    public function pouchGauge(int $holderId): ?array
+    {
+        $lines = $this->pouchLines($holderId);
+
+        return $lines === 0 ? null : ['used' => min($lines, $this->stackLines($holderId)[1]), 'lines' => $lines];
     }
 
     /** May one more line enter — or is the holder at its ceiling? */
@@ -386,22 +421,56 @@ final class ContainerService
 
     /**
      * Would this stack need a NEW line in that holder's bag? The coin
-     * never does, nor does a stack joining its existing line.
+     * never does, nor does a stack joining its existing line or going into the pouch.
      */
     public function stackNeedsRoom(int $holderId, int $itemId): bool
     {
-        $isCoin = (bool) $this->conn->fetchOne(
-            "SELECT 1 FROM items WHERE id = ? AND name = '" . GoldService::ITEM . "'",
-            [$itemId]
-        );
-        if ($isCoin) {
-            return false;
-        }
+        return $this->newLinesFor($holderId, [$itemId]) > 0;
+    }
 
-        return $this->conn->fetchOne(
-            "SELECT 1 FROM players_items WHERE player_id = ? AND item_id = ? AND slot = '' AND equiped = ''",
-            [$holderId, $itemId]
-        ) === false;
+    /**
+     * Bag lines these stacks would add together.
+     *
+     * @param list<int> $itemIds
+     */
+    public function newLinesFor(int $holderId, array $itemIds): int
+    {
+        return $this->linesChangedBy($holderId, $itemIds, arriving: true);
+    }
+
+    /**
+     * Bag lines these stacks would leave free if they all went away.
+     *
+     * @param list<int> $itemIds
+     */
+    public function linesFreedBy(int $holderId, array $itemIds): int
+    {
+        return $this->linesChangedBy($holderId, $itemIds, arriving: false);
+    }
+
+    /** @param list<int> $itemIds */
+    private function linesChangedBy(int $holderId, array $itemIds, bool $arriving): int
+    {
+        if ($itemIds === []) {
+            return 0;
+        }
+        $row = $this->conn->fetchNumeric(
+            'SELECT COALESCE(SUM(NOT ' . self::IS_GAME . '), 0), COALESCE(SUM(' . self::IS_GAME . "), 0)
+               FROM items it
+              WHERE it.id IN (?) AND it.name <> ? AND " . ($arriving ? 'NOT ' : '') . "EXISTS (
+                SELECT 1 FROM players_items pi WHERE pi.player_id = ? AND pi.item_id = it.id AND pi.slot = '' AND pi.equiped = '')",
+            [$itemIds, GoldService::ITEM, $holderId],
+            [\Doctrine\DBAL\ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::INTEGER]
+        );
+        [$ordinary, $game] = $row === false ? [0, 0] : [(int) $row[0], (int) $row[1]];
+        if ($game === 0) {
+            return $ordinary;
+        }
+        $pouch = $this->pouchLines($holderId);
+        $before = $this->stackLines($holderId)[1];
+        $after = $before + ($arriving ? $game : -$game);
+
+        return $ordinary + abs(max(0, $after - $pouch) - max(0, $before - $pouch));
     }
 
     /**
@@ -415,19 +484,11 @@ final class ContainerService
             return 0;
         }
 
-        return (int) $this->conn->fetchOne(
-            "SELECT COUNT(DISTINCT it.id)
-               FROM items it
-               LEFT JOIN players_items pi
-                 ON pi.player_id = ? AND pi.item_id = it.id AND pi.slot = '' AND pi.equiped = ''
-              WHERE it.name IN (?) AND it.name <> ? AND pi.item_id IS NULL",
-            [$holderId, $itemNames, GoldService::ITEM],
-            [
-                \Doctrine\DBAL\ParameterType::INTEGER,
-                \Doctrine\DBAL\ArrayParameterType::STRING,
-                \Doctrine\DBAL\ParameterType::STRING,
-            ]
-        );
+        return $this->newLinesFor($holderId, array_map('intval', $this->conn->fetchFirstColumn(
+            'SELECT id FROM items WHERE name IN (?)',
+            [$itemNames],
+            [\Doctrine\DBAL\ArrayParameterType::STRING]
+        )));
     }
 
     /** Would unequipping this worn item take a bag line? Not an intact exemplar that rejoins its pile. */

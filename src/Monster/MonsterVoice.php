@@ -16,11 +16,20 @@ final class MonsterVoice
     private const NO_ANSWER = 'n\'a plus la force de riposter avant son prochain tour.';
 
     /** It noticed someone just bitten, and leaves them alone */
-    private const WATCHES = 'vous suit des yeux, sans approcher pour l\'instant.';
+    private const WATCHES = 'vous suit des yeux';
+    private const KEEPS_AWAY = ', sans approcher pour l\'instant.';
     private const DOZES = 'ouvre un œil, puis se rendort.';
 
-    private const LURKS_CLOSE = 'vous guette, tout près.';
-    private const LURKS_AFAR = 'vous guette, à distance.';
+    private const LURKS_CLOSE = 'vous guette, tout près';
+    private const LURKS_AFAR = 'vous guette, à distance';
+    private const DEFIES_FIRE = ', sans craindre le feu';
+    private const HELD_BY_FIRE = 'rôde, tenu à distance par le feu tant que vous ne l\'attaquez pas.';
+
+    /** Watching, with the player beside it: the next one is a bite */
+    private const GROWLS = 'gronde : reculez, ou il attaque !';
+
+    /** Cells between a prey and its hunter */
+    private const ON_ITS_HEELS = 2;
 
     /** No movement left until its next turn: the moment to catch it, or to get away */
     private const SPENT = ' (à bout de souffle)';
@@ -34,18 +43,23 @@ final class MonsterVoice
      *
      * @param int $others how many of its pack come along
      * @param ?bool $isSpent no movement left; null: it has not moved yet, its turn is about to do it
+     * @param int $since one of its kind that ran since then was enough: harmless beasts are told once
      */
-    public function spotted(Monster $monster, Player $player, int $others, bool $moved, ?bool $isSpent): string
+    public function spotted(Monster $monster, Player $player, int $others, bool $moved, ?bool $isSpent, int $since): ?string
     {
+        if ($monster->state === State::Fleeing && $moved
+            && $this->monsters->hasRead((int) $player->id, null, self::nameOf($monster) . '% vous a vu et s\'enfuit%', $since)) {
+            return null;
+        }
         $where = self::whereIs($monster, $player);
-        $spent = $isSpent === true ? self::SPENT : '';
+        $spent = $isSpent === true && $monster->state === State::Fleeing ? self::SPENT : '';
 
         return $this->write($player, $monster, self::withOthers($others) . match (true) {
             $monster->state === State::Fleeing && $moved => " vous a vu et s'enfuit, {$where}{$spent}.",
             $monster->state === State::Fleeing => " vous a vu, {$where}, et prend peur" . match ($isSpent) {
                 null => '.',
                 true => ', mais n\'a plus la force de courir.',
-                false => ', mais ne trouve pas d\'issue.',
+                false => ', mais ne trouve pas d\'issue : acculé, il se défend.',
             },
             $moved => ' vous a repéré et ' . ($monster->attackRange > 1 ? 'prend position' : 'se rapproche') . ", {$where}{$spent} !",
             default => " vous a repéré, {$where} !",
@@ -53,25 +67,33 @@ final class MonsterVoice
     }
 
     /**
-     * They go on following or fleeing: the board shows it, and it is told once
-     * a turn, when they can move no more.
+     * They follow or flee: told when it begins, then once a turn, when they can
+     * move no more; the board shows the rest.
      *
      * @param non-empty-list<Monster> $moving of one kind, all hunting or all fleeing
      * @param bool $again they were already doing so before
      */
     public function moving(array $moving, Player $player, bool $areSpent, bool $again = true): ?string
     {
-        if (!$areSpent) {
+        if (!$areSpent && $again) {
             return null;
         }
         $first = $moving[0];
+        if ($again && $first->state === State::Fleeing) {
+            // Only worth telling whoever is on its heels
+            $coords = $player->getCoords();
+            if ($first->distanceTo((int) $coords?->x, (int) $coords?->y) > self::ON_ITS_HEELS) {
+                return null;
+            }
+            return $this->write($player, $first, self::withOthers(count($moving) - 1) . ' n\'en peut plus, ' . self::whereIs($first, $player) . '.');
+        }
         $what = self::withOthers(count($moving) - 1) . match (true) {
-            $first->state === State::Fleeing => ' s\'enfuit' . ($again ? ' encore' : ''),
+            $first->state === State::Fleeing => ' prend la fuite',
             $first->attackRange > 1 => ' garde ses distances',
             default => ' vous suit',
         } . ', ' . self::whereIs($first, $player);
 
-        return $this->write($player, $first, $what . self::SPENT . '.');
+        return $this->write($player, $first, $what . ($areSpent ? self::SPENT : '') . '.');
     }
 
     public function huntsAgain(Monster $monster, Player $player): string
@@ -92,35 +114,108 @@ final class MonsterVoice
         return $this->write($player, $scared[0], $others . ' prend peur en vous voyant, ' . self::whereIs($scared[0], $player) . '.');
     }
 
+    /** Struck in its sleep: it does not answer that blow. */
+    public function wakesUp(Monster $monster): string
+    {
+        return $this->tellTarget($monster, 'se réveille en sursaut !');
+    }
+
+    /** It caught up with the player: null when they read it since its turn began. */
+    public function arrives(Monster $monster, Player $player): ?string
+    {
+        return $this->monsters->hasRead((int) $player->id, $monster->id, self::nameOf($monster) . ' arrive sur vous%', $this->monsters->turnBegan($monster->id))
+            ? null
+            : $this->write($player, $monster, ' arrive sur vous, ' . self::whereIs($monster, $player) . ' !');
+    }
+
+    /** They left its hunting ground. */
+    public function turnsBack(Monster $monster): string
+    {
+        return $this->tellTarget($monster, 'fait demi-tour et rentre chez lui.');
+    }
+
+    /** One more blow would kill someone who may not be there to see it. */
+    public function leavesForDead(Monster $monster): string
+    {
+        return $this->tellTarget($monster, 'vous laisse pour mort.');
+    }
+
     /** Why it did not answer a blow. */
     public function cannotAnswer(Monster $monster): ?string
     {
         return $this->tellTargetOnce($monster, self::NO_ANSWER);
     }
 
-    /** It noticed its target, and will do nothing about it. */
-    public function watches(Monster $monster): ?string
+    /**
+     * It noticed its target, and will do nothing about it.
+     *
+     * @param int $since when the player's respite could have begun: one of its kind says so once in that time
+     */
+    public function watches(Monster $monster, int $since): ?string
     {
-        return $this->tellTargetOnce($monster, $monster->state === State::Asleep ? self::DOZES : self::WATCHES);
+        if ($monster->state === State::Asleep) {
+            return $this->tellTargetOnce($monster, self::DOZES);
+        }
+        if ($this->monsters->hasRead((int) $monster->targetId, null, self::nameOf($monster) . ' ' . self::WATCHES . '%', $since)) {
+            return null;
+        }
+
+        return $this->tellTarget($monster, self::WATCHES . ', ' . self::whereIs($monster, PlayerFactory::legacy((int) $monster->targetId)) . self::KEEPS_AWAY);
     }
 
     /** It has its target within reach, and did not strike yet. */
-    public function lurks(Monster $monster): ?string
+    public function lurks(Monster $monster, bool $defiesFire): ?string
     {
-        return $this->tellTargetOnce($monster, $monster->attackRange > 1 ? self::LURKS_AFAR : self::LURKS_CLOSE);
+        return $this->tellTargetOnce($monster, ($monster->attackRange > 1 ? self::LURKS_AFAR : self::LURKS_CLOSE) . ($defiesFire ? self::DEFIES_FIRE : '') . '.', true);
     }
 
-    /** Null when the target has read it since the monster's turn began */
-    private function tellTargetOnce(Monster $monster, string $what): ?string
+    public function givesUpOnFire(Monster $monster): string
     {
-        return $this->monsters->hasRead((int) $monster->targetId, $monster->id, self::nameOf($monster) . ' ' . $what)
+        return $this->tellTarget($monster, 'n\'ose pas braver le feu, et s\'éloigne.');
+    }
+
+    /** @return ?string null when the target was warned since its turn began */
+    public function growls(Monster $monster): ?string
+    {
+        return $this->tellTargetOnce($monster, self::GROWLS);
+    }
+
+    /** @param int $since said by one of its kind since then is enough */
+    public function heldByFire(Monster $monster, int $since): ?string
+    {
+        return $this->monsters->hasRead((int) $monster->targetId, null, self::nameOf($monster) . ' ' . self::HELD_BY_FIRE, $since)
+            ? null
+            : $this->tellTarget($monster, self::HELD_BY_FIRE);
+    }
+
+    /** Which way a blow comes from, when it could be another's: a shot, or one of a pack. */
+    public function from(Monster $monster): string
+    {
+        return $monster->attackRange > 1 || $monster->inPack ? ', ' . self::whereIs($monster, PlayerFactory::legacy((int) $monster->targetId)) : '';
+    }
+
+    /**
+     * Null when the target has read it since the monster's turn began
+     *
+     * @param bool $orOfAnother said by one of its kind counts too: a pack does not repeat it
+     */
+    private function tellTargetOnce(Monster $monster, string $what, bool $orOfAnother = false): ?string
+    {
+        return $this->monsters->hasRead((int) $monster->targetId, $orOfAnother ? null : $monster->id, self::nameOf($monster) . ' ' . $what, $this->monsters->turnBegan($monster->id))
             ? null
             : $this->tellTarget($monster, $what);
     }
 
-    /** What a monster still out of sight leaves around, and which way. */
-    public static function sign(Monster $monster, Player $player): string
+    /**
+     * What a monster still out of sight leaves around, and which way.
+     *
+     * @return ?string null when that sign was read since then
+     */
+    public function sign(Monster $monster, Player $player, int $since): ?string
     {
+        if ($this->monsters->hasRead((int) $player->id, null, $monster->signText . '%', $since)) {
+            return null;
+        }
         $text = $monster->signText . ', ' . self::whereIs($monster, $player) . '.';
         // About no one: the monster behind it is still to be found
         Log::put($player, $player, $text, self::LOG_TYPE);
@@ -129,15 +224,15 @@ final class MonsterVoice
     }
 
     /** A line about its target, in the target's journal */
-    public function tellTarget(Monster $monster, string $what, string $withOthers = ''): string
+    public function tellTarget(Monster $monster, string $what, string $withOthers = '', ?int $at = null): string
     {
-        return $this->write(PlayerFactory::legacy((int) $monster->targetId), $monster, $withOthers . ' ' . $what);
+        return $this->write(PlayerFactory::legacy((int) $monster->targetId), $monster, $withOthers . ' ' . $what, $at);
     }
 
-    private function write(Player $reader, Monster $monster, string $what): string
+    private function write(Player $reader, Monster $monster, string $what, ?int $at = null): string
     {
         $text = self::nameOf($monster) . $what;
-        Log::put($reader, PlayerFactory::legacy($monster->id), $text, self::LOG_TYPE);
+        Log::put($reader, PlayerFactory::legacy($monster->id), $text, self::LOG_TYPE, logTime: $at ?? time());
 
         return $text;
     }

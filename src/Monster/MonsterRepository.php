@@ -162,17 +162,32 @@ final class MonsterRepository
         }
     }
 
-    /** Has the player already read that line about the monster since its turn began? */
-    public function hasRead(int $playerId, int $monsterId, string $line): bool
+    /**
+     * Has the player already read that line since then?
+     *
+     * @param ?int $monsterId null: about any monster
+     * @param string $line may end with %, for any ending
+     */
+    public function hasRead(int $playerId, ?int $monsterId, string $line, int $since): bool
+    {
+        return (bool) $this->db->fetchOne(
+            'SELECT 1 FROM players_logs WHERE player_id = ? AND (? IS NULL OR target_id = ?) AND type = ? AND time >= ? AND text LIKE ? LIMIT 1',
+            [$playerId, $monsterId, $monsterId, MonsterVoice::LOG_TYPE, $since, $line]
+        );
+    }
+
+    /** Has it struck its target since its turn began? */
+    public function hasStruckThisTurn(Monster $monster): bool
+    {
+        return in_array($monster->id, $this->attacksOn((int) $monster->targetId, $this->turnBegan($monster->id) - 1)['attackers'], true);
+    }
+
+    public function turnBegan(int $monsterId): int
     {
         $self = PlayerFactory::legacy($monsterId);
         $self->get_caracs();
-        $began = (int) (new TurnService($this->db))->nextTurnTime($monsterId) - TurnScheduleService::turnDurationSeconds((int) $self->caracs->spd);
 
-        return (bool) $this->db->fetchOne(
-            'SELECT 1 FROM players_logs WHERE player_id = ? AND target_id = ? AND type = ? AND time >= ? AND text = ? LIMIT 1',
-            [$playerId, $monsterId, MonsterVoice::LOG_TYPE, $began, $line]
-        );
+        return (int) (new TurnService($this->db))->nextTurnTime($monsterId) - TurnScheduleService::turnDurationSeconds((int) $self->caracs->spd);
     }
 
     /** Cells between a cell and the monster's territory; 0 inside, null when farther than $within. */

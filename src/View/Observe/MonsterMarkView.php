@@ -2,6 +2,7 @@
 
 namespace App\View\Observe;
 
+use App\Factory\PlayerFactory;
 use App\Monster\Fighter;
 use App\Monster\Monster;
 use App\Monster\MonsterFight;
@@ -17,9 +18,9 @@ final class MonsterMarkView
     private const MARKS = [
         State::Asleep->value => ['z', '#2f6fd0', 'Endormi', false],
         State::Hunting->value => ['!', '#d22', 'En chasse', false],
-        State::Fleeing->value => ["\u{e9a9}", '#2b9fd8', 'Apeuré', true],
+        State::Fleeing->value => ["\u{e9a9}", '#2b9fd8', 'Prend la fuite', true],
         State::Watching->value => ['?!', '#a63fc4', 'Suit quelqu\'un des yeux', false],
-        State::Returning->value => ['?', '#d97a00', 'A perdu sa cible', false],
+        State::Returning->value => ['?', '#d97a00', 'Rentre chez lui', false],
     ];
 
     /** One that hunts, its target within reach */
@@ -60,8 +61,8 @@ final class MonsterMarkView
     }
 
     /**
-     * Its mark, and a skull when it looks stronger than the reader. The rest
-     * is for them to find out. Goes before the name, whose end is cut on a
+     * Its mark, and what one should know before a fight: stronger than the
+     * reader, hits hard, does not mind fire. The rest is for them to find out. Goes before the name, whose end is cut on a
      * narrow screen.
      */
     public static function onCard(Player $viewer, int $id): string
@@ -70,16 +71,41 @@ final class MonsterMarkView
         if ($monster === null) {
             return '';
         }
+        [$mind, $reader] = [new MonsterMind(), Fighter::of($viewer)];
         $signs = self::stateSign($monster, (int) $viewer->id)
-            . ((new MonsterMind())->isDaunting($monster, Fighter::of($viewer)) ? self::icon('ra ra-skull', 'Dangereux') : '');
+            . self::strikesLeft($monster, (int) $viewer->id)
+            . ($mind->isDaunting($monster, $reader) ? self::icon('ra ra-skull', 'Plus fort que vous') : '')
+            . ($mind->hitsHard($monster, $reader) ? self::icon('ra ra-bone-bite', 'Frappe très fort') : '')
+            . ($monster->attackRange > 1 ? self::icon('ra ra-targeted', 'Attaque de loin') : '')
+            . ($monster->fearsFire ? '' : self::icon('ra ra-fire-symbol', 'Ne craint pas le feu'));
 
         return $signs === '' ? '' : '<span class="monster-signs">' . $signs . '</span> ';
+    }
+
+    /** How many blows it can still answer before its next turn, to whoever fights it. */
+    private static function strikesLeft(Monster $monster, int $viewerId): string
+    {
+        if ($monster->targetId !== $viewerId || !$monster->state->hasTarget()) {
+            return '';
+        }
+        $left = PlayerFactory::legacy($monster->id)->getRemaining('a');
+
+        return $left > 0
+            ? self::icon('ra ra-crossed-swords', 'Peut encore riposter ' . $left . ' fois')
+            : self::icon('ra ra-broken-shield', 'Ne peut plus riposter avant son prochain tour');
     }
 
     /** The card also tells a hunted reader from a bystander. */
     private static function stateSign(Monster $monster, int $viewerId): string
     {
-        $isReady = (new MonsterFight())->isReady($monster);
+        $fight = new MonsterFight();
+        if ($monster->targetId === $viewerId && $monster->state === State::Watching) {
+            return self::icon('ra ra-aware', 'Vous suit des yeux');
+        }
+        if ($monster->targetId === $viewerId && $monster->state === State::Hunting && $fight->isHeldByFire($monster)) {
+            return self::icon('ra ra-fire', 'Tenu à distance par le feu tant qu\'on ne l\'attaque pas');
+        }
+        $isReady = $fight->isReady($monster);
         if ($monster->state === State::Hunting && !$isReady) {
             return $monster->targetId === $viewerId ? self::icon('ra ra-bleeding-eye', 'Vous chasse') : self::icon('ra ra-eyeball', 'En chasse');
         }

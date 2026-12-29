@@ -3,6 +3,9 @@
 namespace App\ReadModel;
 
 use App\Factory\PlayerFactory;
+use App\Module\Module;
+use App\Module\Modules;
+use App\Service\CookingService;
 use App\Service\EquipmentSlotService;
 use App\Service\InventoryService;
 use App\Service\ItemEffectService;
@@ -40,11 +43,12 @@ final class InventoryRows
     {
         // The viewer's own registered exemplars (a consigne such as Charon's): the line under their name
         $keptMarks = !empty($_SESSION['playerId']) ? (new ItemKeepingService())->keptMarks(PlayerFactory::activeId()) : [];
+        $cookingHints = Modules::used(Module::Cooking) ? (new CookingService())->hints() : [];
         $strikeByItem = (new ItemEffectService())->mapForItems(array_column($itemList, 'id'));
 
         $rows = [];
         foreach ($itemList as $row) {
-            $rows[] = self::row($row, $keptMarks, $strikeByItem[(int) $row->id] ?? [], [$aeLeft, $aLeft, $acLeft]);
+            $rows[] = self::row($row, $keptMarks, $strikeByItem[(int) $row->id] ?? [], [$aeLeft, $aLeft, $acLeft], $cookingHints[(int) $row->id] ?? '');
         }
 
         return $rows;
@@ -54,9 +58,10 @@ final class InventoryRows
      * @param array<int, string> $keptMarks
      * @param array<mixed> $strike
      * @param array{0: ?int, 1: ?int, 2: ?int} $left Ae, A, Ac left
+     * @param string $cookingHint what the item does in a pot, '' for nothing
      * @return Row
      */
-    private static function row(object $row, array $keptMarks, array $strike, array $left): array
+    private static function row(object $row, array $keptMarks, array $strike, array $left, string $cookingHint): array
     {
         $item = new Item($row->id, $row);
         $item->get_data();
@@ -81,7 +86,7 @@ final class InventoryRows
             'name' => $name,
             'customName' => $customName,
             'n' => (int) $row->n,
-            'text' => (string) $item->data->text,
+            'text' => $item->data->text . ($cookingHint === '' ? '' : ' En cuisine : ' . htmlspecialchars(lcfirst($cookingHint), ENT_QUOTES, 'UTF-8') . '.'),
             'emplacement' => (string) ($item->data->emplacement ?? ''),
             'price' => (int) $item->data->price,
             'type' => $type,

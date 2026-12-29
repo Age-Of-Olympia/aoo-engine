@@ -24,19 +24,20 @@ final class MonsterFight
      * allow it. At contact it strikes once: it keeps the rest to answer what comes next.
      *
      * @param bool $atContact the player just came within its reach or hit it: no waiting time
+     * @param bool $answers it was just hit: no fire keeps it from answering
      * @return string|null what the target reads, null when it did not attack
      */
-    public function attack(Monster $monster, Player $self, int $time, bool $atContact = false): ?string
+    public function attack(Monster $monster, Player $self, int $time, bool $atContact = false, bool $answers = false): ?string
     {
-        if ($this->isHeldByFire($monster)) {
-            if (!$atContact && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $this->rules->get(MonsterRules::PROWL)) {
-                $this->voice->tellTarget($monster, 'rôde, tenu à distance par le feu.');
+        if (!$answers && $this->isHeldByFire($monster)) {
+            if ($monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $this->rules->get(MonsterRules::PROWL)) {
+                (new MonsterFires())->burnDown((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
             }
 
             return null;
         }
         $action = (new ActionService())->getActionByName($monster->attackAction);
-        [$tries, $hits, $damage] = [0, 0, 0];
+        [$tries, $hits, $damage, $hardest] = [0, 0, 0, 0];
         while ($action !== null && $self->getRemaining('a') > 0 && !($atContact && $tries > 0)) {
             $target = PlayerFactory::legacy((int) $monster->targetId);
             $coords = $target->getCoords();
@@ -48,6 +49,14 @@ final class MonsterFight
             $target->get_data();
             $target->get_caracs();
             $pvBefore = $target->getRemaining('pv');
+            // On its own turn the player may be away: it never finishes them off
+            if (!$atContact && $pvBefore <= max(Judgement::blow(Fighter::of($self), Fighter::of($target)), $hardest)) {
+                $text = $this->tellAttacks($monster, $tries, $hits, $damage);
+                $gone = $this->voice->leavesForDead($monster);
+                $monster->calm(State::Returning);
+
+                return $text ?? $gone;
+            }
             $self->getCoords();
             $executor = new ActionExecutorService($action, $self, $target);
             $results = $executor->executeAction();
@@ -58,9 +67,11 @@ final class MonsterFight
             $lost = $pvBefore - $executor->getFinalTargetPv();
             $hits += (int) ($lost > 0);
             $damage += $lost;
+            $hardest = max($hardest, $lost);
             $this->monsters->recordAttack((int) $target->id, $monster->id, $time);
             if ($executor->getDeathReports() !== []) {
-                $text = $this->tellAttacks($monster, $tries, $hits, $damage);
+                // Its death is written already: the blow comes before it
+                $text = $this->tellAttacks($monster, $tries, $hits, $damage, $time - 1);
                 $monster->calm(State::Returning);
 
                 return $text;
@@ -73,33 +84,62 @@ final class MonsterFight
     /** What the target reads of one that did not strike: it is there, within reach. */
     public function lurk(Monster $monster): ?string
     {
-        return $this->isReady($monster) ? $this->voice->lurks($monster) : null;
+        // Where the target is now, which it may not have seen
+        $coords = PlayerFactory::legacy((int) $monster->targetId)->getCoords();
+        if ($coords === null || $coords->plan !== $monster->plan) {
+            return null;
+        }
+        $distance = $monster->distanceTo((int) $coords->x, (int) $coords->y);
+        if ($this->isHeldByFire($monster)) {
+            return $distance <= $this->rules->get(MonsterRules::PROWL)
+                ? $this->heldByFire($monster) : null;
+        }
+
+        return $distance <= $monster->attackRange && $this->isWithinReach($monster) ? $this->voice->lurks($monster, $this->isProtectedByFire($monster)) : null;
     }
 
-    /** Hunting, with its target within reach */
+    /** Half a respite between two of these lines: a rest beside a fire reads one or two. */
+    public function heldByFire(Monster $monster): ?string
+    {
+        return $this->voice->heldByFire($monster, time() - intdiv($this->rules->seconds(MonsterRules::RESPITE), 2));
+    }
+
+    /** Hunting, with its target within reach, an action left and no fire in the way */
     public function isReady(Monster $monster): bool
     {
-        return $monster->state === State::Hunting
-            && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange
+        return $this->isWithinReach($monster)
+            && PlayerFactory::legacy($monster->id)->getRemaining('a') > 0
             && !$this->isHeldByFire($monster);
     }
 
-    private function isHeldByFire(Monster $monster): bool
+    private function isWithinReach(Monster $monster): bool
     {
-        return $monster->fearsFire && !$monster->provoked
-            && (new MonsterFires())->isProtected((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
+        return $monster->state === State::Hunting
+            && $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) <= $monster->attackRange;
+    }
+
+    public function isHeldByFire(Monster $monster): bool
+    {
+        return $monster->fearsFire && $this->isProtectedByFire($monster);
+    }
+
+    private function isProtectedByFire(Monster $monster): bool
+    {
+        return (new MonsterFires())->isProtected((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
     }
 
     /** One line for the whole turn, in the victim's journal and for those who see them. */
-    private function tellAttacks(Monster $monster, int $tries, int $hits, int $damage): ?string
+    private function tellAttacks(Monster $monster, int $tries, int $hits, int $damage, ?int $at = null): ?string
     {
         if ($tries === 0) {
             return null;
         }
 
+        $from = $this->voice->from($monster);
+
         return $this->voice->tellTarget($monster, $hits === 0
-            ? 'vous attaque' . ($tries > 1 ? ' ' . $tries . ' fois' : '') . ' et vous manque.'
-            : 'vous ' . $monster->attackText . ($tries > 1 ? ' (' . $hits . ' coup' . ($hits > 1 ? 's' : '') . ' sur ' . $tries . ')' : '') . ' : -' . $damage . ' PV.');
+            ? 'vous attaque' . ($tries > 1 ? ' ' . $tries . ' fois' : '') . $from . ' et vous manque.'
+            : 'vous ' . $monster->attackText . $from . ($tries > 1 ? ' (' . $hits . ' coup' . ($hits > 1 ? 's' : '') . ' sur ' . $tries . ')' : '') . ' : -' . $damage . ' PV.', at: $at);
     }
 
     /** The waiting time after spotting, then the limits on attackers and attacks; a player who attacked it has neither. */

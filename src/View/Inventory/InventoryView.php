@@ -37,7 +37,9 @@ class InventoryView
         $bagCapacity = $capacityService->capacityOf((int) $player->id);
         $bagLabel = $itemsFromBank ? null
             : 'Dans votre sac (' . $capacityService->lineCountOf((int) $player->id)
-                . ($bagCapacity !== null ? '/' . $bagCapacity : '') . ' lignes)';
+                . ($bagCapacity !== null ? '/' . $bagCapacity : '') . ' lignes'
+                . (($pouch = $capacityService->pouchGauge((int) $player->id)) !== null
+                    ? ', gibecière ' . $pouch['used'] . '/' . $pouch['lines'] : '') . ')';
 
         $caracsMax = $player->get_caracsJson();
         $poolInfo = '';

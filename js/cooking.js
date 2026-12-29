@@ -81,7 +81,7 @@
         if (answer.error) {
             await window.aooAlert(answer.error);
         } else {
-            await window.aooAlert((dish.perfect ? 'Cuisson parfaite ! ' : '') + 'Vous obtenez : ' + (dish.count > 1 ? dish.count + ' × ' : '') + dish.label + '.' + (dish.note ? '\n' + dish.note : '')
+            await window.aooAlert((dish.perfect ? 'Cuisson parfaite, le plat est encore meilleur que prévu ! ' : '') + 'Vous obtenez : ' + (dish.count > 1 ? dish.count + ' × ' : '') + dish.label + '.' + (dish.note ? '\n' + dish.note : '')
                 + (dish.new ? '\nNouvelle page dans votre livre de cuisine.' : '')
                 + (dish.dropped ? '\nVotre sac est plein : le plat est posé à vos pieds.' : ''));
         }

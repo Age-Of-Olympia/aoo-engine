@@ -74,6 +74,11 @@ final class ItemImporter extends AbstractDbalImporter
         }
         $set[] = '`durability_max` = ?';
         $params[] = max(1, (int) ($payload['durability_max'] ?? 100));
+        // An older bundle does not carry it: the chests keep theirs.
+        if (array_key_exists('capacity', $payload)) {
+            $set[] = '`capacity` = ?';
+            $params[] = is_numeric($payload['capacity']) ? max(0, (int) $payload['capacity']) : null;
+        }
         $set[] = '`label` = ?';
         $params[] = mb_substr(trim((string) ($payload['label'] ?? '')), 0, 100);
         // Un objet importé est par définition sourcé en base : sans ce

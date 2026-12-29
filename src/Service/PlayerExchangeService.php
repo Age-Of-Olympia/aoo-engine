@@ -22,10 +22,8 @@ final class PlayerExchangeService
     {
         $bag = new ContainerService();
         $incoming = $exchange->contentsOf((int) ($exchange->playerId === $recipient->id ? $exchange->targetId : $exchange->playerId));
-        $newLines = count($incoming['exemplars']);
-        foreach ($incoming['stacks'] as $row) {
-            $newLines += (int) $bag->stackNeedsRoom((int) $recipient->id, (int) $row['item_id']);
-        }
+        $newLines = count($incoming['exemplars'])
+            + $bag->newLinesFor((int) $recipient->id, array_map('intval', array_column($incoming['stacks'], 'item_id')));
         $capacity = $bag->capacityOf((int) $recipient->id);
 
         return $capacity === null || $bag->lineCountOf((int) $recipient->id) + $newLines <= $capacity;

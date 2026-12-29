@@ -77,6 +77,19 @@ final class CookingService
     }
 
     /**
+     * What each ingredient does in the pot, to read under the item in the bag.
+     *
+     * @return array<int, string> by item id
+     */
+    public function hints(): array
+    {
+        return $this->db->fetchAllKeyValue(
+            'SELECT ci.item_id, COALESCE(f.hint, k.hint) FROM cooking_ingredients ci
+             JOIN cooking_ingredient_kinds k ON k.code = ci.kind LEFT JOIN cooking_flavours f ON f.code = ci.flavour'
+        );
+    }
+
+    /**
      * @param array<int, int> $wanted item id => how many
      * @return list<Ingredient> one entry per ingredient; short of those not carried or not cookable
      */
@@ -134,6 +147,32 @@ final class CookingService
         return ['by' => $rule->name, 'dish' => $dishes[$tier], 'count' => 1, 'better' => $dishes[$tier + 1] ?? null, 'chance' => $rule->perfectChance, 'note' => $rule->note];
     }
 
+    private static function tooMany(int $most): string
+    {
+        return 'Mettez de un à ' . $most . ' ingrédients dans la marmite.';
+    }
+
+    /**
+     * How high the pot reaches among the dishes of its kind.
+     *
+     * @param list<Ingredient> $pot
+     */
+    private function intensityOf(array $pot): string
+    {
+        $rule = $this->ruleFor($pot);
+        $dishes = $rule?->dishKind === null ? [] : $this->catalog->dishesFor($rule->dishKind, $rule->flavourOf($pot));
+        if ($rule === null || count($dishes) < 2) {
+            return '';
+        }
+        $strength = $rule->strengthOf($pot);
+
+        return match (count(array_filter($dishes, static fn (array $dish): bool => $dish['strength'] <= $strength))) {
+            count($dishes) => 'L\'odeur emplit tout le camp !',
+            0, 1 => 'L\'odeur est légère.',
+            default => 'L\'odeur est forte.',
+        };
+    }
+
     /**
      * @param list<Ingredient> $pot
      * @return array{recipe: string, dish: Dish, count: int, ingredients: array<int, int>}|null
@@ -163,7 +202,7 @@ final class CookingService
         $count = array_sum($wanted);
         $most = $this->catalog->setting(CookingCatalog::MAX_INGREDIENTS);
         if ($count < 1 || $count > $most) {
-            throw new \InvalidArgumentException('Mettez de un à ' . $most . ' ingrédients dans la marmite.');
+            throw new \InvalidArgumentException(self::tooMany($most));
         }
 
         $pot = $this->pot((int) $player->id, $wanted);
@@ -206,13 +245,17 @@ final class CookingService
         if (count($pot) !== array_sum($wanted)) {
             return self::NOT_COOKABLE;
         }
+        $most = $this->catalog->setting(CookingCatalog::MAX_INGREDIENTS);
+        if (count($pot) > $most) {
+            return self::tooMany($most);
+        }
         $hints = $this->catalog->flavourHints();
         $tastes = array_map(static fn (string $flavour): string => lcfirst($hints[$flavour] ?? $flavour), MixRule::flavoursOf($pot));
-        $smell = $tastes === [] ? 'Ça ne sent rien de particulier.' : (count($tastes) > 1 ? 'Goûts : ' : 'Goût : ') . implode(', ', $tastes) . '.';
+        $smell = $tastes === [] ? 'Aucun goût ne domine.' : (count($tastes) > 1 ? 'Goûts : ' : 'Goût : ') . implode(', ', $tastes) . '.';
 
         $player->get_data();
         $isRecipe = $this->recipeFor($pot, (string) $player->data->race) !== null;
 
-        return trim($smell . ' ' . ($isRecipe ? 'Ce mélange-là a quelque chose de particulier.' : $this->ruleFor($pot)?->note));
+        return trim($smell . ' ' . ($isRecipe ? 'Ce mélange-là a quelque chose de particulier.' : trim($this->ruleFor($pot)?->note . ' ' . $this->intensityOf($pot))));
     }
 }

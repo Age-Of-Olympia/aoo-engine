@@ -24,7 +24,8 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::ALLIES_RANGE => ['Distance des alliés (cases)', 'Quand le monstre estime sa force, il ajoute celle des membres de sa meute situés à cette distance ou moins.'],
         MonsterRules::COMPANIONS_RANGE => ['Distance des adversaires (cases)', 'Le monstre tient compte de tous les joueurs à cette distance de lui ou de sa cible.'],
         MonsterRules::RECOVERY_WEIGHT => ['Prise en compte de la récupération (%)', 'Quand le monstre estime les dégâts par tour, il en soustrait ce pourcentage des PV récupérés à chaque tour.'],
-        MonsterRules::DAUNTING => ['Crâne « Dangereux » à partir de (%)', 'Force du monstre par rapport au joueur qui le regarde. À 100, ils sont de force égale.'],
+        MonsterRules::HARD_HIT => ['« Frappe très fort » à partir de (% des PV)', 'La fiche du monstre prévient le joueur quand un seul coup peut lui retirer cette part de ses PV.'],
+        MonsterRules::DAUNTING => ['Crâne « Plus fort que vous » à partir de (%)', 'Force du monstre par rapport au joueur qui le regarde, avec tous ses PV. À 100, ils sont de force égale.'],
     ],
     'Déplacements' => [
         MonsterRules::SAFE_DISTANCE => ['Distance de sécurité (cases)', 'Un monstre en fuite s\'arrête quand il est à cette distance du joueur.'],
@@ -32,6 +33,7 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::LIMPS_UNDER => ['Boite en dessous de (% des PV)', 'Un monstre blessé fuit moins vite.'],
         MonsterRules::LIMP => ['Ralentissement quand il boite', 'Le jeu divise ses mouvements par ce nombre.'],
         MonsterRules::STROLL => ['Promenade (cases)', 'Distance maximale à chaque tour, quand il n\'a pas de cible.'],
+        MonsterRules::STROLL_SHARE => ['Mouvements utilisés en promenade (%)', 'Le monstre garde le reste pour fuir ou poursuivre un joueur.'],
         MonsterRules::PACK_SPREAD => ['Écart dans une meute (cases)', 'Distance maximale entre les membres d\'une meute qui se promène.'],
         MonsterRules::PROWL => ['Distance d\'alerte près d\'un feu (cases)', 'Quand un feu protège un joueur, un message le prévient si un monstre rôde à cette distance.'],
     ],

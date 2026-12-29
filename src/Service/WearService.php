@@ -17,7 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * (arm(): wear_pending = 1 on the worn exemplars whose catalogue
  * declares the trigger), and the decrement lands ONCE at new-turn
  * processing (applyNewTurnWear()). Ten steps in a turn wear the boots
- * once. The surviving triggers are `move` and `usage`.
+ * once. The triggers are `move`, `usage` and `fire` (a torch that held a monster off).
  *
  * # The event, for combat
  *

@@ -23,6 +23,7 @@ use Classes\Item;
 const ITEM_WEAR_TRIGGER_LABELS = [
     'move'    => 'Déplacement',
     'usage'   => 'Utilisation',
+    'fire'    => 'Tient un monstre à distance (torche)',
 ];
 
 /** UI labels for the combat roles — the KEYS come from WearService::PROFILES. */
@@ -742,7 +743,7 @@ function items_render_edit(object $row, string $csrfToken): string
 
     $usure = '<p class="text-muted small mb-2">Frapper, encaisser et mourir usent'
         . ' l\'équipement <b>par défaut</b> : rien à cocher ici pour que cela marche. Les cases'
-        . ' ci-dessous ne concernent que l\'usure <b>par tour</b>, celle des bottes et des outils.</p>'
+        . ' ci-dessous ne concernent que l\'usure <b>par tour</b>, celle des bottes, des outils et des torches.</p>'
         . formField('Rôle au combat',
             formSelect('wear_profile', ITEM_WEAR_PROFILE_LABELS, (string) ($row->wear_profile ?? ''), null, 'data-fills'),
             'form-group',
@@ -759,7 +760,7 @@ function items_render_edit(object $row, string $csrfToken): string
      * chest wears nothing, so « Usure » stays shut and hid the field. */
     $contenant = formField('Contenance (lignes)',
         formInput('capacity', $row->capacity === null ? '' : (string) (int) $row->capacity, 'type="number" min="0"'),
-        'form-group', 'Nombre de lignes de contenu (une pile d\'un objet = une ligne, un exemplaire = une ligne). Vide = illimité (valeur des objets qui ne sont pas des contenants).')
+        'form-group', 'Nombre de lignes de contenu (une pile d\'un objet = une ligne, un exemplaire = une ligne). Vide = illimité (valeur des objets qui ne sont pas des contenants). Sur un objet porté : lignes réservées à la viande et aux restes de monstres, comme la gibecière.')
         . formField('Bâtiment requis pour le construire',
             formSelect('requires_building', building_type_names(), (string) ($row->requires_building ?? ''), '— aucun —'),
             'form-group', 'Ce bâtiment doit être achevé sur le plan pour que l\'objet s\'y construise (la banque pour les coffres).');

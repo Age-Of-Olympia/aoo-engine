@@ -48,7 +48,10 @@ final class MonsterWalk
     public function approach(Monster $monster, Player $self): bool
     {
         $steps = $self->getRemaining('mvt');
-        if ($steps < 1) {
+        // A shooter only gives ground to whoever comes beside it, and not at all when nothing scares it
+        $holds = $monster->attackRange > 1 && $this->isInPlace($monster)
+            && ($monster->temper->isFearless() || $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY) > 1);
+        if ($steps < 1 || $holds) {
             return false;
         }
         $terrain = Terrain::around($monster, $steps + self::TERRAIN_MARGIN);

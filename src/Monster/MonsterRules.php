@@ -28,6 +28,7 @@ final class MonsterRules
     public const COMPANIONS_RANGE = 'monster_companions_range';
     public const RECOVERY_WEIGHT = 'monster_recovery_weight_percent';
     public const DAUNTING = 'monster_daunting_percent';
+    public const HARD_HIT = 'monster_hard_hit_percent';
 
     // How they move
     public const SAFE_DISTANCE = 'monster_safe_distance';
@@ -35,6 +36,7 @@ final class MonsterRules
     public const LIMPS_UNDER = 'monster_limps_under_percent';
     public const LIMP = 'monster_limp_divisor';
     public const STROLL = 'monster_stroll';
+    public const STROLL_SHARE = 'monster_stroll_percent';
     public const PACK_SPREAD = 'monster_pack_spread';
     public const PROWL = 'monster_prowl_distance';
 
@@ -43,8 +45,8 @@ final class MonsterRules
         self::ATTACK_DELAY => 0, self::MAX_ATTACKERS => 0, self::MAX_ATTACKS => 0, self::LIMIT_WINDOW => 1, self::HUNT_LENGTH => 1,
         self::RESPITE => 0, self::LATE => 0, self::HIDDEN_FROM => 0,
         self::SIGHT_MAX => 1, self::SCENT => 1, self::SIGN_ONE_IN => 1,
-        self::MISJUDGEMENT => 0, self::ALLIES_RANGE => 0, self::COMPANIONS_RANGE => 0, self::RECOVERY_WEIGHT => 0, self::DAUNTING => 0,
-        self::SAFE_DISTANCE => 1, self::RUNS_ONE_IN => 1, self::LIMPS_UNDER => 0, self::LIMP => 1, self::STROLL => 0, self::PACK_SPREAD => 1, self::PROWL => 1,
+        self::MISJUDGEMENT => 0, self::ALLIES_RANGE => 0, self::COMPANIONS_RANGE => 0, self::RECOVERY_WEIGHT => 0, self::DAUNTING => 0, self::HARD_HIT => 1,
+        self::SAFE_DISTANCE => 1, self::RUNS_ONE_IN => 1, self::LIMPS_UNDER => 0, self::LIMP => 1, self::STROLL => 0, self::STROLL_SHARE => 0, self::PACK_SPREAD => 1, self::PROWL => 1,
     ];
 
     private AdminSettingsService $settings;
