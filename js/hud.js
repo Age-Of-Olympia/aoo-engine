@@ -3155,11 +3155,22 @@
             }
             if (isMobileViewport()) {
                 hint.style.bottom = (strip.offsetHeight + 8) + 'px';
-            } else if (btn.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
+                return;
+            }
+            followScroll();
+            if (btn.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
                 hint.style.top = '8px';
                 hint.style.bottom = 'auto';
             }
         }
+
+        /* Wide screen: the hint is anchored to the panel's content, so it is
+         * shifted by the scroll offset to stay in the visible frame. */
+        function followScroll() {
+            $('#hud-actions > #hud-action-hint')
+                .css('transform', 'translateY(' + $('#hud-actions').scrollTop() + 'px)');
+        }
+        $('#hud-actions').on('scroll', followScroll);
 
         function disarmActions() {
             window.reachRadar.clear();
