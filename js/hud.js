@@ -1966,6 +1966,7 @@
             /* Clic direct : on saute l'étape « révéler les noms »
              * d'observe.js (les noms sont déjà portés par les title). */
             window.visible = true;
+            window.frameActions($actions[0]);
         }
 
         adaptPvFilter();
@@ -3090,6 +3091,15 @@
                     return;
                 }
 
+                /* Impossible here, or not affordable: says why, nothing to confirm */
+                if (btn.dataset.refusal !== undefined || btn.dataset.lacking !== undefined) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    disarmActions();
+                    showHint(btn, '');
+                    return;
+                }
+
                 if (!btn.classList.contains('hud-action--armed')) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -3131,8 +3141,9 @@
          * strip's scroll box clipped it), then the instruction. */
         function showHint(btn, tip) {
             var cost = $(btn).find('[tooltip]').attr('tooltip') || '';
+            var why = btn.dataset.refusal || btn.dataset.lacking || '';
             var $tip = $('<span class="hud-action-hint-tip"></span>')
-                .text(cost && tip ? cost + ' · ' + tip : (cost || tip));
+                .text([cost, why, tip].filter(Boolean).join(' · '));
 
             $('#hud-action-hint').remove();
             $('<div id="hud-action-hint"></div>')
@@ -3162,11 +3173,22 @@
             }
             if (isMobileViewport()) {
                 hint.style.bottom = (strip.offsetHeight + 8) + 'px';
-            } else if (btn.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
+                return;
+            }
+            followScroll();
+            if (btn.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
                 hint.style.top = '8px';
                 hint.style.bottom = 'auto';
             }
         }
+
+        /* Wide screen: the hint is anchored to the panel's content, so it is
+         * shifted by the scroll offset to stay in the visible frame. */
+        function followScroll() {
+            $('#hud-actions > #hud-action-hint')
+                .css('transform', 'translateY(' + $('#hud-actions').scrollTop() + 'px)');
+        }
+        $('#hud-actions').on('scroll', followScroll);
 
         function disarmActions() {
             window.reachRadar.clear();

@@ -7,7 +7,6 @@ use App\ReadModel\SceneryPortrait;
 use App\Entity\Action;
 use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
-use App\Interface\ActorInterface;
 use App\Service\Observe\EntityButtons;
 use App\Service\ActionService;
 use App\View\Entity\EntityParts;
@@ -195,7 +194,7 @@ final class EntityCardView
 
         $html = '';
         foreach (EntityButtons::displayableActions($player, $target) as $shown) {
-            $html .= self::buildActionToDisplay($target, $shown['action'], $actionService, actor: $player, usable: $shown['usable']);
+            $html .= self::buildActionToDisplay($target, $shown, $actionService, $player);
         }
 
         return $html;
@@ -231,10 +230,17 @@ final class EntityCardView
             . '</div>';
     }
 
-    /** Un bouton d'action du panneau (coût en info-bulle, coords de la cible). */
-    private static function buildActionToDisplay(ActorInterface $target, Action $action, ActionService $actionService, ?string $nameOverride = null, ?ActorInterface $actor = null, bool $usable = true): string
+    /**
+     * Un bouton d'action du panneau (coût en info-bulle, coords de la cible).
+     * js/action-frames.js range les boutons par `data-group` et montre à la
+     * demande ceux que `data-refusal` écarte, cachés sans lui.
+     *
+     * @param array{action: Action, usable: bool, refusal: ?string, lacking: ?string} $shown
+     */
+    private static function buildActionToDisplay(Player $target, array $shown, ActionService $actionService, Player $actor): string
     {
-        if ($action->getName() === 'donner' && $target instanceof Player && $actor instanceof Player) {
+        ['action' => $action, 'usable' => $usable, 'refusal' => $refusal, 'lacking' => $lacking] = $shown;
+        if ($action->getName() === 'donner' && $refusal === null) {
             ['label' => $label, 'incoming' => $incomingProposal] = EntityButtons::giving($actor, $target, $action);
             $iconView = new \App\View\Action\ActionIconView();
             $icon = $incomingProposal
@@ -253,12 +259,12 @@ final class EntityCardView
             $icon = '<span flow="up" tooltip="Coût : ' . implode(', ', $costs) . '">' . $icon . '</span>';
         }
 
-        $name = $nameOverride ?? $action->getName();
-        $label = $nameOverride !== null ? ucfirst($nameOverride) : $action->getDisplayName();
+        $why = $refusal !== null ? ' hidden data-refusal="' . htmlspecialchars($refusal) . '"'
+            : ($lacking !== null ? ' data-lacking="' . htmlspecialchars($lacking) . '"' : '');
 
         /* A gesture carrying a text (InscriptionText): the button asks for
          * it, pre-filled with what is written now (js/observe.js). */
-        $asked = $target instanceof Player ? EntityButtons::askText($action, $target) : null;
+        $asked = EntityButtons::askText($action, $target);
         $askText = $asked === null ? '' : ' data-ask-text="' . $asked['label'] . '" data-text-default="'
             . htmlspecialchars($asked['default'], ENT_QUOTES, 'UTF-8', false) . '"';
 
@@ -270,10 +276,10 @@ final class EntityCardView
                 data-coords-z="' . $target->getCoords(refresh:false)->z . '"
                 data-coords-plan="' . $target->getCoords(refresh:false)->plan . '"
                 data-target-id="' . $target->getId() . '"
-                data-action="' . $name . '"' . $askText . '
+                data-action="' . $action->getName() . '" data-group="' . EntityButtons::group($action) . '"' . $askText . $why . '
                 >
                 ' . $icon . '
-                <span class="action-name">' . $label . '</span>
-                </button><br/>';
+                <span class="action-name">' . $action->getDisplayName() . '</span>
+                </button>' . ($refusal === null ? '<br/>' : '');
     }
 }

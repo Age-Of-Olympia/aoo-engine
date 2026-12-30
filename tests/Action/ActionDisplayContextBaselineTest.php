@@ -80,6 +80,7 @@ class ActionDisplayContextBaselineTest extends LegacyPlayerFixtureTestCase
         $this->movePlayerTo((int) $actor->id, 0, 0);
         $this->movePlayerTo((int) $target->id, 0, 1);
         $actor->get_data();
+        $actor->get_caracs(); // the weapon in hand: melee's weapon condition may be contextual too
         $target->get_data();
 
         $targeting = new ActionTargeting();

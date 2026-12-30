@@ -65,16 +65,16 @@ class RequiresDistanceCondition extends BaseCondition implements HasParameterSch
         }
 
         if ($minDist == null) {
-            $errorMessage[0] = "La cible est trop loin ! (distance $distance > max $maxDist)";
+            $errorMessage[0] = "La cible est trop loin ! (distance $distance, maximum $maxDist)";
             return new ConditionResult(false, array(), $errorMessage);
         }
 
         if ($maxDist == null) {
-            $errorMessage[0] = "La cible est trop proche ! (distance $distance < min $minDist)";
+            $errorMessage[0] = "La cible est trop proche ! (distance $distance, minimum $minDist)";
             return new ConditionResult(false, array(), $errorMessage);
         }
 
-        $errorMessage[0] = "La cible n'est pas à la bonne distance ! (distance $distance < min $minDist ou distance $distance > max $maxDist)";
+        $errorMessage[0] = "La cible n'est pas à la bonne distance ! (distance $distance, entre $minDist et $maxDist)";
         return new ConditionResult(false, array(), $errorMessage);
     }
 

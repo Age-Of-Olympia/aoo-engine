@@ -22,7 +22,7 @@ use Classes\Ui;
 final class HudLayoutView
 {
     /** Cache-busting des assets du HUD — à incrémenter à chaque modif CSS/JS. */
-    public const VERSION = '20261230a';
+    public const VERSION = '20261230j';
 
 
     public static function stylesheet(): string
@@ -119,6 +119,7 @@ final class HudLayoutView
         }
         echo '<script src="js/zoom-gestures.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/reach-radar.js?v=' . self::VERSION . '"></script>';
+        echo '<script src="js/action-frames.js?v=' . self::VERSION . '"></script>';
         echo '<script src="js/hud.js?v=' . self::VERSION . '"></script>';
         if ($projection) {
             echo '<script src="js/level-projection.js?v=' . self::VERSION . '"></script>';
