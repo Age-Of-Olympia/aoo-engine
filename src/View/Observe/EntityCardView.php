@@ -5,12 +5,9 @@ namespace App\View\Observe;
 use App\Entity\Action;
 use App\Entity\BuildingDetails;
 use App\Factory\PlayerFactory;
-use App\Interface\ActorInterface;
-use App\Service\Action\ActionTargeting;
-use App\Service\Action\ActionTypeRegistry;
 use App\Service\ActionService;
+use App\Service\Observe\EntityButtons;
 use App\Service\PlayerExchangeService;
-use App\Service\RaceService;
 use App\View\Entity\EntityParts;
 use App\View\Entity\EntityProfile;
 use App\View\MatriculeView;
@@ -229,56 +226,17 @@ final class EntityCardView
         return $html;
     }
 
-    /** Les boutons d'action du joueur, passés au triple filtre d'affichage. */
+    /** Les boutons d'action du joueur, dans l'ordre et passés au filtre d'affichage d'EntityButtons. */
     private static function actionButtonsHtml(Player $player, Player $target): string
     {
         $actionService = new ActionService();
-        $actionTargeting = new ActionTargeting();
-        $actionService->preload($player->get_actions());
-        $actions = self::sortActionsByCategory($player, $player->get_actions(), $actionService);
-        $actionTypes = (new \App\Service\PlayerActionsService())->getActionsWithType($player->getId());
-        $prerequisites = \App\Service\WarSchool\SkillPrerequisiteService::forPlayer($player->getId());
 
         $html = '';
-        foreach ($actions as $actionName) {
-            $actionData = $actionService->getActionByName($actionName);
-            if (!($actionData instanceof Action)) {
-                continue;
-            }
-
-            $isLearnedSkill = ($actionTypes[$actionName] ?? '') === 'sort';
-            $prerequisitesMet = !$isLearnedSkill || $prerequisites->areOwnedActionPrerequisitesMet($actionData);
-            $targetable = self::isDisplayable($player, $target, $actionData, $actionTargeting);
-
-            if ($targetable) {
-                $html .= self::buildActionToDisplay(
-                    $target,
-                    $actionData,
-                    $actionService,
-                    actor: $player,
-                    usable: $prerequisitesMet
-                );
-            }
+        foreach (EntityButtons::displayableActions($player, $target) as $shown) {
+            $html .= self::buildActionToDisplay($target, $shown, $actionService, $player);
         }
 
         return $html;
-    }
-
-    /**
-     * Le triple filtre d'affichage d'un bouton : portée (self sur soi,
-     * target sur autrui), catégorie de cible (TargetType — pas de
-     * Barbier sur une palissade), et contexte d'affichage (conditions
-     * display_context, ex. RequiresDistance = visible à portée).
-     */
-    private static function isDisplayable(Player $player, Player $target, Action $actionData, ActionTargeting $actionTargeting): bool
-    {
-        $allowed = ($player->id == $target->id)
-            ? $actionTargeting->canTargetSelf($actionData)
-            : $actionTargeting->canTargetOther($actionData);
-
-        return $allowed
-            && $actionTargeting->canTargetEntity($actionData, $target->data->player_type ?? 'real')
-            && $actionTargeting->matchesDisplayContext($actionData, $player, $target);
     }
 
     /**
@@ -402,55 +360,16 @@ final class EntityCardView
     }
 
     /**
-     * Trie les actions : bases, puis offensives, soins et utilitaires
-     * (chaque groupe en ordre alphabétique).
+     * Un bouton d'action du panneau (coût en info-bulle, coords de la cible).
+     * js/action-frames.js range les boutons par `data-group` et montre à la
+     * demande ceux que `data-refusal` écarte, cachés sans lui.
+     *
+     * @param array{action: Action, usable: bool, refusal: ?string, lacking: ?string} $shown
      */
-    private static function sortActionsByCategory(Player $player, array $actions, ActionService $actionService): array
+    private static function buildActionToDisplay(Player $target, array $shown, ActionService $actionService, Player $actor): string
     {
-        /* L'ordre des actions de base vient de la LISTE DE DÉPART de la
-         * race (race_starter_actions.position), éditable dans la page
-         * Races. Elle était recopiée ici dans un tableau littéral, où
-         * l'attaque devait sa première place à son seul rang d'écriture
-         * — la scission d'« attaquer » l'avait donc fait disparaître au
-         * milieu des actions offensives. Réordonner est désormais un
-         * geste d'admin, pas une modification de code. */
-        $raceData = (new RaceService())->getRaceData((string) ($player->data->race ?? ''));
-        $basics = is_array($raceData->actions ?? null) ? $raceData->actions : [];
-
-        $types = new ActionTypeRegistry();
-        $byCategory = ['offensive' => [], 'heal' => [], 'utility' => []];
-
-        foreach ($actions as $actionName) {
-            if (in_array($actionName, $basics)) {
-                continue;
-            }
-            $actionData = $actionService->getActionByName($actionName);
-            if ($actionData === null) {
-                $byCategory['utility'][] = $actionName;
-                continue;
-            }
-            if ($types->isA($actionData, 'heal')) {
-                $byCategory['heal'][] = $actionName;
-            } elseif ($types->isA($actionData, 'attack')) {
-                $byCategory['offensive'][] = $actionName;
-            } else {
-                $byCategory['utility'][] = $actionName;
-            }
-        }
-
-        // Ordre de la liste de départ, restreint à ce que l'entité a vraiment.
-        $result = array_values(array_intersect($basics, $actions));
-        sort($byCategory['offensive']);
-        sort($byCategory['heal']);
-        sort($byCategory['utility']);
-
-        return array_merge($result, $byCategory['offensive'], $byCategory['heal'], $byCategory['utility']);
-    }
-
-    /** Un bouton d'action du panneau (coût en info-bulle, coords de la cible). */
-    private static function buildActionToDisplay(ActorInterface $target, Action $action, ActionService $actionService, ?string $nameOverride = null, ?ActorInterface $actor = null, bool $usable = true): string
-    {
-        if ($action->getName() === 'donner' && $target instanceof Player && $actor instanceof Player) {
+        ['action' => $action, 'usable' => $usable, 'refusal' => $refusal, 'lacking' => $lacking] = $shown;
+        if ($action->getName() === 'donner' && $refusal === null) {
             $incomingProposal = (new PlayerExchangeService())->hasIncomingValidatedProposal($actor, $target);
             $iconView = new \App\View\Action\ActionIconView();
             $icon = $incomingProposal
@@ -470,14 +389,14 @@ final class EntityCardView
             $icon = '<span flow="up" tooltip="Coût : ' . implode(', ', $costs) . '">' . $icon . '</span>';
         }
 
-        $name = $nameOverride ?? $action->getName();
-        $label = $nameOverride !== null ? ucfirst($nameOverride) : $action->getDisplayName();
+        $why = $refusal !== null ? ' hidden data-refusal="' . htmlspecialchars($refusal) . '"'
+            : ($lacking !== null ? ' data-lacking="' . htmlspecialchars($lacking) . '"' : '');
 
         /* A gesture carrying a text (InscriptionText): the button asks for
          * it, pre-filled with what is written now (js/observe.js). */
         $askText = '';
         foreach ($action->getConditions() as $condition) {
-            if ($condition->getConditionType() === 'InscriptionText' && $target instanceof \Classes\Player) {
+            if ($condition->getConditionType() === 'InscriptionText') {
                 $askText = ' data-ask-text="Inscription :" data-text-default="'
                     . htmlspecialchars(\App\Service\BuildingService::inscriptionOf($target), ENT_QUOTES, 'UTF-8', false) . '"';
             }
@@ -491,10 +410,10 @@ final class EntityCardView
                 data-coords-z="' . $target->getCoords(refresh:false)->z . '"
                 data-coords-plan="' . $target->getCoords(refresh:false)->plan . '"
                 data-target-id="' . $target->getId() . '"
-                data-action="' . $name . '"' . $askText . '
+                data-action="' . $action->getName() . '" data-group="' . EntityButtons::group($action) . '"' . $askText . $why . '
                 >
                 ' . $icon . '
-                <span class="action-name">' . $label . '</span>
-                </button><br/>';
+                <span class="action-name">' . $action->getDisplayName() . '</span>
+                </button>' . ($refusal === null ? '<br/>' : '');
     }
 }

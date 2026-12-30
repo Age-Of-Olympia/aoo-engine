@@ -3115,18 +3115,6 @@ parameters:
 			path: src/View/Observe/EntityCardView.php
 
 		-
-			message: '#^Method App\\View\\Observe\\EntityCardView\:\:sortActionsByCategory\(\) has parameter \$actions with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/View/Observe/EntityCardView.php
-
-		-
-			message: '#^Method App\\View\\Observe\\EntityCardView\:\:sortActionsByCategory\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/View/Observe/EntityCardView.php
-
-		-
 			message: '#^Method App\\View\\Player\\PlayerSearchView\:\:render\(\) has parameter \$players with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

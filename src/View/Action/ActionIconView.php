@@ -64,6 +64,16 @@ final class ActionIconView
         };
     }
 
+    /** Spells and techniques are drawn on a plate, any other action as its bare glyph. */
+    public function hasPlate(Action $action): bool
+    {
+        $tree = explode('-', (string) $action->getCategory(), 2)[0];
+
+        return $tree === 'spell'
+            || in_array($action->getType(), ['spell', 'heal', 'technique'], true)
+            || ($action->getType() === 'buff' && in_array($tree, self::TREE_CATEGORIES, true));
+    }
+
     /** Renders the compact tree, level and effect-type marks used in the action bar. */
     public function forActionBar(Action $action): string
     {
@@ -71,12 +81,8 @@ final class ActionIconView
         $tree = $categoryParts[0];
         $actionType = $action->getType();
         $isSpell = $tree === 'spell' || in_array($actionType, ['spell', 'heal'], true);
-        $isTechnique = !$isSpell && (
-            $actionType === 'technique'
-            || ($actionType === 'buff' && in_array($tree, self::TREE_CATEGORIES, true))
-        );
 
-        if (!$isSpell && !$isTechnique) {
+        if (!$this->hasPlate($action)) {
             return $this->forAction($action, 'span');
         }
 
