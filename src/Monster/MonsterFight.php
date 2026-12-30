@@ -145,18 +145,17 @@ final class MonsterFight
         return (new MonsterFires())->isProtected((int) $monster->targetId, $monster->plan, $monster->z, (int) $monster->lastX, (int) $monster->lastY);
     }
 
-    /** One line for the whole turn, in the victim's journal and for those who see them. */
+    /** One line for the whole turn, in the victim's journal, and one for whoever sees the monster. */
     private function tellAttacks(Monster $monster, int $tries, int $hits, int $damage, ?int $at = null): ?string
     {
         if ($tries === 0) {
             return null;
         }
-
-        $from = $this->voice->from($monster);
+        $this->voice->showsAttack($monster, $tries, $hits, $damage, $at);
 
         return $this->voice->tellTarget($monster, $hits === 0
-            ? 'vous attaque' . ($tries > 1 ? ' ' . $tries . ' fois' : '') . $from . ' et vous manque.'
-            : 'vous ' . $monster->attackText . $from . ($tries > 1 ? ' (' . $hits . ' coup' . ($hits > 1 ? 's' : '') . ' sur ' . $tries . ')' : '') . ' : -' . $damage . ' PV.', at: $at);
+            ? 'vous attaque' . ($tries > 1 ? ' ' . $tries . ' fois' : '') . $this->voice->from($monster) . ' et vous manque.'
+            : 'vous ' . $monster->attackText . $this->voice->from($monster) . MonsterVoice::blows($tries, $hits, $damage), at: $at);
     }
 
     /** The waiting time after spotting, then the limits on attackers and attacks; a player who attacked it has neither. */

@@ -509,10 +509,39 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('Sanglier fait demi-tour et rentre chez lui.', $voice->turnsBack($monster));
     }
 
-    /** What a monster does to someone is told to them alone. */
-    public function testNobodyElseReadsTheseEvents(): void
+    /** What a monster does to someone is told to them alone; its blows show to whoever sees it. */
+    public function testOthersReadItsBlowsAndNothingElse(): void
     {
-        $this->assertContains(\App\Monster\MonsterVoice::LOG_TYPE, \Classes\Log::PRIVATE_TYPES);
+        $victim = $this->playerAt(1, 0);
+        $witness = $this->playerAt(0, 2);
+        $far = $this->playerAt(30, 0);
+        $troll = $this->monsterAt('troll', 0, 0);
+        $this->hunts($troll, $victim);
+        foreach ([$victim, $witness, $far] as $one) {
+            // Where one stood when it happened: the feed reads it from the moves
+            $this->link->executeStatement("INSERT INTO players_logs (player_id, target_id, text, hiddenText, type, plan, time, coords_id, coords_computed) SELECT p.id, p.id, 'posé', '', 'move', c.plan, ?, c.id, CONCAT_WS('_', c.x, c.y, c.z, c.plan) FROM players p JOIN coords c ON c.id = p.coords_id WHERE p.id = ?", [time() - 5, $one->id]);
+        }
+
+        $this->senses()->playerStepped($victim);
+
+        $this->assertNotSame([], $this->monsterLinesReadBy($victim));
+        $this->assertSame(['monster'], array_values(array_unique(array_column($this->monsterLinesReadBy($victim), 0))), 'told once, in their own words');
+        $this->assertSame(['monster_attack'], array_column($this->monsterLinesReadBy($witness), 0));
+        $this->assertMatchesRegularExpression('/^Troll \w+ GmChasseur\S*( : -\d+ PV|, sans succès)\.$/u', $this->monsterLinesReadBy($witness)[0][1]);
+        $this->assertSame([], $this->monsterLinesReadBy($far));
+    }
+
+    /** @return list<array{string, string}> type and text */
+    private function monsterLinesReadBy(Player $one): array
+    {
+        $lines = [];
+        foreach (\Classes\Log::get(new Player($one->id), type: 'light') as $row) {
+            if (str_starts_with((string) $row->type, 'monster')) {
+                $lines[] = [(string) $row->type, (string) $row->text];
+            }
+        }
+
+        return $lines;
     }
 
     public function testAFearfulOneRunsAwayAtOnceAndKeepsStrengthForLater(): void

@@ -218,6 +218,24 @@ final class MonsterVoice
             : $this->tellTarget($monster, self::HELD_BY_FIRE);
     }
 
+    /** What those around read of its blows, as of a player's: those who have it in sight (Log). */
+    public function showsAttack(Monster $monster, int $tries, int $hits, int $damage, ?int $at): void
+    {
+        $self = PlayerFactory::legacy($monster->id);
+        $target = PlayerFactory::legacy((int) $monster->targetId);
+        $target->get_data();
+        $name = (string) $target->data->name;
+        Log::put($self, $target, self::nameOf($monster) . ' ' . ($hits === 0
+            ? 'attaque ' . $name . ($tries > 1 ? ' ' . $tries . ' fois' : '') . ', sans succès.'
+            : $monster->attackText . ' ' . $name . self::blows($tries, $hits, $damage)), Log::MONSTER_ATTACK, logTime: $at ?? time());
+    }
+
+    /** " (2 coups sur 3) : -20 PV." */
+    public static function blows(int $tries, int $hits, int $damage): string
+    {
+        return ($tries > 1 ? ' (' . $hits . ' coup' . ($hits > 1 ? 's' : '') . ' sur ' . $tries . ')' : '') . ' : -' . $damage . ' PV.';
+    }
+
     /** Which way a blow comes from, when it could be another's: a shot, or one of a pack. */
     public function from(Monster $monster): string
     {
