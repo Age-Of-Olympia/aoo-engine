@@ -135,6 +135,32 @@ final class MonsterVoice
         return $this->write($player, $scared[0], $others . ' prend peur en vous voyant, ' . self::whereIs($scared[0], $player) . '.');
     }
 
+    /** Someone else is closer. */
+    public function turnsAway(Monster $monster): string
+    {
+        return $this->tellTarget($monster, 'se détourne de vous.');
+    }
+
+    /**
+     * To someone who sees it: it is busy with another player, named only when
+     * they see that one too. Once a turn for all of its kind.
+     */
+    public function chases(Monster $monster, Player $witness): ?string
+    {
+        $self = self::nameOf($monster);
+        if (!self::isInSight($witness, $monster->x, $monster->y)
+            || $this->monsters->hasRead((int) $witness->id, null, $self . ' chasse %', $this->monsters->turnBegan($monster->id))) {
+            return null;
+        }
+        $prey = PlayerFactory::legacy((int) $monster->targetId);
+        $prey->get_data();
+        $at = $prey->getCoords();
+        $isSeen = $at !== null && $at->plan === $monster->plan && (int) $at->z === $monster->z && self::isInSight($witness, (int) $at->x, (int) $at->y)
+            && !$prey->have_option('incognitoMode') && !$prey->have_option('invisibleMode');
+
+        return $this->write($witness, $monster, ' chasse ' . ($isSeen ? $prey->data->name : 'quelqu\'un') . ', ' . self::whereIs($monster, $witness) . '.');
+    }
+
     /** Struck in its sleep: it does not answer that blow. */
     public function wakesUp(Monster $monster): string
     {
@@ -306,9 +332,8 @@ final class MonsterVoice
         if ($coords === null) {
             return true;
         }
-        $reader->get_caracs();
         foreach (array_filter([[$monster->x, $monster->y], $monster->cameFrom]) as [$x, $y]) {
-            if (Terrain::gap($x, $y, (int) $coords->x, (int) $coords->y) <= (int) $reader->caracs->p) {
+            if (self::isInSight($reader, $x, $y)) {
                 return true;
             }
         }
@@ -323,6 +348,15 @@ final class MonsterVoice
         $self->get_data();
 
         return (string) $self->data->name;
+    }
+
+    /** Within their Perception, on their own level */
+    private static function isInSight(Player $reader, int $x, int $y): bool
+    {
+        $coords = $reader->getCoords();
+        $reader->get_caracs();
+
+        return $coords !== null && Terrain::gap($x, $y, (int) $coords->x, (int) $coords->y) <= (int) $reader->caracs->p;
     }
 
     private static function whereIs(Monster $monster, Player $player): string

@@ -509,6 +509,60 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertSame('Sanglier fait demi-tour et rentre chez lui.', $voice->turnsBack($monster));
     }
 
+    public function testAHunterTurnsOnWhoeverComesBesideItOnceATurn(): void
+    {
+        $prey = $this->playerAt(4, 0);
+        $troll = $this->monsterAt('troll', 0, 0);
+        $this->hunts($troll, $prey);
+        $follower = $this->playerAt(1, 0);
+
+        $this->assertStringContainsString('Troll vous a repéré', $this->senses()->playerStepped($follower)[0]);
+        $this->assertSame((int) $follower->id, $this->monsters->find($troll)?->targetId);
+        $this->assertContains(['monster', 'Troll se détourne de vous.'], $this->monsterLinesReadBy($prey));
+
+        // Back beside it, the first one is out of luck: two players do not play ball with it
+        $at = (new Player($troll))->getCoords();
+        (new CharacterMoveService($this->link))->move((int) $follower->id, $this->coordsIdOn(self::PLAN, (int) $at->x + 6, (int) $at->y), BiomeEvents::None);
+        $this->hunts($troll, new Player($follower->id));
+        (new CharacterMoveService($this->link))->move((int) $prey->id, $this->coordsIdOn(self::PLAN, (int) $at->x - 1, (int) $at->y), BiomeEvents::None);
+        $this->senses()->playerStepped(new Player($prey->id));
+        $this->assertSame((int) $follower->id, $this->monsters->find($troll)?->targetId);
+    }
+
+    public function testOneThatWasStruckKeepsItsPreyAndOthersReadWhom(): void
+    {
+        $prey = $this->playerAt(3, 0);
+        $troll = $this->monsterAt('troll', 0, 0);
+        $this->hunts($troll, $prey);
+        $this->link->update('monsters', ['provoked' => 1], ['player_id' => $troll]);
+        $this->link->update('players', ['name' => 'GmProie'], ['id' => $prey->id]);
+
+        $witness = $this->playerAt(0, 2);
+        $this->assertContains('Troll chasse GmProie, au sud.', $this->senses()->playerStepped($witness));
+        $this->assertSame((int) $prey->id, $this->monsters->find($troll)?->targetId);
+        $this->assertNotContains('Troll chasse GmProie, au sud.', $this->senses()->playerStepped($witness), 'once a turn');
+
+        // The prey is out of the reader's sight, not the monster
+        (new CharacterMoveService($this->link))->move((int) $prey->id, $this->coordsIdOn(self::PLAN, 12, 0), BiomeEvents::None);
+        $this->assertContains('Troll chasse quelqu\'un, au nord.', $this->senses()->playerStepped($this->playerAt(0, -2)));
+        $this->assertSame([], $this->monsterLinesReadBy($this->playerAt(0, 13)), 'who does not see it reads nothing');
+    }
+
+    public function testOnItsTurnItHuntsTheClosestPlayer(): void
+    {
+        $prey = $this->playerAt(4, 0);
+        $troll = $this->monsterAt('troll', 0, 0);
+        $this->hunts($troll, $prey);
+        $closer = $this->playerAt(0, 2);
+
+        $this->play($troll, time() + 4 * self::HOUR);
+
+        // Not its target afterwards: a good roll, and it leaves them for dead
+        $this->assertContains(['monster', 'Troll se détourne de vous.'], $this->monsterLinesReadBy($prey));
+        $this->assertGreaterThan(0, $this->attacksOn($closer));
+        $this->assertSame(0, $this->attacksOn($prey));
+    }
+
     /** What a monster does to someone is told to them alone; its blows show to whoever sees it. */
     public function testOthersReadItsBlowsAndNothingElse(): void
     {
