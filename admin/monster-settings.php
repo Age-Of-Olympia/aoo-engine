@@ -24,6 +24,7 @@ echo admin_layout('Réglages des monstres', monsterModuleNotice() . monsterRuleC
         MonsterRules::ALLIES_RANGE => ['Distance des alliés (cases)', 'Quand le monstre estime sa force, il ajoute celle des membres de sa meute situés à cette distance ou moins.'],
         MonsterRules::COMPANIONS_RANGE => ['Distance des adversaires (cases)', 'Le monstre tient compte de tous les joueurs à cette distance de lui ou de sa cible.'],
         MonsterRules::RECOVERY_WEIGHT => ['Prise en compte de la récupération (%)', 'Quand le monstre estime les dégâts par tour, il en soustrait ce pourcentage des PV récupérés à chaque tour.'],
+        MonsterRules::SWITCH_GAP => ['Écart pour changer de proie (cases)', 'Un monstre change de proie si un autre joueur est plus proche d\'autant de cases, ou à côté de lui. Il le fait une fois par tour au plus, et jamais si sa proie l\'a frappé.'],
         MonsterRules::HARD_HIT => ['« Frappe très fort » à partir de (% des PV)', 'La fiche du monstre prévient le joueur quand un seul coup peut lui retirer cette part de ses PV.'],
         MonsterRules::DAUNTING => ['Crâne « Plus fort que vous » à partir de (%)', 'Force du monstre par rapport au joueur qui le regarde, avec tous ses PV. À 100, ils sont de force égale.'],
     ],

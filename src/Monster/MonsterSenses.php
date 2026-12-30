@@ -150,6 +150,7 @@ final class MonsterSenses
         $alerted = [];
         $moving = [];
         $scared = [];
+        $busy = [];
         foreach ($around as $monster) {
             // Its pack was just called: this copy of it does not know yet
             if (isset($this->reacted[$monster->id]) || ($monster->inPack && !$monster->state->hasTarget() && isset($alerted[$monster->race]))) {
@@ -208,6 +209,10 @@ final class MonsterSenses
             } elseif ($monster->state === State::Hunting) {
                 if ($this->losesHeart($monster, $x, $y)) {
                     $scared[$monster->race][] = $monster;
+                } elseif ($this->isCloserThanPrey($monster, $x, $y) && $this->notices($monster, $x, $y) && $this->mayTurnTo($monster, (int) $player->id, $x, $y)) {
+                    $said[] = $this->turnTo($monster, $player);
+                } else {
+                    $busy[$monster->race] ??= $monster;
                 }
             } elseif ($monster->state === State::Returning && $this->isSpared((int) $player->id)) {
                 // On its way home, done with a player just bitten
@@ -231,7 +236,41 @@ final class MonsterSenses
         $said = array_values(array_filter($said));
 
         // One that waits speaks when nothing else happens
-        return [...$said, ...$this->strike(warns: $said === [])];
+        return [...$said, ...$this->strike(warns: $said === []), ...array_values(array_filter(array_map(fn (Monster $one): ?string => $this->voice->chases($one, $player), $busy)))];
+    }
+
+    /** Beside it, unless its prey is too; else closer by as many cells as the rule says. */
+    private function isCloserThanPrey(Monster $monster, int $x, int $y): bool
+    {
+        $gap = $monster->distanceTo($x, $y);
+        $preyGap = $monster->distanceTo((int) $monster->lastX, (int) $monster->lastY);
+
+        return ($gap <= 1 && $preyGap > 1) || $preyGap - $gap >= $this->rules->get(MonsterRules::SWITCH_GAP);
+    }
+
+    /**
+     * Whether it would leave its prey for that player: not one that struck it,
+     * once a turn at most, or two players would keep it from ever biting.
+     */
+    public function mayTurnTo(Monster $monster, int $playerId, int $x, int $y): bool
+    {
+        if ($monster->provoked || $this->isSpared($playerId) || ($monster->switchedAt !== null && $monster->switchedAt >= $this->monsters->turnBegan($monster->id))) {
+            return false;
+        }
+        $after = clone $monster;
+        $after->targetId = $playerId;
+        $after->seeing($x, $y);
+
+        return !$this->mind->isOutOfReach($after) && !$this->fight->isHeldByFire($after) && $monster->temper->attacks($this->mind->balance($after));
+    }
+
+    /** @return ?string what its new prey reads */
+    public function turnTo(Monster $monster, Player $player, bool $onItsTurn = false): ?string
+    {
+        $this->voice->turnsAway($monster);
+        $monster->switchedAt = time();
+
+        return $this->spot($monster, $player, onItsTurn: $onItsTurn);
     }
 
     /** Already after that player, or running from them: it goes on with the movements left in its turn. */

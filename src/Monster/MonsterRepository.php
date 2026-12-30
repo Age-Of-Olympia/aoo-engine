@@ -164,6 +164,7 @@ final class MonsterRepository
             'spotted_at' => $monster->spottedAt,
             'provoked' => (int) $monster->provoked,
             'misjudgement' => $monster->misjudgement,
+            'switched_at' => $monster->switchedAt,
         ], ['player_id' => $monster->id]);
         if ($monster->state !== $monster->savedState) {
             // Its mark on the boards changes with it

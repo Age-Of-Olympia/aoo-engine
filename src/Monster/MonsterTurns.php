@@ -86,6 +86,7 @@ final class MonsterTurns
         if ($monster === null) {
             return false;
         }
+        $this->looksForCloser($monster, $time);
         // Its turn would be lost waiting: it is kept for when it may bite
         if ($monster->state === State::Hunting && $time < ($mayBiteAt = $this->mayBiteAt($monster))) {
             (new TurnService())->setNextTurnTime($id, $mayBiteAt);
@@ -134,6 +135,27 @@ final class MonsterTurns
         $rested = (int) $self->data->lastActionTime + TurnScheduleService::restAfterAttackSeconds((int) $self->caracs->spd);
 
         return $monster->provoked ? $rested : max($rested, (int) $monster->spottedAt + $this->rules->seconds(MonsterRules::ATTACK_DELAY));
+    }
+
+    /** A hunt goes on with the closest player it sees. */
+    private function looksForCloser(Monster $monster, int $time): void
+    {
+        if ($monster->state !== State::Hunting) {
+            return;
+        }
+        $around = $this->monsters->preyAround($monster->plan, $monster->z, $monster->x, $monster->y, $this->sight->range($monster));
+        $prey = $around[$monster->targetId] ?? null;
+        foreach ($around as $playerId => $cell) {
+            if ($prey !== null && $monster->distanceTo($cell['x'], $cell['y']) >= $monster->distanceTo($prey['x'], $prey['y'])) {
+                return;
+            }
+            if ($playerId !== $monster->targetId && !$this->isAway($playerId, $time) && $this->sight->sees($monster, $cell['x'], $cell['y'])
+                && $this->senses->mayTurnTo($monster, $playerId, $cell['x'], $cell['y'])) {
+                $this->senses->turnTo($monster, PlayerFactory::legacy($playerId), onItsTurn: true);
+
+                return;
+            }
+        }
     }
 
     /** Players away from the game do not interest it. */
