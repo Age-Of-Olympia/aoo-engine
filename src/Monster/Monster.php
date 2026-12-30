@@ -8,6 +8,9 @@ final class Monster
     /** As its row says */
     public State $savedState;
 
+    /** @var ?array{int, int} the cell it left when it moved during this very step or action, null when it did not */
+    public ?array $cameFrom = null;
+
     public function __construct(
         public readonly int $id,
         public readonly string $race,

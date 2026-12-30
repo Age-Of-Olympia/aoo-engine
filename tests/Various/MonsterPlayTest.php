@@ -488,6 +488,33 @@ class MonsterPlayTest extends LegacyPlayerFixtureTestCase
         $this->assertStringStartsWith('Loup (avec 1 autre) vous a repéré', $said[0]);
     }
 
+    public function testOneOutOfSightIsHeardNotNamed(): void
+    {
+        // Further than anyone of rank 1 sees
+        $player = $this->playerAt(12, 0);
+        $boar = $this->monsterAt('sanglier', 0, 0);
+        $monster = $this->monsters->find($boar);
+        $monster->state = State::Fleeing;
+        $monster->targetId = (int) $player->id;
+        $voice = new \App\Monster\MonsterVoice($this->monsters);
+
+        $this->assertSame('Quelque chose s\'enfuit, à l\'ouest.', $voice->spotted($monster, $player, 0, true, false, false, time() - self::HOUR));
+        $this->assertSame([(int) $player->id], array_map(intval(...), $this->link->fetchFirstColumn("SELECT target_id FROM players_logs WHERE player_id = ? AND type = 'monster'", [$player->id])), 'no link to it');
+        $this->assertNull($voice->spotted($monster, $player, 0, true, false, false, time() - self::HOUR), 'heard once');
+
+        // Seen before it ran, then after it: it has a name, and keeps it
+        $monster->cameFrom = [11, 0];
+        $this->assertSame('Sanglier fait demi-tour et rentre chez lui.', $voice->turnsBack($monster));
+        $monster->cameFrom = null;
+        $this->assertSame('Sanglier fait demi-tour et rentre chez lui.', $voice->turnsBack($monster));
+    }
+
+    /** What a monster does to someone is told to them alone. */
+    public function testNobodyElseReadsTheseEvents(): void
+    {
+        $this->assertContains(\App\Monster\MonsterVoice::LOG_TYPE, \Classes\Log::PRIVATE_TYPES);
+    }
+
     public function testAFearfulOneRunsAwayAtOnceAndKeepsStrengthForLater(): void
     {
         $player = $this->playerAt(2, 0);

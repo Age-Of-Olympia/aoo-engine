@@ -328,6 +328,7 @@ final class MonsterWalk
         }
         [$x, $y] = $walked[count($walked) - 1];
         $this->paths[$monster->id] = [...($this->paths[$monster->id] ?? [[$monster->x, $monster->y]]), ...$walked];
+        $monster->cameFrom ??= [$monster->x, $monster->y];
         $self->go((object) ['x' => $x, 'y' => $y, 'z' => $monster->z, 'plan' => $monster->plan, 'coordsId' => $terrain->idOf($x, $y)]);
         $self->putBonus(['mvt' => -count($walked)]);
         [$monster->x, $monster->y] = [$x, $y];
