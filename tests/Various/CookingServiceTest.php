@@ -82,6 +82,34 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
         $kitchen->cook(new Player($cook->id), $fire, [$meat => 2]);
     }
 
+    public function testAStrongDishAlsoNeedsFood(): void
+    {
+        $catalog = new CookingCatalog($this->link);
+        $kitchen = new CookingService($this->link);
+        $gives = static fn (string ...$pot): string => $kitchen->outcome($catalog->ingredientsNamed(array_values($pot)))['dish']['name'];
+
+        $this->assertSame('test_plat_adresse_1', $gives('test_coco', 'test_menthe', 'test_menthe', 'test_menthe'));
+        $this->assertSame('test_plat_adresse_3', $gives('test_viande', 'test_menthe', 'test_menthe', 'test_menthe'));
+        // Plants alone have their strength from the rule: nobody asks them to feed
+        $strength = $this->link->fetchOne("SELECT strength FROM cooking_rules WHERE name = 'Plantes seules'");
+        $this->link->update('cooking_rules', ['strength' => 3], ['name' => 'Plantes seules']);
+        try {
+            $alone = (new CookingService($this->link))->outcome($catalog->ingredientsNamed(['test_menthe', 'test_menthe']));
+            $this->assertSame('test_plat_adresse_3', $alone['dish']['name']);
+        } finally {
+            $this->link->update('cooking_rules', ['strength' => $strength], ['name' => 'Plantes seules']);
+        }
+
+        $cook = $this->createRealPlayer('GmCuistot');
+        $ids = $this->link->fetchAllKeyValue("SELECT name, id FROM items WHERE name IN ('test_coco', 'test_menthe', 'test_viande')");
+        foreach ($ids as $id) {
+            $this->link->insert('players_items', ['player_id' => $cook->id, 'item_id' => $id, 'n' => 3]);
+        }
+        $this->assertStringContainsString('Il manque de quoi nourrir.', $kitchen->smell($cook, [$ids['test_coco'] => 1, $ids['test_menthe'] => 3]));
+        $this->assertStringNotContainsString('Il manque', $kitchen->smell($cook, [$ids['test_viande'] => 1, $ids['test_menthe'] => 3]));
+        $this->assertStringNotContainsString('Il manque', $kitchen->smell($cook, [$ids['test_coco'] => 1, $ids['test_menthe'] => 1]));
+    }
+
     public function testAnExactRecipeGoesBeforeTheRulesAndLeavesTheCraftScreen(): void
     {
         [$coco, $mint] = array_map(fn (string $name): int => (int) $this->link->fetchOne('SELECT MIN(id) FROM items WHERE name = ?', [$name]), ['test_coco', 'test_menthe']);

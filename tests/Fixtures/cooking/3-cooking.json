@@ -169,7 +169,8 @@
                     "name": "test_plat_adresse_3",
                     "kind": "plat",
                     "flavour": "adresse",
-                    "strength": 3
+                    "strength": 3,
+                    "food_needed": 2
                 },
                 {
                     "name": "test_elixir_adresse_2",

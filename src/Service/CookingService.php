@@ -139,8 +139,7 @@ final class CookingService
         if ($dishes === []) {
             throw new \InvalidArgumentException(self::NO_DISH);
         }
-        $strength = $rule->strengthOf($pot);
-        $reached = count(array_filter($dishes, static fn (array $dish): bool => $dish['strength'] <= $strength));
+        $reached = count(array_filter($dishes, static fn (array $dish): bool => $rule->reaches($dish, $pot)));
         // Every strength reaches the first dish of its kind
         $tier = max(0, $reached - 1);
 
@@ -164,13 +163,15 @@ final class CookingService
         if ($rule === null || count($dishes) < 2) {
             return '';
         }
-        $strength = $rule->strengthOf($pot);
+        $reached = count(array_filter($dishes, static fn (array $dish): bool => $rule->reaches($dish, $pot)));
+        $next = $dishes[max(1, $reached)] ?? null;
+        $isHungry = $next !== null && $next['strength'] <= $rule->strengthOf($pot) && $rule->lacksFoodFor($next, $pot);
 
-        return match (count(array_filter($dishes, static fn (array $dish): bool => $dish['strength'] <= $strength))) {
+        return match ($reached) {
             count($dishes) => 'L\'odeur emplit tout le camp !',
             0, 1 => 'L\'odeur est légère.',
             default => 'L\'odeur est forte.',
-        };
+        } . ($isHungry ? ' Il manque de quoi nourrir.' : '');
     }
 
     /**

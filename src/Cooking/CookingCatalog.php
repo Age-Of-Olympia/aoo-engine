@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * their kinds, the places where one cooks, and a few settings.
  *
  * @phpstan-type Ingredient array{id: int, name: string, label: string, kind: string, food: int, flavour: ?string, strength: int}
- * @phpstan-type Dish array{id: int, name: string, label: string, strength: int}
+ * @phpstan-type Dish array{id: int, name: string, label: string, strength: int, food_needed: int}
  */
 final class CookingCatalog
 {
@@ -76,9 +76,10 @@ final class CookingCatalog
     public function dishesFor(string $kind, string $flavour): array
     {
         return array_map(static fn (array $row): array => [
-            'id' => (int) $row['id'], 'name' => (string) $row['name'], 'label' => (string) $row['label'], 'strength' => (int) $row['strength'],
+            'id' => (int) $row['id'], 'name' => (string) $row['name'], 'label' => (string) $row['label'],
+            'strength' => (int) $row['strength'], 'food_needed' => (int) $row['food_needed'],
         ], $this->db->fetchAllAssociative(
-            'SELECT i.id, i.name, i.label, d.strength FROM cooking_dishes d JOIN items i ON i.id = d.item_id
+            'SELECT i.id, i.name, i.label, d.strength, d.food_needed FROM cooking_dishes d JOIN items i ON i.id = d.item_id
              WHERE d.kind = ? AND d.flavour = ? ORDER BY d.strength',
             [$kind, $flavour]
         ));
@@ -107,7 +108,7 @@ final class CookingCatalog
         ) as $row) {
             $recipes[(int) $row['recipe_id']] ??= [
                 'recipe' => (string) $row['recipe'],
-                'dish' => ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'label' => (string) ($row['label'] ?: $row['name']), 'strength' => 0],
+                'dish' => ['id' => (int) $row['id'], 'name' => (string) $row['name'], 'label' => (string) ($row['label'] ?: $row['name']), 'strength' => 0, 'food_needed' => 0],
                 'count' => max(1, (int) $row['made']),
                 'ingredients' => [],
             ];
