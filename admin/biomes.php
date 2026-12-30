@@ -319,7 +319,7 @@ foreach ($biomes as $biome) {
         $edited = $biome;
     }
     $rows[] = '<tr><td><span class="badge" style="background:' . e($biome['color']) . '">&nbsp;</span> '
-        . e($biome['name']) . ($biome['is_default'] ? ' <small class="text-muted">(par défaut)</small>' : '') . ($biome['is_transition'] ? ' <small class="text-muted">(rien n\'y pousse)</small>' : '') . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
+        . e($biome['name']) . ($biome['is_default'] ? ' <small class="text-muted">(par défaut)</small>' : '') . ($biome['is_transition'] ? ' <small class="text-muted">(transition)</small>' : '') . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
         . '<td>' . $biome['cells'] . '</td>'
         . '<td>' . $biome['stack_order'] . '</td><td class="text-nowrap">'
         . '<a class="btn btn-sm btn-outline-primary" href="?' . e(http_build_query(['plan' => $plan, 'edit' => $biome['id']])) . '#biome-form">Modifier</a> '

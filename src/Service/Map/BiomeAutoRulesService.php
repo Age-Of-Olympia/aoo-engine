@@ -71,7 +71,8 @@ final class BiomeAutoRulesService
         $count = fn (string $sql): array => array_map('intval', $this->db->fetchAllKeyValue($sql, $params));
 
         return [
-            'ground' => $count("SELECT t.name, COUNT(*) FROM map_tiles t JOIN coords c ON c.id = t.coords_id WHERE c.z = 0 AND t.foreground = 0{$onPlan} GROUP BY t.name ORDER BY 2 DESC"),
+            'ground' => $count('SELECT ' . GroundBlendService::GROUND . ', COUNT(*) FROM map_tiles t JOIN coords c ON c.id = t.coords_id ' . GroundBlendService::JOIN
+                . " WHERE c.z = 0 AND t.foreground = 0 AND " . GroundBlendService::GROUND . " NOT IN ('') AND " . GroundBlendService::GROUND . " NOT LIKE 'trans\\_%'{$onPlan} GROUP BY 1 ORDER BY 2 DESC"),
             'element' => $count("SELECT e.name, COUNT(*) FROM map_elements e JOIN coords c ON c.id = e.coords_id WHERE c.z = 0{$onPlan} GROUP BY e.name ORDER BY 2 DESC"),
             'tree' => $count("SELECT p.race, COUNT(*) FROM players p JOIN coords c ON c.id = p.coords_id WHERE p.player_type = 'resource' AND c.z = 0{$onPlan} GROUP BY p.race ORDER BY 2 DESC"),
             'background' => $count('SELECT SUBSTRING_INDEX(SUBSTRING_INDEX(c.bg, \'/\', -1), \'.\', 1), COUNT(*) FROM plans c WHERE c.bg IS NOT NULL'

@@ -16,13 +16,15 @@ use InvalidArgumentException;
  * onto it, a type may get another on its sides, and each patch left becomes
  * a zone, except those of the background's type: the default biome is there.
  *
- * Where a ground is painted in patches into the next biome, those patches
- * and the cells around them make transitions: zones over the others, one a
- * type, where the biome is that of the tile and nothing grows.
+ * The cells where two grounds blend (GroundBlendService) and the patches of
+ * a ground painted into the next biome make transitions: each zone has one,
+ * under its own name, over the cells of its neighbours it mixes with. Both
+ * biomes are there and nothing grows.
  *
  * @phpstan-import-type Rule from BiomeAutoRulesService
- * @phpstan-type Settings array{smallest: int, smoothing: int, trees: int}
- * @phpstan-type AutoZone array{type: string, name: string, zone: list<array{int, int}>, cells: int, transition: bool}
+ * @phpstan-type Settings array{smallest: int, smoothing: int, trees: int, patch: int}
+ * @phpstan-type AutoZone array{type: string, name: string, zone: list<array{int, int}>, cells: int, transition: bool, of?: ?int}
+ *     of: on a transition, the zone it continues, by its rank; null for the default biome or none
  * @phpstan-type Proposal array{
  *     types: array<string, array{label: string, color: string}>,
  *     default: ?array{type: string, name: string},
@@ -32,11 +34,12 @@ use InvalidArgumentException;
  */
 final class BiomeAutoService
 {
-    /** What the editor offers, and how far each may go: cells, passes, trees per 100 cells */
+    /** What the editor offers, and how far each may go: cells, passes, trees per 100 cells, cells */
     public const SETTINGS = [
         'smallest' => ['default' => 30, 'min' => 1, 'max' => 5000],
         'smoothing' => ['default' => 1, 'min' => 0, 'max' => 5],
         'trees' => ['default' => 8, 'min' => 1, 'max' => 100],
+        'patch' => ['default' => GroundBlendService::SMALLEST_PATCH, 'min' => 1, 'max' => 20],
     ];
 
     /** Trees are counted this many cells around */
@@ -46,11 +49,11 @@ final class BiomeAutoService
     private const SMALL_MAP_SHARE = 0.003;
     private const SMALL_MAP_PATCH = 8;
 
-    /** A patch this many cells away from its own biome is part of the transition to it */
+    /** A transition continues the zone of its type found this many cells away */
     private const TRANSITION_REACH = 6;
 
-    /** The relief drawn as buildings. Temporary: goes once the game has real relief */
-    private const CLIFFS = 'falaise\\_%';
+    /** A zone keeps the biome, name and settings of the one it covers by this share of the smaller of both */
+    private const SAME_ZONE_SHARE = 0.5;
 
     private Connection $db;
 
@@ -68,7 +71,7 @@ final class BiomeAutoService
         $settings = self::checked($settings);
         $types = $this->db->fetchAllAssociativeIndexed('SELECT id, name, label, color, smallest_patch, rim_type_id, rim_cells FROM biome_types');
         $rules = (new BiomeAutoRulesService($this->db))->of($plan);
-        $names = $this->surface($plan);
+        $names = $this->surface($plan, $settings['patch']);
         if ($names['ground'] === [] && $names['element'] === [] && $names['box'] === null) {
             throw new InvalidArgumentException('Ce plan est vide à la surface (z 0).');
         }
@@ -155,7 +158,9 @@ final class BiomeAutoService
             $patches->outline($of)
         );
         $zones = $named = [];
-        foreach ($drawn as $patch) {
+        $zoneAt = [];
+        foreach ($drawn as $rank => $patch) {
+            $zoneAt += array_fill_keys($patch, $rank);
             $type = $types[$kinds[$patch[0]]];
             $centre = $place(array_sum(array_map(static fn (int $c): int => $c % $width, $patch)) / count($patch) + $xMin - 1, array_sum(array_map(static fn (int $c): int => intdiv($c, $width), $patch)) / count($patch) + $yMin - 1);
             $name = $type['label'] . ' (' . $centre . ')';
@@ -171,13 +176,34 @@ final class BiomeAutoService
         // Under the same trees, meadow and forest are one ground: their limit is no painted transition
         $treeTypes = array_fill_keys($trees, true);
         $sameGround = static fn (int $cell): bool => isset($wooded[$cell]) && ($kinds[$cell] === $cells[$cell] || isset($treeTypes[$kinds[$cell]]));
-        foreach (self::transitions($patches, $typed, $fixed, $sameGround, array_map(static fn (array $type): int => (int) $type['rim_type_id'], $types)) as $kind => $strip) {
+        $blended = [];
+        $tiles = [];
+        foreach ($names['ground'] as [$x, $y, $name]) {
+            $tiles[$x . ',' . $y] = $name;
+        }
+        foreach ((new GroundBlendService($this->db))->corners($plan, $settings['patch']) as $cell => $four) {
+            // Four times its cleaned ground: only a small patch gone, no transition
+            if (array_unique($four) !== [$tiles[$cell] ?? $names['background']]) {
+                [$x, $y] = array_map('intval', explode(',', $cell));
+                $blended[$at($x, $y)] = true;
+            }
+        }
+        $rims = array_map(static fn (array $type): int => (int) $type['rim_type_id'], $types);
+        $strips = [];
+        foreach (self::transitions($patches, $typed, $fixed, $sameGround, $rims, $blended) as $cell => $kind) {
+            $near = $patches->nearest($cell, $kind, self::TRANSITION_REACH);
+            $strips[$kind . ':' . ($near === null ? '' : $zoneAt[$near] ?? 'default')][] = $cell;
+        }
+        ksort($strips);
+        foreach ($strips as $key => $strip) {
+            [$kind, $of] = explode(':', $key);
             $zones[] = [
-                'type' => (string) $types[$kind]['name'],
-                'name' => $types[$kind]['label'] . ' (transition)',
+                'type' => (string) $types[(int) $kind]['name'],
+                'name' => is_numeric($of) ? $zones[(int) $of]['name'] : (string) $types[(int) $kind]['label'],
                 'zone' => $corners($strip),
                 'cells' => count($strip),
                 'transition' => true,
+                'of' => is_numeric($of) ? (int) $of : null,
             ];
         }
 
@@ -191,7 +217,8 @@ final class BiomeAutoService
 
     /**
      * Saves the proposal over the plan's biomes. Those of the underground
-     * alone stay; a zone with the same outline keeps its biome and settings.
+     * alone stay; a zone that covers much of a former one of its type keeps
+     * its biome, settings and the name it was given.
      *
      * @param array<string, int> $settings as given to propose()
      * @return array{zones: int, deleted: int}
@@ -205,17 +232,26 @@ final class BiomeAutoService
             $now = $admin->zonesOf($plan);
             $isUnderground = static fn (array $zone): bool => $zone['z_max'] !== null && $zone['z_max'] < 0;
             $underground = array_values(array_filter($now['zones'], $isUnderground));
-            $known = [];
-            foreach (array_filter($now['zones'], static fn (array $zone): bool => !$isUnderground($zone)) as $zone) {
-                $known[(string) json_encode($zone['zone'])] ??= $zone['id'];
-            }
-            $zones = array_map(static fn (array $zone): array => [
-                'id' => $known[(string) json_encode($zone['zone'])] ?? 0,
-                'type' => $zone['type'], 'name' => $zone['name'], 'zone' => $zone['zone'], 'z_min' => 0, 'z_max' => null, 'transition' => $zone['transition'],
-            ], $proposal['zones']);
+            $surface = array_values(array_filter($now['zones'], static fn (array $zone): bool => !$isUnderground($zone)));
+            $known = self::sameZones($proposal['zones'], $surface);
+            $labels = array_column($proposal['types'], 'label');
             // First, so that the cells are worked out once with it there
-            if ($proposal['default'] !== null) {
-                $this->saveDefault($admin, $plan, $proposal['default']);
+            $default = $proposal['default'];
+            if ($default !== null) {
+                $default['name'] = $this->saveDefault($admin, $plan, $default);
+            }
+            $names = $zones = [];
+            foreach ($proposal['zones'] as $rank => $zone) {
+                $former = isset($known[$rank]) ? $surface[$known[$rank]] : null;
+                $names[$rank] = match (true) {
+                    $zone['transition'] => $names[$zone['of'] ?? -1] ?? ($zone['type'] === ($default['type'] ?? null) ? $default['name'] : $zone['name']),
+                    $former !== null && !self::isAutomaticName($former['name'], $labels) => $former['name'],
+                    default => $zone['name'],
+                };
+                $zones[] = [
+                    'id' => $former['id'] ?? 0,
+                    'type' => $zone['type'], 'name' => $names[$rank], 'zone' => $zone['zone'], 'z_min' => 0, 'z_max' => null, 'transition' => $zone['transition'],
+                ];
             }
             $report = $admin->pushZones($plan, [...$underground, ...$zones], $now['version']);
 
@@ -223,18 +259,78 @@ final class BiomeAutoService
         });
     }
 
-    /** @param array{type: string, name: string} $default */
-    private function saveDefault(BiomeAdminService $admin, string $plan, array $default): void
+    /**
+     * Which former zone each proposed one is, the largest overlaps first.
+     *
+     * @param list<AutoZone> $zones
+     * @param list<array{type: string, zone: list<array{int, int}>, transition: bool, ...}> $former
+     * @return array<int, int> rank in $zones => rank in $former
+     */
+    private static function sameZones(array $zones, array $former): array
+    {
+        $cover = $size = [];
+        foreach ($former as $rank => $zone) {
+            $cells = BiomeCellService::cellsInside($zone['zone']);
+            $size[$rank] = count($cells);
+            foreach ($cells as [$x, $y]) {
+                $cover[$x . ',' . $y][] = $rank;
+            }
+        }
+        $pairs = [];
+        foreach ($zones as $rank => $zone) {
+            $common = [];
+            foreach (BiomeCellService::cellsInside($zone['zone']) as [$x, $y]) {
+                foreach ($cover[$x . ',' . $y] ?? [] as $other) {
+                    $common[$other] = ($common[$other] ?? 0) + 1;
+                }
+            }
+            foreach ($common as $other => $cells) {
+                if ($former[$other]['type'] === $zone['type'] && $former[$other]['transition'] === $zone['transition']
+                    && $cells >= self::SAME_ZONE_SHARE * min($zone['cells'], $size[$other])) {
+                    $pairs[] = [$cells, $rank, $other];
+                }
+            }
+        }
+        usort($pairs, static fn (array $a, array $b): int => [$b[0], $a[1], $a[2]] <=> [$a[0], $b[1], $b[2]]);
+        $same = [];
+        foreach ($pairs as [, $rank, $other]) {
+            if (!isset($same[$rank]) && !in_array($other, $same, true)) {
+                $same[$rank] = $other;
+            }
+        }
+
+        return $same;
+    }
+
+    /**
+     * "Montagne (nord-est) 2", or its bare type: a name given here, not by a map maker.
+     *
+     * @param list<string> $labels
+     */
+    private static function isAutomaticName(string $name, array $labels): bool
+    {
+        return in_array(preg_replace('/ \\((nord|sud|centre|est|ouest|transition|-)+\\)( \\d+)?$/', '', $name), $labels, true);
+    }
+
+    /**
+     * @param array{type: string, name: string} $default
+     * @return string its name
+     */
+    private function saveDefault(BiomeAdminService $admin, string $plan, array $default): string
     {
         $typeId = (int) $this->db->fetchOne('SELECT id FROM biome_types WHERE name = ?', [$default['type']]);
         $row = $this->db->fetchAssociative(
-            'SELECT b.id, b.biome_type_id FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? AND b.is_default = 1',
+            'SELECT b.id, b.biome_type_id, b.name FROM biomes b JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? AND b.is_default = 1',
             [$plan]
         );
         // Of the right type already: its name and settings are the map maker's
         if ($row === false || (int) $row['biome_type_id'] !== $typeId) {
             $admin->saveBiome((int) ($row['id'] ?? 0), $plan, $typeId, $default['name'], '', 0, null, 0, null, true);
+
+            return $default['name'];
         }
+
+        return (string) $row['name'];
     }
 
     /**
@@ -247,11 +343,12 @@ final class BiomeAutoService
             'smallest' => self::setting('smallest', $settings),
             'smoothing' => self::setting('smoothing', $settings),
             'trees' => self::setting('trees', $settings),
+            'patch' => self::setting('patch', $settings),
         ];
     }
 
     /** @param array<string, int> $settings */
-    private static function setting(string $name, array $settings): int
+    public static function setting(string $name, array $settings): int
     {
         ['default' => $default, 'min' => $min, 'max' => $max] = self::SETTINGS[$name];
 
@@ -259,41 +356,37 @@ final class BiomeAutoService
     }
 
     /**
-     * The patches painted into the next biome and the cells around them, by
-     * the type each cell shows.
+     * The type each blended cell or patch has besides that of its zone: its
+     * own for a patch, else the one most of its neighbours show.
      *
      * @param list<int> $typed the types before any clean-up, as painted
      * @param array<int, true> $fixed
      * @param callable(int): bool $sameGround the cell's biome comes from its trees, not from its tile
      * @param array<int, int> $rims type => that of its sides, 0 for none: patches between the two are shading, not a transition
-     * @return array<int, non-empty-list<int>> type => cells
+     * @param array<int, true> $blended
+     * @return array<int, int> cell => type
      */
-    private static function transitions(CellPatches $patches, array $typed, array $fixed, callable $sameGround, array $rims): array
+    private static function transitions(CellPatches $patches, array $typed, array $fixed, callable $sameGround, array $rims, array $blended): array
     {
         $kinds = $patches->cells();
         $shown = [];
-        foreach ($typed as $at => $painted) {
-            $kind = $kinds[$at];
-            if ($painted !== 0 && $kind !== 0 && $painted !== $kind && !isset($fixed[$painted]) && !isset($fixed[$kind])
-                && !$sameGround($at) && $rims[$painted] !== $kind && $rims[$kind] !== $painted
-                && $patches->isNear($at, $painted, self::TRANSITION_REACH)) {
+        foreach ($kinds as $at => $kind) {
+            $painted = $typed[$at];
+            if ($kind === 0 || isset($fixed[$kind]) || isset($fixed[$painted])) {
+                continue;
+            }
+            if ($painted !== 0 && $painted !== $kind && !$sameGround($at) && $rims[$painted] !== $kind && $rims[$kind] !== $painted) {
                 $shown[$at] = $painted;
+            } elseif (isset($blended[$at])) {
+                $around = array_count_values(array_filter(
+                    array_map(static fn (int $near): int => $typed[$near] ?: $kinds[$near], $patches->square($at)),
+                    static fn (int $near): bool => $near !== 0 && $near !== $kind && !isset($fixed[$near])
+                ));
+                $shown[$at] = $around === [] ? $kind : (int) array_search(max($around), $around, true);
             }
         }
-        foreach (array_keys($shown) as $at) {
-            foreach ($patches->square($at) as $near) {
-                if ($kinds[$near] !== 0 && !isset($fixed[$kinds[$near]])) {
-                    $shown[$near] ??= $kinds[$near];
-                }
-            }
-        }
-        $strips = [];
-        foreach ($shown as $at => $kind) {
-            $strips[$kind][] = $at;
-        }
-        ksort($strips);
 
-        return $strips;
+        return $shown;
     }
 
     /**
@@ -302,7 +395,7 @@ final class BiomeAutoService
      * @return array{ground: list<array{int, int, string}>, element: list<array{int, int, string}>, resource: list<array{int, int, string}>,
      *     cliff: list<array{int, int, string}>, background: string, box: ?array{int, int, int, int}} box: around the objects
      */
-    private function surface(string $plan): array
+    private function surface(string $plan, int $smallestPatch): array
     {
         $read = fn (string $sql): array => array_map(
             static fn (array $row): array => [(int) $row[0], (int) $row[1], (string) $row[2]],
@@ -311,10 +404,10 @@ final class BiomeAutoService
         $box = $this->db->fetchNumeric('SELECT MIN(x), MAX(x), MIN(y), MAX(y) FROM entity_cells WHERE plan = ? AND z = 0', [$plan]);
 
         return [
-            'ground' => $read('SELECT c.x, c.y, t.name FROM map_tiles t JOIN coords c ON c.id = t.coords_id WHERE c.plan = ? AND c.z = 0 AND t.foreground = 0'),
+            'ground' => (new GroundBlendService($this->db))->cleanedGrounds($plan, $smallestPatch),
             'element' => $read('SELECT c.x, c.y, e.name FROM map_elements e JOIN coords c ON c.id = e.coords_id WHERE c.plan = ? AND c.z = 0'),
             'resource' => $read("SELECT ec.x, ec.y, p.race FROM entity_cells ec JOIN players p ON p.id = ec.player_id WHERE ec.plan = ? AND ec.z = 0 AND p.player_type = 'resource'"),
-            'cliff' => $read("SELECT ec.x, ec.y, p.race FROM entity_cells ec JOIN players p ON p.id = ec.player_id WHERE ec.plan = ? AND ec.z = 0 AND p.player_type = 'building' AND p.race LIKE '" . self::CLIFFS . "'"),
+            'cliff' => $read("SELECT ec.x, ec.y, p.race FROM entity_cells ec JOIN players p ON p.id = ec.player_id WHERE ec.plan = ? AND ec.z = 0 AND p.player_type = 'building' AND p.race LIKE '" . GroundBlendService::CLIFFS . "'"),
             'background' => pathinfo((string) $this->db->fetchOne('SELECT bg FROM plans WHERE slug = ?', [$plan]), PATHINFO_FILENAME),
             'box' => $box === false || $box[0] === null ? null : array_map('intval', $box),
         ];

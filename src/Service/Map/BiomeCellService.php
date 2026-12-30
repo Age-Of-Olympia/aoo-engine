@@ -160,7 +160,8 @@ final class BiomeCellService
     }
 
     /**
-     * Names of the biomes of a cell, the top one first; none while their
+     * Names of the biomes of a cell, the top one first, then those that only
+     * reach it by a transition; none while their
      * display is off for this player.
      *
      * @return list<string>
@@ -172,10 +173,10 @@ final class BiomeCellService
         }
         $coverage = $this->coverage($plan, $z, ['xMin' => $x, 'xMax' => $x, 'yMin' => $y, 'yMax' => $y]);
 
-        return array_map(
-            static fn (string $key): string => $coverage['biomes'][$key]['name'],
-            $coverage['cells'][$x . ',' . $y] ?? []
-        );
+        $here = array_map(static fn (string $key): array => $coverage['biomes'][$key], $coverage['cells'][$x . ',' . $y] ?? []);
+        usort($here, static fn (array $a, array $b): int => isset($a['transition']) <=> isset($b['transition']));
+
+        return array_values(array_unique(array_column($here, 'name')));
     }
 
     /**
@@ -185,7 +186,7 @@ final class BiomeCellService
      * Empty while the module is off.
      *
      * @param array{xMin: int, xMax: int, yMin: int, yMax: int} $area
-     * @return array{biomes: array<string, array{name: string, color: string}>, cells: array<string, list<string>>} cells keyed "x,y"
+     * @return array{biomes: array<string, array{name: string, color: string, transition?: true}>, cells: array<string, list<string>>} cells keyed "x,y"
      */
     public function coverage(string $plan, int $z, array $area): array
     {
@@ -195,7 +196,7 @@ final class BiomeCellService
         }
 
         $rows = QueryCache::remember(['biome_cells', 'biomes', 'biome_types', 'biome_levels', 'plans'], 'biomes:coverage:' . implode(',', [$plan, $z, ...self::bounds($area)]), fn (): array => $this->db->fetchAllAssociative(
-            'SELECT c.x, c.y, b.id, b.name, t.color, lt.id AS level_id, lt.label AS level_name, lt.color AS level_color
+            'SELECT c.x, c.y, b.id, b.name, b.is_transition, t.color, lt.id AS level_id, lt.label AS level_name, lt.color AS level_color
              FROM biome_cells c
              JOIN plans p ON p.id = c.plan_id
              JOIN biomes b ON b.id = c.biome_id
@@ -217,7 +218,7 @@ final class BiomeCellService
                 }
             }
             $key = self::biomeKey((int) $row['id']);
-            $coverage['biomes'][$key] ??= ['name' => (string) $row['name'], 'color' => (string) $row['color']];
+            $coverage['biomes'][$key] ??= ['name' => (string) $row['name'], 'color' => (string) $row['color']] + ($row['is_transition'] ? ['transition' => true] : []);
             $coverage['cells'][$cell][] = $key;
         }
 

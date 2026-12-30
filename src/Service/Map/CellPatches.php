@@ -223,20 +223,23 @@ final class CellPatches
         return $enclosed;
     }
 
-    /** Is that kind there within that many cells, in any direction? */
-    public function isNear(int $at, int $kind, int $reach): bool
+    /** The closest cell of that kind within that many cells, in any direction. */
+    public function nearest(int $at, int $kind, int $reach): ?int
     {
-        $count = count($this->cells);
-        for ($row = -$reach; $row <= $reach; $row++) {
-            for ($column = -$reach; $column <= $reach; $column++) {
-                $near = $at + $row * $this->width + $column;
-                if ($near >= 0 && $near < $count && $this->cells[$near] === $kind) {
-                    return true;
+        for ($ring = 0; $ring <= $reach; $ring++) {
+            for ($row = -$ring; $row <= $ring; $row++) {
+                // Only the edge of the square: the inside was the ring before
+                $step = abs($row) === $ring ? 1 : max(1, 2 * $ring);
+                for ($column = -$ring; $column <= $ring; $column += $step) {
+                    $near = $at + $row * $this->width + $column;
+                    if (($this->cells[$near] ?? 0) === $kind) {
+                        return $near;
+                    }
                 }
             }
         }
 
-        return false;
+        return null;
     }
 
     /** @return list<int> the cell and its 8 neighbours, on the grid */
@@ -261,6 +264,41 @@ final class CellPatches
         }
 
         return false;
+    }
+
+    /**
+     * Patches under $smallest cells take the kind most cells around them
+     * have. Cells that touch by a corner count as one patch here: a line
+     * drawn in diagonal stays whole.
+     */
+    public function dropSmall(int $smallest): void
+    {
+        $seen = $taken = [];
+        foreach ($this->cells as $start => $kind) {
+            if ($kind === 0 || isset($seen[$start])) {
+                continue;
+            }
+            $seen[$start] = true;
+            $patch = [$start];
+            $around = [];
+            for ($i = 0; $i < count($patch); $i++) {
+                foreach ($this->square($patch[$i]) as $near) {
+                    $other = $this->cells[$near];
+                    if ($other === $kind && !isset($seen[$near])) {
+                        $seen[$near] = true;
+                        $patch[] = $near;
+                    } elseif ($other !== $kind && $other !== 0) {
+                        $around[$other] = ($around[$other] ?? 0) + 1;
+                    }
+                }
+            }
+            if (count($patch) < $smallest && $around !== []) {
+                $taken += array_fill_keys($patch, (int) array_search(max($around), $around, true));
+            }
+        }
+        foreach ($taken as $at => $kind) {
+            $this->cells[$at] = $kind;
+        }
     }
 
     /** @return list<non-empty-list<int>> */

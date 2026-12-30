@@ -368,8 +368,12 @@ final class BiomeAdminService
             $this->db->insert('biomes', $row);
             $id = (int) $this->db->lastInsertId();
         } else {
-            $old = $this->db->fetchAssociative('SELECT plan_id, zone, is_default FROM biomes WHERE id = ?', [$id]);
+            $old = $this->db->fetchAssociative('SELECT plan_id, zone, is_default, name, biome_type_id FROM biomes WHERE id = ?', [$id]);
             $this->db->update('biomes', $row, ['id' => $id]);
+            if ($old !== false && $old['name'] !== $name) {
+                // Its transitions bear its name
+                $this->db->update('biomes', ['name' => $name], ['plan_id' => $old['plan_id'], 'biome_type_id' => $old['biome_type_id'], 'name' => $old['name'], 'is_transition' => 1]);
+            }
         }
 
         // Only the cells under the new and the old outline can change, on their own plans

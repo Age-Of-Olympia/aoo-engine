@@ -9,7 +9,7 @@ import { element } from '../board/dom.js';
 import { TILE, node, sightBox } from '../board/svg.js';
 import { request } from './server.js';
 
-const SETTINGS = ['smallest', 'smoothing', 'trees'];
+const SETTINGS = ['smallest', 'smoothing', 'trees', 'patch'];
 const UNKNOWN = { ground: 'Sols', element: 'Éléments', background: 'Image de fond' };
 /* The overview's longest side, in pixels */
 const OVERVIEW = 800;
@@ -44,6 +44,8 @@ export class BiomeAuto {
         byId('overview').addEventListener('click', () => tell(this.overview()));
         byId('discard').addEventListener('click', () => this.show(null));
         byId('apply').addEventListener('click', () => this.apply());
+        byId('blend').addEventListener('click', () => this.blend(0, 'Fondre les sols entre eux, sur tout ce plan ?'));
+        byId('unblend').addEventListener('click', () => this.blend(1, 'Remettre partout les sols d\'origine de ce plan ?'));
     }
 
     async propose() {
@@ -130,6 +132,19 @@ export class BiomeAuto {
             nodes.push(element('span', 'biome-auto-unknown', `${UNKNOWN[kind]} sans règle : ${Object.keys(names).join(', ')}. À régler dans l'admin, Biomes, Biome auto.`));
         }
         return nodes;
+    }
+
+    async blend(undo, question) {
+        if (!await confirm(question)) {
+            return;
+        }
+        const buttons = [byId('blend'), byId('unblend')];
+        buttons.forEach((button) => { button.disabled = true; });
+        try {
+            await this.canvas.change('blend_transitions', { undo, patch: byId('patch').value });
+        } finally {
+            buttons.forEach((button) => { button.disabled = false; });
+        }
     }
 
     async apply() {

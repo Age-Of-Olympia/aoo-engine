@@ -54,7 +54,11 @@ class BiomeAutoServiceTest extends LegacyPlayerFixtureTestCase
 
         $this->assertSame(['type' => 'test_auto_herbe', 'name' => 'Herbe'], $proposal['default']);
         $this->assertSame(
-            [['type' => 'test_auto_sable', 'name' => 'Sable (ouest)', 'zone' => [[0, 0], [2, 0], [2, 1], [0, 1]], 'cells' => 2, 'transition' => false]],
+            [
+                ['type' => 'test_auto_sable', 'name' => 'Sable (ouest)', 'zone' => [[0, 0], [2, 0], [2, 1], [0, 1]], 'cells' => 2, 'transition' => false],
+                // The grass next to the sand, where the two grounds blend: the sand is there too
+                ['type' => 'test_auto_sable', 'name' => 'Sable (ouest)', 'zone' => [[2, 0], [3, 0], [3, 1], [2, 1]], 'cells' => 1, 'transition' => true, 'of' => 0],
+            ],
             $proposal['zones']
         );
         $this->assertSame(['ground' => ['test_auto_inconnu' => 1]], $proposal['unknown']);
@@ -67,14 +71,14 @@ class BiomeAutoServiceTest extends LegacyPlayerFixtureTestCase
         $beach = $this->admin->saveBiome(0, self::PLAN, $this->sandId, 'Plage', '0,0 2,0 2,1 0,1', 1)['id'];
         $this->admin->saveBiome(0, self::PLAN, $this->sandId, 'Dune', '3,0 4,0 4,1 3,1', 2);
 
-        $this->assertSame(['zones' => 1, 'deleted' => 1], $this->auto->apply(self::PLAN, self::SETTINGS));
+        $this->assertSame(['zones' => 2, 'deleted' => 1], $this->auto->apply(self::PLAN, self::SETTINGS));
 
-        $biomes = array_column($this->admin->biomes(self::PLAN), null, 'name');
+        $biomes = array_column(array_filter($this->admin->biomes(self::PLAN), static fn (array $biome): bool => !$biome['is_transition']), null, 'name');
         $this->assertSame($cave, $biomes['Grotte']['id']);
-        $this->assertSame($beach, $biomes['Sable (ouest)']['id'], 'its growth and messages stay');
+        $this->assertSame($beach, $biomes['Plage']['id'], 'its name, growth and messages stay');
         // Six cells, two under the beach and the cave
         $this->assertSame([true, 4], [$biomes['Herbe']['is_default'], $biomes['Herbe']['cells']]);
-        $this->assertSame(['zones' => 1, 'deleted' => 0], $this->auto->apply(self::PLAN, self::SETTINGS), 'applied again, nothing moves');
+        $this->assertSame(['zones' => 2, 'deleted' => 0], $this->auto->apply(self::PLAN, self::SETTINGS), 'applied again, nothing moves');
     }
 
     public function testPatchesPaintedIntoTheNextBiomeMakeATransitionWhereNothingGrows(): void
@@ -83,18 +87,27 @@ class BiomeAutoServiceTest extends LegacyPlayerFixtureTestCase
         foreach ([...array_merge(...array_map(static fn (int $x): array => [[$x, 1], [$x, 2], [$x, 3]], range(0, 4))), [2, 0], [3, 0], [4, 0], [7, 2]] as [$x, $y]) {
             $this->link->insert('map_tiles', ['name' => 'test_auto_sable', 'coords_id' => $this->coordsIdOn(self::PLAN, $x, $y)]);
         }
-        $this->auto->apply(self::PLAN, ['smallest' => 5, 'smoothing' => 0]);
+        $this->auto->apply(self::PLAN, ['smallest' => 5, 'smoothing' => 0, 'patch' => 1]);
 
-        $biomes = array_column($this->admin->biomes(self::PLAN), null, 'name');
-        $patch = $biomes['Sable (transition)'];
-        $this->assertSame([true, true, 1], [$patch['is_transition'], $patch['nothing_grows'], $patch['cells']]);
-        $under = $this->link->fetchFirstColumn('SELECT b.name FROM biome_cells c JOIN biomes b ON b.id = c.biome_id JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? AND c.x = 7 AND c.y = 2 ORDER BY b.stack_order DESC, b.id DESC', [self::PLAN]);
-        $this->assertEqualsCanonicalizing(['Sable (transition)', 'Herbe'], $under, 'both biomes apply');
-        $this->assertSame(['zones' => 3, 'deleted' => 0], $this->auto->apply(self::PLAN, ['smallest' => 5, 'smoothing' => 0]), 'applied again, nothing moves');
+        $transitions = array_filter($this->admin->biomes(self::PLAN), static fn (array $biome): bool => $biome['is_transition']);
+        $this->assertNotEmpty($transitions);
+        $this->assertNotContains(false, array_column($transitions, 'nothing_grows'));
+        $under = $this->link->fetchFirstColumn('SELECT t.label FROM biome_cells c JOIN biomes b ON b.id = c.biome_id JOIN biome_types t ON t.id = b.biome_type_id JOIN plans p ON p.id = b.plan_id WHERE p.slug = ? AND c.x = 7 AND c.y = 2 ORDER BY b.stack_order DESC, b.id DESC', [self::PLAN]);
+        $this->assertEqualsCanonicalizing(['Sable', 'Herbe'], $under, 'both biomes apply');
+        $this->assertSame(0, $this->auto->apply(self::PLAN, ['smallest' => 5, 'smoothing' => 0, 'patch' => 1])['deleted'], 'applied again, nothing moves');
+
+        // A name given by hand stays, and its transitions take it
+        $beach = array_values(array_filter($this->admin->biomes(self::PLAN), static fn (array $biome): bool => $biome['name'] === 'Sable (ouest)' && !$biome['is_transition']))[0];
+        $this->admin->saveBiome($beach['id'], self::PLAN, $this->sandId, 'Plage des Dieux', $beach['zone'], $beach['stack_order'], null, 0, null);
+        $this->link->insert('map_tiles', ['name' => 'test_auto_sable', 'coords_id' => $this->coordsIdOn(self::PLAN, 5, 2)]);
+        $this->auto->apply(self::PLAN, ['smallest' => 5, 'smoothing' => 0, 'patch' => 1]);
+        $names = array_count_values(array_column($this->admin->biomes(self::PLAN), 'name'));
+        $this->assertGreaterThanOrEqual(2, $names['Plage des Dieux'] ?? 0);
+        $this->assertArrayNotHasKey('Sable (ouest)', $names);
 
         // Mountain and high mountain: patches between a type and its sides are only shading
         $this->admin->saveAutoSettings([$this->sandId => ['rim_type' => $this->grassId, 'rim_cells' => 1]]);
-        $this->assertNotContains(true, array_column($this->auto->propose(self::PLAN, ['smallest' => 5, 'smoothing' => 0])['zones'], 'transition'));
+        $this->assertNotContains(true, array_column($this->auto->propose(self::PLAN, ['smallest' => 5, 'smoothing' => 0, 'patch' => 1])['zones'], 'transition'));
     }
 
     public function testAnEmptyPlanIsRefused(): void

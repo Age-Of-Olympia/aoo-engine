@@ -80,6 +80,14 @@ class CellPatchesTest extends TestCase
         $this->assertEquals([1 => 12, 3 => 1], array_count_values(array_filter($grid->cells())));
     }
 
+    public function testALoneCellGoesAndADiagonalLineStays(): void
+    {
+        $grid = self::grid(['........', '.111111.', '.121111.', '.111121.', '.111211.', '.111111.', '........']);
+        $grid->dropSmall(2);
+
+        $this->assertSame([20, 29], array_keys($grid->cells(), 2, true));
+    }
+
     public function testSmoothingSparesTheFixedKinds(): void
     {
         $rows = ['.....', '.111.', '.121.', '.111.', '.....'];

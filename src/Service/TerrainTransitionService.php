@@ -932,7 +932,7 @@ class TerrainTransitionService
         }
 
         $images = array_map(fn(string $name) => $this->loadTile($imgDir, $name), $tileNames);
-        $indexes = array_map(fn(string $name) => $this->colorIndexOf($cfg, $name), $tileNames);
+        $indexes = $this->colorIndexesOf($cfg, $tileNames);
 
         $generated = [];
         foreach ($this->surjectiveTuples(count($tileNames)) as $tuple) {
@@ -941,19 +941,96 @@ class TerrainTransitionService
                 continue;
             }
 
-            $code = implode('', array_map(fn(int $i) => chr(ord('a') + $i), $tuple));
-            $name = ColorService::transitionTileName($tileNames, $code);
-
-            $blend = $this->blendCorners(array_map(fn(int $i) => $images[$i], $tuple));
-            if (!imagepng($blend, $imgDir . '/' . $name . '.png')) {
-                throw new RuntimeException('Écriture impossible : ' . $imgDir . '/' . $name . '.png');
-            }
-
+            $name = $this->writeTransition($imgDir, $tileNames, $tuple, $images);
             $cfg['tiles'][$name] = $wangId;
             $generated[] = $name;
         }
 
         return $generated;
+    }
+
+    /**
+     * @param list<string> $tileNames
+     * @param array{int, int, int, int} $tuple index in $tileNames per corner
+     * @param list<GdImage> $images those of $tileNames
+     * @return string the tile's name
+     */
+    private function writeTransition(string $imgDir, array $tileNames, array $tuple, array $images): string
+    {
+        $code = implode('', array_map(fn(int $i) => chr(ord('a') + $i), $tuple));
+        $name = ColorService::transitionTileName($tileNames, $code);
+        if (!imagepng($this->blendCorners(array_map(fn(int $i) => $images[$i], $tuple)), $imgDir . '/' . $name . '.png')) {
+            throw new RuntimeException('Écriture impossible : ' . $imgDir . '/' . $name . '.png');
+        }
+
+        return $name;
+    }
+
+    /**
+     * The ground tile of each group of four corners, generated where
+     * missing: only those asked for, where generateSet() makes every one of
+     * a set. Four equal corners take the plain tile.
+     *
+     * @param list<array{string, string, string, string}> $corners plain tiles, top left, top right, bottom right, bottom left
+     * @return array{tiles: array<string, string>, generated: int, missing: list<string>}
+     *     tiles by "a|b|c|d"; missing: plain tiles without a readable image, their groups have no tile
+     */
+    public function tilesForCorners(array $corners): array
+    {
+        $terrains = $this->loadTerrains();
+        $cfg = &$this->layerConfig($terrains, self::GROUND_LAYER);
+        $imgDir = $this->root . '/img/' . self::GROUND_LAYER;
+        $known = [];
+        foreach ($cfg['tiles'] as $name => $spec) {
+            if (is_array($spec)) {
+                $known[$this->wangKey($spec)] = (string) $name;
+            }
+        }
+
+        $tiles = $missing = [];
+        $generated = 0;
+        $isNew = false;
+        foreach ($corners as $four) {
+            $key = implode('|', $four);
+            $names = array_values(array_unique($four));
+            sort($names);
+            if (isset($tiles[$key]) || array_intersect_key($missing, array_flip($names)) !== []) {
+                continue;
+            }
+            if (count($names) === 1) {
+                $tiles[$key] = $names[0];
+                continue;
+            }
+            if ($this->sameColorConflict($cfg, $names)) {
+                continue;
+            }
+            $tuple = array_map(static fn (string $name): int => (int) array_search($name, $names, true), $four);
+            $images = [];
+            foreach ($names as $name) {
+                try {
+                    $images[] = $this->loadTile($imgDir, $name);
+                } catch (RuntimeException) {
+                    $missing[$name] = true;
+                }
+            }
+            if (count($images) < count($names)) {
+                continue;
+            }
+            $wangId = $this->tupleWangId($tuple, $this->colorIndexesOf($cfg, $names));
+            $tile = $known[$this->wangKey($wangId)] ?? null;
+            if ($tile === null || !is_file($imgDir . '/' . $tile . '.png')) {
+                $generated++;
+                $tile = $this->writeTransition($imgDir, $names, $tuple, $images);
+                $isNew = $isNew || !isset($cfg['tiles'][$tile]);
+                $cfg['tiles'][$tile] = $wangId;
+            }
+            $tiles[$key] = $tile;
+        }
+        if ($isNew) {
+            $this->saveTerrains($terrains);
+        }
+
+        return ['tiles' => $tiles, 'generated' => $generated, 'missing' => array_keys($missing)];
     }
 
     /**
@@ -1043,7 +1120,7 @@ class TerrainTransitionService
         // colorIndexOf déclare au besoin : travailler sur une copie pour
         // qu'un simple audit ne modifie pas la configuration
         $probe = $cfg;
-        $indexes = array_map(fn(string $name) => $this->colorIndexOf($probe, $name), $tileNames);
+        $indexes = $this->colorIndexesOf($probe, $tileNames);
 
         return array_values(array_filter(
             $this->surjectiveTuples(count($tileNames)),
@@ -1065,7 +1142,29 @@ class TerrainTransitionService
         return $wangId;
     }
 
-    /** Index (1-based) de la couleur d'une tuile pleine, déclarée au besoin. */
+    /**
+     * A loop, not array_map: an arrow function works on a copy of $cfg and
+     * would lose the colours it declares.
+     *
+     * @param array{colors: list<string>, tiles: array<string, mixed>} $cfg
+     * @param list<string> $tiles
+     * @return list<int>
+     */
+    private function colorIndexesOf(array &$cfg, array $tiles): array
+    {
+        $indexes = [];
+        foreach ($tiles as $tile) {
+            $indexes[] = $this->colorIndexOf($cfg, $tile);
+        }
+
+        return $indexes;
+    }
+
+    /**
+     * Index (1-based) de la couleur d'une tuile pleine, déclarée au besoin.
+     *
+     * @param array{colors: list<string>, tiles: array<string, mixed>} $cfg
+     */
     private function colorIndexOf(array &$cfg, string $tile): int
     {
         $color = $cfg['tiles'][$tile] ?? null;

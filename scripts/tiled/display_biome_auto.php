@@ -4,6 +4,7 @@
 $autoLabels = [
     'smallest' => ['Plus petite zone (cases)', 'Une tache plus petite rejoint sa voisine. Baisser pour garder plus de détails. Certains types ont leur propre minimum (admin, Biomes, Biome auto).'],
     'smoothing' => ['Lissage des bords', '0 : bords tels que peints. Les rivières ne sont jamais lissées.'],
+    'patch' => ['Plus petite plaque de sol (cases)', '2 : une case isolée prend le sol qui l\'entoure, au moment de fondre les sols. 1 : tout garder.'],
     'trees' => ['Forêt à partir de (arbres pour 100 cases)', 'Baisser pour des forêts plus grandes.'],
 ];
 echo '<details>';
@@ -22,5 +23,8 @@ echo '<button type="button" id="biome-auto-propose">Proposer</button>
         <button type="button" id="biome-auto-apply">Appliquer</button>
         <button type="button" id="biome-auto-discard">Abandonner</button>
     </div>
+    <p class="palette-note" title="Les tuiles de transition mélangent les images des sols qui se touchent. L\'eau, la lave et les falaises gardent leurs bords nets.">Fond les sols entre deux biomes et entre les nuances d\'un même biome, sur tout le plan. Le jeu garde les sols d\'origine.</p>
+    <button type="button" id="biome-auto-blend">Fondre les transitions</button>
+    <button type="button" id="biome-auto-unblend">Remettre les sols d\'origine</button>
 </div>';
 echo '</details>';
