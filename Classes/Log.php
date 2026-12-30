@@ -9,6 +9,9 @@ class Log{
     /** Types d'événements visibles par leur seul propriétaire (récap de tour, passif appris, réception d'un échange). */
     public const PRIVATE_TYPES = ['turn', 'learn', 'player_exchange_received', 'biome', 'element', 'monster'];
 
+    /** A monster's blows as others see them: its target has a line of their own */
+    public const MONSTER_ATTACK = 'monster_attack';
+
     /** Public character events that remain witness-visible on hidden-character plans. */
     public const PUBLIC_CHARACTER_TYPES = ['player_exchange'];
 
@@ -80,6 +83,10 @@ class Log{
             if ((int) $row->target_id === (int) $player->id) {
                 return null;
             }
+        }
+
+        if ($row->type === self::MONSTER_ATTACK && (int) $row->target_id === (int) $player->id) {
+            return null;
         }
 
         // If the event is about the player, as doer or as target, it is displayed once
