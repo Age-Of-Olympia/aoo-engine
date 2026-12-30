@@ -7,6 +7,7 @@ namespace App\Cooking;
  * The dish has the flavour of the pot when the rule asks for exactly one.
  *
  * @phpstan-import-type Ingredient from CookingCatalog
+ * @phpstan-import-type Dish from CookingCatalog
  */
 final readonly class MixRule
 {
@@ -55,6 +56,27 @@ final readonly class MixRule
             StrengthSource::Food => (int) array_sum(array_column($pot, 'food')),
             StrengthSource::Fixed => $this->strength,
         };
+    }
+
+    /**
+     * Whether that pot is worth such a dish. The food it asks for only counts
+     * when the ingredients make the strength: plants alone feed nobody.
+     *
+     * @param list<Ingredient> $pot
+     * @param Dish $dish
+     */
+    public function reaches(array $dish, array $pot): bool
+    {
+        return $dish['strength'] <= $this->strengthOf($pot) && !$this->lacksFoodFor($dish, $pot);
+    }
+
+    /**
+     * @param list<Ingredient> $pot
+     * @param Dish $dish
+     */
+    public function lacksFoodFor(array $dish, array $pot): bool
+    {
+        return $this->strengthFrom === StrengthSource::Strength && $dish['food_needed'] > array_sum(array_column($pot, 'food'));
     }
 
     /**
