@@ -25,6 +25,14 @@ export function disarmActions() {
     document.getElementById('hud-action-hint')?.remove();
 }
 
+/** On a wide screen the hint is anchored to the panel's content: shifted by the scroll, it stays in the visible frame. */
+function followScroll(panel) {
+    panel.querySelector(':scope > #hud-action-hint')?.style.setProperty('transform', `translateY(${panel.scrollTop}px)`);
+}
+
+/** Why the button does nothing here: impossible on this target, or not affordable. */
+const blocked = (button) => button.dataset.refusal ?? button.dataset.lacking;
+
 function showHint(panel, button, instruction = '') {
     document.getElementById('hud-action-hint')?.remove();
     const hint = element('div');
@@ -33,7 +41,7 @@ function showHint(panel, button, instruction = '') {
     const cost = button.querySelector('[tooltip]')?.getAttribute('tooltip');
     hint.append(
         element('span', 'hud-action-hint-name', button.getAttribute('aria-label') ?? ''),
-        element('span', 'hud-action-hint-tip', [cost, instruction].filter(Boolean).join(' · ')),
+        element('span', 'hud-action-hint-tip', [cost, blocked(button), instruction].filter(Boolean).join(' · ')),
     );
     // On a narrow screen, over the card just above the strip, which would clip it
     if (narrow()) {
@@ -41,6 +49,7 @@ function showHint(panel, button, instruction = '') {
         document.getElementById('hud-sel-pane').append(hint);
     } else {
         panel.append(hint);
+        followScroll(panel);
         // At the bottom of the panel, unless it would cover the button
         if (button.getBoundingClientRect().bottom > hint.getBoundingClientRect().top) {
             hint.style.top = `${HINT_MARGIN}px`;
@@ -76,6 +85,11 @@ export function mountActionHints(panel) {
         }
         event.preventDefault();
         event.stopPropagation();
+        if (blocked(button) !== undefined) {
+            disarmActions();
+            showHint(panel, button);
+            return;
+        }
         button.classList.contains(ARMED) ? disarmActions() : arm(panel, button);
     }, true);
 
@@ -87,6 +101,8 @@ export function mountActionHints(panel) {
             }
         }, true);
     }
+
+    panel.addEventListener('scroll', () => followScroll(panel));
 
     const armed = () => panel.querySelector(`.${ARMED}`);
     panel.addEventListener('mouseover', (event) => {
