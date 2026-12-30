@@ -71,6 +71,33 @@ class BiomeAdminServiceTest extends TestCase
         $this->assertSame(16, (int) $this->db->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE biome_id = ?', [$forest['id']]));
     }
 
+    public function testTheDefaultBiomeTakesWhatNoZoneCovers(): void
+    {
+        foreach ([[0, 0], [4, 3]] as [$x, $y]) {
+            $this->db->insert('coords', ['x' => $x, 'y' => $y, 'z' => 0, 'plan' => self::PLAN]);
+            $this->db->insert('map_tiles', ['name' => 'herbe', 'coords_id' => (int) $this->db->lastInsertId()]);
+        }
+        $type = $this->service->saveType(0, 'test_admin_foret', 'Forêt', '#336633');
+        // The map spans 5 × 4 cells
+        $default = $this->service->saveBiome(0, self::PLAN, $type, 'Prairie', '', 0, isDefault: true);
+        $this->assertSame(20, $default['cells']);
+        $cellsLeft = fn (): int => (int) $this->db->fetchOne('SELECT COUNT(*) FROM biome_cells WHERE biome_id = ?', [$default['id']]);
+
+        $lake = $this->service->saveBiome(0, self::PLAN, $type, 'Lac', '0,0 2,0 2,2 0,2', 1)['id'];
+        $this->assertSame(16, $cellsLeft());
+        $this->service->saveBiome($lake, self::PLAN, $type, 'Lac', '0,0 1,0 1,1 0,1', 1);
+        $this->assertSame(19, $cellsLeft(), 'the cells the lake leaves');
+
+        // Tiled neither shows it nor deletes it
+        $pulled = $this->service->zonesOf(self::PLAN);
+        $this->assertSame(['Lac'], array_column($pulled['zones'], 'name'));
+        $this->assertSame(['Lac'], $this->service->pushZones(self::PLAN, [], $pulled['version'])['deleted']);
+        $this->assertSame(20, $cellsLeft());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->saveBiome(0, self::PLAN, $type, 'Autre', '', 0, isDefault: true);
+    }
+
     public function testAnOutlineFromTheEditorKeepsTheBiomeOrStacksANewOneOnTop(): void
     {
         $type = $this->service->saveType(0, 'test_admin_foret', 'Forêt', '#336633');

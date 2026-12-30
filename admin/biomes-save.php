@@ -6,6 +6,7 @@ require_once($_SERVER['DOCUMENT_ROOT'] . '/admin/helpers.php');
 use App\Factory\EntityManagerFactory;
 use App\Service\AdminMenuAccessService;
 use App\Service\Map\BiomeAdminService;
+use App\Service\Map\BiomeAutoRulesService;
 use App\Service\Map\BiomeBrushService;
 use App\Service\TerrainTransitionService;
 
@@ -26,12 +27,13 @@ $anchor = match (true) {
     isset($back['levels']) => '#levels',
     isset($back['rules']) => '#rules',
     ($_POST['action'] ?? '') === 'save_biome_crossing' => '#biome-crossing',
+    ($_POST['action'] ?? '') === 'save_auto_rules' => '#biome-auto',
     isset($back['edit']) => '#populations',
     default => '',
 };
 $redirect = '/admin/biomes.php' . ($back !== [] ? '?' . http_build_query($back) : '') . $anchor;
 
-handleAdminPost($redirect, static function (): string {
+handleAdminPost($redirect, static function () use ($filter): string {
     $service = new BiomeAdminService();
     $id = (int) ($_POST['id'] ?? 0);
 
@@ -151,7 +153,8 @@ handleAdminPost($redirect, static function (): string {
                 (int) ($_POST['stack_order'] ?? 0),
                 ($_POST['seed'] ?? '') === '' ? null : (int) $_POST['seed'],
                 BiomeAdminService::level($_POST['z_min'] ?? null),
-                BiomeAdminService::level($_POST['z_max'] ?? null)
+                BiomeAdminService::level($_POST['z_max'] ?? null),
+                !empty($_POST['is_default'])
             );
             return 'Biome enregistré : ' . $saved['cells'] . ' case(s).';
         case 'save_population':
@@ -189,6 +192,27 @@ handleAdminPost($redirect, static function (): string {
         case 'reseed_biome':
             $seed = (new BiomeBrushService())->reseed($id);
             return 'Nouvelle graine : ' . $seed . '. Repeignez le biome avec le pinceau de biome du Tiled de l\'admin pour voir le nouveau dessin.';
+        case 'save_auto_rules':
+            // Last field of the form: PHP drops what goes past max_input_vars, and those rules would be lost
+            if (empty($_POST['whole'])) {
+                throw new InvalidArgumentException('Formulaire reçu incomplet (max_input_vars) : rien n\'a été enregistré.');
+            }
+            $rules = [];
+            foreach ((array) ($_POST['rule'] ?? []) as $kind => $named) {
+                foreach ((array) $named as $rule) {
+                    $type = (string) ($rule['type'] ?? '');
+                    if ($type !== '') {
+                        $rules[(string) $kind][(string) ($rule['name'] ?? '')] = ['type' => (int) $type ?: null, 'trees' => !empty($rule['trees'])];
+                    }
+                }
+            }
+            EntityManagerFactory::getEntityManager()->getConnection()->transactional(static function () use ($service, $rules, $filter): void {
+                (new BiomeAutoRulesService())->save($filter, $rules);
+                if ($filter === BiomeAutoRulesService::EVERY_PLAN) {
+                    $service->saveAutoSettings((array) ($_POST['auto'] ?? []));
+                }
+            });
+            return 'Règles de Biome auto enregistrées.';
         case 'delete_biome':
             $service->deleteBiome($id);
             return 'Biome supprimé.';

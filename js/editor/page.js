@@ -8,6 +8,7 @@ import { failure } from '../board/api.js';
 import { confirm } from '../board/dialog.js';
 import { element } from '../board/dom.js';
 import { cellAt } from '../board/svg.js';
+import { BiomeAuto } from './auto.js';
 import { Biomes } from './biomes.js';
 import { EditorCanvas } from './canvas.js';
 import { CellInfo } from './info.js';
@@ -66,6 +67,7 @@ export async function mountEditor() {
     const biomes = new Biomes(canvas);
     const info = new CellInfo(canvas);
     const outline = new Outline(canvas);
+    new BiomeAuto(canvas);
     const { zoom, blocked } = mountToolbar(canvas, outline);
     const palette = new Palette(document.getElementById('map-view-container'), svg, (type) => {
         outline.choose(type === 'biome_outline');

@@ -102,6 +102,7 @@ if (!TutorialHelper::isInTutorial() && (int) $player->id === TutorialHelper::get
     })();
 </script>
 <script src="js/zoom-gestures.js?v=<?= HudLayoutView::VERSION ?>"></script>
+<script src="js/action-frames.js?v=<?= HudLayoutView::VERSION ?>"></script>
 <script type="module">
     import { mountPage } from './js/board/page.js';
     mountPage();

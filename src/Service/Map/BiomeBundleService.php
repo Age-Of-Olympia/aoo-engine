@@ -61,6 +61,8 @@ final class BiomeBundleService
             'z_max' => BiomeAdminService::level($biome['z_max']),
             'seed' => (int) $biome['seed'],
             'nothing_grows' => (bool) $biome['nothing_grows'],
+            'is_default' => (bool) $biome['is_default'],
+            'is_transition' => (bool) $biome['is_transition'],
             'populations' => $populations[(int) $biome['id']] ?? [],
             'crossing' => self::crossingOf($biome),
         ], $biomes);
@@ -283,6 +285,8 @@ final class BiomeBundleService
                     // A bundle without a seed: the biome draws its own, as a new one does
                     'seed' => (int) ($biome['seed'] ?? 0) ?: random_int(1, PHP_INT_MAX >> 32),
                     'nothing_grows' => (int) !empty($biome['nothing_grows']),
+                    'is_default' => (int) !empty($biome['is_default']),
+                    'is_transition' => (int) !empty($biome['is_transition']),
                 ] + self::crossingFrom($biome));
                 $biomeId = (int) $db->lastInsertId();
                 // Without its biome a monster would no longer count in it, and another would be born

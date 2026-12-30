@@ -1503,7 +1503,7 @@ body:has(#hud) #view-landing-wrapper {
     grid-area: 3 / 4 / 4 / 5;
     position: relative;
     overflow: auto;
-    padding: 8px;
+    padding: 6px 4px;
     border: 1px solid var(--hud-line);
     border-radius: 6px;
     background: var(--hud-veil);
@@ -1637,26 +1637,12 @@ body:has(#hud) #view-landing-wrapper {
     cursor: pointer;
 }
 
-/* Titre gravé du panneau, même inscription que « Sur la case » */
-#hud-actions:not(:empty)::before {
-    content: "Actions";
-    display: block;
-    margin-bottom: 8px;
-    padding-bottom: 3px;
-    border-bottom: 1px solid var(--hud-line-soft);
-    font-size: 10px;
-    font-weight: bold;
-    letter-spacing: 1.6px;
-    text-transform: uppercase;
-    color: var(--hud-ink-soft);
-}
-
 /* Grille de boutons carrés (wireframe) : icône seule, nom au survol
  * (title posé par js/hud.js, appui long sur mobile). Le bouton
  * « Fermer » disparaît — changer de sélection suffit. */
 #hud-actions .card-actions {
     display: grid;
-    grid-template-columns: repeat(auto-fit, 52px);
+    grid-template-columns: repeat(auto-fit, 44px);
     justify-content: space-between;
     align-content: start;
     gap: 6px;
@@ -1685,9 +1671,89 @@ body:has(#hud) #view-landing-wrapper {
     display: contents;
 }
 
+/* One frame per colour of action, all on the same columns
+ * (js/action-frames.js, which places them). */
+#hud-actions .card-actions--framed,
+#hud-actions .action-refused {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    gap: 2px;
+}
+
+#hud-actions .action-refused,
+#hud-actions .action-refused-toggle {
+    grid-column: 1 / -1;
+}
+
+#hud-actions .action-refused[hidden] {
+    display: none;
+}
+
+#hud-actions .action-frame {
+    --frame: #94815d;
+    display: grid;
+    position: relative;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(var(--columns, 1), 1fr);
+    justify-items: center;
+    /* Two frame edges and the gap between frames, so a tile keeps its column and line whatever its frame */
+    gap: 8px;
+    padding: 3px;
+}
+
+/* The border follows the tiles, whatever shape their lines make */
+#hud-actions .action-frame > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#hud-actions .action-frame path {
+    fill: color-mix(in srgb, var(--frame) 12%, transparent);
+    stroke: var(--frame);
+    stroke-width: 2px;
+}
+
+/* The empty part of a frame's lines lies over its neighbours' tiles */
+#hud-actions .action-frame {
+    pointer-events: none;
+}
+
+#hud-actions .action-frame .action {
+    grid-area: var(--place, auto);
+    pointer-events: auto;
+}
+
+/* The hues of the actions' own rims (css/action-bar-icons.css) */
+#hud-actions .action-frame--offensive { --frame: #c0392b; }
+#hud-actions .action-frame--curse { --frame: #8e44ad; }
+#hud-actions .action-frame--blessing { --frame: #76b96b; }
+#hud-actions .action-frame--defensive { --frame: #2980b9; }
+
+/* Impossible here, or not affordable: greyed, its hint says why */
+#hud-actions .action[data-refusal],
+#hud-actions .action[data-lacking] {
+    opacity: 0.4;
+}
+
+#hud-actions .action-refused-toggle {
+    padding: 5px;
+    border: 1px dashed var(--hud-line);
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#hud-actions .action-refused-short {
+    display: none;
+}
+
 #hud-actions .action {
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -3440,12 +3506,6 @@ body:has(#hud) #debug-flags {
         display: none;
     }
 
-    /* The « Sélection & actions » segment already names the strip: no
-     * engraved title, its line goes back to the speech. */
-    #hud-sel-pane #hud-actions:not(:empty)::before {
-        content: none;
-    }
-
     #hud-carousel #hud-actions .card-actions {
         grid-auto-flow: column;
         grid-template-columns: none;
@@ -3456,6 +3516,44 @@ body:has(#hud) #debug-flags {
         padding: 0;
         width: max-content;
         min-width: 100%;
+    }
+
+    /* The strip keeps the order of the frames without drawing them */
+    #hud-carousel #hud-actions .card-actions--framed {
+        display: grid;
+    }
+
+    #hud-carousel #hud-actions .action-frame,
+    #hud-carousel #hud-actions .action-refused:not([hidden]) {
+        display: contents;
+    }
+
+    #hud-carousel #hud-actions .action-frame > svg {
+        display: none;
+    }
+
+    #hud-carousel #hud-actions .action-frame .action {
+        grid-area: auto;
+    }
+
+    #hud-carousel #hud-actions .action-refused-toggle {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        font-size: 15px;
+    }
+
+    /* The full label stays for screen readers */
+    #hud-carousel #hud-actions .action-refused-toggle > :first-child {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    #hud-carousel #hud-actions .action-refused-short {
+        display: inline;
     }
 
     #hud-carousel #hud-actions .action {

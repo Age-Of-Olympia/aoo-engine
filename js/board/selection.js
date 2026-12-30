@@ -268,6 +268,12 @@ export function renderActions(cell, panel, handlers) {
         button.setAttribute('aria-label', action.label);
         button.dataset.action = action.name;
         button.dataset.targetId = card.id;
+        button.dataset.group = action.group;
+        if (action.refusal !== null) {
+            button.dataset.refusal = action.refusal;
+        } else if (action.lacking !== null) {
+            button.dataset.lacking = action.lacking;
+        }
         if (!action.usable) {
             button.disabled = true;
             button.title = 'Action indisponible, les pré-requis ne sont pas remplis';
@@ -288,6 +294,7 @@ export function renderActions(cell, panel, handlers) {
     // Drawn again under the keyboard's focus: the same action keeps it
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     panel.replaceChildren(grid);
+    window.frameActions(grid);
     if (focused) {
         grid.querySelector(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
     }

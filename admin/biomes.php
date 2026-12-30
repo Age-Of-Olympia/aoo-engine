@@ -7,6 +7,7 @@ use App\Module\Module;
 use App\Module\Modules;
 use App\Service\CsrfProtectionService;
 use App\Service\Map\BiomeAdminService;
+use App\Service\Map\BiomeAutoRulesService;
 use App\Service\Map\BiomeCellService;
 use App\Service\Map\BiomeGrowthService;
 use App\Service\Map\MaterialService;
@@ -313,15 +314,13 @@ $editId = (int) ($_GET['edit'] ?? 0);
 $biomes = $service->biomes($plan);
 $edited = null;
 $rows = [];
-$limits = new \App\Service\Map\DigLimitService();
 foreach ($biomes as $biome) {
     if ($biome['id'] === $editId) {
         $edited = $biome;
     }
     $rows[] = '<tr><td><span class="badge" style="background:' . e($biome['color']) . '">&nbsp;</span> '
-        . e($biome['name']) . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
+        . e($biome['name']) . ($biome['is_default'] ? ' <small class="text-muted">(par défaut)</small>' : '') . ($biome['is_transition'] ? ' <small class="text-muted">(transition)</small>' : '') . '</td><td>' . e($biome['type']) . '</td><td>' . e($biome['plan']) . '</td>'
         . '<td>' . $biome['cells'] . '</td>'
-        . '<td class="small">' . implode('<br>', array_map(static fn (int $z, int $cells): string => 'z ' . $z . ' : ' . $cells, array_keys($dug = $limits->countedByLevel($biome['id'], $biome['plan'])), $dug)) . '</td>'
         . '<td>' . $biome['stack_order'] . '</td><td class="text-nowrap">'
         . '<a class="btn btn-sm btn-outline-primary" href="?' . e(http_build_query(['plan' => $plan, 'edit' => $biome['id']])) . '#biome-form">Modifier</a> '
         . biome_form($token, 'delete_biome', '<button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>',
@@ -354,6 +353,14 @@ $filter = '<form method="get" class="d-flex gap-2 align-items-center mb-2">'
     . formSelect('plan', plan_choices(), $plan !== '' ? $plan : null, 'Plan : tous', 'class="form-control form-control-sm w-auto" data-autosubmit')
     . '<small class="text-muted">' . count($biomes) . ' biome(s)</small></form>';
 
+// Of the edited biome only: it reads every level of the map under it
+$galleries = '';
+if ($edited) {
+    $dug = (new \App\Service\Map\DigLimitService())->countedByLevel($edited['id'], $edited['plan']);
+    $galleries = $dug === [] ? '' : '<p class="text-muted small">Galeries (creusées ou dessinées) : '
+        . implode(', ', array_map(static fn (int $z, int $cells): string => 'z ' . $z . ' : ' . $cells, array_keys($dug), $dug)) . '.</p>';
+}
+
 $form = $types === []
     ? '<p class="text-muted">Créez d\'abord un type de biome.</p>'
     : biome_form($token, 'save_biome',
@@ -372,7 +379,9 @@ $form = $types === []
         . ' Un lac se limite en général à la surface (de 0 à 0).</div></div>'
         . formField('Graine du pinceau', formInput('seed', isset($edited) ? (string) $edited['seed'] : '', 'type="number" min="1" placeholder="tirée au hasard"'), 'form-group',
             'Le pinceau de biome tire ses plaques de sol à partir de cette graine : une autre graine donne un autre tirage.')
-        . formField('Coins de la zone', formTextarea('zone', $edited['zone'] ?? '', 2, 'placeholder="0,0  10,0  10,8  0,8" required'), 'form-group',
+        . formCheckbox('is_default', $edited['is_default'] ?? false, 'Biome par défaut du plan : partout où aucune zone n\'est dessinée')
+        . '<p class="text-muted small">Il va avec l\'image de fond du plan, celle des cases sans sol. Il n\'a pas de zone : le jeu ignore les coins ci-dessous.</p>'
+        . formField('Coins de la zone', formTextarea('zone', $edited['zone'] ?? '', 2, 'placeholder="0,0  10,0  10,8  0,8"'), 'form-group',
             'Les coins du contour au format x,y, séparés par des espaces, dans l\'ordre où on en fait le tour.'
             . ' Les coordonnées désignent les angles des cases : la case (x, y) va de l\'angle x,y à l\'angle x+1,y+1.'
             . ' Ainsi, <code>0,0 10,0 10,8 0,8</code> couvre les cases de (0, 0) à (9, 7).'
@@ -409,7 +418,7 @@ if ($edited) {
             . '</td></tr>';
     }
     $populationsCard = '<div id="populations">' . formCard('Ce qui vit dans ' . $edited['name'],
-        '<p class="text-muted">Chaque nuit, chaque case libre du biome (sol posé, rien dessus) a une chance sur N'
+        '<p class="text-muted">Chaque nuit, chaque case libre du biome (sol posé ou image de fond du plan, rien dessus) a une chance sur N'
         . ' de voir pousser ce type, tant que le biome en compte moins que sa densité :'
         . ' 5 pour 100 cases, sur un biome de 300 cases avec du sol, arrête la pousse à 15, plantations des joueurs comprises.'
         . ' Les cases sous une route ou un bâtiment ne comptent pas.</p>'
@@ -427,8 +436,8 @@ if ($edited) {
 }
 
 $content .= formCard('Biomes', $loneWarnings . $filter
-    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Galeries (creusées ou dessinées)', 'Empilement', ''], $rows))
-    . '<hr><h5>' . ($edited ? 'Modifier ' . e($edited['name']) : 'Nouveau biome') . '</h5>' . $form
+    . ($biomes === [] ? '<p class="text-muted">Aucun biome.</p>' : renderTable(['Biome', 'Type', 'Plan', 'Cases', 'Empilement', ''], $rows))
+    . '<hr><h5>' . ($edited ? 'Modifier ' . e($edited['name']) : 'Nouveau biome') . '</h5>' . $galleries . $form
     . ($edited ? biome_form($token, 'reseed_biome', '<button class="btn btn-sm btn-outline-secondary mt-2" type="submit" title="Tire une nouvelle graine : le prochain coup de pinceau de biome dessine d\'autres plaques">Nouveau tirage du pinceau</button>', ['id' => $edited['id'], 'plan_filter' => $plan, 'edit' => $edited['id']]) : ''))
     . $populationsCard
     . ($edited ? '<div id="biome-crossing">' . formCard('Météo, entrée et sortie : ' . $edited['name'], $crossingHelp
@@ -438,6 +447,47 @@ $content .= formCard('Biomes', $loneWarnings . $filter
             . '<button class="btn btn-primary" type="submit">Enregistrer</button>',
             ['id' => $edited['id'], 'plan_filter' => $plan, 'edit' => $edited['id']])
     ) . '</div>' : '');
+
+// Biome auto: what each ground, element, tree and background image stands for
+const RULE_IGNORED = '0';
+$autoRules = new BiomeAutoRulesService();
+$savedRules = $autoRules->savedFor($plan);
+$onOnePlan = $plan !== BiomeAutoRulesService::EVERY_PLAN;
+$ruleTables = '';
+foreach ($autoRules->used($plan) as $kind => $usedNames) {
+    $named = $savedRules[$kind] ?? [];
+    $ruleRows = [];
+    // A name no map shows any more keeps its rule
+    foreach ($usedNames + array_fill_keys(array_keys($named), 0) as $name => $count) {
+        $rule = $named[$name] ?? null;
+        $field = 'rule[' . $kind . '][' . count($ruleRows) . ']';
+        $ruleRows[] = '<tr><td><input type="hidden" name="' . e($field) . '[name]" value="' . e((string) $name) . '">' . e((string) $name) . ' <small class="text-muted">' . $count . '</small></td><td>'
+            . formSelect($field . '[type]', [RULE_IGNORED => 'À ignorer'] + $typeChoices, $rule === null ? null : (string) ($rule['type'] ?? RULE_IGNORED),
+                $onOnePlan ? 'Comme les autres plans' : ($kind === 'background' ? 'Comme le sol du même nom' : 'Pas de règle'), 'class="form-control form-control-sm"')
+            . '</td><td>' . (in_array($kind, ['ground', 'background'], true) ? formCheckbox($field . '[trees]', $rule['trees'] ?? false, 'suit les arbres') : '') . '</td></tr>';
+    }
+    if ($ruleRows !== []) {
+        $ruleTables .= '<details><summary>' . e(BiomeAutoRulesService::KINDS[$kind]) . ' (' . count($ruleRows) . ')</summary>' . renderTable(['Nom', 'Type de biome', ''], $ruleRows) . '</details>';
+    }
+}
+$patchFields = '';
+if (!$onOnePlan) {
+    foreach ($types as $type) {
+        $field = 'auto[' . $type['id'] . ']';
+        $patchFields .= '<tr><td>' . e($type['label']) . '</td>'
+            . '<td>' . formInput($field . '[smallest]', (string) ($type['smallest_patch'] ?? ''), 'type="number" min="1" placeholder="celle de l\'éditeur"') . '</td>'
+            . '<td>' . formSelect($field . '[rim_type]', ['' => 'aucune'] + array_diff_key(array_column($types, 'label', 'id'), [$type['id'] => true]), (string) ($type['rim_type_id'] ?? '')) . '</td>'
+            . '<td>' . formInput($field . '[rim_cells]', (string) ($type['rim_cells'] ?: ''), 'type="number" min="0" max="' . BiomeAdminService::MAX_RIM_CELLS . '"') . '</td></tr>';
+    }
+    $patchFields = '<details><summary>Taille et bordure de chaque type</summary>'
+        . '<p class="text-muted small">Bordure : les bords du biome prennent un autre type, sur sa propre zone (de la montagne avant la haute montagne). Elle ne se pose ni le long de l\'eau ou de la lave, ni autour de ce que le biome entoure.</p>'
+        . renderTable(['Type', 'Plus petite zone (cases)', 'Bordure', 'Largeur (cases)'], [$patchFields]) . '</details>';
+}
+$content .= '<div id="biome-auto">' . formCard('Biome auto' . ($onOnePlan ? ' : exceptions de ' . $plan : ''),
+    '<p class="text-muted small">L\'outil "Biome auto" du Tiled de l\'admin propose les biomes d\'un plan d\'après ce tableau. "Suit les arbres" : sous assez d\'arbres, la case prend le type des arbres.'
+    . ($onOnePlan ? ' Ces règles ne valent que pour ce plan ; choisissez "Plan : tous" pour les règles communes.' : ' Pour une exception, choisissez d\'abord un plan dans la liste ci-dessus.') . '</p>'
+    . biome_form($token, 'save_auto_rules', $ruleTables . $patchFields . '<input type="hidden" name="whole" value="1"><button class="btn btn-primary mt-2" type="submit">Enregistrer</button>', ['plan_filter' => $plan])
+) . '</div>';
 
 echo admin_layout('Biomes', $content, [
     'intro' => 'Un biome est une zone d\'un plan avec ses propres règles, valable à tous les niveaux z ou à certains seulement.'

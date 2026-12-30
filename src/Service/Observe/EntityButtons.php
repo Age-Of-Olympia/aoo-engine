@@ -2,10 +2,12 @@
 
 namespace App\Service\Observe;
 
+use App\Action\Condition\ConditionObject;
+use App\Action\Condition\RequiresTraitValueCondition;
 use App\Entity\Action;
 use App\Entity\BuildingDetails;
+use App\ReadModel\ActionIcon;
 use App\Service\Action\ActionTargeting;
-use App\Service\Action\ActionTypeRegistry;
 use App\Service\ActionService;
 use App\Service\BuildingService;
 use App\Service\ContainerService;
@@ -28,28 +30,41 @@ use Classes\View;
  */
 final class EntityButtons
 {
+    private const NEUTRAL = 'neutral';
+    private const OFFENSIVE = 'offensive';
+
+    /** The colours that frame the actions, in the panel's order. */
+    private const GROUPS = [self::NEUTRAL, self::OFFENSIVE, 'curse', 'blessing', 'defensive'];
+
     /**
      * The viewer's actions shown on this target, as buttons. `donner` leads
      * to the exchange screen instead of running.
      *
-     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, askText: ?array{label: string, default: string}, url: ?string}>
+     * @return list<array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, askText: ?array{label: string, default: string}, url: ?string, group: string, refusal: ?string, lacking: ?string}>
      */
     public static function actions(Player $viewer, Player $target): array
     {
         $actionService = new ActionService();
 
         return array_map(
-            static fn (array $shown): array => self::button($viewer, $target, $shown['action'], $actionService, $shown['usable']),
+            static fn (array $shown): array => [
+                ...self::button($viewer, $target, $shown['action'], $actionService, $shown['usable'], $shown['refusal'] === null),
+                'group' => self::group($shown['action']),
+                'refusal' => $shown['refusal'],
+                'lacking' => $shown['lacking'],
+            ],
             self::displayableActions($viewer, $target)
         );
     }
 
     /**
-     * The viewer's actions shown on this target, in the card's order, past
-     * the display filter (reach self/other, target type, display context);
-     * a learned skill whose prerequisites are no longer met shows unusable.
+     * The viewer's actions that can be aimed at this target (reach
+     * self/other, target type), in the panel's order. `refusal`: why the
+     * display context keeps one out of here, the panel showing it on demand
+     * only. `lacking`: what is missing to pay it. A learned skill whose
+     * prerequisites are no longer met shows unusable.
      *
-     * @return list<array{action: Action, usable: bool}>
+     * @return list<array{action: Action, usable: bool, refusal: ?string, lacking: ?string}>
      */
     public static function displayableActions(Player $viewer, Player $target): array
     {
@@ -59,15 +74,25 @@ final class EntityButtons
         $actionService->preload($names);
         $types = (new PlayerActionsService())->getActionsWithType($viewer->getId());
         $prerequisites = SkillPrerequisiteService::forPlayer($viewer->getId());
+        // The weapon conditions read what is in hand, known with the characteristics
+        if (!isset($viewer->emplacements->main1)) {
+            $viewer->get_caracs();
+        }
 
         $shown = [];
-        foreach (self::sortByCategory($viewer, $names, $actionService) as $name) {
-            $action = $actionService->getActionByName($name);
-            if (!$action instanceof Action || !self::isDisplayable($viewer, $target, $action, $targeting)) {
+        $answers = [];
+        foreach (self::sorted($viewer, $names, $actionService) as $action) {
+            if (!self::canAimAt($viewer, $target, $action, $targeting)) {
                 continue;
             }
-            $learned = ($types[$name] ?? '') === 'sort';
-            $shown[] = ['action' => $action, 'usable' => !$learned || $prerequisites->areOwnedActionPrerequisitesMet($action)];
+            $learned = ($types[$action->getName()] ?? '') === 'sort';
+            $refusal = $targeting->displayRefusal($action, $viewer, $target, $answers);
+            $shown[] = [
+                'action' => $action,
+                'usable' => !$learned || $prerequisites->areOwnedActionPrerequisitesMet($action),
+                'refusal' => $refusal,
+                'lacking' => $refusal === null ? self::lacking($viewer, $target, $action) : null,
+            ];
         }
 
         return $shown;
@@ -166,53 +191,85 @@ final class EntityButtons
         return ['label' => $label, 'icon' => $icon, 'url' => $url, 'title' => null];
     }
 
-    /**
-     * The display filter: reach (self on oneself, target on another), the
-     * target's category (TargetType: no barber on a palisade), and the
-     * display context (display_context conditions, e.g. RequiresDistance).
-     */
-    private static function isDisplayable(Player $viewer, Player $target, Action $action, ActionTargeting $targeting): bool
+    /** Reach (self on oneself, target on another) and the target's category (TargetType: no barber on a palisade). */
+    private static function canAimAt(Player $viewer, Player $target, Action $action, ActionTargeting $targeting): bool
     {
         $allowed = ($viewer->id == $target->id) ? $targeting->canTargetSelf($action) : $targeting->canTargetOther($action);
 
-        return $allowed
-            && $targeting->canTargetEntity($action, $target->data->player_type ?? 'real')
-            && $targeting->matchesDisplayContext($action, $viewer, $target);
+        return $allowed && $targeting->canTargetEntity($action, $target->data->player_type ?? 'real');
     }
 
     /**
-     * The race's starting actions first, in the order of its list (editable
-     * on the Races page), then offensive, healing and utility actions, each
-     * group in alphabetical order.
-     *
-     * @param list<string> $actions
-     * @return list<string>
+     * The frame an action goes in, by the colour it wears. A spell or a
+     * technique without a category is an attack; anything else without a
+     * plate is a neutral gesture.
      */
-    private static function sortByCategory(Player $viewer, array $actions, ActionService $actionService): array
+    public static function group(Action $action): string
+    {
+        $plate = ActionIcon::plate($action);
+
+        return $plate === null ? self::NEUTRAL : ($plate['tone'] ?? self::OFFENSIVE);
+    }
+
+    /**
+     * By colour (GROUPS). In the neutral one, the race's starting actions in
+     * the order of its list (editable on the Races page); in the others,
+     * techniques and heals before spells, then by level and name.
+     *
+     * @param list<string> $names
+     * @return list<Action>
+     */
+    private static function sorted(Player $viewer, array $names, ActionService $actionService): array
     {
         $raceData = (new RaceService())->getRaceData((string) ($viewer->data->race ?? ''));
-        $basics = is_array($raceData->actions ?? null) ? $raceData->actions : [];
+        $starters = array_flip(is_array($raceData->actions ?? null) ? $raceData->actions : []);
 
-        $types = new ActionTypeRegistry();
-        $byCategory = ['offensive' => [], 'heal' => [], 'utility' => []];
-        foreach ($actions as $name) {
-            if (in_array($name, $basics)) {
+        $ranked = [];
+        foreach ($names as $name) {
+            $action = $actionService->getActionByName($name);
+            if (!$action instanceof Action) {
                 continue;
             }
-            $action = $actionService->getActionByName($name);
-            $category = match (true) {
-                $action === null => 'utility',
-                $types->isA($action, 'heal') => 'heal',
-                $types->isA($action, 'attack') => 'offensive',
-                default => 'utility',
-            };
-            $byCategory[$category][] = $name;
+            $group = self::group($action);
+            $ranked[] = ['action' => $action, 'rank' => [
+                array_search($group, self::GROUPS, true),
+                $group === self::NEUTRAL ? ($starters[$name] ?? count($starters)) : 0,
+                self::shapeRank($action),
+                (int) $action->getLevel(),
+                (string) iconv('UTF-8', 'ASCII//TRANSLIT', $action->getDisplayName()),
+            ]];
         }
-        sort($byCategory['offensive']);
-        sort($byCategory['heal']);
-        sort($byCategory['utility']);
+        usort($ranked, static fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
 
-        return array_merge(array_values(array_intersect($basics, $actions)), $byCategory['offensive'], $byCategory['heal'], $byCategory['utility']);
+        return array_column($ranked, 'action');
+    }
+
+    /** Close techniques and heals, then ranged techniques, then spells. */
+    private static function shapeRank(Action $action): int
+    {
+        return match (true) {
+            $action->getType() === 'heal' => 0,
+            $action->getType() !== 'technique' => 2,
+            str_starts_with((string) $action->getCategory(), 'distance') => 1,
+            default => 0,
+        };
+    }
+
+    /** What the viewer lacks to pay the action, as its cost condition says it; null when they can. */
+    private static function lacking(Player $viewer, Player $target, Action $action): ?string
+    {
+        $cost = new RequiresTraitValueCondition();
+        foreach ($action->getConditions() as $condition) {
+            if ($condition->getConditionType() !== 'RequiresTraitValue') {
+                continue;
+            }
+            $result = $cost->check($viewer, $target, $condition, new ConditionObject());
+            if (!$result->isSuccess()) {
+                return implode(', ', $result->getConditionFailureMessages() ?? []);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -244,9 +301,10 @@ final class EntityButtons
     }
 
     /** @return array{name: string, label: string, icon: string, iconColor: ?string, incoming: bool, costs: list<string>, usable: bool, askText: ?array{label: string, default: string}, url: ?string} */
-    private static function button(Player $viewer, Player $target, Action $action, ActionService $actionService, bool $usable): array
+    private static function button(Player $viewer, Player $target, Action $action, ActionService $actionService, bool $usable, bool $inReach): array
     {
-        if ($action->getName() === 'donner') {
+        // Out of reach, giving opens nothing: a plain button, which says why
+        if ($action->getName() === 'donner' && $inReach) {
             $giving = self::giving($viewer, $target, $action);
 
             return [

@@ -146,10 +146,36 @@ final class ActionTargeting
         \App\Interface\ActorInterface $actor,
         ?\App\Interface\ActorInterface $target
     ): bool {
+        $answers = [];
+
+        return $this->displayRefusal($action, $actor, $target, $answers) === null;
+    }
+
+    /**
+     * Why the display context hides the action on this target, in the
+     * refusing condition's own words; null when it shows.
+     *
+     * @param array<string, ?string> $answers what each condition already answered for this
+     *        actor and target: most actions share the same few, each a query
+     */
+    public function displayRefusal(
+        Action $action,
+        \App\Interface\ActorInterface $actor,
+        ?\App\Interface\ActorInterface $target,
+        array &$answers
+    ): ?string {
         $registry = new \App\Action\Condition\ConditionRegistry();
 
         foreach ($action->getConditions() as $condition) {
             if (!$condition->isDisplayContext()) {
+                continue;
+            }
+
+            $asked = $condition->getConditionType() . json_encode($condition->getParameters());
+            if (array_key_exists($asked, $answers)) {
+                if ($answers[$asked] !== null) {
+                    return $answers[$asked];
+                }
                 continue;
             }
 
@@ -166,12 +192,13 @@ final class ActionTargeting
                 continue;
             }
 
-            if (!$result->isSuccess()) {
-                return false;
+            $answers[$asked] = $result->isSuccess() ? null : implode(' ', $result->getConditionFailureMessages() ?? []);
+            if ($answers[$asked] !== null) {
+                return $answers[$asked];
             }
         }
 
-        return true;
+        return null;
     }
 
     /** Friendly French label for the config UI. */

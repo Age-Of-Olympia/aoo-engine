@@ -31,7 +31,7 @@ echo '
 <link rel="stylesheet" href="css/modal.css" />
 <link rel="stylesheet" href="css/board-dialog.css?v=20261224" />
 
-<link rel="stylesheet" href="css/editor.css?v=20261225" />
+<link rel="stylesheet" href="css/editor.css?v=20261230" />
 
 <div class="editor-bar">
         <span class="editor-group"><a href="index.php"><button>← Retour</button></a></span>
@@ -101,6 +101,7 @@ include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_indestructibles.php';
 
 if (\App\Module\Modules::on(\App\Module\Module::Biomes, null, (string) $here->plan)) {
     include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_biome_brush.php';
+    include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_biome_auto.php';
 }
 
 include $_SERVER['DOCUMENT_ROOT'].'/scripts/tiled/display_plants.php';

@@ -23,6 +23,9 @@ use Doctrine\DBAL\Connection;
  * those new to it are entered, each saying its message. Diving into a lake
  * enters the lake without leaving the cave around it.
  *
+ * The patches of a transition are not entered nor left: the biomes under
+ * them are, once, at their border.
+ *
  * Effects do not add up: the topmost biome that sets one decides, "none"
  * included. When another biome starts deciding, its effect replaces the
  * former one, unless that one is left to run out.
@@ -254,7 +257,7 @@ final class BiomeCrossingService
              FROM coords c
              JOIN plans p ON p.slug = c.plan
              JOIN biome_cells bc ON bc.plan_id = p.id AND bc.x = c.x AND bc.y = c.y
-             JOIN biomes b ON b.id = bc.biome_id AND ' . BiomeCellService::onLevelSql('b', 'c.z') . '
+             JOIN biomes b ON b.id = bc.biome_id AND b.is_transition = 0 AND ' . BiomeCellService::onLevelSql('b', 'c.z') . '
              JOIN biome_types t ON t.id = b.biome_type_id
              LEFT JOIN biome_levels l ON l.biome_type_id = t.id AND ' . BiomeCellService::onLevelSql('l', 'c.z') . '
              WHERE c.id IN (?)
