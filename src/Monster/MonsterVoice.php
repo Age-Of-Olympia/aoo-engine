@@ -13,6 +13,9 @@ final class MonsterVoice
     /** Type of these lines in the journal */
     public const LOG_TYPE = 'monster';
 
+    /** Heard, not seen: which one it is stays to be found */
+    private const SOMETHING = 'Quelque chose';
+
     private const NO_ANSWER = 'ne riposte pas.';
 
     /** It noticed someone just bitten, and leaves them alone */
@@ -51,14 +54,20 @@ final class MonsterVoice
      */
     public function spotted(Monster $monster, Player $player, int $others, bool $moved, ?bool $isSpent, bool $isHeld, int $since): ?string
     {
+        $where = self::whereIs($monster, $player);
+        if ($monster->state === State::Fleeing && !$this->isKnownTo($player, $monster)) {
+            // Only its flight is heard: neither why it runs, nor how many they are
+            return $this->monsters->hasRead((int) $player->id, null, self::SOMETHING . ' s\'enfuit%', $since)
+                ? null
+                : $this->write($player, $monster, " s'enfuit, {$where}.");
+        }
         if ($monster->state === State::Fleeing && $moved
             && $this->monsters->hasRead((int) $player->id, null, self::nameOf($monster) . '% vous a vu et s\'enfuit%', $since)) {
             return null;
         }
-        $where = self::whereIs($monster, $player);
         $spent = $isSpent === true && $monster->state === State::Fleeing ? self::SPENT : '';
 
-        return $this->write($player, $monster, self::withOthers($others) . match (true) {
+        return $this->write($player, $monster, ($this->isKnownTo($player, $monster) ? self::withOthers($others) : '') . match (true) {
             $monster->state === State::Fleeing && $moved => " vous a vu et s'enfuit, {$where}{$spent}.",
             $monster->state === State::Fleeing => " vous a vu, {$where}, et prend peur" . match ($isSpent) {
                 null => '.',
@@ -166,9 +175,10 @@ final class MonsterVoice
     public function watches(Monster $monster, int $since): ?string
     {
         if ($monster->state === State::Asleep) {
-            return $this->tellTargetOnce($monster, self::DOZES);
+            // Out of sight, nothing tells of an eye that opens
+            return $this->isKnownTo(PlayerFactory::legacy((int) $monster->targetId), $monster) ? $this->tellTargetOnce($monster, self::DOZES) : null;
         }
-        if ($this->monsters->hasRead((int) $monster->targetId, null, self::nameOf($monster) . ' ' . self::WATCHES . '%', $since)) {
+        if ($this->monsters->hasRead((int) $monster->targetId, null, $this->nameFor(PlayerFactory::legacy((int) $monster->targetId), $monster) . ' ' . self::WATCHES . '%', $since)) {
             return null;
         }
 
@@ -203,7 +213,7 @@ final class MonsterVoice
     /** @param int $since said by one of its kind since then is enough */
     public function heldByFire(Monster $monster, int $since): ?string
     {
-        return $this->monsters->hasRead((int) $monster->targetId, null, self::nameOf($monster) . ' ' . self::HELD_BY_FIRE, $since)
+        return $this->monsters->hasRead((int) $monster->targetId, null, $this->nameFor(PlayerFactory::legacy((int) $monster->targetId), $monster) . ' ' . self::HELD_BY_FIRE, $since)
             ? null
             : $this->tellTarget($monster, self::HELD_BY_FIRE);
     }
@@ -221,7 +231,11 @@ final class MonsterVoice
      */
     private function tellTargetOnce(Monster $monster, string $what, bool $orOfAnother = false): ?string
     {
-        return $this->monsters->hasRead((int) $monster->targetId, $orOfAnother ? null : $monster->id, self::nameOf($monster) . ' ' . $what, $this->monsters->turnBegan($monster->id))
+        $reader = PlayerFactory::legacy((int) $monster->targetId);
+        // A line about something unseen names no monster to look for
+        $about = $orOfAnother || !$this->isKnownTo($reader, $monster) ? null : $monster->id;
+
+        return $this->monsters->hasRead((int) $monster->targetId, $about, $this->nameFor($reader, $monster) . ' ' . $what, $this->monsters->turnBegan($monster->id))
             ? null
             : $this->tellTarget($monster, $what);
     }
@@ -251,10 +265,38 @@ final class MonsterVoice
 
     private function write(Player $reader, Monster $monster, string $what, ?int $at = null): string
     {
-        $text = self::nameOf($monster) . $what;
-        Log::put($reader, PlayerFactory::legacy($monster->id), $text, self::LOG_TYPE, logTime: $at ?? time());
+        $text = $this->nameFor($reader, $monster) . $what;
+        // The event links to what it is about: not to a monster they did not see
+        Log::put($reader, $this->isKnownTo($reader, $monster) ? PlayerFactory::legacy($monster->id) : $reader, $text, self::LOG_TYPE, logTime: $at ?? time());
 
         return $text;
+    }
+
+    private function nameFor(Player $reader, Monster $monster): string
+    {
+        return $this->isKnownTo($reader, $monster) ? self::nameOf($monster) : self::SOMETHING;
+    }
+
+    /**
+     * Whether the reader knows which monster it is: it stands within their
+     * Perception, or stood there before this move, or they struck it or read
+     * its name since the hunt could have begun.
+     */
+    private function isKnownTo(Player $reader, Monster $monster): bool
+    {
+        $coords = $reader->getCoords();
+        if ($coords === null) {
+            return true;
+        }
+        $reader->get_caracs();
+        foreach (array_filter([[$monster->x, $monster->y], $monster->cameFrom]) as [$x, $y]) {
+            if (Terrain::gap($x, $y, (int) $coords->x, (int) $coords->y) <= (int) $reader->caracs->p) {
+                return true;
+            }
+        }
+
+        return $this->monsters->hasRead((int) $reader->id, $monster->id, '%', time() - (new MonsterRules())->seconds(MonsterRules::HUNT_LENGTH))
+            || ($monster->provoked && $monster->targetId === (int) $reader->id);
     }
 
     private static function nameOf(Monster $monster): string
