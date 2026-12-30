@@ -13,6 +13,7 @@ const SETTINGS = ['smallest', 'smoothing', 'trees'];
 const UNKNOWN = { ground: 'Sols', element: 'Éléments', background: 'Image de fond' };
 /* The overview's longest side, in pixels */
 const OVERVIEW = 800;
+const HATCHING = 'biome-auto-hatching';
 
 const byId = (id) => document.getElementById(`biome-auto-${id}`);
 const least = (values) => values.reduce((a, b) => Math.min(a, b));
@@ -20,6 +21,14 @@ const most = (values) => values.reduce((a, b) => Math.max(a, b));
 
 /* The outline as a path; its holes are kept by the even-odd rule */
 const pathOf = (zone, place) => `M${zone.map((corner) => place(corner).join(' ')).join('L')}Z`;
+
+/* Red stripes over the transitions, where nothing grows */
+function hatching() {
+    const pattern = node('pattern', { id: HATCHING, width: 12, height: 12, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+    pattern.append(node('rect', { width: 2.5, height: 12, fill: '#c2003f', 'fill-opacity': 0.75 }));
+
+    return pattern;
+}
 
 export class BiomeAuto {
     constructor(canvas) {
@@ -55,7 +64,8 @@ export class BiomeAuto {
         byId('result').hidden = proposal === null;
         if (proposal) {
             const unknown = Object.values(proposal.unknown).reduce((count, names) => count + Object.keys(names).length, 0);
-            byId('count').textContent = `${proposal.zones.length} zones ; ${proposal.default ? `par défaut : ${proposal.default.name}` : 'pas de biome par défaut'}.${
+            const transitions = proposal.zones.filter(({ transition }) => transition).length;
+            byId('count').textContent = `${proposal.zones.length - transitions} zones${transitions ? ' et les transitions, hachurées en rouge : rien n\'y pousse' : ''} ; ${proposal.default ? `par défaut : ${proposal.default.name}` : 'pas de biome par défaut'}.${
                 unknown ? ` ${unknown} noms sans règle, voir « Voir tout le plan ».` : ''}`;
         }
         this.canvas.drawLayers();
@@ -74,10 +84,14 @@ export class BiomeAuto {
                 d: `M${x} ${y}h${width}v${height}h${-width}Z${zones.filter(({ transition }) => !transition).map(({ zone }) => pathOf(zone, place)).join('')}`,
                 fill: types[this.proposal.default.type].color, 'fill-opacity': 0.25, 'fill-rule': 'evenodd',
             })] : []),
+            hatching(),
             // No line around the patches of a transition: their seams would show
-            ...zones.map(({ type, zone, transition }) => node('path', {
-                d: pathOf(zone, place), fill: types[type].color, 'fill-opacity': 0.55, 'fill-rule': 'evenodd', ...(transition ? {} : { stroke: '#2b3440', 'stroke-width': 3 }),
-            })),
+            ...zones.flatMap(({ type, zone, transition }) => {
+                const shape = { d: pathOf(zone, place), 'fill-rule': 'evenodd' };
+                const area = node('path', { ...shape, fill: types[type].color, 'fill-opacity': 0.55, ...(transition ? {} : { stroke: '#2b3440', 'stroke-width': 3 }) });
+
+                return transition ? [area, node('path', { ...shape, fill: `url(#${HATCHING})` })] : [area];
+            }),
         ];
     }
 
