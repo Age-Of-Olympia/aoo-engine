@@ -104,7 +104,7 @@ final class WeatherService
             'SELECT lt.weather AS level_weather, COALESCE(b.weather, t.weather) AS weather
              FROM biome_cells bc
              JOIN plans p ON p.id = bc.plan_id
-             JOIN biomes b ON b.id = bc.biome_id AND ' . BiomeCellService::onLevelSql('b', (string) (int) $coords->z) . '
+             JOIN biomes b ON b.id = bc.biome_id AND b.is_transition = 0 AND ' . BiomeCellService::onLevelSql('b', (string) (int) $coords->z) . '
              JOIN biome_types t ON t.id = b.biome_type_id
              LEFT JOIN biome_levels l ON l.biome_type_id = t.id AND ' . BiomeCellService::onLevelSql('l', (string) (int) $coords->z) . '
              LEFT JOIN biome_types lt ON lt.id = l.level_type_id

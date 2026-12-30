@@ -3,6 +3,8 @@
 namespace App\Board;
 
 use App\Factory\EntityManagerFactory;
+use App\Module\Module;
+use App\Module\Modules;
 use App\Service\AdminAuthorizationService;
 use App\Service\Map\CellIds;
 use Classes\Player;
@@ -85,6 +87,26 @@ final readonly class EditorRequest
         }
 
         return $this->camera;
+    }
+
+    /** The plan on screen, refused while its biomes are off */
+    public function biomePlan(): string
+    {
+        $plan = (string) $this->here()->plan;
+        if (!Modules::on(Module::Biomes, null, $plan)) {
+            throw new \InvalidArgumentException('Module désactivé');
+        }
+
+        return $plan;
+    }
+
+    /**
+     * @param list<string> $names
+     * @return array<string, int> those the body gives a number for
+     */
+    public function ints(array $names): array
+    {
+        return array_map('intval', array_filter(array_intersect_key($this->body, array_flip($names)), 'is_numeric'));
     }
 
     /** The coords id of a cell of the level on screen */

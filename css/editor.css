@@ -81,6 +81,26 @@ body {
 
 .biome-chip--levels { cursor: pointer; }
 
+.biome-auto-tool input { width: 5em; }
+
+.biome-auto-overview {
+    display: block;
+    max-width: 100%;
+    max-height: 65vh;
+    margin: 0 auto 8px;
+}
+
+.biome-auto-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.biome-auto-unknown {
+    display: block;
+    margin-top: 6px;
+}
+
 /* The board and the palette share what the bar leaves */
 .tiled-container {
     flex: 1;

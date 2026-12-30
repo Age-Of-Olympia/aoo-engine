@@ -63,6 +63,20 @@ class BiomeGrowthServiceTest extends LegacyPlayerFixtureTestCase
         parent::tearDown();
     }
 
+    public function testTheBackgroundImageIsGroundWhereNoTileIs(): void
+    {
+        $bare = $this->coordsIdOn(self::PLAN, 4, 0);
+        $this->link->update('plans', ['bg' => 'img/tiles/' . self::MOSS_TILE . '.png'], ['slug' => self::PLAN]);
+        $this->population(100);
+
+        $this->assertContains($bare, $this->grow());
+
+        // A palette without that image leaves the bare cell out
+        $this->link->insert('biome_type_grounds', ['biome_type_id' => $this->typeId, 'terrain' => self::MOSS, 'weight' => 100]);
+        $this->link->executeStatement("DELETE FROM players WHERE player_type = 'plant' AND coords_id = ?", [$bare]);
+        $this->assertNotContains($bare, $this->grow());
+    }
+
     public function testGrowsOnFreeGroundUpToTheDensity(): void
     {
         // 60 per 100 of the 4 cells with ground: 2 (the bare fifth cell would make it 3)

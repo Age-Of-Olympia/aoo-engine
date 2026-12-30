@@ -27,6 +27,8 @@ final class BiomeAdminService
     public const DEFAULT_EDGE_WIDTH = 0;
     public const MAX_EDGE_WIDTH = 16;
 
+    public const MAX_RIM_CELLS = 50;
+
     /** Ground lines the palette form offers before "Ajouter un sol" */
     public const DEFAULT_GROUNDS = 3;
 
@@ -41,12 +43,15 @@ final class BiomeAdminService
 
     private Connection $db;
 
+    /** @var list<array<mixed>>|null while many biomes are saved at once: the outlines whose cells are worked out at the end */
+    private ?array $outlinesToRebuild = null;
+
     public function __construct(?Connection $db = null)
     {
         $this->db = $db ?? EntityManagerFactory::getEntityManager()->getConnection();
     }
 
-    /** @return list<array{id: int, name: string, label: string, color: string, patch_scale: int, edge_width: int, biomes: int, grounds: array<string, int>}> */
+    /** @return list<array{id: int, name: string, label: string, color: string, patch_scale: int, edge_width: int, smallest_patch: ?int, rim_type_id: ?int, rim_cells: int, biomes: int, grounds: array<string, int>}> */
     public function types(): array
     {
         $grounds = [];
@@ -61,10 +66,13 @@ final class BiomeAdminService
             'color' => (string) $row['color'],
             'patch_scale' => (int) $row['patch_scale'],
             'edge_width' => (int) $row['edge_width'],
+            'smallest_patch' => $row['smallest_patch'] === null ? null : (int) $row['smallest_patch'],
+            'rim_type_id' => $row['rim_type_id'] === null ? null : (int) $row['rim_type_id'],
+            'rim_cells' => (int) $row['rim_cells'],
             'biomes' => (int) $row['biomes'],
             'grounds' => $grounds[(int) $row['id']] ?? [],
         ], $this->db->fetchAllAssociative(
-            'SELECT t.id, t.name, t.label, t.color, t.patch_scale, t.edge_width, COUNT(b.id) AS biomes
+            'SELECT t.id, t.name, t.label, t.color, t.patch_scale, t.edge_width, t.smallest_patch, t.rim_type_id, t.rim_cells, COUNT(b.id) AS biomes
              FROM biome_types t LEFT JOIN biomes b ON b.biome_type_id = t.id
              GROUP BY t.id ORDER BY t.label'
         ));
@@ -154,6 +162,29 @@ final class BiomeAdminService
         return $id;
     }
 
+    /**
+     * How Biome auto draws each type: its smallest zone, and the type of
+     * its sides (mountain before high mountain) over that many cells.
+     *
+     * @param array<int|string, mixed> $settings type id => {smallest, rim_type, rim_cells}; an empty smallest is the size asked for in the editor
+     */
+    public function saveAutoSettings(array $settings): void
+    {
+        foreach ($settings as $typeId => $setting) {
+            $setting = (array) $setting;
+            $rimType = (int) ($setting['rim_type'] ?? 0);
+            $rimCells = max(0, min(self::MAX_RIM_CELLS, (int) ($setting['rim_cells'] ?? 0)));
+            if ($rimType === (int) $typeId) {
+                throw new InvalidArgumentException('La bordure d\'un biome est d\'un autre type que lui.');
+            }
+            $this->db->update('biome_types', [
+                'smallest_patch' => (int) ($setting['smallest'] ?? 0) > 0 ? (int) $setting['smallest'] : null,
+                'rim_type_id' => $rimType > 0 && $rimCells > 0 ? $rimType : null,
+                'rim_cells' => $rimType > 0 ? $rimCells : 0,
+            ], ['id' => (int) $typeId]);
+        }
+    }
+
     public function deleteType(int $id): void
     {
         if ((int) $this->db->fetchOne('SELECT COUNT(*) FROM biomes WHERE biome_type_id = ?', [$id]) > 0) {
@@ -235,12 +266,12 @@ final class BiomeAdminService
 
     /**
      * @return list<array{id: int, plan: string, type: string, color: string, name: string,
-     *     zone: string, stack_order: int, z_min: ?int, z_max: ?int, seed: int, nothing_grows: bool, cells: int}>
+     *     zone: string, stack_order: int, z_min: ?int, z_max: ?int, seed: int, nothing_grows: bool, is_default: bool, is_transition: bool, cells: int}>
      */
     public function biomes(string $plan = ''): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.z_min, b.z_max, b.seed, b.nothing_grows,
+            'SELECT b.id, p.slug AS plan, t.label AS type, t.color, b.name, b.zone, b.stack_order, b.z_min, b.z_max, b.seed, b.nothing_grows, b.is_default, b.is_transition,
                     (SELECT COUNT(*) FROM biome_cells c WHERE c.biome_id = b.id) AS cells
              FROM biomes b
              JOIN plans p ON p.id = b.plan_id
@@ -262,6 +293,8 @@ final class BiomeAdminService
             'z_max' => self::level($row['z_max']),
             'seed' => (int) $row['seed'],
             'nothing_grows' => (bool) $row['nothing_grows'],
+            'is_transition' => (bool) $row['is_transition'],
+            'is_default' => (bool) $row['is_default'],
             'cells' => (int) $row['cells'],
         ], $rows);
     }
@@ -272,6 +305,7 @@ final class BiomeAdminService
      *
      * @param int|null $zMin the levels the biome holds on; null: no limit on that side
      * @param int|null $seed the brush draw; null keeps it, or draws one for a new biome
+     * @param bool $isDefault the plan's default biome, one at most: its outline is ignored
      * @return array{id: int, cells: int} the biome and how many cells it covers
      */
     public function saveBiome(
@@ -283,7 +317,8 @@ final class BiomeAdminService
         int $stackOrder,
         ?int $seed = null,
         ?int $zMin = null,
-        ?int $zMax = null
+        ?int $zMax = null,
+        bool $isDefault = false
     ): array {
         self::checkLevels($zMin, $zMax);
         $planId = $this->db->fetchOne('SELECT id FROM plans WHERE slug = ?', [$plan]);
@@ -297,7 +332,13 @@ final class BiomeAdminService
         if ($name === '') {
             throw new InvalidArgumentException('Le nom du biome est obligatoire.');
         }
-        $zone = self::parseZone($zoneText);
+        if ($isDefault) {
+            $other = $this->db->fetchOne('SELECT name FROM biomes WHERE plan_id = ? AND is_default = 1 AND id <> ?', [$planId, $id]);
+            if ($other !== false) {
+                throw new InvalidArgumentException('Ce plan a déjà un biome par défaut : ' . $other . '.');
+            }
+        }
+        $zone = $isDefault ? [] : self::parseZone($zoneText);
         $crossing = self::crossingSides($zone);
         if ($crossing !== null) {
             [$first, $second] = array_map(self::sideText(...), $crossing);
@@ -305,7 +346,7 @@ final class BiomeAdminService
                 'Le contour se croise : le côté ' . $first . ' coupe le côté ' . $second . '. Vérifiez l\'ordre des coins.'
             );
         }
-        if (!BiomeCellService::coversACell($zone)) {
+        if (!$isDefault && !BiomeCellService::coversACell($zone)) {
             throw new InvalidArgumentException('Cette zone ne couvre aucune case.');
         }
 
@@ -317,6 +358,7 @@ final class BiomeAdminService
             'stack_order' => $stackOrder,
             'z_min' => $zMin,
             'z_max' => $zMax,
+            'is_default' => (int) $isDefault,
         ];
         if ($seed !== null || $id === 0) {
             $row['seed'] = $seed ?? random_int(1, PHP_INT_MAX >> 32);
@@ -326,7 +368,7 @@ final class BiomeAdminService
             $this->db->insert('biomes', $row);
             $id = (int) $this->db->lastInsertId();
         } else {
-            $old = $this->db->fetchAssociative('SELECT plan_id, zone FROM biomes WHERE id = ?', [$id]);
+            $old = $this->db->fetchAssociative('SELECT plan_id, zone, is_default FROM biomes WHERE id = ?', [$id]);
             $this->db->update('biomes', $row, ['id' => $id]);
         }
 
@@ -335,9 +377,15 @@ final class BiomeAdminService
         if ($old !== false) {
             $outlines[(int) $old['plan_id']][] = (array) json_decode((string) $old['zone'], true);
         }
+        if ($this->outlinesToRebuild !== null) {
+            array_push($this->outlinesToRebuild, ...$outlines[(int) $planId]);
+
+            return ['id' => $id, 'cells' => 0];
+        }
         $cells = new BiomeCellService($this->db);
         foreach ($outlines as $outlinePlan => $zones) {
-            $cells->rebuild($outlinePlan, BiomeCellService::areaOf(...$zones));
+            // A default biome has no outline: any cell of its plan can change
+            $cells->rebuild($outlinePlan, $isDefault || !empty($old['is_default']) ? null : BiomeCellService::areaOf(...$zones));
             $this->redrawBoards($outlinePlan);
         }
 
@@ -366,11 +414,11 @@ final class BiomeAdminService
         }
         $biome = $this->db->fetchAssociative(
             'SELECT b.biome_type_id, b.name, b.stack_order, b.z_min, b.z_max FROM biomes b
-             JOIN plans p ON p.id = b.plan_id WHERE b.id = ? AND p.slug = ?',
+             JOIN plans p ON p.id = b.plan_id WHERE b.id = ? AND p.slug = ? AND b.is_default = 0',
             [$id, $plan]
         );
         if ($biome === false) {
-            throw new InvalidArgumentException('Ce biome n\'existe pas sur ce plan.');
+            throw new InvalidArgumentException('Ce biome n\'existe pas sur ce plan, ou n\'a pas de contour (biome par défaut).');
         }
 
         return $this->saveBiome(
@@ -553,17 +601,27 @@ final class BiomeAdminService
     {
         $planId = $this->planOf($id);
         // Its cells and what grows in it go by cascade
+        $zone = (array) json_decode((string) $this->db->fetchOne('SELECT zone FROM biomes WHERE id = ?', [$id]), true);
         $this->db->delete('biomes', ['id' => $id]);
+        if ($this->outlinesToRebuild !== null) {
+            $this->outlinesToRebuild[] = $zone;
+
+            return;
+        }
+        if ($this->db->fetchOne('SELECT 1 FROM biomes WHERE plan_id = ? AND is_default = 1', [$planId]) !== false) {
+            // The default biome takes over the cells left
+            (new BiomeCellService($this->db))->rebuild($planId, BiomeCellService::areaOf($zone));
+        }
         $this->redrawBoards($planId);
     }
 
     /**
-     * The plan's zones as the Tiled extension draws them, bottom first
-     * (Tiled draws the later objects on top), with the types it can pick
+     * The plan's zones as the Tiled extension draws them, without its default
+     * biome, which has none: bottom first (Tiled draws the later objects on top), with the types it can pick
      * and the fingerprint pushZones() checks.
      *
      * @return array{types: list<array{name: string, label: string, color: string}>,
-     *     zones: list<array{id: int, type: string, name: string, zone: list<array{int, int}>, z_min: ?int, z_max: ?int}>, version: string}
+     *     zones: list<array{id: int, type: string, name: string, zone: list<array{int, int}>, z_min: ?int, z_max: ?int, transition: bool}>, version: string}
      */
     public function zonesOf(string $plan): array
     {
@@ -574,10 +632,11 @@ final class BiomeAdminService
             'zone' => (array) json_decode((string) $row['zone'], true),
             'z_min' => self::level($row['z_min']),
             'z_max' => self::level($row['z_max']),
+            'transition' => (bool) $row['is_transition'],
         ], $this->db->fetchAllAssociative(
-            'SELECT b.id, t.name AS type, b.name, b.zone, b.z_min, b.z_max FROM biomes b
+            'SELECT b.id, t.name AS type, b.name, b.zone, b.z_min, b.z_max, b.is_transition FROM biomes b
              JOIN plans p ON p.id = b.plan_id JOIN biome_types t ON t.id = b.biome_type_id
-             WHERE p.slug = ? ORDER BY b.stack_order, b.id',
+             WHERE p.slug = ? AND b.is_default = 0 ORDER BY b.stack_order, b.id',
             [$plan]
         ));
 
@@ -595,8 +654,8 @@ final class BiomeAdminService
      * order. Unchanged zones are not rewritten, so their cells are not
      * recomputed. All or nothing.
      *
-     * @param array<mixed> $zones as received: {id?, type, name, zone: [[x, y], ...], z_min?, z_max?} each;
-     *     an extension that knows no levels sends none, and the biome keeps its own
+     * @param array<mixed> $zones as received: {id?, type, name, zone: [[x, y], ...], z_min?, z_max?, transition?} each;
+     *     an extension that knows no levels or transitions sends none, and the biome keeps its own
      * @return array{created: int, updated: int, deleted: list<string>, version: string, ids: list<int>}
      *     ids: the biomes in the order pushed, new ones included
      */
@@ -613,44 +672,60 @@ final class BiomeAdminService
         $typeIds = array_map('intval', $this->db->fetchAllKeyValue('SELECT name, id FROM biome_types'));
 
         $report = ['created' => 0, 'updated' => 0, 'deleted' => []];
-        $this->db->transactional(function () use ($plan, $zones, $current, $typeIds, &$report): void {
-            $kept = [];
-            foreach (array_values($zones) as $stackOrder => $zone) {
-                $zone = (array) $zone;
-                $id = (int) ($zone['id'] ?? 0);
-                $name = (string) ($zone['name'] ?? '');
-                $type = (string) ($zone['type'] ?? '');
-                if ($id !== 0 && !isset($current[$id])) {
-                    throw new InvalidArgumentException('Biome ' . $id . ' (' . $name . ') inconnu sur ce plan.');
+        // The cells once, not once per zone: a map has over a hundred
+        $this->outlinesToRebuild = [];
+        try {
+            $this->db->transactional(function () use ($plan, $zones, $current, $typeIds, &$report): void {
+                $kept = [];
+                foreach (array_values($zones) as $stackOrder => $zone) {
+                    $zone = (array) $zone;
+                    $id = (int) ($zone['id'] ?? 0);
+                    $name = (string) ($zone['name'] ?? '');
+                    $type = (string) ($zone['type'] ?? '');
+                    if ($id !== 0 && !isset($current[$id])) {
+                        throw new InvalidArgumentException('Biome ' . $id . ' (' . $name . ') inconnu sur ce plan.');
+                    }
+                    if (!isset($typeIds[$type])) {
+                        throw new InvalidArgumentException('Biome "' . $name . '" : type inconnu "' . $type . '".');
+                    }
+                    $kept[$id] = true;
+                    $corners = array_map(
+                        static fn ($corner): array => [(int) ($corner[0] ?? 0), (int) ($corner[1] ?? 0)],
+                        array_filter((array) ($zone['zone'] ?? []), 'is_array')
+                    );
+                    $wanted = ['id' => $id, 'type' => $type, 'name' => $name, 'zone' => array_values($corners)];
+                    foreach (['z_min', 'z_max'] as $bound) {
+                        $wanted[$bound] = array_key_exists($bound, $zone) ? self::level($zone[$bound]) : ($current[$id][$bound] ?? null);
+                    }
+                    $wanted['transition'] = (bool) ($zone['transition'] ?? $current[$id]['transition'] ?? false);
+                    $wanted['stack_order'] = $stackOrder;
+                    if ($id !== 0 && $current[$id] === $wanted) {
+                        continue;
+                    }
+                    try {
+                        $saved = $this->saveBiome($id, $plan, $typeIds[$type], $name, self::zoneText($wanted['zone']), $stackOrder, null, $wanted['z_min'], $wanted['z_max']);
+                        if ($wanted['transition'] !== ($current[$id]['transition'] ?? false)) {
+                            // Before the cells: the default biome stays under a transition. Nothing grows in one
+                            $this->db->update('biomes', ['is_transition' => (int) $wanted['transition'], 'nothing_grows' => (int) $wanted['transition']], ['id' => $saved['id']]);
+                        }
+                    } catch (InvalidArgumentException $e) {
+                        throw new InvalidArgumentException('Biome "' . $name . '" : ' . $e->getMessage(), 0, $e);
+                    }
+                    $report[$id === 0 ? 'created' : 'updated']++;
                 }
-                if (!isset($typeIds[$type])) {
-                    throw new InvalidArgumentException('Biome "' . $name . '" : type inconnu "' . $type . '".');
+                foreach (array_diff_key($current, $kept) as $id => $zone) {
+                    $this->deleteBiome($id);
+                    $report['deleted'][] = $zone['name'];
                 }
-                $kept[$id] = true;
-                $corners = array_map(
-                    static fn ($corner): array => [(int) ($corner[0] ?? 0), (int) ($corner[1] ?? 0)],
-                    array_filter((array) ($zone['zone'] ?? []), 'is_array')
-                );
-                $wanted = ['id' => $id, 'type' => $type, 'name' => $name, 'zone' => array_values($corners)];
-                foreach (['z_min', 'z_max'] as $bound) {
-                    $wanted[$bound] = array_key_exists($bound, $zone) ? self::level($zone[$bound]) : ($current[$id][$bound] ?? null);
+                if ($this->outlinesToRebuild !== []) {
+                    $planId = (int) $this->db->fetchOne('SELECT id FROM plans WHERE slug = ?', [$plan]);
+                    (new BiomeCellService($this->db))->rebuild($planId, BiomeCellService::areaOf(...$this->outlinesToRebuild));
+                    $this->redrawBoards($planId);
                 }
-                $wanted['stack_order'] = $stackOrder;
-                if ($id !== 0 && $current[$id] === $wanted) {
-                    continue;
-                }
-                try {
-                    $this->saveBiome($id, $plan, $typeIds[$type], $name, self::zoneText($wanted['zone']), $stackOrder, null, $wanted['z_min'], $wanted['z_max']);
-                } catch (InvalidArgumentException $e) {
-                    throw new InvalidArgumentException('Biome "' . $name . '" : ' . $e->getMessage(), 0, $e);
-                }
-                $report[$id === 0 ? 'created' : 'updated']++;
-            }
-            foreach (array_diff_key($current, $kept) as $id => $zone) {
-                $this->deleteBiome($id);
-                $report['deleted'][] = $zone['name'];
-            }
-        });
+            });
+        } finally {
+            $this->outlinesToRebuild = null;
+        }
 
         $after = $this->zonesOf($plan);
 
@@ -806,12 +881,18 @@ final class BiomeAdminService
             $sides[] = [$corner, $zone[($i + 1) % count($zone)]];
         }
 
-        // ponytail: every pair of sides, fine for the hundreds of corners an outline has
+        // From left to right, each side is compared until one starts past its right end:
+        // the patches of a transition make thousands of sides
+        usort($sides, static fn (array $a, array $b): int => min($a[0][0], $a[1][0]) <=> min($b[0][0], $b[1][0]));
         $count = count($sides);
         for ($i = 0; $i < $count; $i++) {
             [$a, $b] = $sides[$i];
+            $right = max($a[0], $b[0]);
             for ($j = $i + 1; $j < $count; $j++) {
                 [$c, $d] = $sides[$j];
+                if (min($c[0], $d[0]) >= $right) {
+                    break;
+                }
                 // Each side has the other's two ends strictly on opposite sides of it
                 if (self::turn($a, $b, $c) * self::turn($a, $b, $d) < 0
                     && self::turn($c, $d, $a) * self::turn($c, $d, $b) < 0) {

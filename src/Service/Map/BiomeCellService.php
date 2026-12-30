@@ -20,6 +20,10 @@ use Doctrine\DBAL\ParameterType;
  * highest stack_order (then the highest id) is on top. Who uses a setting
  * reads the topmost biome that defines it.
  *
+ * The plan's default biome (is_default) has no outline: it takes the cells of
+ * the map that no other biome covers, at any level. The map goes as far as
+ * its surface has ground or objects.
+ *
  * The cells hold no level: a reader adds onLevelSql(). On a level where a
  * biome's type names another type (biome_levels: a cavern under a forest),
  * that type comes just above the biome.
@@ -56,13 +60,33 @@ final class BiomeCellService
     public function rebuild(int $planId, ?array $area = null): int
     {
         $area ??= self::WHOLE_PLAN;
-        $biomes = $this->db->fetchAllAssociative('SELECT id, zone FROM biomes WHERE plan_id = ?', [$planId]);
+        $biomes = $this->db->fetchAllAssociative('SELECT id, zone, is_default, is_transition FROM biomes WHERE plan_id = ?', [$planId]);
+        $default = null;
         $columns = [];
+        $covered = [];
         foreach ($biomes as $biome) {
+            if ($biome['is_default']) {
+                $default = (int) $biome['id'];
+                continue;
+            }
             foreach (self::runs((array) json_decode((string) $biome['zone'], true), $area) as [$y, $from, $to]) {
                 for ($x = $from; $x <= $to; $x++) {
                     // All ints built here, so inlined instead of thousands of bound parameters
                     $columns[$x][] = '(' . $planId . ',' . $x . ',' . $y . ',' . (int) $biome['id'] . ')';
+                    // Patches of a transition lie on the default biome, they do not replace it
+                    if (!$biome['is_transition']) {
+                        $covered[$x][$y] = true;
+                    }
+                }
+            }
+        }
+        $map = $default === null ? null : $this->surfaceArea($planId);
+        if ($map !== null) {
+            for ($x = max($map['xMin'], $area['xMin']); $x <= min($map['xMax'], $area['xMax']); $x++) {
+                for ($y = max($map['yMin'], $area['yMin']); $y <= min($map['yMax'], $area['yMax']); $y++) {
+                    if (!isset($covered[$x][$y])) {
+                        $columns[$x][] = '(' . $planId . ',' . $x . ',' . $y . ',' . $default . ')';
+                    }
                 }
             }
         }
@@ -81,6 +105,34 @@ final class BiomeCellService
         });
 
         return count($rows);
+    }
+
+    /**
+     * The smallest area holding everything the surface (z 0) of the plan shows; null for an empty plan.
+     *
+     * @return array{xMin: int, xMax: int, yMin: int, yMax: int}|null
+     */
+    private function surfaceArea(int $planId): ?array
+    {
+        $area = $this->db->fetchAssociative(
+            'SELECT MIN(s.x) AS xMin, MAX(s.x) AS xMax, MIN(s.y) AS yMin, MAX(s.y) AS yMax FROM (
+                 SELECT c.x, c.y FROM map_tiles t JOIN coords c ON c.id = t.coords_id
+                 JOIN plans p ON p.slug = c.plan WHERE p.id = ? AND c.z = 0
+                 UNION ALL
+                 SELECT ec.x, ec.y FROM entity_cells ec JOIN plans p ON p.slug = ec.plan WHERE p.id = ? AND ec.z = 0
+             ) s',
+            [$planId, $planId]
+        );
+
+        return $area === false || $area['xMin'] === null ? null : array_map('intval', $area);
+    }
+
+    /** The default biomes follow the maps, which grow without any biome being saved. */
+    public function rebuildDefaults(): void
+    {
+        foreach ($this->db->fetchFirstColumn('SELECT plan_id FROM biomes WHERE is_default = 1') as $planId) {
+            $this->rebuild((int) $planId);
+        }
     }
 
     /** Same as rebuild(), for a whole plan known by its slug; nothing to do on a plan without biomes. */

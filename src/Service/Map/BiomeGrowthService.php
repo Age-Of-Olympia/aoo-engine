@@ -16,7 +16,8 @@ use Doctrine\DBAL\Connection;
  * Each free cell of the biome, on the population's levels, gets a chance
  * of 1 in `chance`, until the biome holds `density` of that type per 100
  * uncovered cells with ground, players' plantings included. A free cell has
- * a ground tile, no plant, element, road or other entity on it.
+ * ground, and no plant, element, road or other entity on it. Where the
+ * surface has no tile, the plan's background image is the ground.
  *
  * Where biomes overlap, only the topmost one that sets the growth of that
  * level (populations there, or "nothing grows") grows and counts. On a
@@ -183,6 +184,11 @@ final class BiomeGrowthService
             return [];
         }
 
+        $background = pathinfo((string) $this->db->fetchOne(
+            'SELECT pl.bg FROM plans pl JOIN biomes b ON b.plan_id = pl.id WHERE b.id = ?',
+            [$population['biome_id']]
+        ), PATHINFO_FILENAME);
+        $onBackground = $background !== '' && ($tiles === null || in_array($background, $tiles, true));
         $params = [$population['biome_id'], $population['z_min'], $population['z_max'], $typeId];
 
         return array_map('boolval', $this->db->fetchAllKeyValue(
@@ -197,8 +203,10 @@ final class BiomeGrowthService
                               AND ' . BiomeCellService::onLevelSql('l', 'c.z') . ' LIMIT 1), b.biome_type_id) = ?
                AND NOT EXISTS (SELECT 1 FROM entity_cells cov JOIN players cp ON cp.id = cov.player_id
                                 WHERE cov.coords_id = c.id AND cp.player_type IN (\'route\', \'building\'))
-               AND EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0'
-                . ($tiles === null ? '' : ' AND t.name IN (?)') . ')',
+               AND (EXISTS (SELECT 1 FROM map_tiles t WHERE t.coords_id = c.id AND t.foreground = 0'
+                . ($tiles === null ? '' : ' AND t.name IN (?)') . ')'
+                . ($onBackground ? ' OR (c.z = 0 AND NOT EXISTS (SELECT 1 FROM map_tiles bt WHERE bt.coords_id = c.id AND bt.foreground = 0)
+                    AND NOT EXISTS (SELECT 1 FROM map_elements be WHERE be.coords_id = c.id))' : '') . ')',
             $tiles === null ? $params : [...$params, $tiles],
             $tiles === null ? [] : [count($params) => ArrayParameterType::STRING]
         ));
