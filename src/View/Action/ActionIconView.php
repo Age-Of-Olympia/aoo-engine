@@ -5,6 +5,8 @@ namespace App\View\Action;
 use App\ReadModel\ActionIconPalette;
 use App\ReadModel\ActionIcon;
 use App\Entity\Action;
+use App\Entity\ActionPassive;
+use App\Service\Action\IconCatalog;
 
 /**
  * The single place that turns an action icon (a catalogue class + an optional colour
@@ -45,6 +47,17 @@ final class ActionIconView
     public function forAction(Action $action, string $tag = 'i', array $classes = []): string
     {
         return $this->render($action->getIcon(), $action->getIconColor(), $tag, $classes);
+    }
+
+    /**
+     * Passives have no stored icon. Use their tree emblem in both the tree and workbench.
+     * @param list<string> $classes
+     */
+    public function forPassive(ActionPassive $passive, string $tag = 'i', array $classes = []): string
+    {
+        $key = $passive->getType() === 'spell-slot' ? 'spell' : $passive->getCategory();
+
+        return $this->render(IconCatalog::SKILL_TREE_ICONS[$key] ?? 'ra-aura', null, $tag, $classes);
     }
 
     /** Renders the compact tree, level and effect-type marks used in the action bar. */

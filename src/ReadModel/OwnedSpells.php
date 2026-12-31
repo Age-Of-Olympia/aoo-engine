@@ -19,7 +19,7 @@ use Classes\Player;
  * description) are the game's markup; the new board receives them as
  * HtmlTree.
  *
- * @phpstan-type SpellRow array{name: string, broken: bool, label: string, image: string, icon: string, cost: string,
+ * @phpstan-type SpellRow array{name: string, broken: bool, label: string, icon: string, cost: string,
  *     tone: ?string, bonus: string, toHit: string, durations: list<string>, effect: string, type: string, level: int, usable: bool, grantedBy: ?string, innate: bool}
  * @phpstan-type PassiveRow array{name: string, label: string, image: string, text: string, category: string, level: string, usable: bool}
  */
@@ -82,7 +82,7 @@ final class OwnedSpells
     {
         $spell = $this->actions->getActionByName($name);
         if ($spell === null) {
-            return ['name' => $name, 'broken' => true, 'label' => $name, 'image' => '', 'icon' => '', 'cost' => '',
+            return ['name' => $name, 'broken' => true, 'label' => $name, 'icon' => '', 'cost' => '',
                 'tone' => null, 'bonus' => '', 'toHit' => '', 'durations' => [], 'effect' => '',
                 'type' => '', 'level' => 0, 'usable' => false, 'grantedBy' => $grantedBy, 'innate' => false];
         }
@@ -98,7 +98,6 @@ final class OwnedSpells
             'name' => $name,
             'broken' => false,
             'label' => (string) $spell->getDisplayName(),
-            'image' => self::image('img/spells/' . $name . '.jpeg'),
             'icon' => $this->icons->forAction($spell, 'span'),
             'cost' => $this->costs->forAction($spell),
             'tone' => ActionIcon::tone($spell),

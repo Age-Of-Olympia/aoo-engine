@@ -2,6 +2,8 @@
 
 namespace App\Service\Counter;
 
+use App\Service\Action\IconCatalog;
+
 /**
  * Le catalogue des comptoirs : les deux écrans (marchand, école de
  * guerre) et leurs onglets.
@@ -71,12 +73,12 @@ final class CounterCatalog
                     'card' => ['icon' => 'ra-key', 'label' => 'Consigne']],
             ],
             self::WAR_SCHOOL => [
-                'melee' => ['icon' => 'ra-crossed-swords', 'label' => 'Mêlée'],
-                'distance' => ['icon' => 'ra-archer', 'label' => 'Distance'],
-                'magic' => ['icon' => 'ra-fairy-wand', 'label' => 'Magie'],
-                'spells' => ['icon' => 'ra-book', 'label' => 'Sorts'],
-                'stealth' => ['icon' => 'ra-hood', 'label' => 'Furtivité'],
-                'survival' => ['icon' => 'ra-campfire', 'label' => 'Survie'],
+                'melee' => ['icon' => IconCatalog::SKILL_TREE_ICONS['melee'], 'label' => 'Mêlée'],
+                'distance' => ['icon' => IconCatalog::SKILL_TREE_ICONS['distance'], 'label' => 'Distance'],
+                'magic' => ['icon' => IconCatalog::SKILL_TREE_ICONS['magic'], 'label' => 'Magie'],
+                'spells' => ['icon' => IconCatalog::SKILL_TREE_ICONS['spell'], 'label' => 'Sorts'],
+                'stealth' => ['icon' => IconCatalog::SKILL_TREE_ICONS['stealth'], 'label' => 'Furtivité'],
+                'survival' => ['icon' => IconCatalog::SKILL_TREE_ICONS['survival'], 'label' => 'Survie'],
             ],
             default => [],
         };

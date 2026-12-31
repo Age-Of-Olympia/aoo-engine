@@ -29,10 +29,7 @@ $data = \App\ReadModel\OwnedSpells::data($player);
 $trStyle = '';
 $buttonClass = '';
 
-/* onze colonnes : image, nom, icône, coût, bonus, touche, durée, effet, type,
- * niveau, action — la dernière n'est plus conditionnelle depuis que le bouton
- * « Oublier » vit sur chaque ligne. */
-$maxColSpan = 11;
+$maxColSpan = 10;
 
 $nbComp = $data['learned'];
 $maxSpells = $data['max'];
@@ -56,7 +53,7 @@ echo '<tr><th colspan="'.$maxColSpan.'">Sorts et Techniques Possédés</th></tr>
 if (!$data['spells']) {
     echo '<tr><td colspan="'.$maxColSpan.'" align="center">Aucun sort ni technique appris : les arbres ci-dessous montrent ce qui vous est ouvert.</td></tr>';
 } else {
-    echo '<tr><th colspan="2">Sort</th><th></th><th>Coût</th><th>Bonus</th><th>Touche</th><th>Durée</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
+    echo '<tr><th></th><th>Nom</th><th>Coût</th><th>Bonus</th><th>Touche</th><th>Durée</th><th>Description</th><th>Type</th><th>Niveau</th><th>Action</th></tr>';
 }
 
 foreach($data['spells'] as $row){
@@ -73,14 +70,11 @@ foreach($data['spells'] as $row){
 
     echo '
     <tr'. $spellRowClass . $spellRowTitle .'>
-        <td valign="top" width="50">
-            <img src="'. $row['image'] .'" width="50" />
+        <td align="center">
+            '. $row['icon'] .'
         </td>
         <td align="left">
             <strong class="action-type-name'. ($row['tone'] !== null ? ' action-type-name--'. $row['tone'] : '') .'">'. htmlspecialchars($row['label'], ENT_QUOTES) .'</strong>
-        </td>
-        <td>
-            '. $row['icon'] .'
         </td>
         <td>
             ' . $row['cost'] . '
