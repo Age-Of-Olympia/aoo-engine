@@ -36,6 +36,8 @@ if (isset($_GET['forget_p']) && !empty($_POST['passive'])) {
  * paragraphe, pas une ligne de tableau.
  */
 
+require __DIR__ . '/skill-tabs.php';
+
 $spellList = $player->get_spells();
 $basicSpell = SkillPrerequisiteService::INNATE_SPELLS;
 
@@ -57,14 +59,14 @@ $numberOfSpellsAvailable = NUMBER_MAX_COMP - $nbComp;
 $maxSpells = NUMBER_MAX_COMP;
 
 if($numberOfSpellsAvailable < 0){
-    echo '<p style="color: red; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
+    echo '<p style="color: red; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (compétences actives et passives, hors sorts)</p>';
     echo '<p style="color: red; text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Vous dépassez la limite : oubliez-en pour repasser sous '. $maxSpells .'.</p>';
     $trStyle = 'style="opacity: 0.5;"';
     /* Au-dessus de la limite, les boutons « Oublier » clignotent : ce sont
      * eux qui font sortir de l'impasse, autant les désigner. */
     $buttonClass = ' blink';
 } else {
-    echo '<p style="color: var(--ink); text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (sorts + passifs cumulés)</p>';
+    echo '<p style="color: var(--ink); text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;">Compétences apprises : '. $nbComp .'/'. $maxSpells .' (compétences actives et passives, hors sorts)</p>';
 }
 
 echo '<style>.spell-row-muted>td:not(.item-actions){opacity:.45;filter:grayscale(1)}</style>';
@@ -424,6 +426,9 @@ echo '<div class="ws-content">'
     . '</div>';
 
 ?>
+</section>
+</div>
+<script src="js/skill-tabs.js?v=4"></script>
 <script src="js/forget_spells.js?v=20260716"></script>
 <?php
 

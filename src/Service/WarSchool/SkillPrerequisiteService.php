@@ -101,10 +101,20 @@ final class SkillPrerequisiteService
     /** Load a player's holdings — the single entry point outside tests. */
     public static function forPlayer(int $playerId): self
     {
-        $passives = [];
         $learnedPassives = (new PlayerPassiveService())->getLearnedPassivesByPlayerId($playerId);
         $ownedActions = (new PlayerActionsService())->getActionsWithType($playerId);
         $catalog = (new ActionService())->getCatalogMeta();
+        return self::fromHoldings($ownedActions, $catalog, $learnedPassives, NUMBER_MAX_COMP);
+    }
+
+    /**
+     * @param array<string, string> $ownedActions
+     * @param array<string, array{category: ?string, level: int, innate?: bool}> $catalog
+     * @param array<ActionPassive> $learnedPassives
+     */
+    public static function fromHoldings(array $ownedActions, array $catalog, array $learnedPassives, int $limit): self
+    {
+        $passives = [];
         foreach ($learnedPassives as $passive) {
             $passives[] = [
                 'name' => $passive->getName(),
@@ -121,7 +131,7 @@ final class SkillPrerequisiteService
             }
         }
 
-        $snapshot = new self($ownedActions, $catalog, $passives, $allSpellSlots, NUMBER_MAX_COMP);
+        $snapshot = new self($ownedActions, $catalog, $passives, $allSpellSlots, $limit);
         $spellSlots = [];
         foreach ($learnedPassives as $passive) {
             if ($passive->getType() === 'spell-slot' && $snapshot->areOwnedPassivePrerequisitesMet($passive)) {
@@ -135,7 +145,7 @@ final class SkillPrerequisiteService
             $catalog,
             $passives,
             $spellSlots,
-            NUMBER_MAX_COMP
+            $limit
         );
     }
 

@@ -1,5 +1,7 @@
 <?php
 use App\Factory\PlayerFactory;
+use App\Service\WarSchool\SkillBuild;
+use App\View\WarSchool\SkillTreeView;
 use App\View\UpgradesView;
 use Classes\Str;
 
@@ -17,6 +19,21 @@ ob_start();
 $player = PlayerFactory::legacy($_SESSION['playerId']);
 
 $player->get_data();
+
+if (isset($_GET['spells'], $_GET['simulate'])) {
+    $choices = $_POST['choices'] ?? [];
+    if (!is_array($choices) || count($choices) > 250) {
+        http_response_code(400);
+        exit;
+    }
+    $build = SkillBuild::forPlayer(
+        $player->getId(), (string) $player->data->race, ($_POST['base'] ?? '') === 'blank',
+        array_keys(SkillTreeView::tabs())
+    );
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($build->simulate(array_values($choices)), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
 
 $player->get_row();
 
