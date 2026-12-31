@@ -127,7 +127,7 @@ final class SkillTreeView
         $html = '';
         $prereqs = SkillPrerequisiteService::forPlayer($player->getId());
         foreach (self::tabs() as $tab) {
-            $html .= '<details class="ws-legend ws-overview"><summary><h3>' . $this->esc($tab->title) . '</h3></summary>'
+            $html .= '<details class="ws-legend ws-overview"><summary><h3>' . $this->treeTitle($tab) . '</h3></summary>'
                 . $this->tree($tab, $player, $prereqs, null)
                 . '</details>';
         }
@@ -143,6 +143,11 @@ final class SkillTreeView
         return $tab === null ? '' : $this->tree($tab, $player, SkillPrerequisiteService::forPlayer($player->getId()), null);
     }
 
+    private function treeTitle(SkillTab $tab): string
+    {
+        return $this->esc($tab->title) . '&nbsp;' . $this->icons->render($tab->icon, null, 'span');
+    }
+
     private function header(SkillTab $tab, SkillPrerequisiteService $prereqs, int $gold): string
     {
         if ($tab->spells) {
@@ -153,7 +158,7 @@ final class SkillTreeView
                 . '&nbsp;&middot;&nbsp;Un niveau s\'ouvre avec ' . $required . ' compétence' . ($required > 1 ? 's' : '') . ' ' . $tab->of . ' apprise' . ($required > 1 ? 's' : '') . ' à chaque niveau inférieur';
         }
 
-        return '<h1>' . $this->esc($tab->title) . '</h1>'
+        return '<h1>' . $this->treeTitle($tab) . '</h1>'
             . '<p class="ws-info">Vous avez ' . $gold . ' Po&nbsp;&middot;&nbsp;' . $info . '</p>';
     }
 

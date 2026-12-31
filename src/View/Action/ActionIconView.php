@@ -55,9 +55,9 @@ final class ActionIconView
      */
     public function forPassive(ActionPassive $passive, string $tag = 'i', array $classes = []): string
     {
-        $key = $passive->getType() === 'spell-slot' ? 'spell-slot' : $passive->getCategory();
+        $key = $passive->getType() === 'spell-slot' ? 'spell' : $passive->getCategory();
 
-        return $this->render(IconCatalog::PASSIVE_ICONS[$key] ?? 'ra-aura', null, $tag, $classes);
+        return $this->render(IconCatalog::SKILL_TREE_ICONS[$key] ?? 'ra-aura', null, $tag, $classes);
     }
 
     /** Renders the compact tree, level and effect-type marks used in the action bar. */

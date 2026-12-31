@@ -7,12 +7,12 @@ use App\Factory\EntityManagerFactory;
 /** Icon classes available in the local stylesheets. */
 final class IconCatalog
 {
-    /** Passive glyphs are selected by tree, except for spell slots. */
-    public const PASSIVE_ICONS = [
+    /** Shared by the school menu, tree headings and passive skills. */
+    public const SKILL_TREE_ICONS = [
         'melee' => 'gi-lorc-swords-emblem',
-        'distance' => 'gi-lorc-target-arrows',
+        'distance' => 'ra-archer',
         'magic' => 'gi-delapouite-dragon-orb',
-        'spell-slot' => 'gi-delapouite-spell-book',
+        'spell' => 'gi-delapouite-spell-book',
         'stealth' => 'gi-lorc-hood',
         'survival' => 'gi-lorc-winged-shield',
     ];
@@ -57,7 +57,7 @@ final class IconCatalog
         return $icons;
     }
 
-    /** CSS of the passive glyphs and icons saved in the database, RPG Awesome aside (it has its own font file). */
+    /** CSS of the skill tree glyphs and icons saved in the database, RPG Awesome aside (it has its own font file). */
     public function usedIconsCss(): string
     {
         $db = EntityManagerFactory::getEntityManager()->getConnection();
@@ -68,7 +68,7 @@ final class IconCatalog
             $reads[] = "SELECT CAST({$column} AS BINARY) FROM {$table} WHERE {$column} NOT LIKE 'ra-%'";
         }
 
-        $icons = array_values(self::PASSIVE_ICONS);
+        $icons = array_values(self::SKILL_TREE_ICONS);
         foreach ($db->fetchFirstColumn(implode(' UNION ', $reads)) as $value) {
             // A dialogue comes back as its whole JSON, the other rows as one icon class.
             if (str_starts_with($value, '[') || str_starts_with($value, '{')) {

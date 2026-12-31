@@ -61,7 +61,7 @@ class ActionIconViewTest extends TestCase
         $passive = new ActionPassive();
         foreach ([
             ['melee', 'def', 'gi-lorc-swords-emblem'],
-            ['distance', 'att', 'gi-lorc-target-arrows'],
+            ['distance', 'att', 'ra-archer'],
             ['magic', 'att', 'gi-delapouite-dragon-orb'],
             ['magic', 'spell-slot', 'gi-delapouite-spell-book'],
             ['stealth', '', 'gi-lorc-hood'],

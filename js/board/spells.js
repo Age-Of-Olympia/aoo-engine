@@ -145,7 +145,9 @@ function trees(data) {
     for (const tree of data.trees) {
         const details = element('details', 'ws-legend ws-overview');
         const summary = element('summary');
-        summary.append(element('h3', '', tree.title));
+        const title = element('h3', '', tree.title);
+        title.append('\u00a0', element('span', `ra ${tree.icon}`));
+        summary.append(title);
         details.append(summary);
         details.addEventListener('toggle', async () => {
             if (!details.open || details.dataset.loaded) {

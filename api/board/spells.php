@@ -44,7 +44,7 @@ BoardRequest::answer(static function (BoardRequest $request): array {
         'spells' => array_map(static fn (array $row): array => $trees($row, ['icon', 'cost', 'effect']), $data['spells']),
         'passives' => array_map(static fn (array $row): array => $trees($row, ['text', 'category']), $data['passives']),
         'trees' => array_map(
-            static fn (string $key, $tab): array => ['key' => $key, 'title' => $tab->title],
+            static fn (string $key, $tab): array => ['key' => $key, 'title' => $tab->title, 'icon' => $tab->icon],
             array_keys(SkillTreeView::tabs()),
             SkillTreeView::tabs()
         ),

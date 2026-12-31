@@ -2,9 +2,13 @@
 
 namespace App\View\WarSchool;
 
+use App\Service\Action\IconCatalog;
+
 /** One tab of the war school: which category it lists and how it introduces it. */
 final class SkillTab
 {
+    public readonly string $icon;
+
     /**
      * @param string       $category the actions' category key, and the passives' when $spells is false
      * @param string       $title    the page title
@@ -19,5 +23,6 @@ final class SkillTab
         public readonly array $legend,
         public readonly bool $spells = false,
     ) {
+        $this->icon = IconCatalog::SKILL_TREE_ICONS[$category];
     }
 }
