@@ -56,10 +56,10 @@ echo admin_layout('Règles de mélange', cookingModuleNotice()
     . formCard('Marmite d\'essai', $testPot) . cookingListCards([
         'cooking_rules' => ['Règles de mélange', 'Le jeu lit les règles dans l\'ordre et applique la première qui correspond au mélange.'
             . '<br>Familles : on écrit leur code, avec une virgule entre deux codes. « Au moins » est le nombre minimum d\'ingrédients de la première famille obligatoire.'
-            . '<br>Si les ingrédients n\'ont qu\'un seul goût, le plat prend ce goût. Si aucun type de plat n\'est choisi, le jeu refuse le mélange et affiche la note au joueur.', [
+            . '<br>Si les ingrédients n\'ont qu\'une seule vertu, le plat prend cette vertu. Si aucun type de plat n\'est choisi, le jeu refuse le mélange et affiche la note au joueur.', [
             'position' => ['Ordre', $number], 'name' => ['Règle', $text], 'needs' => ['Familles obligatoires', $text], 'refuses' => ['Familles interdites', $text],
-            'at_least' => ['Au moins', $number], 'flavours' => ['Goûts', $choice($flavourCounts, 'peu importe')], 'dish_kind' => ['Type de plat obtenu', $choice($dishKinds, 'refusé')],
-            'strength_from' => ['Force du plat', $choice($sources, '—')], 'strength' => ['Force fixe', $number],
+            'at_least' => ['Au moins', $number], 'flavours' => ['Vertus', $choice($flavourCounts, 'peu importe')], 'dish_kind' => ['Type de plat obtenu', $choice($dishKinds, 'refusé')],
+            'strength_from' => ['Puissance du plat', $choice($sources, '—')], 'strength' => ['Puissance fixe', $number],
             'perfect_chance' => ['Chance de plat parfait (%)', $number], 'note' => ['Note affichée au joueur', $text],
         ]],
     ]) . $recipeCard

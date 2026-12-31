@@ -37,7 +37,7 @@ final class CookingView
         return '<div id="cooking" data-fire="' . $fireId . '" data-max="' . $most . '">'
             . '<h1>Feu de camp</h1>'
             . '<p>Mettez jusqu\'à ' . $most . ' ingrédients dans la marmite. ' . self::e($catalog->intro()) . '</p>'
-            . ($ingredients === '' ? '<p>Vous n\'avez rien à cuisiner. La viande vient des monstres, les goûts viennent des plantes.</p>'
+            . ($ingredients === '' ? '<p>Vous n\'avez rien à cuisiner. La viande vient des monstres, les vertus viennent des plantes.</p>'
                 : '<div class="cooking-ingredients">' . $ingredients . '</div>'
                     . '<div class="cooking-pot"></div><p class="cooking-smell" aria-live="polite"></p>'
                     . '<p><button type="button" id="cooking-cook" disabled>Cuisiner</button> <button type="button" id="cooking-empty" disabled>Vider la marmite</button></p>')

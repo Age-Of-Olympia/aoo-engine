@@ -252,7 +252,7 @@ final class CookingService
         }
         $hints = $this->catalog->flavourHints();
         $tastes = array_map(static fn (string $flavour): string => lcfirst($hints[$flavour] ?? $flavour), MixRule::flavoursOf($pot));
-        $smell = $tastes === [] ? 'Aucun goût ne domine.' : (count($tastes) > 1 ? 'Goûts : ' : 'Goût : ') . implode(', ', $tastes) . '.';
+        $smell = $tastes === [] ? 'Aucune vertu ne domine.' : (count($tastes) > 1 ? 'Vertus : ' : 'Vertu : ') . implode(', ', $tastes) . '.';
 
         $player->get_data();
         $isRecipe = $this->recipeFor($pot, (string) $player->data->race) !== null;

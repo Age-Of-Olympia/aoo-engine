@@ -12,9 +12,9 @@ enum StrengthSource: string
     public function label(): string
     {
         return match ($this) {
-            self::Strength => 'la somme des forces',
+            self::Strength => 'la somme des puissances',
             self::Food => 'la somme des points de nourriture',
-            self::Fixed => 'la force fixe',
+            self::Fixed => 'la puissance fixe',
         };
     }
 }

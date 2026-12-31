@@ -9,7 +9,7 @@
             "values": {
                 "cooking_max_ingredients": 5,
                 "cooking_mixes_kept": 5,
-                "cooking_intro": "Un seul goût à la fois : deux goûts différents s'annulent, sauf dans quelques recettes à découvrir. Une plante et un morceau de monstre font un élixir ; un morceau de monstre dans la viande gâche le plat."
+                "cooking_intro": "Une seule vertu à la fois : deux vertus différentes s'annulent, sauf dans quelques recettes à découvrir. Une plante et un morceau de monstre font un élixir ; un morceau de monstre dans la viande gâche le plat."
             }
         },
         {
@@ -38,14 +38,14 @@
                 {
                     "code": "plante",
                     "label": "Plante",
-                    "hint": "Sans goût particulier",
-                    "strong_hint": "goût prononcé",
+                    "hint": "Sans vertu particulière",
+                    "strong_hint": "vertu puissante",
                     "position": 2
                 },
                 {
                     "code": "epice",
                     "label": "Épice",
-                    "hint": "Relève tous les goûts",
+                    "hint": "Renforce toutes les vertus",
                     "strong_hint": "",
                     "position": 3
                 },
@@ -240,7 +240,7 @@
                     "note": ""
                 },
                 {
-                    "name": "Plat aux goûts contraires",
+                    "name": "Plat aux vertus contraires",
                     "position": 3,
                     "needs": "aliment",
                     "refuses": "monstre",
@@ -250,10 +250,10 @@
                     "strength_from": "nourriture",
                     "strength": 0,
                     "perfect_chance": 0,
-                    "note": "Les goûts se contrarient et s'annulent."
+                    "note": "Les vertus se contrarient et s'annulent."
                 },
                 {
-                    "name": "Plat parfumé",
+                    "name": "Plat à effet",
                     "position": 4,
                     "needs": "aliment",
                     "refuses": "monstre",
@@ -292,7 +292,7 @@
                     "note": "Avec de la viande, le plat serait plus nourrissant et plus fort."
                 },
                 {
-                    "name": "Plantes aux goûts contraires",
+                    "name": "Plantes aux vertus contraires",
                     "position": 7,
                     "needs": "plante",
                     "refuses": "aliment,monstre",
@@ -302,7 +302,7 @@
                     "strength_from": "fixe",
                     "strength": 0,
                     "perfect_chance": 0,
-                    "note": "Les goûts se contrarient et s'annulent."
+                    "note": "Les vertus se contrarient et s'annulent."
                 },
                 {
                     "name": "Trop peu de plantes",
@@ -315,7 +315,7 @@
                     "strength_from": "fixe",
                     "strength": 0,
                     "perfect_chance": 0,
-                    "note": "Une seule plante ne donne pas assez de goût."
+                    "note": "Une seule plante ne suffit pas pour donner un effet."
                 },
                 {
                     "name": "Élixir",
@@ -344,7 +344,7 @@
                     "note": "Le morceau de monstre a gâché la nourriture."
                 },
                 {
-                    "name": "Élixir aux goûts contraires",
+                    "name": "Élixir aux vertus contraires",
                     "position": 11,
                     "needs": "monstre",
                     "refuses": "aliment",
@@ -354,10 +354,10 @@
                     "strength_from": "fixe",
                     "strength": 0,
                     "perfect_chance": 0,
-                    "note": "Les goûts se contrarient et s'annulent."
+                    "note": "Les vertus se contrarient et s'annulent."
                 },
                 {
-                    "name": "Élixir sans goût",
+                    "name": "Élixir sans vertu",
                     "position": 12,
                     "needs": "monstre",
                     "refuses": "aliment",

@@ -11,11 +11,11 @@ $flavours = cookingFlavours();
 
 echo admin_layout('Ingrédients', cookingModuleNotice() . cookingListCards([
     'cooking_ingredients' => ['Ingrédients', 'Les objets que le joueur peut mettre dans la marmite.', [
-        'name' => ['Code de l\'objet', $named('cooking-items')], 'label' => ['Nom', $shown], 'kind' => ['Famille', $choice($kinds, '—')], 'flavour' => ['Goût', $choice($flavours, 'aucun')],
-        'strength' => ['Force', $number], 'food' => ['Nourriture', $number],
+        'name' => ['Code de l\'objet', $named('cooking-items')], 'label' => ['Nom', $shown], 'kind' => ['Famille', $choice($kinds, '—')], 'flavour' => ['Vertu', $choice($flavours, 'aucun')],
+        'strength' => ['Puissance', $number], 'food' => ['Nourriture', $number],
     ]],
     'cooking_ingredient_kinds' => ['Familles d\'ingrédients', '', [
-        'position' => ['Ordre', $number], 'code' => ['Code', $text], 'label' => ['Nom', $text], 'hint' => ['Indice si l\'ingrédient n\'a pas de goût', $text], 'strong_hint' => ['Texte ajouté si la force dépasse 1', $text],
+        'position' => ['Ordre', $number], 'code' => ['Code', $text], 'label' => ['Nom', $text], 'hint' => ['Indice si l\'ingrédient n\'a pas de vertu', $text], 'strong_hint' => ['Texte ajouté si la puissance dépasse 1', $text],
     ]],
-    'cooking_flavours' => ['Goûts', '', ['code' => ['Code', $text], 'hint' => ['Texte affiché au joueur', $text]]],
+    'cooking_flavours' => ['Vertus', '', ['code' => ['Code', $text], 'hint' => ['Texte affiché au joueur', $text]]],
 ]) . cookingItemsDatalist(), ['intro' => COOKING_LIST_INTRO]);

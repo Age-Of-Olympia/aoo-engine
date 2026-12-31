@@ -126,7 +126,7 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
 
             $exact = $kitchen->outcome($catalog->ingredientsNamed(['test_menthe', 'test_coco', 'test_menthe']));
             $this->assertSame(['potion_test', $potion, 2], [$exact['by'], $exact['dish']['id'], $exact['count']]);
-            $this->assertSame('Plat parfumé', $kitchen->outcome($catalog->ingredientsNamed(['test_menthe', 'test_coco']))['by'], 'one less is another mix');
+            $this->assertSame('Plat à effet', $kitchen->outcome($catalog->ingredientsNamed(['test_menthe', 'test_coco']))['by'], 'one less is another mix');
             $this->assertNotContains('potion_test', $catalog->impossibleRecipes());
 
             $cook = $this->createRealPlayer('GmCuistot');
@@ -139,7 +139,7 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
             // A recipe of another race is not found
             $other = (int) $this->link->fetchOne("SELECT id FROM races WHERE kind = 'character' AND name <> ? LIMIT 1", [$cook->data->race]);
             $this->link->insert('race_recipes', ['race_id' => $other, 'recipe_id' => $recipeId]);
-            $this->assertSame('Plat parfumé', $kitchen->outcome($catalog->ingredientsNamed(['test_menthe', 'test_coco', 'test_menthe']), $cook->data->race)['by']);
+            $this->assertSame('Plat à effet', $kitchen->outcome($catalog->ingredientsNamed(['test_menthe', 'test_coco', 'test_menthe']), $cook->data->race)['by']);
         } finally {
             foreach (['craft_recipes_ingredients', 'craft_recipes_results', 'race_recipes'] as $table) {
                 $this->link->delete($table, ['recipe_id' => $recipeId]);
