@@ -31,8 +31,6 @@ final class PassiveWorkbenchView
         'malus' => 'Malus',
         'esquive_tir' => 'Esquive des tirs',
     ];
-    /** Passives have no stored icon; fall back to a glyph per type for the list / folded rail. */
-    private const TYPE_ICONS = ['att' => 'ra-sword', 'def' => 'ra-shield', 'mixte' => 'ra-crossed-swords'];
     private const CATEGORIES = [
         '' => '—', 'melee' => 'Mêlée', 'distance' => 'Distance',
         'magic' => 'Magie', 'stealth' => 'Furtivité', 'survival' => 'Survie',
@@ -62,13 +60,12 @@ final class PassiveWorkbenchView
                 'niv.' . (int) $passive->getLevel(),
                 $passive->getRace() !== null ? $this->esc($passive->getRace()) : '',
             ]);
-            $icon = self::TYPE_ICONS[$passive->getType()] ?? 'ra-aura';
             // Same item structure as the action list (icon + wb-item-text) so the
             // folded rail shows the icon and hides the text, instead of breaking.
             $list .= '<a class="wb-item' . $active . '" href="/admin/passive-workbench.php?id=' . (int) $passive->getId() . '"'
                 . ' title="' . $this->esc($passive->getDisplayName()) . '"'
                 . ' data-search="' . $this->esc($search) . '">'
-                . (new ActionIconView())->render($icon, null, 'i', ['wb-item-icon'])
+                . (new ActionIconView())->forPassive($passive, 'i', ['wb-item-icon'])
                 . '<span class="wb-item-text">'
                 . '<span class="wb-item-name">' . $this->esc($passive->getDisplayName()) . '</span>'
                 . '<span class="wb-item-meta">' . implode(' · ', $meta) . '</span>'

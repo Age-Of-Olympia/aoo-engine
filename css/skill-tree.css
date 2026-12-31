@@ -16,7 +16,7 @@
 .ws-content .ws-gate{font-size:.85em}
 .ws-content .ws-gate.ws-ko{font-weight:bold}
 .ws-content .ws-card{display:flex;gap:8px;padding:6px;border-radius:5px;border:2px solid transparent}
-.ws-content .ws-card img{width:48px;height:48px;flex:none;border-radius:4px}
+.ws-content .ws-card-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;font-size:48px;line-height:1}
 .ws-content .ws-card-body{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ws-content .ws-card.ws-disabled{opacity:.48;filter:grayscale(1)}
 .ws-content .ws-card.ws-open{border-style:dashed}

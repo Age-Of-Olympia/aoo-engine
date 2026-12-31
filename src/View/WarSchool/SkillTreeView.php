@@ -11,6 +11,7 @@ use App\Service\WarSchool\SkillPrerequisiteService;
 use App\Service\WarSchool\SpellPriceService;
 use App\Trait\EscapesHtmlTrait;
 use App\View\Action\ActionCostView;
+use App\View\Action\ActionIconView;
 use App\View\Action\RulesTextView;
 use Classes\Player;
 use Classes\Str;
@@ -51,6 +52,7 @@ final class SkillTreeView
         private readonly ActionService $actions = new ActionService(),
         private readonly ActionPassiveService $passives = new ActionPassiveService(),
         private readonly RulesTextView $rulesText = new RulesTextView(),
+        private readonly ActionIconView $icons = new ActionIconView(),
     ) {
     }
 
@@ -255,7 +257,13 @@ final class SkillTreeView
             : (($learnable && $usable) ? ['ws-open', 'Disponible'] : ['ws-locked', 'Verrouillée']);
 
         $race = $skill->getRace();
-        $image = file_exists('img/spells/' . $name . '.jpeg') ? $name : 'todo';
+        if ($isPassive) {
+            $icon = $this->icons->forPassive($skill, 'span', ['ws-card-icon']);
+        } else {
+            // The original healing spells use ra-heal, absent from the bundled font.
+            $glyph = $skill->getIcon() === 'ra-heal' ? 'ra-health' : $skill->getIcon();
+            $icon = $this->icons->render($glyph, $skill->getIconColor(), 'span', ['ws-card-icon']);
+        }
 
         $meta = '<span class="ws-kind">' . ($tab->spells ? 'Sort' : ($isPassive ? 'Passif' : 'Actif')) . '</span>'
             . '<span style="color: ' . RaceService::getRaceColor($race) . ';">' . (empty($race) ? 'Commun' : $this->esc(ucfirst($race))) . '</span>'
@@ -275,7 +283,7 @@ final class SkillTreeView
         }
 
         return '<div class="ws-card ' . $state . '">'
-            . '<img src="img/spells/' . $this->esc($image) . '.jpeg" alt="" />'
+            . $icon
             . '<div class="ws-card-body">'
             . '<strong class="' . self::colorClass($skill->getCategory()) . '">' . $this->esc($skill->getDisplayName()) . '</strong>'
             . '<div class="ws-meta"><span class="ws-state">' . $stateLabel . '</span>' . $meta . '</div>'

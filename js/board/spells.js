@@ -12,7 +12,7 @@ import { cell, element } from './dom.js';
 import { injectLegacyFragment } from './legacy-bridge.js';
 import { drawTree } from './tree.js';
 
-const COLUMNS = 11;
+const COLUMNS = 10;
 const NOTE_STYLE = 'text-align: center; margin: 6px 0; font-family: sans-serif; font-size: 1.05em;';
 
 const image = (src) => Object.assign(element('img'), { src, width: 50 });
@@ -75,9 +75,8 @@ function spellLine(row, over, forget) {
     if (!row.usable) {
         tr.title = 'Pré-requis ou emplacement de sort manquant';
     }
-    cell(tr, 'td', { vAlign: 'top', width: '50' }, image(row.image));
+    cell(tr, 'td', { align: 'center' }, drawTree(row.icon));
     cell(tr, 'td', { align: 'left' }, element('strong', `action-type-name${row.tone ? ` action-type-name--${row.tone}` : ''}`, row.label));
-    cell(tr, 'td', {}, drawTree(row.icon));
     cell(tr, 'td', {}, drawTree(row.cost));
     cell(tr, 'td', { align: 'center' }, row.bonus);
     cell(tr, 'td', { align: 'center' }, row.toHit);
@@ -101,7 +100,7 @@ function spellsTable(data, forget) {
     const rows = spells.tBodies[0];
     rows.append(head(['Sorts et Techniques Possédés', COLUMNS]));
     if (data.spells.length) {
-        rows.append(head(['Sort', 2], [''], ['Coût'], ['Bonus'], ['Touche'], ['Durée'], ['Description'], ['Type'], ['Niveau'], ['Action']));
+        rows.append(head([''], ['Nom'], ['Coût'], ['Bonus'], ['Touche'], ['Durée'], ['Description'], ['Type'], ['Niveau'], ['Action']));
         rows.append(...data.spells.map((row) => spellLine(row, over, forget)));
     } else {
         const tr = element('tr');
