@@ -208,7 +208,7 @@ final class CookingCatalog
             }
             foreach ($rule->flavours === FlavourCount::One ? array_keys($this->flavourHints()) : [''] as $flavour) {
                 if (!in_array($rule->dishKind . '/' . $flavour, $existing, true)) {
-                    $missing[] = $rule->dishKind . ($flavour === '' ? ' sans goût' : ' de goût ' . $flavour);
+                    $missing[] = $rule->dishKind . ($flavour === '' ? ' sans vertu' : ' de vertu ' . $flavour);
                 }
             }
         }
