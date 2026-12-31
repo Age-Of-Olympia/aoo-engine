@@ -55,7 +55,7 @@ final class CookingService
     /**
      * The ingredients the player carries.
      *
-     * @return list<array{id: int, name: string, label: string, kind: string, food: int, flavour: ?string, strength: int, n: int, hint: string}>
+     * @return list<array{id: int, name: string, label: string, kind: string, food: int, flavour: ?string, strength: int, base: ?string, n: int, hint: string}>
      */
     public function carried(int $playerId): array
     {
@@ -135,7 +135,7 @@ final class CookingService
         if ($rule === null || $rule->dishKind === null) {
             throw new \InvalidArgumentException($rule === null ? self::NO_DISH : $rule->note);
         }
-        $dishes = $this->catalog->dishesFor($rule->dishKind, $rule->flavourOf($pot));
+        $dishes = $this->catalog->dishesFor($rule->dishKind, $rule->flavourOf($pot), $pot);
         if ($dishes === []) {
             throw new \InvalidArgumentException(self::NO_DISH);
         }
@@ -159,7 +159,7 @@ final class CookingService
     private function intensityOf(array $pot): string
     {
         $rule = $this->ruleFor($pot);
-        $dishes = $rule?->dishKind === null ? [] : $this->catalog->dishesFor($rule->dishKind, $rule->flavourOf($pot));
+        $dishes = $rule?->dishKind === null ? [] : $this->catalog->dishesFor($rule->dishKind, $rule->flavourOf($pot), $pot);
         if ($rule === null || count($dishes) < 2) {
             return '';
         }

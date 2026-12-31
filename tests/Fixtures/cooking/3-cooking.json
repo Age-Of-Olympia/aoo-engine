@@ -66,6 +66,21 @@
             ]
         },
         {
+            "name": "cooking_bases",
+            "lines": [
+                {
+                    "code": "viande",
+                    "label": "Viande",
+                    "position": 1
+                },
+                {
+                    "code": "fruit",
+                    "label": "Fruit",
+                    "position": 2
+                }
+            ]
+        },
+        {
             "name": "cooking_ingredients",
             "lines": [
                 {
@@ -73,14 +88,16 @@
                     "kind": "aliment",
                     "food": 2,
                     "flavour": null,
-                    "strength": 0
+                    "strength": 0,
+                    "base": "viande"
                 },
                 {
                     "name": "test_coco",
                     "kind": "aliment",
                     "food": 1,
                     "flavour": null,
-                    "strength": 0
+                    "strength": 0,
+                    "base": "fruit"
                 },
                 {
                     "name": "test_menthe",
@@ -158,6 +175,20 @@
                     "kind": "plat",
                     "flavour": "",
                     "strength": 8
+                },
+                {
+                    "name": "test_fruits",
+                    "kind": "plat",
+                    "flavour": "",
+                    "strength": 1,
+                    "base": "fruit"
+                },
+                {
+                    "name": "test_compote",
+                    "kind": "plat",
+                    "flavour": "",
+                    "strength": 4,
+                    "base": "fruit"
                 },
                 {
                     "name": "test_plat_adresse_1",

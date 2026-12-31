@@ -53,7 +53,7 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
         $shelf = ['meat' => ['aliment', 2, null, 0], 'mint' => ['plante', 0, 'adresse', 1], 'poppy' => ['plante', 0, 'cuirasse', 1],
             'salt' => ['epice', 1, null, 1], 'heart' => ['monstre', 0, null, 3]];
         $ingredients = array_map(static fn (string $name): array => ['id' => 0, 'name' => $name, 'label' => $name,
-            'kind' => $shelf[$name][0], 'food' => $shelf[$name][1], 'flavour' => $shelf[$name][2], 'strength' => $shelf[$name][3]], $pot);
+            'kind' => $shelf[$name][0], 'food' => $shelf[$name][1], 'flavour' => $shelf[$name][2], 'strength' => $shelf[$name][3], 'base' => null], $pot);
 
         $rule = (new CookingService($this->link))->ruleFor($ingredients);
 
@@ -110,6 +110,25 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
         $this->assertStringNotContainsString('Il manque', $kitchen->smell($cook, [$ids['test_coco'] => 1, $ids['test_menthe'] => 1]));
     }
 
+    public function testTheBaseOfThePotNamesThePlainDish(): void
+    {
+        $catalog = new CookingCatalog($this->link);
+        $kitchen = new CookingService($this->link);
+        $gives = static fn (string ...$pot): string => $kitchen->outcome($catalog->ingredientsNamed(array_values($pot)))['dish']['name'];
+
+        $this->assertSame('test_fruits', $gives('test_coco'));
+        $this->assertSame('test_compote', $gives('test_coco', 'test_coco', 'test_coco', 'test_coco'));
+        $this->assertSame('test_poelee', $gives('test_viande', 'test_coco'), 'meat comes before fruit, and has no dish of its own here');
+        $this->assertSame('test_plat_adresse_1', $gives('test_coco', 'test_menthe'), 'a flavoured dish goes with any base');
+        $this->assertSame('test_poelee', $gives('test_menthe'), 'no base at all');
+    }
+
+    public function testABaseStillInUseCannotGo(): void
+    {
+        $this->expectExceptionMessage('Une liste utilise des codes qui n\'existent pas : viande, fruit');
+        (new CookingEditor($this->link))->saveList('cooking_bases', []);
+    }
+
     public function testAnExactRecipeGoesBeforeTheRulesAndLeavesTheCraftScreen(): void
     {
         [$coco, $mint] = array_map(fn (string $name): int => (int) $this->link->fetchOne('SELECT MIN(id) FROM items WHERE name = ?', [$name]), ['test_coco', 'test_menthe']);
@@ -152,8 +171,8 @@ class CookingServiceTest extends LegacyPlayerFixtureTestCase
     {
         $catalog = new CookingCatalog($this->link);
         $rules = $catalog->lines('cooking_rules');
-        $spoiled = [['id' => 0, 'name' => '', 'label' => '', 'kind' => 'monstre', 'food' => 0, 'flavour' => null, 'strength' => 1],
-            ['id' => 0, 'name' => '', 'label' => '', 'kind' => 'aliment', 'food' => 2, 'flavour' => null, 'strength' => 0]];
+        $spoiled = [['id' => 0, 'name' => '', 'label' => '', 'kind' => 'monstre', 'food' => 0, 'flavour' => null, 'strength' => 1, 'base' => null],
+            ['id' => 0, 'name' => '', 'label' => '', 'kind' => 'aliment', 'food' => 2, 'flavour' => null, 'strength' => 0, 'base' => null]];
         $this->assertSame('rate', (new CookingService($this->link))->ruleFor($spoiled)?->dishKind);
 
         $lines = array_map(static fn (array $rule): array => array_map(strval(...), $rule), $rules);

@@ -14,9 +14,10 @@ final class CookingEditor
     private const LISTS = [
         'cooking_flavours' => ['code', 'hint'],
         'cooking_ingredient_kinds' => ['code', 'label', 'hint', 'strong_hint', 'position'],
-        'cooking_ingredients' => ['item_id', 'kind', 'food', 'flavour', 'strength'],
+        'cooking_bases' => ['code', 'label', 'position'],
+        'cooking_ingredients' => ['item_id', 'kind', 'food', 'flavour', 'strength', 'base'],
         'cooking_dish_kinds' => ['code', 'label', 'position'],
-        'cooking_dishes' => ['item_id', 'kind', 'flavour', 'strength', 'food_needed'],
+        'cooking_dishes' => ['item_id', 'kind', 'flavour', 'strength', 'food_needed', 'base'],
         'cooking_rules' => ['name', 'position', 'needs', 'refuses', 'flavours', 'at_least', 'dish_kind', 'strength_from', 'strength', 'perfect_chance', 'note'],
         'cooking_places' => ['race_id', 'reach', 'any_biome'],
     ];
@@ -120,8 +121,8 @@ final class CookingEditor
                 'dish_kind' => $value === '' ? null : $value,
                 'flavours' => FlavourCount::tryFrom($value)?->value,
                 'strength_from' => (StrengthSource::tryFrom($value) ?? StrengthSource::Fixed)->value,
-                // A dish without flavour is a plain dish; an ingredient without flavour has none
-                'flavour' => $value === '' && !in_array('food', $columns, true) ? '' : ($value ?: null),
+                // A dish without flavour is a plain dish, one without base goes with any; an ingredient without them has none
+                'flavour', 'base' => $value === '' && !in_array('food', $columns, true) ? '' : ($value ?: null),
                 default => $value,
             };
         }
@@ -135,7 +136,7 @@ final class CookingEditor
             ?: throw new InvalidArgumentException("« {$name} » n'existe pas."));
     }
 
-    /** Kinds and flavours are named across the lists: none may be left dangling. */
+    /** Kinds, bases and flavours are named across the lists: none may be left dangling. */
     private function refuseUnknownNames(): void
     {
         $kinds = $this->db->fetchFirstColumn('SELECT code FROM cooking_ingredient_kinds');
@@ -154,6 +155,9 @@ final class CookingEditor
             ...array_diff($this->db->fetchFirstColumn(
                 "SELECT flavour FROM cooking_ingredients WHERE flavour IS NOT NULL UNION SELECT flavour FROM cooking_dishes WHERE flavour <> ''"
             ), $flavours),
+            ...array_diff($this->db->fetchFirstColumn(
+                "SELECT base FROM cooking_ingredients WHERE base IS NOT NULL UNION SELECT base FROM cooking_dishes WHERE base <> ''"
+            ), $this->db->fetchFirstColumn('SELECT code FROM cooking_bases')),
         ];
         if ($unknown !== []) {
             throw new InvalidArgumentException('Une liste utilise des codes qui n\'existent pas : ' . implode(', ', array_unique($unknown)) . '. Aucune modification enregistrée.');
