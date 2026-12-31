@@ -3,6 +3,7 @@
 namespace Tests\Action\View;
 
 use App\Entity\Action;
+use App\Entity\ActionPassive;
 use App\ReadModel\ActionIconPalette;
 use App\View\Action\ActionIconView;
 use PHPUnit\Framework\Attributes\Group;
@@ -52,6 +53,27 @@ class ActionIconViewTest extends TestCase
             '<span class="ra ra-shield" style="color:#c0392b"></span>',
             (new ActionIconView())->forAction($action, 'span'),
         );
+    }
+
+    public function testPassivesUseTheirTreeEmblemExceptForSpellSlots(): void
+    {
+        $view = new ActionIconView();
+        $passive = new ActionPassive();
+        foreach ([
+            ['melee', 'def', 'gi-lorc-swords-emblem'],
+            ['distance', 'att', 'gi-lorc-target-arrows'],
+            ['magic', 'att', 'gi-delapouite-dragon-orb'],
+            ['magic', 'spell-slot', 'gi-delapouite-spell-book'],
+            ['stealth', '', 'gi-lorc-hood'],
+            ['survival', 'def', 'gi-lorc-winged-shield'],
+        ] as [$tree, $type, $glyph]) {
+            $passive->setCategory($tree);
+            $passive->setType($type);
+            self::assertSame(
+                '<span class="ra ' . $glyph . ' ws-card-icon"></span>',
+                $view->forPassive($passive, 'span', ['ws-card-icon']),
+            );
+        }
     }
 
     public function testPaletteValidatesTokens(): void
