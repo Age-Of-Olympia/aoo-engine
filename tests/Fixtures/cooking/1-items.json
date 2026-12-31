@@ -59,6 +59,18 @@
             "price": 1
         },
         {
+            "name": "test_fruits",
+            "label": "Fruits grillés",
+            "type": "consommable",
+            "price": 1
+        },
+        {
+            "name": "test_compote",
+            "label": "Compote",
+            "type": "consommable",
+            "price": 1
+        },
+        {
             "name": "test_festin",
             "label": "Festin",
             "type": "consommable",

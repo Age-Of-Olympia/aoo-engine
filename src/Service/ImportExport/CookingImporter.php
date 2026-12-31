@@ -28,6 +28,7 @@ final class CookingImporter extends AbstractSectionImporter
             self::SETTINGS => 'Réglages',
             'cooking_flavours' => 'Vertus',
             'cooking_ingredient_kinds' => 'Familles d\'ingrédients',
+            'cooking_bases' => 'Bases des plats',
             'cooking_ingredients' => 'Ingrédients',
             'cooking_dish_kinds' => 'Types de plats',
             'cooking_dishes' => 'Plats',

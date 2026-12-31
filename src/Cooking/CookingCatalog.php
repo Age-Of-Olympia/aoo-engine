@@ -10,10 +10,10 @@ use InvalidArgumentException;
 
 /**
  * Everything cooking knows, as the pot reads it and admin › Cuisine saves it:
- * the ingredients and their kinds, the flavours, the rules, the dishes and
+ * the ingredients, their kinds and their bases, the flavours, the rules, the dishes and
  * their kinds, the places where one cooks, and a few settings.
  *
- * @phpstan-type Ingredient array{id: int, name: string, label: string, kind: string, food: int, flavour: ?string, strength: int}
+ * @phpstan-type Ingredient array{id: int, name: string, label: string, kind: string, food: int, flavour: ?string, strength: int, base: ?string}
  * @phpstan-type Dish array{id: int, name: string, label: string, strength: int, food_needed: int}
  */
 final class CookingCatalog
@@ -27,6 +27,9 @@ final class CookingCatalog
 
     /** @var list<MixRule>|null */
     private ?array $rules = null;
+
+    /** @var list<string>|null */
+    private ?array $bases = null;
 
     public function __construct(?Connection $db = null, ?AdminSettingsService $settings = null)
     {
@@ -72,17 +75,39 @@ final class CookingCatalog
         ), $this->db->fetchAllAssociative('SELECT * FROM cooking_rules ORDER BY position, name'));
     }
 
-    /** @return list<Dish> the weakest first */
-    public function dishesFor(string $kind, string $flavour): array
+    /**
+     * The dishes made for the base of the pot, else those that go with any.
+     *
+     * @param list<Ingredient> $pot
+     * @return list<Dish> the weakest first
+     */
+    public function dishesFor(string $kind, string $flavour, array $pot): array
     {
-        return array_map(static fn (array $row): array => [
+        $base = $this->baseOf($pot);
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT i.id, i.name, i.label, d.strength, d.food_needed, d.base FROM cooking_dishes d JOIN items i ON i.id = d.item_id
+             WHERE d.kind = ? AND d.flavour = ? AND d.base IN (?, '') ORDER BY d.strength",
+            [$kind, $flavour, $base]
+        );
+        $made = array_filter($rows, static fn (array $row): bool => $row['base'] === $base);
+
+        return array_values(array_map(static fn (array $row): array => [
             'id' => (int) $row['id'], 'name' => (string) $row['name'], 'label' => (string) $row['label'],
             'strength' => (int) $row['strength'], 'food_needed' => (int) $row['food_needed'],
-        ], $this->db->fetchAllAssociative(
-            'SELECT i.id, i.name, i.label, d.strength, d.food_needed FROM cooking_dishes d JOIN items i ON i.id = d.item_id
-             WHERE d.kind = ? AND d.flavour = ? ORDER BY d.strength',
-            [$kind, $flavour]
-        ));
+        ], $made ?: $rows));
+    }
+
+    /**
+     * Of the bases in the pot, the first of the list: meat before fruit, say.
+     *
+     * @param list<Ingredient> $pot
+     */
+    private function baseOf(array $pot): string
+    {
+        $present = array_column($pot, 'base');
+        $this->bases ??= array_map(strval(...), $this->db->fetchFirstColumn('SELECT code FROM cooking_bases ORDER BY position, code'));
+
+        return array_find($this->bases, static fn (string $base): bool => in_array($base, $present, true)) ?? '';
     }
 
     /**
@@ -171,6 +196,7 @@ final class CookingCatalog
             'food' => (int) $row['food'],
             'flavour' => $row['flavour'] === null ? null : (string) $row['flavour'],
             'strength' => (int) $row['strength'],
+            'base' => $row['base'] === null ? null : (string) $row['base'],
         ];
     }
 
@@ -185,10 +211,10 @@ final class CookingCatalog
             'cooking_ingredients' => 'SELECT l.*, i.name, i.label FROM cooking_ingredients l JOIN items i ON i.id = l.item_id
                 LEFT JOIN cooking_ingredient_kinds k ON k.code = l.kind ORDER BY k.position, i.name',
             'cooking_dishes' => 'SELECT l.*, i.name, i.label FROM cooking_dishes l JOIN items i ON i.id = l.item_id
-                LEFT JOIN cooking_dish_kinds k ON k.code = l.kind ORDER BY k.position, l.flavour, l.strength',
+                LEFT JOIN cooking_dish_kinds k ON k.code = l.kind LEFT JOIN cooking_bases b ON b.code = l.base ORDER BY k.position, l.flavour, b.position, l.strength',
             'cooking_places' => 'SELECT l.*, r.name, r.label FROM cooking_places l JOIN races r ON r.id = l.race_id ORDER BY r.name',
             'cooking_flavours' => 'SELECT * FROM cooking_flavours ORDER BY code',
-            'cooking_ingredient_kinds', 'cooking_dish_kinds', 'cooking_rules' => "SELECT * FROM {$list} ORDER BY position",
+            'cooking_ingredient_kinds', 'cooking_bases', 'cooking_dish_kinds', 'cooking_rules' => "SELECT * FROM {$list} ORDER BY position",
             default => throw new InvalidArgumentException('Liste inconnue.'),
         });
     }
@@ -200,7 +226,7 @@ final class CookingCatalog
      */
     public function missingDishes(): array
     {
-        $existing = $this->db->fetchFirstColumn("SELECT DISTINCT CONCAT(kind, '/', flavour) FROM cooking_dishes");
+        $existing = $this->db->fetchFirstColumn("SELECT DISTINCT CONCAT(kind, '/', flavour) FROM cooking_dishes WHERE base = ''");
         $missing = [];
         foreach ($this->rules() as $rule) {
             if ($rule->dishKind === null) {

@@ -84,8 +84,9 @@ final class Cookbook implements Chapter
             'SELECT i.name, i.label, i.text FROM items i
              LEFT JOIN cooking_dishes d ON d.item_id = i.id
              LEFT JOIN cooking_dish_kinds k ON k.code = d.kind
+             LEFT JOIN cooking_bases b ON b.code = d.base
              WHERE d.item_id IS NOT NULL OR i.id IN (?)
-             ORDER BY k.position IS NULL, k.position, d.flavour, d.strength, i.label',
+             ORDER BY k.position IS NULL, k.position, d.flavour, b.position, d.strength, i.label',
             [$recipeDishes ?: [0]],
             [ArrayParameterType::INTEGER]
         );
