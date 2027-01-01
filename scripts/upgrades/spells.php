@@ -428,7 +428,7 @@ echo '<div class="ws-content">'
 ?>
 </section>
 </div>
-<script src="js/skill-tabs.js?v=4"></script>
+<script src="js/skill-tabs.js?v=6"></script>
 <script src="js/forget_spells.js?v=20260716"></script>
 <?php
 

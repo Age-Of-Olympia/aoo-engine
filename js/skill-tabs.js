@@ -42,47 +42,52 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
     });
     all('[data-tab]').forEach(button => button.onclick = () => show(button.dataset.tab));
 
-    const priorities = all('[data-weight]');
-    const paths = all('[data-match]');
-    const profiles = Object.entries(JSON.parse(get('[data-profiles]').dataset.profiles));
-
-    function profileLabel(scoreFor) {
-        const ranked = profiles.map(([name, stats]) => ({
-            name, score: scoreFor(stats), size: stats.length
-        })).sort((a, b) => b.score - a.score || a.size - b.size);
-        const best = ranked[0];
-        if (!best || !best.score) return 'À définir';
-
-        // À score égal, retenir les profils les plus spécifiques.
-        return ranked.filter(profile => profile.score === best.score && profile.size === best.size)
-            .map(profile => profile.name).join(' / ');
-    }
+    const priorities = all('[data-priority]');
+    const profiles = all('[data-match]').map(card => ({card, stats: card.dataset.match.split(' ')}));
 
     function advise() {
-        const selected = new Map(priorities.filter(field => field.value)
-            .map(field => [field.value, Number(field.dataset.weight)]));
-        priorities.forEach(field => {
-            for (const option of field.options) {
-                option.disabled = option.value !== field.value && selected.has(option.value);
-            }
-        });
-
-        const scoreFor = stats => stats.reduce((sum, stat) => sum + (selected.get(stat) || 0), 0);
-        get('[data-profile]').textContent = profileLabel(scoreFor);
-
-        const ranked = paths.map(card => ({
+        const checked = group => priorities.filter(field => field.checked && field.dataset.priority === group)
+            .map(field => field.value);
+        const primary = checked('primary');
+        const secondary = checked('secondary');
+        const filtering = primary.length + secondary.length > 0;
+        const ranked = profiles.map(({card, stats}) => ({
             card,
-            score: scoreFor(card.dataset.match.split(' '))
-        })).sort((a, b) => b.score - a.score);
-        const best = ranked[0].score;
-        ranked.forEach(({card, score}) => {
-            card.hidden = best > 0 && !score;
-            const badge = card.querySelector('.sk-match');
-            if (badge) badge.hidden = selected.size > 0;
+            matches: primary.every(stat => stats.includes(stat)),
+            points: secondary.filter(stat => stats.includes(stat)).length,
+        })).sort((a, b) => b.points - a.points);
+
+        let count = 0;
+        for (const {card, matches, points} of ranked) {
+            card.hidden = !matches;
+            if (!matches) continue;
+            count++;
+            card.classList.toggle('sk-preferred', points > 0);
+            const invested = card.querySelector('[data-invested]');
+            if (invested) invested.hidden = filtering;
+            const score = card.querySelector('[data-score]');
+            score.hidden = !points;
+            score.textContent = 'Critères secondaires · ' + points + '/' + secondary.length;
             card.parentElement.append(card);
-        });
+        }
+        get('[data-profile-count]').textContent = count
+            ? count + (count === 1 ? ' profil' : ' profils')
+            : 'Aucun profil ne réunit toutes ces caractéristiques principales.';
+        get('[data-clear-stats]').disabled = !filtering;
     }
-    priorities.forEach(field => field.onchange = advise);
+    priorities.forEach(field => field.onchange = () => {
+        // Une caractéristique passe d'une ligne à l'autre en un clic.
+        if (field.checked) {
+            priorities.forEach(other => {
+                if (other !== field && other.value === field.value) other.checked = false;
+            });
+        }
+        advise();
+    });
+    get('[data-clear-stats]').onclick = () => {
+        priorities.forEach(field => field.checked = false);
+        advise();
+    };
     all('[data-try]').forEach(button => button.onclick = () => {
         tree.value = button.dataset.try;
         get('[data-open]').checked = false;
