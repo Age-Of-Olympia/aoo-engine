@@ -9,7 +9,7 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
     const status = get('[data-status]');
     const projects = { current: [], blank: [] };
     let snapshot;
-    let pending = false;
+    let pending;
 
     function show(tab) {
         all('[data-tab]').forEach(button => button.setAttribute('aria-pressed', button.dataset.tab === tab));
@@ -42,18 +42,24 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
     });
     all('[data-tab]').forEach(button => button.onclick = () => show(button.dataset.tab));
 
+    const roleInputs = all('input[name="profile-role"]');
     const priorities = all('[data-priority]');
-    const profiles = all('[data-match]').map(card => ({card, stats: card.dataset.match.split(' ')}));
+    const profiles = all('[data-match]').map(card => ({
+        card,
+        roles: card.dataset.roles.split(' '),
+        stats: card.dataset.match.split(' '),
+    }));
 
     function advise() {
         const checked = group => priorities.filter(field => field.checked && field.dataset.priority === group)
             .map(field => field.value);
         const primary = checked('primary');
         const secondary = checked('secondary');
-        const filtering = primary.length + secondary.length > 0;
-        const ranked = profiles.map(({card, stats}) => ({
+        const role = roleInputs.find(field => field.checked)?.value ?? 'Tous';
+        const filtering = role !== 'Tous' || primary.length + secondary.length > 0;
+        const ranked = profiles.map(({card, roles, stats}) => ({
             card,
-            matches: primary.every(stat => stats.includes(stat)),
+            matches: (role === 'Tous' || roles.includes(role)) && primary.every(stat => stats.includes(stat)),
             points: secondary.filter(stat => stats.includes(stat)).length,
         })).sort((a, b) => b.points - a.points);
 
@@ -72,9 +78,9 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
         }
         get('[data-profile-count]').textContent = count
             ? count + (count === 1 ? ' profil' : ' profils')
-            : 'Aucun profil ne réunit toutes ces caractéristiques principales.';
-        get('[data-clear-stats]').disabled = !filtering;
+            : 'Aucun profil ne correspond à ces critères.';
     }
+    roleInputs.forEach(field => field.onchange = advise);
     priorities.forEach(field => field.onchange = () => {
         // Une caractéristique passe d'une ligne à l'autre en un clic.
         if (field.checked) {
@@ -83,18 +89,6 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
             });
         }
         advise();
-    });
-    get('[data-clear-stats]').onclick = () => {
-        priorities.forEach(field => field.checked = false);
-        advise();
-    };
-    all('[data-try]').forEach(button => button.onclick = () => {
-        tree.value = button.dataset.try;
-        get('[data-open]').checked = false;
-        show('build');
-        if (snapshot) render();
-        page.scrollIntoView({ block: 'start' });
-        tree.focus({ preventScroll: true });
     });
 
     function element(tag, text) {
@@ -150,46 +144,73 @@ document.querySelectorAll('.skill-page:not([data-ready])').forEach(function (pag
     }
 
     async function simulate(choices = projects[base.value]) {
-        if (pending) return;
-        pending = true;
-        const data = new URLSearchParams({base: base.value});
-        choices.forEach(name => data.append('choices[]', name));
+        pending?.abort();
+        const request = new AbortController();
+        pending = request;
+        const project = base.value;
+        const data = new URLSearchParams({base: project === 'current' ? 'current' : 'blank'});
+        if (choices === undefined) {
+            data.set('profile', project);
+        } else {
+            choices.forEach(name => data.append('choices[]', name));
+        }
         const panel = get('[data-panel="build"]');
         panel.setAttribute('aria-busy', 'true');
         panel.querySelectorAll('button, select, input').forEach(node => node.disabled = true);
         get('[data-retry]').hidden = true;
         status.textContent = 'Vérification des prérequis…';
         try {
-            const response = await fetch('load_upgrades.php?spells&simulate', {method: 'POST', body: data});
+            const response = await fetch('load_upgrades.php?spells&simulate', {method: 'POST', body: data, signal: request.signal});
             if (!response.ok) throw new Error();
             const result = await response.json();
+            if (request.signal.aborted) return;
             snapshot = result;
-            projects[base.value] = result.choices;
+            projects[project] = result.choices;
             render();
             status.textContent = result.removed.length
                 ? 'Choix écartés car leurs conditions ne sont plus remplies — ' + result.removed.join(', ')
                 : '';
         } catch {
+            if (request.signal.aborted) return;
             status.textContent = 'Impossible de vérifier les prérequis. Vérifiez votre connexion.';
             get('[data-retry]').hidden = false;
             get('[data-retry]').onclick = () => simulate(choices);
         } finally {
-            pending = false;
-            panel.setAttribute('aria-busy', 'false');
-            panel.querySelectorAll('button, select, input').forEach(node => node.disabled = false);
+            if (pending === request) {
+                pending = null;
+                panel.setAttribute('aria-busy', 'false');
+                panel.querySelectorAll('button, select, input').forEach(node => node.disabled = false);
+            }
         }
     }
 
-    base.onchange = () => {
+    function loadProject() {
+        const firstTree = base.selectedOptions[0].dataset.firstTree;
+        if (firstTree) {
+            tree.value = firstTree;
+            get('[data-open]').checked = false;
+        }
         snapshot = null;
         get('[data-items]').replaceChildren();
         get('[data-choices]').replaceChildren();
         get('[data-count]').textContent = '';
         simulate();
-    };
+    }
+    base.onchange = loadProject;
+    all('[data-simulate-profile]').forEach(button => button.onclick = () => {
+        base.value = button.dataset.simulateProfile;
+        loadProject();
+        show('build');
+        page.scrollIntoView({block: 'start'});
+        base.focus({preventScroll: true});
+    });
     tree.onchange = render;
     get('[data-open]').onchange = render;
-    get('[data-reset]').onclick = () => simulate([]);
+    get('[data-reset]').onclick = () => {
+        if (base.selectedOptions[0].dataset.firstTree) delete projects[base.value];
+        else projects[base.value] = [];
+        loadProject();
+    };
     advise();
     show(initialTab);
 });

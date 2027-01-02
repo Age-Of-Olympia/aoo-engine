@@ -22,6 +22,7 @@
     background: #663911; color: #fff5e3; border-color: #522b0c;
 }
 .skill-page select { max-width: 100%; padding: 5px; background: #fffaf0; color: #482d19; border: 1px solid #b69a72; border-radius: 4px; }
+.skill-page [data-panel="help"] > h2 { font-size: clamp(1.6rem, 3vw, 2rem); text-align: center; line-height: 1.2; }
 .skill-page :is([data-panel="help"], [data-panel="build"]) {
     max-width: 1060px; margin: 0 auto; line-height: 1.45; overflow-wrap: anywhere;
 }
@@ -42,6 +43,16 @@
 .skill-page [data-panel="build"][aria-busy="true"] { cursor: progress; }
 .skill-page .sk-match { color: #355628; margin: 0 0 5px; }
 .skill-page [data-count] { display: grid; gap: 3px; }
+.skill-page .sk-roles { position: relative; justify-content: center; }
+.skill-page .sk-role label span { border-bottom: 1px dotted currentColor; cursor: help; }
+.skill-page .sk-role-tip {
+    display: none; position: absolute; z-index: 5; top: 100%; left: 50%; transform: translateX(-50%);
+    box-sizing: border-box; width: min(100%, 26rem); padding: 10px 12px;
+    background: #402d1d; color: white; border-radius: 6px; line-height: 1.4;
+    font-size: .9rem; box-shadow: 0 3px 8px #0003;
+}
+.skill-page .sk-role:hover .sk-role-tip,
+.skill-page .sk-roles:not(:has(.sk-role:hover)) .sk-role:has(input:focus-visible) .sk-role-tip { display: block; }
 .skill-page .sk-priorities { container-type: inline-size; }
 .skill-page .sk-priority-row { min-width: 0; padding: 0; margin: 0 0 14px; border: 0; }
 .skill-page .sk-priority-row legend { padding: 0; margin-bottom: 6px; font-weight: bold; }
@@ -60,7 +71,10 @@
 .skill-page .sk-stats label:has([data-priority="secondary"]:checked) { background: #355628; border-color: #355628; }
 .skill-page .sk-priorities .sk-actions { margin-bottom: 0; }
 .skill-page .sk-results { margin: 14px 0; }
-.skill-page article .sk-actions { margin: auto 0 0; }
+.skill-page .sk-profile-label { text-decoration: underline; }
+.skill-page .sk-favorites { margin-top: auto; width: 100%; }
+.skill-page .sk-favorites button { width: 100%; margin-top: 12px; }
+.skill-page .sk-favorites ul { margin: 4px 0 0; padding-left: 1.25em; }
 .skill-page article.sk-preferred {
     background: #edf0d9; color: #355628; border-color: #567041;
 }

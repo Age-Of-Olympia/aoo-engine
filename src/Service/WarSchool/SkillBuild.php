@@ -125,6 +125,53 @@ final class SkillBuild
         return 'Prérequis manquants';
     }
 
+    /**
+     * @param list<string> $priorities
+     * @param list<string> $trees
+     * @return array<string,mixed>
+     */
+    public function simulateProfile(array $priorities, array $trees): array
+    {
+        // Prefer the profile's skills, then its trees, then defensive options.
+        $order = array_flip(array_unique($priorities));
+        $trees = array_values(array_unique([...$trees, 'survival', 'stealth', 'spell']));
+        $rank = [];
+        foreach ($this->skills as $name => $skill) {
+            $tree = SkillPrerequisiteService::tree($skill->getCategory());
+            $index = array_search($tree, $trees, true);
+            if ($index !== false) {
+                $rank[$name] = isset($order[$name])
+                    ? [-1, $order[$name], $name]
+                    : [$index, -$skill->getLevel(), $name];
+            }
+        }
+        asort($rank);
+        $choices = [];
+        // Each acquisition may unlock an earlier priority, including a spell.
+        while ($rank) {
+            foreach ($rank as $name => $_) {
+                if ($this->blocked($this->skills[$name]) === null) {
+                    $this->learn($this->skills[$name]);
+                    $choices[] = $name;
+                    unset($rank[$name]);
+                    continue 2;
+                }
+            }
+            break;
+        }
+        return $this->snapshot($choices, []);
+    }
+
+    private function learn(Action|ActionPassive $skill): void
+    {
+        if ($skill instanceof ActionPassive) {
+            $this->passives[] = $skill;
+        } else {
+            $this->actions[$skill->getName()] = 'sort';
+        }
+        $this->refresh();
+    }
+
     /** @param list<mixed> $choices
      *  @return array<string,mixed>
      */
@@ -140,14 +187,18 @@ final class SkillBuild
                 $removed[] = $skill->getDisplayName();
                 continue;
             }
-            if ($skill instanceof ActionPassive) {
-                $this->passives[] = $skill;
-            } else {
-                $this->actions[$name] = 'sort';
-            }
+            $this->learn($skill);
             $accepted[] = $name;
-            $this->refresh();
         }
+        return $this->snapshot($accepted, $removed);
+    }
+
+    /** @param list<string> $accepted
+     *  @param list<string> $removed
+     *  @return array<string,mixed>
+     */
+    private function snapshot(array $accepted, array $removed): array
+    {
         $items = $slots = [];
         foreach ($this->skills as $name => $skill) {
             $level = $skill->getLevel();

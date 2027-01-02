@@ -75,6 +75,40 @@ final class SkillBuildTest extends TestCase
         self::assertSame([], $this->build($skills)->simulate(['a'])['choices']);
     }
 
+    public function testProfileRevisitsLockedPrioritiesAndCanBeReplayed(): void
+    {
+        $restricted = $this->skill('restricted', 'melee');
+        $restricted->setRace('elfe');
+        $first = $this->skill('first', 'melee');
+        $first->setPrerequisites('{"forbidden":["excluded"]}');
+        $skills = [
+            $restricted, $first, $this->skill('excluded', 'melee'),
+            $this->skill('second', 'melee'), $this->skill('advanced', 'melee', 2),
+            $this->skill('extra', 'survival'), $this->skill('other', 'distance'),
+        ];
+        $result = $this->build($skills, 4)->simulateProfile(
+            ['advanced', 'restricted', 'first', 'excluded', 'missing'], ['melee']
+        );
+        self::assertSame(['first', 'second', 'advanced', 'extra'], $result['choices']);
+        self::assertSame($result, $this->build($skills, 4)->simulate($result['choices']));
+    }
+
+    public function testProfileFillsSpellSlotsAfterReachingSkillLimit(): void
+    {
+        $slot = new ActionPassive();
+        $slot->setName('slot');
+        $slot->setDisplayName('Slot');
+        $slot->setCategory('magic');
+        $slot->setLevel(1);
+        $slot->setType('spell-slot');
+        $slot->setText('');
+        $slot->setValue(1);
+        $skills = [$slot, $this->skill('attack', 'spell-off'), $this->skill('heal', 'spell-support')];
+        $result = $this->build($skills, 1)->simulateProfile(['heal', 'slot'], ['magic']);
+        self::assertSame(['slot', 'heal'], $result['choices']);
+        self::assertSame('1/1', $result['slots'][1]);
+    }
+
     public function testOnlyOnePrimaryTreeCanReachLevelFour(): void
     {
         $skills = $choices = [];

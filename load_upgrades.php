@@ -26,12 +26,25 @@ if (isset($_GET['spells'], $_GET['simulate'])) {
         http_response_code(400);
         exit;
     }
+    $profile = null;
+    if (isset($_POST['profile'])) {
+        $profiles = require __DIR__ . '/scripts/upgrades/skill-profiles.php';
+        $name = $_POST['profile'];
+        if (!is_string($name) || !isset($profiles[$name])) {
+            http_response_code(400);
+            exit;
+        }
+        $profile = $profiles[$name];
+    }
     $build = SkillBuild::forPlayer(
-        $player->getId(), (string) $player->data->race, ($_POST['base'] ?? '') === 'blank',
+        $player->getId(), (string) $player->data->race, $profile !== null || ($_POST['base'] ?? '') === 'blank',
         array_keys(SkillTreeView::tabs())
     );
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($build->simulate(array_values($choices)), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    $result = $profile === null
+        ? $build->simulate(array_values($choices))
+        : $build->simulateProfile($profile['priorities'], $profile['trees']);
+    echo json_encode($result, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
